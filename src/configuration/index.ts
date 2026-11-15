@@ -29,6 +29,9 @@ export type { ConfigPageProblem, ThreadConfigsRead } from "./domain/threadConfig
 export { renderTitle } from "./domain/titleTemplate.js";
 export { describeFields } from "./fieldNames.js";
 export { describeImport } from "./importing.js";
+export { alertListProblems } from "./listProblemsAlert.js";
+export { restoreFromBackup } from "./restore.js";
+export type { RestoreOutcome } from "./restore.js";
 export type { ImportSource, ImportSummary } from "./importing.js";
 export { checkRunningCount } from "./runningCount.js";
 export { UnreadableConfigError } from "./ports.js";

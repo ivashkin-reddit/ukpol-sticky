@@ -31,8 +31,12 @@ export interface StoredBackupRevision {
     readonly revisionId: string;
     readonly content: string;
     readonly reason: string;
+    /** Who wrote it; the app account when not given. */
+    readonly author?: string;
 }
 
+// The account the app writes as.
+const APP_ACCOUNT = "ukpol-sticky";
 // A revision ID's last group is 12 digits.
 const REVISION_DIGITS = 12;
 
@@ -58,7 +62,9 @@ export function createFakeBackupPage(revisions: readonly StoredBackupRevision[] 
                     ? kept.at(-1)
                     : kept.find((revision: StoredBackupRevision): boolean => revision.revisionId === revisionId);
             return await Promise.resolve(
-                found === undefined ? undefined : { content: found.content, revisionId: found.revisionId },
+                found === undefined
+                    ? undefined
+                    : { content: found.content, revisionId: found.revisionId, authorName: found.author ?? APP_ACCOUNT },
             );
         });
     const listRevisions = vi.fn<BackupPage["revisions"]>().mockImplementation(

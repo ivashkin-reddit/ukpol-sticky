@@ -57,6 +57,7 @@ export interface FakeConfigurationPorts {
     readonly notifyModerators: Mock<NotifyModerators>;
     readonly page: Readonly<{ read: Mock<ConfigPage["read"]>; install: Mock<ConfigPage["install"]> }>;
     readonly store: FakeConfigStore;
+    readonly restoreFailureAlert: FakeAlertLatch;
     readonly threadConfigStore: FakeThreadConfigStore;
     readonly threadRefreshes: FakeThreadRefreshes;
     readonly tooManyRunningAlert: FakeAlertLatch;
@@ -134,6 +135,7 @@ type ConfigurationWriteMethods = Readonly<{
     changeHistory: Readonly<Record<"add", CalledMock>>;
     notifyModerators: CalledMock;
     page: Readonly<Record<"install", CalledMock>>;
+    restoreFailureAlert: Readonly<Record<"claim", CalledMock>>;
     store: Readonly<Record<"writeAcceptedRevision" | "writeConfigs" | "writeRejectedRevision", CalledMock>>;
     threadConfigStore: Readonly<Record<"commit", CalledMock>>;
     threadRefreshes: Readonly<Record<"dropOwnText" | "forget" | "request" | "stop", CalledMock>>;
@@ -160,6 +162,7 @@ function listWrites(fakes: ConfigurationWriteMethods): Writes {
         "backupFailureAlert.claim": fakes.backupFailureAlert.claim,
         "changeHistory.add": fakes.changeHistory.add,
         "page.install": fakes.page.install,
+        "restoreFailureAlert.claim": fakes.restoreFailureAlert.claim,
         "notifyModerators": fakes.notifyModerators,
         "unreadableAlert.claim": fakes.unreadableAlert.claim,
         "unreadableAlert.confirm": fakes.unreadableAlert.confirm,
@@ -194,6 +197,7 @@ export function createFakeConfigurationPorts(options: FakeConfigurationOptions =
             conflicts: options.conflicts ?? 0,
             changeHistory: changeHistory.store,
         }),
+        restoreFailureAlert: createFakeAlertLatch(),
         threadRefreshes: createFakeThreadRefreshes(),
         tooManyRunningAlert: createFakeAlertLatch(),
         unreadableAlert: createFakeAlertLatch(),
@@ -208,6 +212,7 @@ export function createFakeConfigurationPorts(options: FakeConfigurationOptions =
             notifyModerators: fakes.notifyModerators,
             page: fakes.page,
             store: fakes.store,
+            restoreFailureAlert: fakes.restoreFailureAlert.latch,
             threadConfigStore: fakes.threadConfigStore.store,
             threadRefreshes: fakes.threadRefreshes.refreshes,
             tooManyRunningAlert: fakes.tooManyRunningAlert.latch,

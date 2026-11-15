@@ -78,6 +78,8 @@ export interface ThreadConfigStore {
 export interface PageRevision {
     readonly content: string;
     readonly revisionId: string;
+    /** Who saved it, when Reddit says. */
+    readonly authorName: string | undefined;
 }
 
 /** One revision of the backup page, as Import lists it: its reason says when it was saved, by whom, and why. */
@@ -140,6 +142,8 @@ export interface ConfigurationPorts {
     readonly backupState: BackupState;
     readonly changeHistory: ChangeHistoryStore;
     readonly notifyModerators: NotifyModerators;
+    /** Keeps the alert that the backup page could not be restored to one. */
+    readonly restoreFailureAlert: AlertLatch;
     readonly page: ConfigPage;
     readonly store: ConfigStore;
     readonly threadConfigStore: ThreadConfigStore;

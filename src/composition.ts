@@ -51,6 +51,7 @@ const UNREADABLE_CONFIG_ALERT_KEY = "UnreadableConfigAlertSent";
 const REFRESH_FAILURE_ALERT_KEY = "RefreshFailureAlertSent";
 const BACKUP_FAILURE_ALERT_KEY = "BackupFailureAlertSent";
 const TOO_MANY_RUNNING_ALERT_KEY = "TooManyRunningAlertSent";
+const RESTORE_FAILURE_ALERT_KEY = "RestoreFailureAlertSent";
 // One per thread config: the latch of the alert about its failed refreshes.
 const THREAD_FAILURE_ALERT_KEY_PREFIX = "RefreshFailureAlertSent:";
 
@@ -148,6 +149,7 @@ export function configurationPorts(context: ManagementContext): ConfigurationPor
         backupState: redisBackupState(context.redis),
         changeHistory: changesPorts(context),
         page: wikiConfigPage(context),
+        restoreFailureAlert: redisAlertLatch(context.redis, RESTORE_FAILURE_ALERT_KEY),
         threadConfigStore: redisThreadConfigStore(context.redis, addChangeInTransaction),
         threadRefreshes: threadRefreshesOver(rotationPorts(context)),
         tooManyRunningAlert: redisAlertLatch(context.redis, TOO_MANY_RUNNING_ALERT_KEY),

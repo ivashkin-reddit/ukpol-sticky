@@ -105,6 +105,7 @@ describe("wikiBackupPage().read", (): void => {
         await expect(wikiBackupPage(context).read()).resolves.toStrictEqual({
             content: "the content",
             revisionId: REVISION_ID,
+            authorName: undefined,
         });
 
         await wikiBackupPage(context).read(EARLIER_REVISION_ID);

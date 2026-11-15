@@ -22,7 +22,13 @@ export type WikiBackupPageContext = SubredditNamePort &
                 subredditName: string,
                 page: string,
                 options?: Readonly<{ revisionId?: WikiPageRevisionId }>,
-            ) => Promise<Readonly<{ content: string; revisionId: string }>>;
+            ) => Promise<
+                Readonly<{
+                    content: string;
+                    revisionId: string;
+                    revisionAuthor?: Readonly<{ username: string }> | undefined;
+                }>
+            >;
             getWikiPages: (subredditName: string) => Promise<readonly string[]>;
             getWikiPageRevisions: (
                 options: Readonly<{ subredditName: string; page: string; limit: number }>,
@@ -85,7 +91,7 @@ async function read(context: WikiBackupPageContext, revisionId: string | undefin
         BACKUP_PAGE,
         revisionId === undefined ? undefined : { revisionId },
     );
-    return { content: page.content, revisionId: page.revisionId };
+    return { content: page.content, revisionId: page.revisionId, authorName: page.revisionAuthor?.username };
 }
 
 async function listRevisions(context: WikiBackupPageContext, limit: number): Promise<readonly BackupRevision[]> {
