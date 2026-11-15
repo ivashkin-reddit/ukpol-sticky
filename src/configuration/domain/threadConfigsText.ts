@@ -1,7 +1,8 @@
 import { compact } from "lodash";
 import { isAlias, isNode, parseAllDocuments, visit } from "yaml";
-import { checkThreadConfigs } from "./threadConfig.js";
-import type { ConfigProblem, ThreadConfig } from "./threadConfig.js";
+import type { ThreadConfig } from "./threadConfig.js";
+import { checkThreadConfigs } from "./threadConfigChecks.js";
+import type { ConfigProblem } from "./threadConfigChecks.js";
 
 // The one reader of thread configs as text: Import's paste, a backup page revision and the config page's last
 // revision are all YAML documents, one thread config each.

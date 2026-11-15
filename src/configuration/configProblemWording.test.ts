@@ -29,7 +29,7 @@ describe(describeProblemForStatus, (): void => {
         ],
         [{ kind: "duplicateNames" }, "Two configs share a name; every config name must be unique."],
         [
-            { kind: "invalidValue", configName: "daily", reason: "its title is empty" },
+            { kind: "invalidValue", configName: "daily", reason: "its title is empty", field: "title" },
             'Config "daily" is invalid: its title is empty.',
         ],
         [SHARED_SLOT, "Configs weekly and daily both ask for slot 1; each pinned config needs its own slot."],

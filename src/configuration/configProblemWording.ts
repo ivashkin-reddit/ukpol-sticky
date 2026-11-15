@@ -1,10 +1,14 @@
 import json2md from "json2md";
 import type { ModeratorAlert } from "../notifications/index.js";
+import { MAX_BACKUP_LENGTH } from "./domain/backupFormat.js";
+import { MAX_RUNNING } from "./domain/listProblems.js";
+import type { ListProblem } from "./domain/listProblems.js";
 import { CONFIG_PAGE, MAX_SLOT } from "./domain/threadConfig.js";
+import type { ConfigProblem, ThreadField } from "./domain/threadConfigChecks.js";
 import type { ConfigPageProblem } from "./domain/threadConfigsText.js";
 
-// A config problem in the three places it is worded: the moderator alert to whoever saved the config page, the
-// developer log, and the status. Kept together, so the three cannot drift apart.
+// A config problem in the places it is worded: the moderator alert to whoever saved the config page, the developer
+// log, the status, and the threads forms. Kept together, so they cannot drift apart.
 
 const KEEPING_EXISTING_CONFIG = "The existing config will be used until the issue is resolved.";
 
@@ -125,5 +129,99 @@ export function describeProblemForStatus(problem: ConfigPageProblem): string {
             return `Configs ${problem.configNames[0]} and ${problem.configNames[1]} both ask for slot ${String(problem.slot)}; each pinned config needs its own slot.`;
         case "tooManyPinned":
             return `${String(problem.count)} enabled configs are pinned, but Reddit holds at most ${String(MAX_SLOT)} highlights.`;
+    }
+}
+
+/** Two names are a pair: "both" ask, where more "all" ask. */
+const PAIR = 2;
+
+/** Names as a sentence lists them: "a", "a and b", "a, b and c". */
+function listNames(names: readonly string[]): string {
+    return names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names.at(-1) ?? ""}` : names.join("");
+}
+
+function describeSharedSlot(slot: number, configNames: readonly string[]): string {
+    const asking = configNames.length > PAIR ? "all ask" : "both ask";
+    return `${listNames(configNames)} ${asking} for slot ${String(slot)}; each pinned thread needs its own slot.`;
+}
+
+function describeTooManyPinned(count: number): string {
+    return `${String(count)} threads are pinned, but Reddit holds at most ${String(MAX_SLOT)} highlights.`;
+}
+
+/** A config problem in one sentence, for a form's help text or the status: no mention of the wiki. */
+function describeProblemForForm(problem: ConfigProblem): string {
+    switch (problem.kind) {
+        case "invalidSchema":
+            return `The thread configs are invalid: ${problem.errors}.`;
+        case "incompleteSchedule":
+            return "Set both a frequency and a post time, or choose Only at the comment cap.";
+        case "invalidDateFormat":
+            return `The date format \`${problem.dateFormat}\` in the title is not a valid format string.`;
+        case "duplicateNames":
+            return "Two threads share a name; every name must be unique.";
+        case "invalidValue":
+            return `${problem.configName}: ${problem.reason}.`;
+        case "sharedSlot":
+            return describeSharedSlot(problem.slot, problem.configNames);
+        case "tooManyPinned":
+            return describeTooManyPinned(problem.count);
+    }
+}
+
+/** A problem with a change to the thread configs, in one or two sentences, for the forms and the status. */
+export function describeListProblem(problem: ListProblem): string {
+    switch (problem.kind) {
+        case "config":
+            return describeProblemForForm(problem.problem);
+        case "tooManyRunning":
+            return `${String(problem.count)} managed threads would run. At most ${String(MAX_RUNNING)} managed threads can run at once.`;
+        case "sharedSlot":
+            return describeSharedSlot(problem.slot, problem.configNames);
+        case "tooManyPinned":
+            return describeTooManyPinned(problem.count);
+        case "backupTooLarge":
+            return `Together the thread configs would fill ${problem.length.toLocaleString("en")} of the backup's ${MAX_BACKUP_LENGTH.toLocaleString("en")} characters. Shorten a body or end note, or delete a paused thread.`;
+        case "nameTaken":
+            return `A thread named ${problem.configName} already exists.`;
+        case "deleted":
+            return `${problem.configName} was deleted.`;
+    }
+}
+
+/** The form field a config problem belongs beside; undefined for one that belongs at the top of the form. */
+function configProblemField(problem: ConfigProblem): ThreadField | undefined {
+    switch (problem.kind) {
+        case "invalidValue":
+            return problem.field;
+        case "incompleteSchedule":
+            return "postTime";
+        case "invalidDateFormat":
+            return "title";
+        case "sharedSlot":
+        case "tooManyPinned":
+            return "pin";
+        case "duplicateNames":
+        case "invalidSchema":
+            return undefined;
+    }
+}
+
+/** The form field a problem belongs beside; undefined for one that belongs at the top of the form. */
+export function problemField(problem: ListProblem): ThreadField | "then" | undefined {
+    switch (problem.kind) {
+        case "config":
+            return configProblemField(problem.problem);
+        case "sharedSlot":
+        case "tooManyPinned":
+            return "pin";
+        case "tooManyRunning":
+            return "then";
+        case "backupTooLarge":
+            return "body";
+        case "nameTaken":
+            return "name";
+        case "deleted":
+            return undefined;
     }
 }

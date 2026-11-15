@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { checkThreadConfigs, checkThreadConfigSchema, getSchedule } from "./threadConfig.js";
+import { checkThreadConfigSchema, getSchedule } from "./threadConfig.js";
 import type { Schedule, ThreadConfig } from "./threadConfig.js";
+import { checkThreadConfigs } from "./threadConfigChecks.js";
+import type { ThreadField } from "./threadConfigChecks.js";
 
 // Unit tests run in milliseconds; a second is far beyond any legitimate run.
 const TEST_OPTIONS = { timeout: 1000 };
@@ -116,44 +118,54 @@ describe(getSchedule, (): void => {
 });
 
 describe("checkThreadConfigs on values Reddit or the app's records cannot take", (): void => {
-    it.for<readonly [string, Partial<ThreadConfig>, string, string]>([
-        ["an empty name", { name: " " }, " ", "its name is empty"],
-        ["the name __proto__", { name: "__proto__" }, "__proto__", "its name is reserved"],
-        ["the name toString", { name: "toString" }, "toString", "its name is reserved"],
+    it.for<readonly [string, Partial<ThreadConfig>, string, string, ThreadField]>([
+        ["an empty name", { name: " " }, " ", "its name is empty", "name"],
+        ["the name __proto__", { name: "__proto__" }, "__proto__", "its name is reserved", "name"],
+        ["the name toString", { name: "toString" }, "toString", "its name is reserved", "name"],
         [
             "a name too long for an alert subject",
             { name: "n".repeat(70) },
             `${"n".repeat(64)}…`,
             "its name is longer than 64 characters",
+            "name",
         ],
-        ["an empty title", { title: "   " }, "daily-thread", "its title is empty"],
+        ["an empty title", { title: "   " }, "daily-thread", "its title is empty", "title"],
         [
             "a long title",
             { title: "t".repeat(301) },
             "daily-thread",
             "its title is longer than Reddit's limit of 300 characters",
+            "title",
         ],
         [
             "a long body",
             { body: "b".repeat(40_001) },
             "daily-thread",
             "its body is longer than Reddit's limit of 40,000 characters",
+            "body",
         ],
         [
             "a long end note",
             { endNote: "e".repeat(10_001) },
             "daily-thread",
             "its end note is longer than Reddit's limit of 10,000 characters for a comment",
+            "endNote",
         ],
     ])(
         "rejects %s",
         TEST_OPTIONS,
-        ([, change, configName, reason]: readonly [string, Partial<ThreadConfig>, string, string]): void => {
+        ([, change, configName, reason, field]: readonly [
+            string,
+            Partial<ThreadConfig>,
+            string,
+            string,
+            ThreadField,
+        ]): void => {
             expect.assertions(1);
 
             expect(checkThreadConfigs([{ ...MINIMAL_CONFIG, ...change }])).toStrictEqual({
                 kind: "invalid",
-                problem: { kind: "invalidValue", configName, reason },
+                problem: { kind: "invalidValue", configName, reason, field },
             });
         },
     );

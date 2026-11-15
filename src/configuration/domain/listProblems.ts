@@ -1,0 +1,99 @@
+import { backupDocumentsLength, HEADER_ALLOWANCE, MAX_BACKUP_LENGTH } from "./backupFormat.js";
+import { getPin, MAX_SLOT } from "./threadConfig.js";
+import type { ThreadConfig } from "./threadConfig.js";
+import type { ConfigProblem } from "./threadConfigChecks.js";
+
+// The problems of the stored thread configs as a whole list, with every thread counted, running or paused: a paused
+// thread keeps its live post, so its slot still counts. And which of them a change may not bring in.
+
+/** The most thread configs that may run at once. */
+export const MAX_RUNNING = 10;
+
+/** Why a change to the thread configs cannot be saved as it is, or what the list it saves still lacks. */
+export type ListProblem =
+    | Readonly<{ kind: "backupTooLarge"; length: number }>
+    | Readonly<{ kind: "config"; problem: ConfigProblem }>
+    | Readonly<{ kind: "deleted"; configName: string }>
+    | Readonly<{ kind: "nameTaken"; configName: string }>
+    | Readonly<{ kind: "sharedSlot"; slot: number; configNames: readonly string[] }>
+    | Readonly<{ kind: "tooManyPinned"; count: number }>
+    | Readonly<{ kind: "tooManyRunning"; count: number }>;
+
+/** Each slot more than one thread asks for, with the threads that ask, by name in list order. */
+function sharedSlots(configs: readonly ThreadConfig[]): readonly ListProblem[] {
+    const holders = configs.flatMap((config: ThreadConfig): (readonly [number, string])[] =>
+        config.slot == null ? [] : [[config.slot, config.name]],
+    );
+    const bySlot = Map.groupBy(holders, ([slot]: readonly [number, string]): number => slot);
+    return [...bySlot]
+        .filter(([, asking]: readonly [number, readonly (readonly [number, string])[]]): boolean => asking.length > 1)
+        .map(([slot, asking]: readonly [number, readonly (readonly [number, string])[]]): ListProblem => ({
+            kind: "sharedSlot",
+            slot,
+            configNames: asking.map(([, configName]: readonly [number, string]): string => configName),
+        }));
+}
+
+/** The problems of the list as a whole: shared slots, too many pinned or running, a backup too large to write. */
+export function listProblems(configs: readonly ThreadConfig[]): readonly ListProblem[] {
+    const pinned = configs.filter((config: ThreadConfig): boolean => getPin(config).kind !== "none").length;
+    const running = configs.filter((config: ThreadConfig): boolean => config.enabled).length;
+    const length = backupDocumentsLength(configs) + HEADER_ALLOWANCE;
+    const limits: readonly (readonly [boolean, ListProblem])[] = [
+        [pinned > MAX_SLOT, { kind: "tooManyPinned", count: pinned }],
+        [running > MAX_RUNNING, { kind: "tooManyRunning", count: running }],
+        [length > MAX_BACKUP_LENGTH, { kind: "backupTooLarge", length }],
+    ];
+    return [
+        ...sharedSlots(configs),
+        ...limits
+            .filter(([over]: readonly [boolean, ListProblem]): boolean => over)
+            .map(([, problem]: readonly [boolean, ListProblem]): ListProblem => problem),
+    ];
+}
+
+/** What makes two list problems the same problem: their kind, and for a shared slot, the slot and who shares it. */
+function problemKey(problem: ListProblem): string {
+    return problem.kind === "sharedSlot"
+        ? `sharedSlot:${String(problem.slot)}:${problem.configNames.join("\n")}`
+        : problem.kind;
+}
+
+/** How bad a list problem is, for telling whether a change made it worse: a count, a length, or none. */
+function severity(problem: ListProblem): number {
+    switch (problem.kind) {
+        case "tooManyPinned":
+        case "tooManyRunning":
+            return problem.count;
+        case "backupTooLarge":
+            return problem.length;
+        case "config":
+        case "deleted":
+        case "nameTaken":
+        case "sharedSlot":
+            return 0;
+    }
+}
+
+/**
+ * The problems of the list after a change that the change may not bring: one it brought in, one it made worse, and a
+ * shared slot naming a thread it adds or resumes. The others the list already had, as the upgrade can leave it, so
+ * they are warnings: a moderator can still save an unrelated change, or one that fixes them.
+ */
+export function blockingProblems(
+    after: readonly ListProblem[],
+    before: readonly ListProblem[],
+    startsRunning: readonly string[],
+): readonly ListProblem[] {
+    return after.filter((problem: ListProblem): boolean => {
+        const old = before.find((candidate: ListProblem): boolean => problemKey(candidate) === problemKey(problem));
+        if (old === undefined || severity(problem) > severity(old)) {
+            return true;
+        }
+
+        return (
+            problem.kind === "sharedSlot" &&
+            problem.configNames.some((configName: string): boolean => startsRunning.includes(configName))
+        );
+    });
+}
