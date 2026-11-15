@@ -4,7 +4,7 @@ import { slotOf } from "../highlights/index.js";
 import type { Highlight } from "../highlights/index.js";
 import { findAttentionReasons, putFirst } from "./domain/statusRules.js";
 import type { AttentionReason } from "./domain/statusRules.js";
-import type { Handover, PendingRefresh, RefreshStatus, RotationPorts } from "./ports.js";
+import type { Handover, OwnTextRecord, PendingRefresh, RefreshStatus, RotationPorts } from "./ports.js";
 import { inRefreshOrder } from "./threadConfigOrder.js";
 
 export type StatusPorts = Pick<
@@ -28,30 +28,32 @@ export type LivePostStatus =
     | Readonly<{ kind: "none" }>
     | Readonly<{ kind: "unreadable"; postId: string }>;
 
-/** A thread config in force whose status was read. */
+/** A managed thread whose status was read. */
 export interface ReadableThreadStatus {
     readonly kind: "readable";
     readonly configName: string;
+    /** Whether it runs; a paused thread keeps its live post but is neither refreshed nor rotated. */
+    readonly running: boolean;
     readonly hasSchedule: boolean;
     /** Where its thread config pins its live posts. */
     readonly pin: Pin;
     readonly livePost: LivePostStatus;
+    /** The live post's own text, which refreshes keep until it rotates; undefined when it has none. */
+    readonly ownText: OwnTextRecord | undefined;
     readonly refreshStatus: RefreshStatus;
     /** Its unfinished handover, if one is unfinished. */
     readonly handover: Handover | undefined;
-    /** Why it needs attention; empty when it does not. */
+    /** Why it needs attention; empty when it does not, as for every paused thread. */
     readonly attention: readonly AttentionReason[];
 }
 
-/** A thread config in force, as the status shows it: its status, or that its status could not be read. */
+/** A managed thread, as the status shows it: its status, or that its status could not be read. */
 export type ThreadStatus = ReadableThreadStatus | Readonly<{ kind: "unreadable"; configName: string }>;
 
-/** Every thread config in force, as the status shows them. */
+/** Every managed thread, as the status shows them. */
 export interface ThreadStatuses {
-    /** Those needing attention first, then the rest, each part in refresh order. */
+    /** Those needing attention first, then the other running ones in refresh order, then the paused ones. */
     readonly threads: readonly ThreadStatus[];
-    /** The names of the disabled thread configs, in config page order. */
-    readonly disabled: readonly string[];
     readonly hourlyCheckScheduled: boolean;
 }
 
@@ -129,35 +131,61 @@ async function readLivePost(
     }
 }
 
-async function readThread(config: ThreadConfig, snapshot: StatusSnapshot, ports: StatusPorts): Promise<ThreadStatus> {
-    const postId = ownValue(snapshot.livePostIds, config.name);
-    const livePost = await readLivePost(config.name, postId, { ports, highlightOrder: snapshot.highlightOrder });
-    const refreshStatus = ownValue(snapshot.refreshStatuses, config.name) ?? NO_REFRESH_STATUS;
-    const handover = ownValue(snapshot.handovers, config.name);
-    const hasSchedule = getSchedule(config) !== undefined;
-    const attention = findAttentionReasons(
+/** What the status read of one thread config, before deciding whether it needs attention. */
+type ThreadFacts = Pick<ReadableThreadStatus, "handover" | "hasSchedule" | "livePost" | "refreshStatus"> &
+    Readonly<{ postId: string | undefined }>;
+
+/** Why a running thread config needs attention; a paused one never does, as nothing refreshes it. */
+async function attentionOf(
+    config: ThreadConfig,
+    facts: ThreadFacts,
+    context: Readonly<{ snapshot: StatusSnapshot; ports: StatusPorts }>,
+): Promise<readonly AttentionReason[]> {
+    if (!config.enabled) {
+        return [];
+    }
+
+    const { snapshot } = context;
+    return findAttentionReasons(
         {
-            applied: await ports.appliedThreadConfigs.matches(config),
-            hasLivePost: postId !== undefined,
-            hasUnfinishedHandover: handover !== undefined,
-            hasSchedule,
+            applied: await context.ports.appliedThreadConfigs.matches(config),
+            hasLivePost: facts.postId !== undefined,
+            hasUnfinishedHandover: facts.handover !== undefined,
+            hasSchedule: facts.hasSchedule,
             pendingRunTimes: snapshot.pending
                 .filter((refresh: PendingRefresh): boolean => refresh.configName === config.name)
                 .map((refresh: PendingRefresh): Date => refresh.runAt),
-            lastRefreshFailed: refreshStatus.lastRefresh?.outcome === "failed",
-            postReadable: livePost.kind !== "unreadable",
+            lastRefreshFailed: facts.refreshStatus.lastRefresh?.outcome === "failed",
+            postReadable: facts.livePost.kind !== "unreadable",
         },
         snapshot.now,
     );
+}
+
+async function readThread(config: ThreadConfig, snapshot: StatusSnapshot, ports: StatusPorts): Promise<ThreadStatus> {
+    const postId = ownValue(snapshot.livePostIds, config.name);
+    const [livePost, ownText] = await Promise.all([
+        readLivePost(config.name, postId, { ports, highlightOrder: snapshot.highlightOrder }),
+        postId === undefined ? undefined : ports.livePosts.getOwnText(postId),
+    ]);
+    const facts: ThreadFacts = {
+        postId,
+        livePost,
+        refreshStatus: ownValue(snapshot.refreshStatuses, config.name) ?? NO_REFRESH_STATUS,
+        handover: ownValue(snapshot.handovers, config.name),
+        hasSchedule: getSchedule(config) !== undefined,
+    };
     return {
         kind: "readable",
         configName: config.name,
-        hasSchedule,
+        running: config.enabled,
+        hasSchedule: facts.hasSchedule,
         pin: getPin(config),
         livePost,
-        refreshStatus,
-        handover,
-        attention,
+        ownText,
+        refreshStatus: facts.refreshStatus,
+        handover: facts.handover,
+        attention: await attentionOf(config, facts, { snapshot, ports }),
     };
 }
 
@@ -176,28 +204,22 @@ async function readThreadIsolated(
 }
 
 /**
- * Each thread config in force as the status shows it, those needing attention first, with the disabled ones' names and
- * whether the hourly refresh check is scheduled. It takes the thread configs the status read, so both halves of the
- * status describe the same ones. It only reads.
+ * Each managed thread as the status shows it: those needing attention first, then the other running ones in refresh
+ * order, then the paused ones in list order; and whether the hourly refresh check is scheduled. It takes the thread
+ * configs the status read, so both halves of the status describe the same ones. It only reads.
  */
 export async function getThreadStatuses(configs: readonly ThreadConfig[], ports: StatusPorts): Promise<ThreadStatuses> {
-    const inForce = inRefreshOrder(configs);
+    const shown = [...inRefreshOrder(configs), ...configs.filter((config: ThreadConfig): boolean => !config.enabled)];
     const snapshot = await takeSnapshot(
-        inForce.map((config: ThreadConfig): string => config.name),
+        shown.map((config: ThreadConfig): string => config.name),
         ports,
     );
     const threads = await Promise.all(
-        inForce.map(
+        shown.map(
             async (config: ThreadConfig): Promise<ThreadStatus> => await readThreadIsolated(config, snapshot, ports),
         ),
     );
-    return {
-        threads: putFirst(threads, needsAttention),
-        disabled: configs
-            .filter((config: ThreadConfig): boolean => !config.enabled)
-            .map((config: ThreadConfig): string => config.name),
-        hourlyCheckScheduled: snapshot.hourlyCheckScheduled,
-    };
+    return { threads: putFirst(threads, needsAttention), hourlyCheckScheduled: snapshot.hourlyCheckScheduled };
 }
 
 /** The thread config's live post, for opening it: its ID and permalink; undefined when it has none. */

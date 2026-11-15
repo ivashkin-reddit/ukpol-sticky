@@ -90,7 +90,7 @@ describe(onDeleteForm, (): void => {
                 onDeleteForm({ thread: OPENED, confirm: "delete" }, world.context).then(shown),
             ).resolves.toMatchObject({
                 form: "threadsForm",
-                description: "regular-mt was deleted since this form was opened. 0 of 10 running.",
+                description: "regular-mt was deleted since this form was opened. 0 of 10 running, 1 paused.",
             });
         },
     );

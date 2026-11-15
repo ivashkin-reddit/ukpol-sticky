@@ -1,11 +1,10 @@
 import { describe, expect, it } from "vitest";
-import type { ConfigPageStatus, Pin } from "./configuration/index.js";
+import type { Pin } from "./configuration/index.js";
 import type { AttentionReason, LivePostStatus, ReadableThreadStatus, ThreadStatuses } from "./rotation/index.js";
 import {
     cut,
     describeAttention,
     describeComments,
-    describeConfigPage,
     describeLastRefresh,
     describeLivePost,
     describeNextRefresh,
@@ -24,6 +23,7 @@ const SLOT_1: Pin = { kind: "slot", slot: 1 };
 const HEALTHY: ReadableThreadStatus = {
     kind: "readable",
     configName: "daily-thread",
+    running: true,
     hasSchedule: true,
     pin: { kind: "slot", slot: 1 },
     livePost: {
@@ -41,6 +41,7 @@ const HEALTHY: ReadableThreadStatus = {
         nextRefreshAt: new Date("2026-04-21T12:30:05Z"),
         nextRefreshReason: "to rotate it",
     },
+    ownText: undefined,
     handover: undefined,
     attention: [],
 };
@@ -56,10 +57,6 @@ const NO_NEXT_REFRESH: ReadableThreadStatus["refreshStatus"] = {
     nextRefreshAt: undefined,
     nextRefreshReason: undefined,
 };
-
-function readable(page: ConfigPageStatus["page"]): ConfigPageStatus {
-    return { page, threadConfigs: { kind: "readable", configs: [] } };
-}
 
 describe(formatTime, (): void => {
     it.for<readonly [string, string]>([
@@ -79,34 +76,6 @@ describe(cut, (): void => {
 
         expect(cut("x".repeat(500))).toBe("x".repeat(500));
         expect(cut("x".repeat(600))).toBe(`${"x".repeat(499)}…`);
-    });
-});
-
-describe(describeConfigPage, (): void => {
-    it.for<readonly [ConfigPageStatus, string]>([
-        [readable({ kind: "inForce", savedBy: "mod_user" }), "Its latest revision is in force, saved by /u/mod_user."],
-        [readable({ kind: "inForce", savedBy: undefined }), "Its latest revision is in force."],
-        [
-            readable({ kind: "rejected", problem: { kind: "incompleteSchedule", configName: "x" } }),
-            "Its latest revision was rejected: Config x must define both frequency and postTime, or omit both to refresh only when maxComments is reached. The thread configs from its last accepted revision stay in force.",
-        ],
-        [
-            readable({ kind: "rejected", problem: undefined }),
-            "Its latest revision was rejected; saving the page again applies it.",
-        ],
-        [
-            readable({ kind: "unchecked" }),
-            "Its latest revision has not been applied yet; the refresh check applies it within the hour.",
-        ],
-        [readable({ kind: "unavailable" }), "The config page could not be read."],
-        [
-            { page: { kind: "inForce", savedBy: undefined }, threadConfigs: { kind: "unreadable" } },
-            "The stored thread configs cannot be read, so refreshes have stopped. Save the config page again to store a fresh copy.",
-        ],
-    ])("words %j", TEST_OPTIONS, ([status, text]: readonly [ConfigPageStatus, string]): void => {
-        expect.assertions(1);
-
-        expect(describeConfigPage(status)).toBe(text);
     });
 });
 
@@ -251,13 +220,17 @@ describe(describeAttention, (): void => {
 });
 
 describe(describeSummary, (): void => {
-    it("counts thread configs running and needing attention", TEST_OPTIONS, (): void => {
-        expect.assertions(2);
+    it("counts managed threads running, needing attention and paused", TEST_OPTIONS, (): void => {
+        expect.assertions(3);
 
-        const statuses: ThreadStatuses = { threads: [FAILING, HEALTHY], disabled: [], hourlyCheckScheduled: true };
+        const statuses: ThreadStatuses = { threads: [FAILING, HEALTHY], hourlyCheckScheduled: true };
+        const paused: ReadableThreadStatus = { ...HEALTHY, configName: "wc-01", running: false };
 
         expect(describeSummary(statuses)).toBe("2 managed threads: 1 running, 1 needs attention.");
-        expect(describeSummary({ threads: [HEALTHY], disabled: [], hourlyCheckScheduled: false })).toBe(
+        expect(describeSummary({ ...statuses, threads: [FAILING, HEALTHY, paused] })).toBe(
+            "3 managed threads: 1 running, 1 needs attention, 1 paused.",
+        );
+        expect(describeSummary({ threads: [HEALTHY], hourlyCheckScheduled: false })).toBe(
             "1 managed thread: 1 running, 0 need attention. The hourly refresh check is not scheduled; the next refresh starts it again.",
         );
     });
@@ -270,13 +243,12 @@ describe(describeShownStatus, (): void => {
         expect(
             describeShownStatus("mod_user", {
                 threads: [FAILING, { kind: "unreadable", configName: "weekly-thread" }, HEALTHY],
-                disabled: [],
                 hourlyCheckScheduled: true,
             }),
         ).toBe(
             "Showed the status to u/mod_user: 3 thread configs, 2 need attention (loose-thread: its last refresh failed, it has no live post; weekly-thread: its status could not be read).",
         );
-        expect(describeShownStatus("mod_user", { threads: [HEALTHY], disabled: [], hourlyCheckScheduled: true })).toBe(
+        expect(describeShownStatus("mod_user", { threads: [HEALTHY], hourlyCheckScheduled: true })).toBe(
             "Showed the status to u/mod_user: 1 thread config, 0 need attention.",
         );
         expect(describeShownStatus("mod_user", undefined)).toBe(

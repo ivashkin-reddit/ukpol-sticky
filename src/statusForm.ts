@@ -1,20 +1,21 @@
 import type { Form, FormField } from "@devvit/web/shared";
 import { describeChanges } from "./changeText.js";
 import type { Change } from "./changes/index.js";
-import type { ConfigPageStatus } from "./configuration/index.js";
+import type { ThreadConfigsStatus } from "./configuration/index.js";
 import { needsAttention } from "./rotation/index.js";
 import type { ReadableThreadStatus, ThreadStatus, ThreadStatuses } from "./rotation/index.js";
 import {
     cut,
     describeAttention,
     describeComments,
-    describeConfigPage,
     describeHandover,
     describeLastRefresh,
     describeLastSuccess,
-    describeLivePost,
     describeNextRefresh,
+    describeOwnTextSet,
     describeSummary,
+    describeThreadConfigs,
+    describeThreadLivePost,
     formatUtc,
     UNREADABLE_SUMMARY,
 } from "./statusText.js";
@@ -30,7 +31,8 @@ export const STATUS_FORM_CHOICE = "threadConfig";
 /** What the status shows, as of `now`. */
 export interface StatusView {
     readonly now: Date;
-    readonly config: ConfigPageStatus;
+    /** The stored thread configs, the problems they hold, and the backup page. */
+    readonly threadConfigs: ThreadConfigsStatus;
     /** Undefined when the stored thread configs cannot be read. */
     readonly threads: ThreadStatuses | undefined;
     /** A line the description opens with, such as why a live post did not open. */
@@ -50,8 +52,11 @@ function shownParagraph(name: string, label: string, text: string): FormField {
 function readableFields(status: ReadableThreadStatus, prefix: string, now: Date): FormField[] {
     const { livePost, refreshStatus, handover, attention } = status;
     return [
-        shown(`${prefix}-live-post`, "Live post", describeLivePost(livePost, status.pin, now)),
+        shown(`${prefix}-live-post`, "Live post", describeThreadLivePost(status, now)),
         ...(livePost.kind === "none" ? [] : [shown(`${prefix}-comments`, "Comments", describeComments(livePost))]),
+        ...(status.ownText === undefined
+            ? []
+            : [shown(`${prefix}-own-text`, "Own text", describeOwnTextSet(status.ownText, now))]),
         shown(`${prefix}-next-refresh`, "Next refresh", describeNextRefresh(status, now)),
         shownParagraph(`${prefix}-last-refresh`, "Last refresh", describeLastRefresh(refreshStatus.lastRefresh, now)),
         ...(refreshStatus.lastRefresh?.outcome === "failed"
@@ -64,11 +69,20 @@ function readableFields(status: ReadableThreadStatus, prefix: string, now: Date)
     ];
 }
 
+/** A thread's group's label: its name, and whether it needs attention or is paused. */
+function describeGroup(status: ThreadStatus): string {
+    if (needsAttention(status)) {
+        return `${status.configName}: needs attention`;
+    }
+
+    return status.kind === "readable" && !status.running ? `${status.configName}: paused` : status.configName;
+}
+
 function threadGroup(status: ThreadStatus, index: number, now: Date): FormField {
     const prefix = `thread-${String(index + 1)}`;
     return {
         type: "group",
-        label: needsAttention(status) ? `${status.configName}: needs attention` : status.configName,
+        label: describeGroup(status),
         fields:
             status.kind === "unreadable"
                 ? [shown(`${prefix}-status`, "Status", "Could not read its status.")]
@@ -97,28 +111,27 @@ function livePostChoice(threads: readonly ThreadStatus[]): FormField[] {
           ];
 }
 
-/** The disabled thread configs, each thread config in force, then the choice: last, so it sits above the form's buttons. */
+/** Each managed thread, then the choice: last, so it sits above the form's buttons. */
 function threadFields(threads: ThreadStatuses, now: Date): FormField[] {
     return [
-        ...(threads.disabled.length === 0 ? [] : [shown("disabled", "Disabled", threads.disabled.join(", "))]),
         ...threads.threads.map((status: ThreadStatus, index: number): FormField => threadGroup(status, index, now)),
         ...livePostChoice(threads.threads),
     ];
 }
 
 /**
- * The status form: the summary and the config page, then each thread config in force, those needing attention first,
- * then the choice of a live post to open, directly above the Open button.
+ * The status form: the summary and the thread configs, then each managed thread, those needing attention first and the
+ * paused ones last, then the choice of a live post to open, directly above the Open button.
  */
 export function layOutStatus(view: StatusView): Form {
-    const { config, threads, now, notice } = view;
+    const { threads, now, notice } = view;
     const asOf = `As of ${formatUtc(now)}.`;
     return {
         title: "Sticky Manager status",
         description: notice === undefined ? asOf : `${notice} ${asOf}`,
         fields: [
             shown("summary", "Summary", threads === undefined ? UNREADABLE_SUMMARY : describeSummary(threads)),
-            shownParagraph("config-page", "Config page", describeConfigPage(config)),
+            shownParagraph("thread-configs", "Thread configs", describeThreadConfigs(view.threadConfigs, now)),
             shownParagraph("changes", "Latest changes", describeChanges(view.changes)),
             ...(threads === undefined ? [] : threadFields(threads, now)),
         ],

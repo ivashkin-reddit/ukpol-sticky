@@ -12,9 +12,9 @@ import type { Change } from "./changes/index.js";
 import { changesPorts, configurationPorts, rotationPorts } from "./composition.js";
 import type * as Composition from "./composition.js";
 import type { DevvitContext } from "./composition.js";
-import { getConfigPageStatus } from "./configuration/index.js";
+import { getThreadConfigsStatus } from "./configuration/index.js";
 import type * as Configuration from "./configuration/index.js";
-import type { ConfigPageStatus } from "./configuration/index.js";
+import type { ThreadConfigsStatus } from "./configuration/index.js";
 import { identifyCaller } from "./moderators.js";
 import type * as Moderators from "./moderators.js";
 import type { Caller } from "./moderators.js";
@@ -33,7 +33,7 @@ vi.mock(import("./composition.js"), (): Partial<typeof Composition> => ({
 
 vi.mock(import("./configuration/index.js"), async (importOriginal): Promise<typeof Configuration> => ({
     ...(await importOriginal()),
-    getConfigPageStatus: vi.fn<typeof getConfigPageStatus>(),
+    getThreadConfigsStatus: vi.fn<typeof getThreadConfigsStatus>(),
 }));
 
 vi.mock(import("./rotation/index.js"), async (importOriginal): Promise<typeof Rotation> => ({
@@ -63,12 +63,13 @@ const CHANGE: Change = {
     unpinned: undefined,
 };
 
-const CONFIG: ConfigPageStatus = {
-    page: { kind: "inForce", savedBy: "mod_user" },
-    threadConfigs: { kind: "readable", configs: [DAILY_CONFIG] },
+const CONFIG: ThreadConfigsStatus = {
+    list: { kind: "readable", configs: [DAILY_CONFIG] },
+    problems: [],
+    backup: { kind: "current", savedAt: undefined },
 };
 
-const THREADS: ThreadStatuses = { threads: [], disabled: [], hourlyCheckScheduled: true };
+const THREADS: ThreadStatuses = { threads: [], hourlyCheckScheduled: true };
 
 interface Wiring {
     readonly context: DevvitContext;
@@ -76,7 +77,7 @@ interface Wiring {
 }
 
 /** The status a moderator is shown now: `view`, laid out. */
-function statusShown(view: Pick<StatusView, "changes" | "config" | "notice" | "threads">): UiResponse {
+function statusShown(view: Pick<StatusView, "changes" | "notice" | "threadConfigs" | "threads">): UiResponse {
     return { showForm: { name: "statusForm", form: layOutStatus({ ...view, now: new Date() }) } };
 }
 
@@ -88,7 +89,7 @@ function wired(): Wiring {
     vi.mocked(changesPorts).mockReturnValue(createFakeChangeHistory().store);
     vi.mocked(configurationPorts).mockReturnValue(createFakeConfigurationPorts().ports);
     vi.mocked(rotationPorts).mockReturnValue(rotation.ports);
-    vi.mocked(getConfigPageStatus).mockResolvedValue(CONFIG);
+    vi.mocked(getThreadConfigsStatus).mockResolvedValue(CONFIG);
     vi.mocked(getThreadStatuses).mockResolvedValue(THREADS);
     return { context, rotation };
 }
@@ -111,7 +112,7 @@ describe(onStatusMenu, (): void => {
                 showToast: "Only moderators of r/testsub can see Sticky Manager's status.",
             });
             expect(warnSpy).toHaveBeenCalledExactlyOnceWith(line);
-            expect(vi.mocked(getConfigPageStatus)).not.toHaveBeenCalled();
+            expect(vi.mocked(getThreadConfigsStatus)).not.toHaveBeenCalled();
         },
     );
 
@@ -126,7 +127,7 @@ describe(onStatusMenu, (): void => {
             vi.mocked(identifyCaller).mockResolvedValue(MODERATOR);
 
             await expect(onStatusMenu({}, context)).resolves.toStrictEqual(
-                statusShown({ changes: [], config: CONFIG, threads: THREADS, notice: undefined }),
+                statusShown({ changes: [], threadConfigs: CONFIG, threads: THREADS, notice: undefined }),
             );
             expect(vi.mocked(getThreadStatuses)).toHaveBeenCalledExactlyOnceWith([DAILY_CONFIG], rotation.ports);
             expect(logSpy).toHaveBeenCalledExactlyOnceWith(
@@ -143,12 +144,16 @@ describe(onStatusMenu, (): void => {
 
             silenceConsole("log");
             const { context } = wired();
-            const unreadable: ConfigPageStatus = { page: { kind: "unchecked" }, threadConfigs: { kind: "unreadable" } };
+            const unreadable: ThreadConfigsStatus = {
+                list: { kind: "unreadable", reason: "not JSON" },
+                problems: [],
+                backup: { kind: "saved", savedAt: undefined },
+            };
             vi.mocked(identifyCaller).mockResolvedValue(MODERATOR);
-            vi.mocked(getConfigPageStatus).mockResolvedValue(unreadable);
+            vi.mocked(getThreadConfigsStatus).mockResolvedValue(unreadable);
 
             await expect(onStatusMenu({}, context)).resolves.toStrictEqual(
-                statusShown({ changes: [], config: unreadable, threads: undefined, notice: undefined }),
+                statusShown({ changes: [], threadConfigs: unreadable, threads: undefined, notice: undefined }),
             );
             expect(vi.mocked(getThreadStatuses)).not.toHaveBeenCalled();
         },
@@ -164,7 +169,7 @@ describe(onStatusMenu, (): void => {
         vi.mocked(identifyCaller).mockResolvedValue(MODERATOR);
 
         await expect(onStatusMenu({}, context)).resolves.toStrictEqual(
-            statusShown({ changes: [CHANGE, older], config: CONFIG, threads: THREADS, notice: undefined }),
+            statusShown({ changes: [CHANGE, older], threadConfigs: CONFIG, threads: THREADS, notice: undefined }),
         );
     });
 
@@ -184,7 +189,7 @@ describe(onStatusMenu, (): void => {
             vi.mocked(identifyCaller).mockResolvedValue(MODERATOR);
 
             await expect(onStatusMenu({}, context)).resolves.toStrictEqual(
-                statusShown({ changes: "unreadable", config: CONFIG, threads: THREADS, notice: undefined }),
+                statusShown({ changes: "unreadable", threadConfigs: CONFIG, threads: THREADS, notice: undefined }),
             );
             expect(errorSpy).toHaveBeenCalledExactlyOnceWith(
                 "The status could not read the change history:",
@@ -216,7 +221,7 @@ describe(onStatusForm, (): void => {
         vi.mocked(identifyCaller).mockResolvedValue(MODERATOR);
 
         await expect(onStatusForm({ configName: undefined }, context)).resolves.toStrictEqual(
-            statusShown({ changes: [], config: CONFIG, threads: THREADS, notice: undefined }),
+            statusShown({ changes: [], threadConfigs: CONFIG, threads: THREADS, notice: undefined }),
         );
     });
 
@@ -251,7 +256,7 @@ describe(onStatusForm, (): void => {
             await expect(onStatusForm({ configName: "<script>" }, context)).resolves.toStrictEqual(
                 statusShown({
                     changes: [],
-                    config: CONFIG,
+                    threadConfigs: CONFIG,
                     threads: THREADS,
                     notice: "The thread config you chose has no live post now.",
                 }),

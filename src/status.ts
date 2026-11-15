@@ -3,11 +3,12 @@ import { readLatestChanges } from "./changes/index.js";
 import type { Change } from "./changes/index.js";
 import { changesPorts, configurationPorts, rotationPorts } from "./composition.js";
 import type { ChangesContext, ConfigurationContext, RotationContext } from "./composition.js";
-import { getConfigPageStatus } from "./configuration/index.js";
+import { getThreadConfigsStatus } from "./configuration/index.js";
+import type { ThreadConfigsStatus } from "./configuration/index.js";
 import { identifyCaller } from "./moderators.js";
 import type { Moderator, ModeratorsContext, NotAModerator } from "./moderators.js";
 import { findLivePostLink, getThreadStatuses } from "./rotation/index.js";
-import type { LivePostLink } from "./rotation/index.js";
+import type { LivePostLink, ThreadStatuses } from "./rotation/index.js";
 import { layOutStatus, STATUS_FORM_NAME } from "./statusForm.js";
 import { describeShownStatus } from "./statusText.js";
 
@@ -41,22 +42,33 @@ async function readChanges(now: Date, context: ChangesContext): Promise<readonly
     }
 }
 
+/** Each managed thread's status, read for the thread configs the status read; undefined when they cannot be read. */
+async function readThreads(
+    threadConfigs: ThreadConfigsStatus,
+    context: StatusContext,
+): Promise<ThreadStatuses | undefined> {
+    const { list } = threadConfigs;
+    if (list.kind === "unreadable") {
+        return undefined;
+    }
+
+    return await getThreadStatuses(list.kind === "readable" ? list.configs : [], rotationPorts(context));
+}
+
 async function showStatus(
     moderator: Moderator,
     context: StatusContext,
     notice: string | undefined,
 ): Promise<UiResponse> {
     const now = new Date();
-    const [config, changes] = await Promise.all([
-        getConfigPageStatus(configurationPorts(context)),
+    const [threadConfigs, changes] = await Promise.all([
+        getThreadConfigsStatus(configurationPorts(context)),
         readChanges(now, context),
     ]);
-    const threads =
-        config.threadConfigs.kind === "readable"
-            ? await getThreadStatuses(config.threadConfigs.configs, rotationPorts(context))
-            : undefined;
+    const threads = await readThreads(threadConfigs, context);
     console.log(describeShownStatus(moderator.username, threads));
-    return { showForm: { name: STATUS_FORM_NAME, form: layOutStatus({ now, config, threads, notice, changes }) } };
+    const form = layOutStatus({ now, threadConfigs, threads, notice, changes });
+    return { showForm: { name: STATUS_FORM_NAME, form } };
 }
 
 function navigateTo(link: LivePostLink, configName: string, moderator: Moderator): UiResponse {

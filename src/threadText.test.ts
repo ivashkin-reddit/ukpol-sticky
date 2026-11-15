@@ -8,7 +8,6 @@ import {
     describeConflict,
     describeLivePost,
     describeOwnText,
-    describeRunning,
     describeThreadLine,
     deletedNotice,
     keptOwnTextToast,
@@ -139,16 +138,6 @@ describe(describeConflict, (): void => {
 
 describe("the lines that describe threads", (): void => {
     it.for<readonly [string, string]>([
-        [describeRunning([RUNNING, { ...RUNNING, name: "b" }, PAUSED]), "2 of 10 running."],
-        [
-            describeRunning(
-                Array.from({ length: 12 }, (_unused: unknown, index: number): ThreadConfig => ({
-                    ...RUNNING,
-                    name: `t${String(index)}`,
-                })),
-            ),
-            "12 running; at most 10 can run. Pause or delete 2.",
-        ],
         [describeThreadLine(RUNNING), "regular-mt: running, Sundays 16:00 UTC, slot 1"],
         [
             describeThreadLine({ ...RUNNING, frequency: "daily", postTime: "12:30", slot: null }),

@@ -51,7 +51,7 @@ describe(layOutThreads, (): void => {
 
         const form = layOutThreads({ configs: [REGULAR_MT, WC_01], problems: ["A problem."], notice: "A notice." });
 
-        expect(form.description).toBe("A notice. 1 of 10 running. A problem.");
+        expect(form.description).toBe("A notice. 1 of 10 running, 1 paused. A problem.");
         expect(fieldNamed(form.fields, "threads")).toStrictEqual({
             type: "paragraph",
             name: "threads",

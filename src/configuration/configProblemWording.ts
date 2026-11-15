@@ -34,28 +34,6 @@ export function summarizeProblem(problem: ConfigPageProblem): string {
     }
 }
 
-/** A config problem in one paragraph, for the status. */
-export function describeProblemForStatus(problem: ConfigPageProblem): string {
-    switch (problem.kind) {
-        case "invalidYaml":
-            return `The page contains invalid YAML: ${trimmed(problem.errors).join(" ")}`;
-        case "invalidSchema":
-            return `The config is invalid: ${problem.errors}.`;
-        case "incompleteSchedule":
-            return `Config ${problem.configName} must define both frequency and postTime, or omit both to refresh only when maxComments is reached.`;
-        case "invalidDateFormat":
-            return `The date format \`${problem.dateFormat}\` in config ${problem.configName} is not a valid format string.`;
-        case "duplicateNames":
-            return "Two configs share a name; every config name must be unique.";
-        case "invalidValue":
-            return `Config "${problem.configName}" is invalid: ${problem.reason}.`;
-        case "sharedSlot":
-            return `Configs ${problem.configNames[0]} and ${problem.configNames[1]} both ask for slot ${String(problem.slot)}; each pinned config needs its own slot.`;
-        case "tooManyPinned":
-            return `${String(problem.count)} enabled configs are pinned, but Reddit holds at most ${String(MAX_SLOT)} highlights.`;
-    }
-}
-
 /** Two names are a pair: "both" ask, where more "all" ask. */
 const PAIR = 2;
 

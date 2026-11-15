@@ -17,11 +17,17 @@ import { silenceConsole } from "../../tests/support/silenceConsole.js";
 import { writesMade } from "../../tests/support/writes.js";
 import type { ThreadConfig } from "../configuration/index.js";
 import type { Highlight } from "../highlights/index.js";
-import type { RefreshStatus } from "./ports.js";
-import { findLivePostLink, getThreadStatuses } from "./threadStatus.js";
+import type { OwnTextRecord, RefreshStatus } from "./ports.js";
+import { getThreadStatuses } from "./threadStatus.js";
 
 // Unit tests run in milliseconds; a second is far beyond any legitimate run.
 const TEST_OPTIONS = { timeout: 1000 };
+
+const OWN_TEXT: OwnTextRecord = {
+    configName: "daily-thread",
+    moderator: "mod_user",
+    at: new Date("2026-04-20T10:02:00Z"),
+};
 
 const NO_REFRESH_STATUS: RefreshStatus = {
     lastRefresh: undefined,
@@ -72,6 +78,7 @@ describe(getThreadStatuses, (): void => {
                     {
                         kind: "readable",
                         configName: "daily-thread",
+                        running: true,
                         hasSchedule: true,
                         pin: { kind: "none" },
                         livePost: {
@@ -83,12 +90,12 @@ describe(getThreadStatuses, (): void => {
                             comments: 0,
                             commentCap: COMMENT_CAP,
                         },
+                        ownText: undefined,
                         refreshStatus,
                         handover: { newPostId: "t3_daily" },
                         attention: [{ kind: "check", finding: { kind: "unfinished handover" } }],
                     },
                 ],
-                disabled: [],
                 hourlyCheckScheduled: true,
             });
             expect(writesMade(fakes.writes)).toStrictEqual([]);
@@ -96,10 +103,10 @@ describe(getThreadStatuses, (): void => {
     );
 
     it(
-        "puts those needing attention first, the rest in refresh order, and names the disabled ones",
+        "puts those needing attention first, the other running ones in refresh order, then the paused ones",
         TEST_OPTIONS,
         async (): Promise<void> => {
-            expect.assertions(2);
+            expect.assertions(1);
 
             freezeTime("2026-04-21T10:00:00Z");
             const configs = [LOOSE_CONFIG, DISABLED_CONFIG, DAILY_CONFIG, STICKY_CONFIG];
@@ -112,8 +119,8 @@ describe(getThreadStatuses, (): void => {
                 "loose-thread",
                 "sticky-thread",
                 "daily-thread",
+                "disabled-thread",
             ]);
-            expect(statuses.disabled).toStrictEqual(["disabled-thread"]);
         },
     );
 
@@ -245,6 +252,20 @@ describe(getThreadStatuses, (): void => {
         },
     );
 
+    it("shows a paused thread's own text, never needing attention", TEST_OPTIONS, async (): Promise<void> => {
+        expect.assertions(1);
+
+        freezeTime("2026-04-21T10:00:00Z");
+        const paused: ThreadConfig = { ...DAILY_CONFIG, enabled: false };
+        const fakes = statusWorld([paused], { "daily-thread": "t3_daily" });
+        await fakes.livePosts.setOwnText("t3_daily", OWN_TEXT);
+        fakes.appliedThreadConfigs.matches.mockResolvedValue(false);
+
+        const [status] = (await getThreadStatuses([paused], fakes.ports)).threads;
+
+        expect(status).toMatchObject({ running: false, ownText: OWN_TEXT, attention: [] });
+    });
+
     it("says when the hourly refresh check is not scheduled", TEST_OPTIONS, async (): Promise<void> => {
         expect.assertions(1);
 
@@ -253,31 +274,7 @@ describe(getThreadStatuses, (): void => {
 
         await expect(getThreadStatuses([], fakes.ports)).resolves.toStrictEqual({
             threads: [],
-            disabled: [],
             hourlyCheckScheduled: false,
         });
-    });
-});
-
-describe(findLivePostLink, (): void => {
-    it("gives the thread config's live post ID and permalink", TEST_OPTIONS, async (): Promise<void> => {
-        expect.assertions(1);
-
-        const fakes = statusWorld([DAILY_CONFIG], {});
-        fakes.livePosts.get.mockResolvedValue("t3_daily");
-
-        await expect(findLivePostLink("daily-thread", fakes.ports)).resolves.toStrictEqual({
-            postId: "t3_daily",
-            permalink: "/r/testsub/comments/daily/",
-        });
-    });
-
-    it("gives nothing for a thread config with no live post", TEST_OPTIONS, async (): Promise<void> => {
-        expect.assertions(2);
-
-        const fakes = statusWorld([DAILY_CONFIG], {});
-
-        await expect(findLivePostLink("daily-thread", fakes.ports)).resolves.toBeUndefined();
-        expect(fakes.posts.get).not.toHaveBeenCalled();
     });
 });

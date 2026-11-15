@@ -1,6 +1,6 @@
 import { formatDistanceStrict } from "date-fns";
-import { describeProblemForStatus } from "./configuration/index.js";
-import type { ConfigPageStatus, Pin } from "./configuration/index.js";
+import { describeListProblem, MAX_RUNNING } from "./configuration/index.js";
+import type { BackupStatus, Pin, ThreadConfig, ThreadConfigsStatus } from "./configuration/index.js";
 import { OLD_REDDIT_SLOTS } from "./highlights/index.js";
 import { needsAttention } from "./rotation/index.js";
 import type {
@@ -9,6 +9,7 @@ import type {
     Handover,
     LastRefresh,
     LivePostStatus,
+    OwnTextRecord,
     ReadableThreadStatus,
     ThreadStatus,
     ThreadStatuses,
@@ -47,37 +48,71 @@ function needCount(amount: number): string {
     return `${String(amount)} ${amount === 1 ? "needs" : "need"} attention`;
 }
 
-/** The summary: how many thread configs are in force, how many need attention, and whether the check is scheduled. */
+function isPaused(status: ThreadStatus): boolean {
+    return status.kind === "readable" && !status.running;
+}
+
+/**
+ * The summary: how many managed threads run well, how many need attention, how many are paused, and whether the check
+ * is scheduled.
+ */
 export function describeSummary(statuses: ThreadStatuses): string {
     const total = statuses.threads.length;
     const needing = statuses.threads.filter(needsAttention).length;
-    const counts = `${count(total, "managed thread", "managed threads")}: ${String(total - needing)} running, ${needCount(needing)}.`;
+    const paused = statuses.threads.filter(isPaused).length;
+    const pausedCount = paused === 0 ? "" : `, ${String(paused)} paused`;
+    const counts = `${count(total, "managed thread", "managed threads")}: ${String(total - needing - paused)} running, ${needCount(needing)}${pausedCount}.`;
     return statuses.hourlyCheckScheduled
         ? counts
         : `${counts} The hourly refresh check is not scheduled; the next refresh starts it again.`;
 }
 
-/** The config page's state. Stored thread configs that cannot be read come first: then nothing refreshes. */
-export function describeConfigPage(status: ConfigPageStatus): string {
-    if (status.threadConfigs.kind === "unreadable") {
-        return "The stored thread configs cannot be read, so refreshes have stopped. Save the config page again to store a fresh copy.";
+/** How many threads run, against the limit, and how many are paused: "8 of 10 running, 3 paused." */
+export function describeRunning(configs: readonly ThreadConfig[]): string {
+    const running = configs.filter((config: ThreadConfig): boolean => config.enabled).length;
+    const paused = configs.length - running;
+    if (running > MAX_RUNNING) {
+        return `${String(running)} running; at most ${String(MAX_RUNNING)} can run. Pause or delete ${String(running - MAX_RUNNING)}.`;
     }
 
-    const { page } = status;
-    switch (page.kind) {
-        case "inForce":
-            return page.savedBy === undefined
-                ? "Its latest revision is in force."
-                : `Its latest revision is in force, saved by /u/${page.savedBy}.`;
-        case "rejected":
-            return page.problem === undefined
-                ? "Its latest revision was rejected; saving the page again applies it."
-                : `Its latest revision was rejected: ${describeProblemForStatus(page.problem)} The thread configs from its last accepted revision stay in force.`;
-        case "unchecked":
-            return "Its latest revision has not been applied yet; the refresh check applies it within the hour.";
-        case "unavailable":
-            return "The config page could not be read.";
+    return paused === 0
+        ? `${String(running)} of ${String(MAX_RUNNING)} running.`
+        : `${String(running)} of ${String(MAX_RUNNING)} running, ${String(paused)} paused.`;
+}
+
+function describeBackupPage(backup: BackupStatus, now: Date): string {
+    switch (backup.kind) {
+        case "current":
+            return backup.savedAt === undefined
+                ? "Backup page: up to date."
+                : `Backup page: up to date, saved ${formatTime(backup.savedAt, now)}.`;
+        case "behind":
+            return backup.failedAt === undefined
+                ? "Backup page: behind the latest change; the hourly check writes it."
+                : `Backup page: the last write failed at ${formatTime(backup.failedAt, now)}; the hourly check retries it.`;
+        case "saved":
+            return backup.savedAt === undefined
+                ? "Backup page: never written."
+                : `Backup page: last saved ${formatTime(backup.savedAt, now)}.`;
     }
+}
+
+/**
+ * The thread configs: how many run and are paused, any problems the list holds, and the backup page. Stored thread
+ * configs that cannot be read come first: then nothing refreshes.
+ */
+export function describeThreadConfigs(status: ThreadConfigsStatus, now: Date): string {
+    const { list } = status;
+    const lines =
+        list.kind === "unreadable"
+            ? [
+                  "The stored thread configs cannot be read, so refreshes have stopped. Open Sticky Manager threads and restore the latest backup with Import.",
+              ]
+            : [
+                  describeRunning(list.kind === "readable" ? list.configs : []),
+                  ...status.problems.map(describeListProblem),
+              ];
+    return [...lines, describeBackupPage(status.backup, now)].join("\n");
 }
 
 /**
@@ -108,6 +143,22 @@ export function describeLivePost(livePost: LivePostStatus, pin: Pin, now: Date):
     }
 }
 
+/** A thread's live post: for a paused thread, saying it stays as it is, as nothing refreshes or rotates it. */
+export function describeThreadLivePost(status: ReadableThreadStatus, now: Date): string {
+    if (status.running) {
+        return describeLivePost(status.livePost, status.pin, now);
+    }
+
+    return status.livePost.kind === "none"
+        ? "None: one is published when the thread resumes."
+        : `${describeLivePost(status.livePost, { kind: "none" }, now)} (paused: it stays as it is until the thread resumes)`;
+}
+
+/** Who set a live post's own text, and when. */
+export function describeOwnTextSet(record: OwnTextRecord, now: Date): string {
+    return `Set by u/${record.moderator} ${formatTime(record.at, now)}; refreshes keep it until the post rotates.`;
+}
+
 /** Comments against the live post's comment cap, or the count alone when no cap is stored for it. */
 export function describeComments(livePost: Exclude<LivePostStatus, Readonly<{ kind: "none" }>>): string {
     if (livePost.kind === "unreadable") {
@@ -121,6 +172,10 @@ export function describeComments(livePost: Exclude<LivePostStatus, Readonly<{ ki
 
 export function describeNextRefresh(status: ReadableThreadStatus, now: Date): string {
     const { nextRefreshAt, nextRefreshReason } = status.refreshStatus;
+    if (!status.running) {
+        return "None: it is paused";
+    }
+
     if (nextRefreshAt === undefined) {
         return status.hasSchedule ? "None scheduled" : "None: only its comment cap rotates it";
     }

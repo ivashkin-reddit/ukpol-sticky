@@ -1,5 +1,5 @@
 import type { Change, ReplaceEntry, ThreadEntry } from "./changes/index.js";
-import { describeFields, getPin, MAX_RUNNING } from "./configuration/index.js";
+import { describeFields, getPin } from "./configuration/index.js";
 import type { ThreadConfig } from "./configuration/index.js";
 import type { LivePostView, OwnTextRecord } from "./rotation/index.js";
 import { formatUtc } from "./statusText.js";
@@ -138,14 +138,6 @@ export function describeConflict(lastChange: Change | undefined): string {
     }
 
     return `${describeWho(lastChange)} ${describeChangeTo(lastChange)} at ${formatUtc(lastChange.at)} ${tail}`;
-}
-
-/** How many threads run, against the limit: "8 of 10 running." */
-export function describeRunning(configs: readonly ThreadConfig[]): string {
-    const running = configs.filter((config: ThreadConfig): boolean => config.enabled).length;
-    return running > MAX_RUNNING
-        ? `${String(running)} running; at most ${String(MAX_RUNNING)} can run. Pause or delete ${String(running - MAX_RUNNING)}.`
-        : `${String(running)} of ${String(MAX_RUNNING)} running.`;
 }
 
 function describeSchedule(config: ThreadConfig): string {

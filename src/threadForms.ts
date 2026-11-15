@@ -2,7 +2,7 @@ import type { Form, FormField } from "@devvit/web/shared";
 import { getPin } from "./configuration/index.js";
 import type { ThreadConfig } from "./configuration/index.js";
 import type { LivePostView } from "./rotation/index.js";
-import { cut } from "./statusText.js";
+import { cut, describeRunning } from "./statusText.js";
 import {
     choiceField,
     describe,
@@ -23,7 +23,7 @@ import {
     THREAD_FIELDS,
 } from "./threadFields.js";
 import type { AddValues, FieldHelp, SettingsValues, SlotHolder } from "./threadFields.js";
-import { describeLivePost, describeRunning, describeThreadLine, NO_THREADS, UNREADABLE_NOTICE } from "./threadText.js";
+import { describeLivePost, describeThreadLine, NO_THREADS, UNREADABLE_NOTICE } from "./threadText.js";
 import { threadToken } from "./threadTokens.js";
 
 // The threads forms that manage threads: the list, a thread's settings, deleting it, and adding one. A form that edits

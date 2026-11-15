@@ -1,6 +1,6 @@
 import type { Form, FormField } from "@devvit/web/shared";
 import { describe, expect, it } from "vitest";
-import type { ConfigPageStatus } from "./configuration/index.js";
+import type { ThreadConfigsStatus } from "./configuration/index.js";
 import type { ReadableThreadStatus } from "./rotation/index.js";
 import { layOutStatus } from "./statusForm.js";
 
@@ -9,14 +9,16 @@ const TEST_OPTIONS = { timeout: 1000 };
 
 const NOW = new Date("2026-04-21T10:00:00Z");
 
-const CONFIG_IN_FORCE: ConfigPageStatus = {
-    page: { kind: "inForce", savedBy: "mod_user" },
-    threadConfigs: { kind: "readable", configs: [] },
+const THREAD_CONFIGS: ThreadConfigsStatus = {
+    list: { kind: "readable", configs: [] },
+    problems: [],
+    backup: { kind: "current", savedAt: undefined },
 };
 
 const HEALTHY: ReadableThreadStatus = {
     kind: "readable",
     configName: "daily-thread",
+    running: true,
     hasSchedule: true,
     pin: { kind: "slot", slot: 1 },
     livePost: {
@@ -28,6 +30,7 @@ const HEALTHY: ReadableThreadStatus = {
         comments: 12,
         commentCap: 100,
     },
+    ownText: undefined,
     refreshStatus: {
         lastRefresh: { at: new Date("2026-04-21T05:00:00Z"), outcome: "succeeded" },
         lastSuccessAt: new Date("2026-04-21T05:00:00Z"),
@@ -41,9 +44,11 @@ const HEALTHY: ReadableThreadStatus = {
 const FAILING: ReadableThreadStatus = {
     kind: "readable",
     configName: "loose-thread",
+    running: true,
     hasSchedule: false,
     pin: { kind: "none" },
     livePost: { kind: "unreadable", postId: "t3_loose" },
+    ownText: undefined,
     refreshStatus: {
         lastRefresh: { at: new Date("2026-04-21T09:50:00Z"), outcome: "failed", failure: "Reddit is down" },
         lastSuccessAt: undefined,
@@ -84,107 +89,97 @@ function textOf(fields: readonly FieldView[], name: string): unknown {
 }
 
 describe(layOutStatus, (): void => {
-    it(
-        "lays out the summary, the config page, the disabled thread configs, each thread config, then the choice",
-        TEST_OPTIONS,
-        (): void => {
-            expect.assertions(1);
+    it("lays out the summary, the thread configs, each managed thread, then the choice", TEST_OPTIONS, (): void => {
+        expect.assertions(1);
 
-            const expected: Form = {
-                title: "Sticky Manager status",
-                description: "As of 2026-04-21 10:00 UTC.",
-                acceptLabel: "Open",
-                cancelLabel: "Close",
-                fields: [
-                    shown("summary", "Summary", "2 managed threads: 1 running, 1 needs attention."),
-                    shownParagraph(
-                        "config-page",
-                        "Config page",
-                        "Its latest revision is in force, saved by /u/mod_user.",
-                    ),
-                    shownParagraph("changes", "Latest changes", "No changes yet."),
-                    shown("disabled", "Disabled", "weekly-thread, ama-thread"),
-                    {
-                        type: "group",
-                        label: "loose-thread: needs attention",
-                        fields: [
-                            shown("thread-1-live-post", "Live post", "Could not read t3_loose from Reddit."),
-                            shown("thread-1-comments", "Comments", "Unknown"),
-                            shown(
-                                "thread-1-next-refresh",
-                                "Next refresh",
-                                "2026-04-21 10:05 UTC (in 5 minutes), to retry it after a failure",
-                            ),
-                            shownParagraph(
-                                "thread-1-last-refresh",
-                                "Last refresh",
-                                "Failed 2026-04-21 09:50 UTC (10 minutes ago): Reddit is down",
-                            ),
-                            shown("thread-1-last-success", "Last success", "Never"),
-                            shown(
-                                "thread-1-handover",
-                                "Handover",
-                                "Unfinished: new post t3_new is published; the next refresh finishes the handover.",
-                            ),
-                            shownParagraph(
-                                "thread-1-attention",
-                                "Needs attention",
-                                "Its last refresh failed; it is retried within 15 minutes.\nIts live post could not be read from Reddit.",
-                            ),
-                        ],
-                    },
-                    {
-                        type: "group",
-                        label: "daily-thread",
-                        fields: [
-                            shown(
-                                "thread-2-live-post",
-                                "Live post",
-                                "Daily thread (t3_daily), pinned in slot 1 (old.reddit sticky), posted 2026-04-21 05:00 UTC (5 hours ago)",
-                            ),
-                            shown("thread-2-comments", "Comments", "12 of 100"),
-                            shown(
-                                "thread-2-next-refresh",
-                                "Next refresh",
-                                "2026-04-21 12:30 UTC (in 3 hours), to rotate it",
-                            ),
-                            shownParagraph(
-                                "thread-2-last-refresh",
-                                "Last refresh",
-                                "Succeeded 2026-04-21 05:00 UTC (5 hours ago)",
-                            ),
-                        ],
-                    },
-                    // Last, so the choice sits directly above the form's Open button.
-                    {
-                        type: "select",
-                        name: "threadConfig",
-                        label: "Open a live post",
-                        helpText: "Leave this empty to reload the status.",
-                        options: [{ label: "daily-thread: Daily thread", value: "daily-thread" }],
-                        required: false,
-                    },
-                ],
-            };
+        const expected: Form = {
+            title: "Sticky Manager status",
+            description: "As of 2026-04-21 10:00 UTC.",
+            acceptLabel: "Open",
+            cancelLabel: "Close",
+            fields: [
+                shown("summary", "Summary", "2 managed threads: 1 running, 1 needs attention."),
+                shownParagraph("thread-configs", "Thread configs", "0 of 10 running.\nBackup page: up to date."),
+                shownParagraph("changes", "Latest changes", "No changes yet."),
+                {
+                    type: "group",
+                    label: "loose-thread: needs attention",
+                    fields: [
+                        shown("thread-1-live-post", "Live post", "Could not read t3_loose from Reddit."),
+                        shown("thread-1-comments", "Comments", "Unknown"),
+                        shown(
+                            "thread-1-next-refresh",
+                            "Next refresh",
+                            "2026-04-21 10:05 UTC (in 5 minutes), to retry it after a failure",
+                        ),
+                        shownParagraph(
+                            "thread-1-last-refresh",
+                            "Last refresh",
+                            "Failed 2026-04-21 09:50 UTC (10 minutes ago): Reddit is down",
+                        ),
+                        shown("thread-1-last-success", "Last success", "Never"),
+                        shown(
+                            "thread-1-handover",
+                            "Handover",
+                            "Unfinished: new post t3_new is published; the next refresh finishes the handover.",
+                        ),
+                        shownParagraph(
+                            "thread-1-attention",
+                            "Needs attention",
+                            "Its last refresh failed; it is retried within 15 minutes.\nIts live post could not be read from Reddit.",
+                        ),
+                    ],
+                },
+                {
+                    type: "group",
+                    label: "daily-thread",
+                    fields: [
+                        shown(
+                            "thread-2-live-post",
+                            "Live post",
+                            "Daily thread (t3_daily), pinned in slot 1 (old.reddit sticky), posted 2026-04-21 05:00 UTC (5 hours ago)",
+                        ),
+                        shown("thread-2-comments", "Comments", "12 of 100"),
+                        shown(
+                            "thread-2-next-refresh",
+                            "Next refresh",
+                            "2026-04-21 12:30 UTC (in 3 hours), to rotate it",
+                        ),
+                        shownParagraph(
+                            "thread-2-last-refresh",
+                            "Last refresh",
+                            "Succeeded 2026-04-21 05:00 UTC (5 hours ago)",
+                        ),
+                    ],
+                },
+                // Last, so the choice sits directly above the form's Open button.
+                {
+                    type: "select",
+                    name: "threadConfig",
+                    label: "Open a live post",
+                    helpText: "Leave this empty to reload the status.",
+                    options: [{ label: "daily-thread: Daily thread", value: "daily-thread" }],
+                    required: false,
+                },
+            ],
+        };
 
-            expect(
-                layOutStatus({
-                    changes: [],
-                    now: NOW,
-                    config: CONFIG_IN_FORCE,
-                    threads: {
-                        threads: [FAILING, HEALTHY],
-                        disabled: ["weekly-thread", "ama-thread"],
-                        hourlyCheckScheduled: true,
-                    },
-                    notice: undefined,
-                }),
-            ).toStrictEqual(expected);
-        },
-    );
+        expect(
+            layOutStatus({
+                changes: [],
+                now: NOW,
+                threadConfigs: THREAD_CONFIGS,
+                threads: {
+                    threads: [FAILING, HEALTHY],
+                    hourlyCheckScheduled: true,
+                },
+                notice: undefined,
+            }),
+        ).toStrictEqual(expected);
+    });
 
     it(
-        "shows only the summary and the config page when the stored thread configs cannot be read",
+        "shows only the summary and the thread configs when the stored thread configs cannot be read",
         TEST_OPTIONS,
         (): void => {
             expect.assertions(1);
@@ -193,16 +188,20 @@ describe(layOutStatus, (): void => {
                 layOutStatus({
                     changes: [],
                     now: NOW,
-                    config: { page: { kind: "unchecked" }, threadConfigs: { kind: "unreadable" } },
+                    threadConfigs: {
+                        list: { kind: "unreadable", reason: "not JSON" },
+                        problems: [],
+                        backup: { kind: "saved", savedAt: undefined },
+                    },
                     threads: undefined,
                     notice: undefined,
                 }).fields,
             ).toStrictEqual([
                 shown("summary", "Summary", "Sticky Manager cannot read its stored thread configs."),
                 shownParagraph(
-                    "config-page",
-                    "Config page",
-                    "The stored thread configs cannot be read, so refreshes have stopped. Save the config page again to store a fresh copy.",
+                    "thread-configs",
+                    "Thread configs",
+                    "The stored thread configs cannot be read, so refreshes have stopped. Open Sticky Manager threads and restore the latest backup with Import.\nBackup page: never written.",
                 ),
                 shownParagraph("changes", "Latest changes", "No changes yet."),
             ]);
@@ -218,10 +217,9 @@ describe(layOutStatus, (): void => {
             const form = layOutStatus({
                 changes: [],
                 now: NOW,
-                config: CONFIG_IN_FORCE,
+                threadConfigs: THREAD_CONFIGS,
                 threads: {
                     threads: [{ ...HEALTHY, livePost: { kind: "none" } }],
-                    disabled: [],
                     hourlyCheckScheduled: true,
                 },
                 notice: undefined,
@@ -229,7 +227,7 @@ describe(layOutStatus, (): void => {
 
             expect(namesOf(form.fields)).toStrictEqual([
                 "summary",
-                "config-page",
+                "thread-configs",
                 "changes",
                 "thread-1-live-post",
                 "thread-1-next-refresh",
@@ -251,8 +249,8 @@ describe(layOutStatus, (): void => {
         const form = layOutStatus({
             changes: [],
             now: NOW,
-            config: CONFIG_IN_FORCE,
-            threads: { threads: [longFailure], disabled: [], hourlyCheckScheduled: true },
+            threadConfigs: THREAD_CONFIGS,
+            threads: { threads: [longFailure], hourlyCheckScheduled: true },
             notice: "The thread config you chose has no live post now.",
         });
 
@@ -267,10 +265,9 @@ describe(layOutStatus, (): void => {
             layOutStatus({
                 changes: [],
                 now: NOW,
-                config: CONFIG_IN_FORCE,
+                threadConfigs: THREAD_CONFIGS,
                 threads: {
                     threads: [{ kind: "unreadable", configName: "weekly-thread" }],
-                    disabled: [],
                     hourlyCheckScheduled: true,
                 },
                 notice: undefined,

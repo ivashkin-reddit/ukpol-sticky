@@ -7,14 +7,7 @@ export { catchUpBackup, listBackupRevisions, writeBackup } from "./backup.js";
 export type { BackupOutcome } from "./backup.js";
 export { changeThreadConfigs } from "./changePath.js";
 export type { ChangeOutcome, ChangeRequest, Expectation } from "./changePath.js";
-export { getConfigPageStatus } from "./configPageStatus.js";
-export type { ConfigPageState, ConfigPageStatus, ConfigStatusPorts, StoredThreadConfigs } from "./configPageStatus.js";
-export {
-    describeListProblem,
-    describeProblemForStatus,
-    describeTextProblem,
-    problemField,
-} from "./configProblemWording.js";
+export { describeListProblem, describeTextProblem, problemField } from "./configProblemWording.js";
 export { BACKUP_PAGE, MAX_PASTE_LENGTH } from "./domain/backupFormat.js";
 export type { BackupHeader } from "./domain/backupFormat.js";
 export { diffLists } from "./domain/changeEntry.js";
@@ -64,3 +57,5 @@ export type { RestoreOutcome } from "./restore.js";
 export { CONFIG_PAGE_NOTICE_START, configPageNotice, retireConfigPage } from "./retirement.js";
 export { checkRunningCount } from "./runningCount.js";
 export { getThreadConfigs } from "./storedConfigs.js";
+export { getThreadConfigsStatus } from "./threadConfigsStatus.js";
+export type { BackupStatus, ThreadConfigsStatus } from "./threadConfigsStatus.js";
