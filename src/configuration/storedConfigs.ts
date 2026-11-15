@@ -1,5 +1,6 @@
 import { CONFIG_PAGE } from "./domain/threadConfig.js";
 import type { ThreadConfig } from "./domain/threadConfig.js";
+import { alertOnce } from "./latchedAlert.js";
 import { UnreadableConfigError } from "./ports.js";
 import type { ConfigReadPorts } from "./ports.js";
 
@@ -14,36 +15,18 @@ export async function storeThreadConfigs(
 
 /** Sends moderators one alert per broken stored copy; the latch lets concurrent readers agree on one sender. */
 async function alertModeratorsOnce(ports: ConfigReadPorts, reason: string): Promise<void> {
-    if (!(await ports.unreadableAlert.claim())) {
-        return;
-    }
-
-    try {
-        await ports.notifyModerators({
+    await alertOnce(
+        { latch: ports.unreadableAlert, notifyModerators: ports.notifyModerators },
+        {
             subject: "Sticky Manager cannot read its stored config",
             bodyMarkdown: [
                 "The app's stored copy of the config cannot be read, so sticky posts will not be refreshed or replaced at their comment caps.",
                 `Edit and save the wiki page ${CONFIG_PAGE} (any change will do) to store a fresh copy.`,
                 `Details: ${reason}`,
             ].join("\n\n"),
-        });
-    } catch (sendError: unknown) {
-        // Release the claim, so the next read retries the alert.
-        await ports.unreadableAlert.release();
-        throw new Error(`Could not alert moderators that the stored config cannot be read (${reason})`, {
-            cause: sendError,
-        });
-    }
-
-    try {
-        await ports.unreadableAlert.confirm();
-    } catch (confirmError: unknown) {
-        // The claim lapses on its own; releasing it now would send a second alert at the next read.
-        throw new Error(
-            `Moderators were alerted that the stored config cannot be read (${reason}), but the alert could not be recorded as sent`,
-            { cause: confirmError },
-        );
-    }
+        },
+        `that the stored config cannot be read (${reason})`,
+    );
 }
 
 async function readStoredConfigs(ports: ConfigReadPorts): Promise<readonly ThreadConfig[] | undefined> {

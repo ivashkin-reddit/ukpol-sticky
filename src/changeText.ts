@@ -1,4 +1,5 @@
 import type { Change, FieldChange, PinChange, ReplaceEntry, ThreadEntry } from "./changes/index.js";
+import { describeFields } from "./configuration/index.js";
 import { formatUtc } from "./statusText.js";
 
 // The change history's wording, in CONTEXT.md's terms: one line a change, for the status and the forms.
@@ -8,20 +9,6 @@ const MAX_CHANGE_TITLE = 80;
 
 /** Who made a change no moderator made, as a restore and the upgrade are. */
 const APP_NAME = "Sticky Manager";
-
-/** Thread config fields in moderators' words; a field missing here shows as its name. */
-const FIELD_NAMES: Readonly<Record<string, string>> = {
-    title: "title",
-    frequency: "frequency",
-    postTime: "post time",
-    sticky: "pin",
-    slot: "pin",
-    maxComments: "comment cap",
-    lockOnRefresh: "lock",
-    endNote: "end note",
-    body: "body",
-    enabled: "running",
-};
 
 function quoted(title: string): string {
     return `"${title.length > MAX_CHANGE_TITLE ? `${title.slice(0, MAX_CHANGE_TITLE - 1)}…` : title}"`;
@@ -47,15 +34,12 @@ function describePinChange(change: PinChange): string {
     return `u/${change.moderator} ${describePinAction(change)}${unpinned}`;
 }
 
-/** The changed settings of a thread change in moderators' words, each once: "title, comment cap". */
-export function describeFieldNames(fields: readonly FieldChange[]): string {
-    return [...new Set(fields.map((field: FieldChange): string => FIELD_NAMES[field.field] ?? field.field))].join(", ");
-}
-
 function describeThreadEntry(change: ThreadEntry): string {
     const thread = `${change.action} thread config ${change.configName}`;
-    const settings = describeFieldNames(
-        change.fields.filter((field: FieldChange): boolean => field.field !== "enabled"),
+    const settings = describeFields(
+        change.fields
+            .filter((field: FieldChange): boolean => field.field !== "enabled")
+            .map((field: FieldChange): string => field.field),
     );
     switch (change.action) {
         case "changed":

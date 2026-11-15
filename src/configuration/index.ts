@@ -7,6 +7,8 @@ export type { ConfigPageOutcome } from "./configPageRevision.js";
 export { getConfigPageStatus } from "./configPageStatus.js";
 export type { ConfigPageState, ConfigPageStatus, ConfigStatusPorts, StoredThreadConfigs } from "./configPageStatus.js";
 export { describeListProblem, describeProblemForStatus, problemField } from "./configProblemWording.js";
+export { catchUpBackup, listBackupRevisions, writeBackup } from "./backup.js";
+export type { BackupOutcome } from "./backup.js";
 export { BACKUP_PAGE, MAX_PASTE_LENGTH } from "./domain/backupFormat.js";
 export type { BackupHeader } from "./domain/backupFormat.js";
 export { diffLists } from "./domain/changeEntry.js";
@@ -23,8 +25,13 @@ export { markdownLink, renderEndNote } from "./domain/endNoteTemplate.js";
 export { readThreadConfigsText } from "./domain/threadConfigsText.js";
 export type { ConfigPageProblem, ThreadConfigsRead } from "./domain/threadConfigsText.js";
 export { renderTitle } from "./domain/titleTemplate.js";
+export { describeFields } from "./fieldNames.js";
 export { UnreadableConfigError } from "./ports.js";
 export type {
+    BackupPage,
+    BackupRevision,
+    BackupState,
+    BackupStateView,
     ConfigPage,
     ConfigPageRevision,
     ConfigReadPorts,
@@ -32,6 +39,7 @@ export type {
     ConfigurationPorts,
     ListRead,
     ListTransaction,
+    PageRevision,
     StoredList,
     ThreadConfigStore,
 } from "./ports.js";

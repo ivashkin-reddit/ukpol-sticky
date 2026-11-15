@@ -9,10 +9,18 @@ export interface FakeAlertLatch {
     readonly release: Mock<AlertLatch["release"]>;
 }
 
-/** An alert latch whose claim succeeds unless a test says otherwise. */
+/** An alert latch that behaves like the real one: a claim succeeds until it is released. */
 export function createFakeAlertLatch(): FakeAlertLatch {
-    const claim = vi.fn<AlertLatch["claim"]>().mockResolvedValue(true);
+    const latch = { held: false };
+    const claim = vi.fn<AlertLatch["claim"]>().mockImplementation(async (): Promise<boolean> => {
+        const free = !latch.held;
+        latch.held = true;
+        return await Promise.resolve(free);
+    });
     const confirm = vi.fn<AlertLatch["confirm"]>().mockResolvedValue(undefined);
-    const release = vi.fn<AlertLatch["release"]>().mockResolvedValue(undefined);
+    const release = vi.fn<AlertLatch["release"]>().mockImplementation(async (): Promise<void> => {
+        latch.held = false;
+        await Promise.resolve();
+    });
     return { latch: { claim, confirm, release }, claim, confirm, release };
 }

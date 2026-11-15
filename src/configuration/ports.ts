@@ -1,4 +1,4 @@
-import type { Change } from "../changes/index.js";
+import type { Change, ChangeHistoryStore } from "../changes/index.js";
 import type { AlertLatch, NotifyModerators } from "../notifications/index.js";
 import type { ThreadConfig } from "./domain/threadConfig.js";
 
@@ -74,8 +74,56 @@ export interface ThreadConfigStore {
     readonly read: () => Promise<ListRead>;
 }
 
+/** One revision of a wiki page the app reads. */
+export interface PageRevision {
+    readonly content: string;
+    readonly revisionId: string;
+}
+
+/** One revision of the backup page, as Import lists it: its reason says when it was saved, by whom, and why. */
+export interface BackupRevision {
+    readonly revisionId: string;
+    readonly reason: string;
+}
+
+/** The backup page: a mod-only wiki page holding every thread config, rewritten after every change. */
+export interface BackupPage {
+    /** Writes `content` as a new revision with `reason`, making the page mod-only first. */
+    readonly write: (content: string, reason: string) => Promise<void>;
+    /** The latest revision, or the one named; undefined when the page, or that revision, does not exist. */
+    readonly read: (revisionId?: string) => Promise<PageRevision | undefined>;
+    /** The latest `limit` revisions, newest first. */
+    readonly revisions: (limit: number) => Promise<readonly BackupRevision[]>;
+}
+
+/** What the backup page last received, and whether writing it has been failing. */
+export interface BackupStateView {
+    /** The fingerprint of the thread configs last written. */
+    readonly fingerprint: string | undefined;
+    readonly savedAt: Date | undefined;
+    /** The first failed write since the last one that succeeded. */
+    readonly failedAt: Date | undefined;
+}
+
+/** The backup page's state, and the lock that keeps two writes of it from landing out of order. */
+export interface BackupState {
+    readonly read: () => Promise<BackupStateView>;
+    /** Records a write of the thread configs with `listFingerprint`, which ends any failure. */
+    readonly recordWritten: (listFingerprint: string, at: Date) => Promise<void>;
+    /** Records a failed write, unless one is already recorded since the last success. */
+    readonly recordFailure: (at: Date) => Promise<void>;
+    /** Takes the lock; false while another invocation holds it. */
+    readonly tryLock: () => Promise<boolean>;
+    readonly unlock: () => Promise<void>;
+}
+
 /** Every port the configuration use cases take; each use case declares the subset it uses. */
 export interface ConfigurationPorts {
+    /** Keeps the alert that the backup page is behind to one until a write succeeds. */
+    readonly backupFailureAlert: AlertLatch;
+    readonly backupPage: BackupPage;
+    readonly backupState: BackupState;
+    readonly changeHistory: ChangeHistoryStore;
     readonly notifyModerators: NotifyModerators;
     readonly page: ConfigPage;
     readonly store: ConfigStore;

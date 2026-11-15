@@ -31,6 +31,7 @@ export interface FakeRedis {
     readonly hGetAll: Mock<RedisClient["hGetAll"]>;
     readonly hKeys: Mock<RedisClient["hKeys"]>;
     readonly hSet: Mock<RedisClient["hSet"]>;
+    readonly hSetNX: Mock<RedisClient["hSetNX"]>;
     readonly set: Mock<RedisClient["set"]>;
     readonly watch: Mock<(key: string) => Promise<TransactionClient>>;
     readonly zAdd: Mock<RedisClient["zAdd"]>;
@@ -55,6 +56,7 @@ export interface FakeReddit {
     readonly getPostById: Mock<(id: T3) => Promise<FakeRedditPost>>;
     readonly getWikiPage: Mock<DevvitReddit["getWikiPage"]>;
     readonly getWikiPages: Mock<DevvitReddit["getWikiPages"]>;
+    readonly getWikiPageRevisions: Mock<DevvitReddit["getWikiPageRevisions"]>;
     readonly submitPost: Mock<DevvitReddit["submitPost"]>;
     readonly updateWikiPage: Mock<DevvitReddit["updateWikiPage"]>;
     readonly updateWikiPageSettings: Mock<DevvitReddit["updateWikiPageSettings"]>;
@@ -107,6 +109,7 @@ function createFakeReddit(): FakeReddit {
         getPostById: vi.fn<(id: T3) => Promise<FakeRedditPost>>(),
         getWikiPage: vi.fn<DevvitReddit["getWikiPage"]>(),
         getWikiPages: vi.fn<DevvitReddit["getWikiPages"]>().mockResolvedValue([]),
+        getWikiPageRevisions: vi.fn<DevvitReddit["getWikiPageRevisions"]>(),
         submitPost: vi.fn<DevvitReddit["submitPost"]>(),
         updateWikiPage: vi.fn<DevvitReddit["updateWikiPage"]>().mockResolvedValue(undefined),
         updateWikiPageSettings: vi.fn<DevvitReddit["updateWikiPageSettings"]>().mockResolvedValue(undefined),
@@ -142,6 +145,7 @@ export function createFakeDevvitContext(subredditName = "testsub"): FakeDevvitCo
         hGetAll: vi.fn<RedisClient["hGetAll"]>().mockResolvedValue({}),
         hKeys: vi.fn<RedisClient["hKeys"]>().mockResolvedValue([]),
         hSet: vi.fn<RedisClient["hSet"]>().mockResolvedValue(0),
+        hSetNX: vi.fn<RedisClient["hSetNX"]>().mockResolvedValue(1),
         set: vi.fn<RedisClient["set"]>().mockResolvedValue("OK"),
         watch: vi.fn<(key: string) => Promise<TransactionClient>>().mockResolvedValue(transaction.transaction),
         zAdd: vi.fn<RedisClient["zAdd"]>().mockResolvedValue(1),

@@ -54,7 +54,8 @@ function oneLine(text: string): string {
     return text.replaceAll(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gv, " ");
 }
 
-function formatSavedAt(at: Date): string {
+/** `at` to the minute in UTC, as the backup page and its alerts give times: "2026-11-15 10:02 UTC". */
+export function formatSavedAt(at: Date): string {
     const iso = at.toISOString();
     return `${iso.slice(0, DATE_END)} ${iso.slice(TIME_START, TIME_END)} UTC`;
 }

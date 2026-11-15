@@ -1,8 +1,12 @@
 import { addChangeInTransaction, redisChangeHistory } from "./changes/adapters/redisChangeHistory.js";
 import type { ChangeHistoryRedis } from "./changes/adapters/redisChangeHistory.js";
 import type { ChangeHistoryStore } from "./changes/index.js";
+import { redisBackupState } from "./configuration/adapters/redisBackupState.js";
+import type { BackupStateRedis } from "./configuration/adapters/redisBackupState.js";
 import { redisConfigStore, redisThreadConfigStore } from "./configuration/adapters/redisConfigStore.js";
 import type { ConfigStoreRedis } from "./configuration/adapters/redisConfigStore.js";
+import { wikiBackupPage } from "./configuration/adapters/wikiBackupPage.js";
+import type { WikiBackupPageContext } from "./configuration/adapters/wikiBackupPage.js";
 import { wikiConfigPage } from "./configuration/adapters/wikiConfigPage.js";
 import type { WikiConfigPageContext } from "./configuration/adapters/wikiConfigPage.js";
 import { getThreadConfigs } from "./configuration/index.js";
@@ -39,6 +43,7 @@ import type { RotationPorts } from "./rotation/index.js";
 // Live state in every installed subreddit, so these keys stay stable: each holds the claim on one alert's latch.
 const UNREADABLE_CONFIG_ALERT_KEY = "UnreadableConfigAlertSent";
 const REFRESH_FAILURE_ALERT_KEY = "RefreshFailureAlertSent";
+const BACKUP_FAILURE_ALERT_KEY = "BackupFailureAlertSent";
 // One per thread config: the latch of the alert about its failed refreshes.
 const THREAD_FAILURE_ALERT_KEY_PREFIX = "RefreshFailureAlertSent:";
 
@@ -46,7 +51,11 @@ export type ConfigReadContext = ModmailContext & Readonly<{ redis: AlertLatchRed
 
 export type ChangesContext = Readonly<{ redis: ChangeHistoryRedis }>;
 
-export type ConfigurationContext = ConfigReadContext & WikiConfigPageContext;
+export type ConfigurationContext = ChangesContext &
+    ConfigReadContext &
+    WikiBackupPageContext &
+    WikiConfigPageContext &
+    Readonly<{ redis: BackupStateRedis }>;
 
 export type RotationContext = ChangesContext &
     ConfigReadContext &
@@ -86,6 +95,10 @@ export function configReadPorts(context: ConfigReadContext): ConfigReadPorts {
 export function configurationPorts(context: ConfigurationContext): ConfigurationPorts {
     return {
         ...configReadPorts(context),
+        backupFailureAlert: redisAlertLatch(context.redis, BACKUP_FAILURE_ALERT_KEY),
+        backupPage: wikiBackupPage(context),
+        backupState: redisBackupState(context.redis),
+        changeHistory: changesPorts(context),
         page: wikiConfigPage(context),
         threadConfigStore: redisThreadConfigStore(context.redis, addChangeInTransaction),
     };

@@ -11,7 +11,7 @@ import { listRefreshJobs, submitPostAt } from "./support/devvitHarness.js";
 import { it as devvitIt } from "./support/devvitTest.js";
 import { freezeDate } from "./support/fakeClock.js";
 import { VALID_CONFIG_PAGE } from "./support/fakeConfigurationPorts.js";
-import { createHarnessWorld } from "./support/harnessWorld.js";
+import { createHarnessWorld, harnessRevisionId } from "./support/harnessWorld.js";
 import { silenceConsole } from "./support/silenceConsole.js";
 
 // Each test gets a fresh in-memory Devvit world; five seconds covers that setup on a slow machine.
@@ -132,7 +132,7 @@ describe("refreshes per thread config", (): void => {
         freezeDate("2026-04-21T10:00:00Z");
         const logSpy = silenceConsole("log");
         const world = createHarnessWorld(VALID_CONFIG_PAGE);
-        await redis.set("LastRevision", "rev-1");
+        await redis.set("LastRevision", harnessRevisionId(1));
         await storeThreadConfigs([wcConfig("wc-01")], configReadPorts(world.context));
         const ports = rotationPorts(world.context);
         await recordAllApplied(ports);

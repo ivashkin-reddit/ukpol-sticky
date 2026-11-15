@@ -9,7 +9,7 @@ import { listRefreshCheckCrons, listRefreshJobs, submitPostAt } from "./support/
 import { it as devvitIt } from "./support/devvitTest.js";
 import { freezeDate } from "./support/fakeClock.js";
 import { VALID_CONFIG_PAGE } from "./support/fakeConfigurationPorts.js";
-import { createHarnessWorld } from "./support/harnessWorld.js";
+import { createHarnessWorld, harnessRevisionId } from "./support/harnessWorld.js";
 import type { HarnessWorld } from "./support/harnessWorld.js";
 import { silenceConsole } from "./support/silenceConsole.js";
 
@@ -64,10 +64,10 @@ describe("events and tasks delivered twice", (): void => {
             expect(
                 logSpy.mock.calls.filter(
                     ([message]: readonly unknown[]): boolean =>
-                        message === "Accepted config page revision rev-1: 1 thread configs.",
+                        message === `Accepted config page revision ${harnessRevisionId(1)}: 1 thread configs.`,
                 ),
             ).toHaveLength(1);
-            expect(logSpy).toHaveBeenCalledWith("Config page revision rev-1 is already accepted.");
+            expect(logSpy).toHaveBeenCalledWith(`Config page revision ${harnessRevisionId(1)} is already accepted.`);
             await expect(listRefreshJobs()).resolves.toHaveLength(1);
             expect(world.createModInboxConversation).not.toHaveBeenCalled();
         },
@@ -122,7 +122,7 @@ describe("events and tasks delivered twice", (): void => {
                 world.deliverTwice("/internal/triggers/app-install", { type: "AppInstall" }),
             ).resolves.toStrictEqual([200, 200]);
             // One write: the page's only revision is the template the first install wrote, which the second kept.
-            await expect(redis.get("LastRevision")).resolves.toBe("rev-1");
+            await expect(redis.get("LastRevision")).resolves.toBe(harnessRevisionId(1));
             await expect(listRefreshCheckCrons()).resolves.toStrictEqual(["43 * * * *"]);
             // The template holds no thread configs, so there is no thread config to refresh.
             await expect(listRefreshJobs()).resolves.toStrictEqual([]);
@@ -198,7 +198,7 @@ describe("events and tasks delivered twice", (): void => {
             world.deliverTwice("/internal/jobs/refresh-check", { name: "RefreshCheck" }),
         ).resolves.toStrictEqual([200, 200]);
         await expect(listRefreshJobs()).resolves.toHaveLength(1);
-        await expect(redis.get("LastRevision")).resolves.toBe("rev-1");
+        await expect(redis.get("LastRevision")).resolves.toBe(harnessRevisionId(1));
         expect(world.createModInboxConversation).not.toHaveBeenCalled();
     });
 });
