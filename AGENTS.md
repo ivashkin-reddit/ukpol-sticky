@@ -1,6 +1,6 @@
 # AGENTS.md
 
-Devvit Web (Reddit developer platform) app that creates, stickies and rotates managed threads for /r/ukpolitics. Moderators configure it with YAML on the wiki page `stickymgr/config`; [README.md](README.md) is the moderator-facing config reference.
+Devvit Web (Reddit developer platform) app that creates, stickies and rotates managed threads for /r/ukpolitics. Moderators manage it from the subreddit's mod menu, "Sticky Manager threads"; [README.md](README.md) is the moderator-facing reference.
 
 ## Done
 
@@ -11,31 +11,36 @@ Behaviour on Reddit is verified on the test subreddit, r/ukpol_megabot_dev (devv
 ## Devvit
 
 - Docs: <https://developers.reddit.com/docs/llms.txt>. They lag the code; where they disagree with the `.d.ts` files under `node_modules/@devvit/`, the installed types win.
-- This is a Devvit Web app: a Node server that Devvit calls over HTTP. [devvit.json](devvit.json) declares each trigger and scheduled task with its `/internal/` endpoint, and [src/server/app.ts](src/server/app.ts) serves exactly those routes, each running one handler in [src/triggers.ts](src/triggers.ts). A new trigger or task takes an entry in `devvit.json`, a route in `app.ts`, and the matching change to [tests/devvitConfig.test.ts](tests/devvitConfig.test.ts).
+- This is a Devvit Web app: a Node server that Devvit calls over HTTP. [devvit.json](devvit.json) declares each trigger, scheduled task, menu item and form with its `/internal/` endpoint, and [src/server/app.ts](src/server/app.ts) serves exactly those routes: a trigger or task runs one handler in [src/triggers.ts](src/triggers.ts), and a menu item or form one of the mod UI's, listed in [src/server/uiRoutes.ts](src/server/uiRoutes.ts). A new one takes an entry in `devvit.json`, a route in `app.ts` or `uiRoutes.ts`, and the matching change to [tests/devvitConfig.test.ts](tests/devvitConfig.test.ts).
 - `npm run build` bundles the server with Vite and `@devvit/start` into `dist/server/index.cjs`; `devvit upload` and `devvit playtest` build through `devvit.json`'s `scripts`.
 - `@devvit/web`, `@devvit/start`, `@devvit/test` and `devvit` are pinned to one exact version and upgrade together.
 - Devvit's clients (`reddit`, `redis`, `scheduler`) and the request `context` import from `@devvit/web/server`; thing-ID helpers (`T1`, `T3`, `T5`, `isT3`, …) and trigger payload types from `@devvit/web/shared`. The helpers are PascalCase functions, which `new-cap` rejects as calls, so import them under descriptive names (`T3 as asPostId`).
-- `@devvit/web/server` re-exports `@devvit/reddit`'s models as types only. A TS1485 error on a Devvit enum means it has no runtime value; `MODS_ONLY` in [src/configuration/adapters/wikiConfigPage.ts](src/configuration/adapters/wikiConfigPage.ts) shows the workaround.
+- `@devvit/web/server` re-exports `@devvit/reddit`'s models as types only. A TS1485 error on a Devvit enum means it has no runtime value; `MODS_ONLY` in [src/configuration/adapters/wikiPermissions.ts](src/configuration/adapters/wikiPermissions.ts) shows the workaround.
 
 ## Architecture
 
 A modular monolith with one bounded context, managed threads, built as ports and adapters. [CONTEXT.md](CONTEXT.md) is the glossary. Name code, logs and modmail with its terms.
 
 - The modules under `src/`, in dependency order, are `notifications`, `changes`, `highlights`, `configuration` and `rotation`. Each imports only modules before it, and only through their `index.ts`; that file's header comment says what the module owns.
-- A later module can still serve an earlier one through a port: `highlights` declares `ManagedPostLock`, which `rotation` implements (`holdLivePostLock`) and `composition.ts` wires, so a moderator's pin never interleaves with a rotation without `highlights` importing `rotation`.
+- A later module can still serve an earlier one through a port, which `composition.ts` wires:
+    - `highlights` declares `ManagedPostLock`, which `rotation` implements (`holdLivePostLock`), so a moderator's pin never interleaves with a rotation;
+    - `configuration` declares `ThreadRefreshes`, which `rotation` implements ([threadRefreshes.ts](src/rotation/threadRefreshes.ts)), so a saved change requests, stops and forgets refreshes and drops a live post's own text;
+    - neither earlier module imports `rotation`.
 - Inside a module, dependencies point inward:
     - `domain/` holds pure rules that take what they need as arguments.
     - The module root holds the use cases, and `ports.ts` holds the interfaces they need from outside.
     - `adapters/` implement those ports over Devvit, typed by the narrow context types in [src/platform/index.ts](src/platform/index.ts).
-- The edge is the files directly under `src/` and the server in `src/server/`. [app.ts](src/server/app.ts) routes each request to a handler in [triggers.ts](src/triggers.ts), or in [status.ts](src/status.ts) and [pinToSlot.ts](src/pinToSlot.ts) for the mod UI, with a context [requestContext.ts](src/server/requestContext.ts) builds for that request. Each handler gets ports from [composition.ts](src/composition.ts), the only code that builds adapters, and calls one use case.
+- The edge is the files directly under `src/` and the server in `src/server/`. [app.ts](src/server/app.ts) routes each request to a handler in [triggers.ts](src/triggers.ts) or the mod UI, with a context [requestContext.ts](src/server/requestContext.ts) builds for that request. Each handler gets ports from [composition.ts](src/composition.ts), the only code that builds adapters, and calls use cases; the rules stay in the modules.
 - A new Devvit capability takes three steps: a port in the module's `ports.ts`, an adapter in its `adapters/`, and wiring in `composition.ts`.
 - [eslint/architecture.mjs](eslint/architecture.mjs) enforces all of this with eslint-plugin-boundaries, and [tests/architecture.test.ts](tests/architecture.test.ts) checks that each rule still fires. A new module joins `MODULE_ORDER` there. A new rule gets a case in the test.
 - **The mod UI** is mod-only menu items and forms, served as UI routes in [app.ts](src/server/app.ts) that answer with what Reddit's UI shows next.
     - The status ([status.ts](src/status.ts)) first identifies the caller through the moderator listing ([moderators.ts](src/moderators.ts)), before it reads anything else. Any moderator counts, one with no permissions included; `getModPermissionsForSubreddit` cannot tell such a moderator from a user who is not one.
     - The check reads the request's context directly, as `triggers.ts` reads `appSlug`: who is asking is the edge's question, not a module's port.
-    - It then calls `configuration`'s `getConfigPageStatus` and `changes`' `readLatestChanges` together and, with the thread configs that read, `rotation`'s `getThreadStatuses`; [statusForm.ts](src/statusForm.ts) lays out the form. The status only reads: it writes, schedules and alerts nothing.
-    - "Pin to slot" ([pinToSlot.ts](src/pinToSlot.ts)), a post menu item and its form, is the first management form. It identifies the caller the same way, then requires the `all` or `posts` permission from the same listing entry (`canManagePosts`), then reads the post from Reddit as this subreddit's, before anything else. Its menu calls `highlights`' `describeHighlights` and `rotation`'s `findManagingThread`, as the status calls one use case in each of two modules; its form calls `highlights`' `pinToSlot`, which records each change in the change history. [pinForm.ts](src/pinForm.ts) lays out the form and [pinText.ts](src/pinText.ts) words its answers.
-    - Later management forms join the mod UI the same way, with the same checks, and record their changes through `changes`' `ChangeHistoryStore`.
+    - It then calls `configuration`'s `getThreadConfigsStatus` and `changes`' `readLatestChanges` together and, with the thread configs that read, `rotation`'s `getThreadStatuses`; [statusForm.ts](src/statusForm.ts) lays out the form. The status only reads: it writes, schedules and alerts nothing.
+    - A management route (Pin to slot and the threads menu's) checks the caller with `authoriseManager` ([moderators.ts](src/moderators.ts)), a moderator with the `all` or `posts` permission from the same listing entry, before anything else; each words its own refusal.
+    - "Pin to slot" ([pinToSlot.ts](src/pinToSlot.ts)), a post menu item and its form, then reads the post from Reddit as this subreddit's. Its menu calls `highlights`' `describeHighlights` and `rotation`'s `findManagingThread`; its form calls `highlights`' `pinToSlot`, which records each change in the change history. [pinForm.ts](src/pinForm.ts) lays out the form and [pinText.ts](src/pinText.ts) words its answers.
+    - "Sticky Manager threads" ([threads.ts](src/threads.ts)), a subreddit menu item, and its eight forms each have a handler beside it (`editThread.ts`, `editTexts.ts`, `editLivePostText.ts`, `deleteThread.ts`, `addThread.ts`, `importThreads.ts`); [threadViews.ts](src/threadViews.ts) opens each form from a fresh read, and [threadAnswers.ts](src/threadAnswers.ts) answers every change that was not saved. Devvit forms have no hidden fields, so a form carries what it was opened for (a thread and its fingerprint, a live post, an import summary) in a disabled one-option select ([threadTokens.ts](src/threadTokens.ts)), which its handler reads as untrusted and finds again in stored state. The `*Forms.ts` files lay the forms out; `threadText.ts` and `importText.ts` word them.
+    - **The change path.** Every change to the thread configs (a form's save, an import, a restore, the move off the config page) goes through `configuration`'s `changeThreadConfigs` ([changePath.ts](src/configuration/changePath.ts)): it watches the stored list, checks what the request expected (a thread's fingerprint, or the list's), plans the change with the pure `planChange`, and commits the list and its change history entry in one transaction, retrying a conflict. Its follow-ups (refreshes through `ThreadRefreshes`, the backup page, the over-ten alert) log a failure rather than throw it, and the hourly check catches them up. A new way to change thread configs goes through it too.
 - Planned features already have places: Slack is a second adapter for `NotifyModerators`, chosen in `composition.ts`.
 
 These choices are deliberate. Revisit one only when the user asks:
@@ -49,33 +54,48 @@ These choices are deliberate. Revisit one only when the user asks:
 
 `console` is Devvit's only log channel. `devvit logs <subreddit>` streams it, and only developers can see it, so moderators learn of problems through moderator alerts instead.
 
-- Use `console.error` for a failure someone must look into, `console.warn` for bad input the app handled (a rejected config page revision, an event missing a field), and `console.log` for normal activity.
+- Use `console.error` for a failure someone must look into, `console.warn` for bad input the app handled (a refused or conflicting form, an event missing a field), and `console.log` for normal activity.
 - Write messages in CONTEXT.md's terms, and name the thread config and the post, revision or job involved.
 - The log stream is lossy: `devvit logs` can silently drop lines, as it did with a rotation's last two lines in November 2026. So:
     - **The reason travels with the event.** A line carries what an operator needs to read it alone: a rotation names why it happened, and a scheduled refresh names what it is for.
-    - **Restate what monitoring relies on.** The hourly refresh check logs each thread config's next refresh, so a lost scheduling line costs at most an hour.
+    - **Restate what monitoring relies on.** The hourly refresh check logs each thread config's next refresh, warns again while more than ten run, and retries a backup page that is behind, logging the write or its failure, so a lost line costs at most an hour.
     - **A missing line proves nothing.** Confirm on Reddit, or in stored state, that a step happened or failed.
-- [src/server/app.ts](src/server/app.ts) runs every handler through `observed` ([src/observed.ts](src/observed.ts)), which logs each failure with the handler's name and duration; the route then answers HTTP 500 with no detail. A handler that fires for every comment, post or mod action in the subreddit is registered as "failures only"; its use cases log what they change.
+- [src/server/app.ts](src/server/app.ts) runs every handler through `observed` ([src/observed.ts](src/observed.ts)), which logs each failure with the handler's name and duration; the route then answers HTTP 500 with no detail. A handler that fires for every comment or post in the subreddit is registered as "failures only"; its use cases log what they change.
 
 ## Live state
 
-Redis key strings (in [redisConfigStore.ts](src/configuration/adapters/redisConfigStore.ts), [redisAppliedThreadConfigs.ts](src/rotation/adapters/redisAppliedThreadConfigs.ts), [redisLivePosts.ts](src/rotation/adapters/redisLivePosts.ts), [redisRefreshStatus.ts](src/rotation/adapters/redisRefreshStatus.ts), [redisRetiredRefreshRecords.ts](src/rotation/adapters/redisRetiredRefreshRecords.ts) (read and deleted by the upgrade only), [redisThreadLocks.ts](src/rotation/adapters/redisThreadLocks.ts), [redisChangeHistory.ts](src/changes/adapters/redisChangeHistory.ts), and [composition.ts](src/composition.ts) for the alert latches, one per thread config for failed refreshes) and scheduler job names and each refresh job's `configName` data (in [schedulerRefreshJobs.ts](src/rotation/adapters/schedulerRefreshJobs.ts), and as task names in `devvit.json`) hold state in every subreddit the app is installed on. Keep them stable: a renamed key orphans its data on the next upgrade unless `onAppUpgrade` migrates it.
+These hold state in every subreddit the app is installed on:
+
+- Redis key strings, in:
+    - `configuration`'s adapters: [redisConfigStore.ts](src/configuration/adapters/redisConfigStore.ts), [redisBackupState.ts](src/configuration/adapters/redisBackupState.ts) and [redisMigrationLog.ts](src/configuration/adapters/redisMigrationLog.ts);
+    - `rotation`'s: [redisAppliedThreadConfigs.ts](src/rotation/adapters/redisAppliedThreadConfigs.ts), [redisLivePosts.ts](src/rotation/adapters/redisLivePosts.ts) (own text included), [redisRefreshStatus.ts](src/rotation/adapters/redisRefreshStatus.ts), [redisRetiredRefreshRecords.ts](src/rotation/adapters/redisRetiredRefreshRecords.ts) and [redisThreadLocks.ts](src/rotation/adapters/redisThreadLocks.ts);
+    - `changes`': [redisChangeHistory.ts](src/changes/adapters/redisChangeHistory.ts);
+    - [composition.ts](src/composition.ts), for the alert latches, one per thread config for failed refreshes.
+- Scheduler job names and each refresh job's `configName` data, in [schedulerRefreshJobs.ts](src/rotation/adapters/schedulerRefreshJobs.ts) and as task names in `devvit.json`.
+- The wiki page `stickymgr/backup` ([wikiBackupPage.ts](src/configuration/adapters/wikiBackupPage.ts)), whose every revision Import may read.
+
+Keep them stable: a renamed key orphans its data on the next upgrade unless a migration moves it. A migration is a `Migration` in [src/triggers.ts](src/triggers.ts)'s list, after the others; `AppliedMigrations` records each by its ID, so an ID never changes, and the upgrade and the hourly check run each one not yet recorded. `LastRevision`, `LastRejectedRevision`, the retired refresh records and the wiki page `stickymgr/config` are read only by the upgrade's migrations; keep them until every installation is on 2.x.
 
 ## Security
 
 - **Least privilege.** `devvit.json` grants Redis and the Reddit API as the app account (`scope: "user"`, no `asUser`), and turns outbound HTTP off. A permission is added only with a feature that uses it; [tests/devvitConfig.test.ts](tests/devvitConfig.test.ts) fails on any change to `devvit.json`, so each one is deliberate.
-- **One surface.** The routes `devvit.json` declares are the only ones the server answers: no web view (`post`), no `externalEndpoints`, and every other path or method gets 404. A mod UI route (the status's and Pin to slot's menu items and forms) checks that the caller moderates the subreddit, and for Pin to slot that they may change posts, before anything else, and takes nothing from a request but the fields it reads: a post ID is read from Reddit as this subreddit's, never trusted.
-- **Untrusted input.** Request bodies are narrowed from `unknown` in [src/server/requestBodies.ts](src/server/requestBodies.ts), never cast.
+- **One surface.** The routes `devvit.json` declares are the only ones the server answers: no web view (`post`), no `externalEndpoints`, and every other path or method gets 404. A mod UI route checks that the caller moderates the subreddit, and for a management route that they may change posts, before anything else, and takes nothing from a request but the fields it reads.
+- **Untrusted input.** Request bodies are narrowed from `unknown` in [src/server/requestBodies.ts](src/server/requestBodies.ts), never cast. What a form names is checked again before it is used: a post ID is read from Reddit as this subreddit's; a thread is found in the stored list; a live post must be its thread's live post now; a revision must be among those the backup page lists; a choice must be one the form offers. A paste's length is checked before it is parsed, and YAML anchors and aliases are refused. No page name comes from a request.
 - **No detail in responses.** Errors go to the developer log through `observed`; a trigger or task's response says only `ok` or `error`, and a mod UI route's failure a fixed message.
-- **Repeated delivery.** Devvit may deliver an event or task more than once, so every handler is safe to repeat; [tests/routes.integration.test.ts](tests/routes.integration.test.ts) delivers each twice.
+- **Repeated delivery.** Devvit may deliver an event, task or form submission more than once, so every handler is safe to repeat; the integration tests deliver each route twice ([routes](tests/routes.integration.test.ts), [management](tests/management.integration.test.ts), [threads routes](tests/threadRoutes.integration.test.ts)).
 - **Supply chain.** Dependencies install from the lockfile with install scripts blocked; CI fails on any `high` or `critical` audit finding, pins GitHub Actions to commit SHAs (kept current by Dependabot), and checks the server bundle holds no Blocks code.
 - **No secrets.** The app uses no settings, tokens or keys.
 
 ## Config fields
 
-A thread config field lives in four places that change together: the `ThreadConfig` interface and the ajv `threadConfigsSchema` in [src/configuration/domain/threadConfig.ts](src/configuration/domain/threadConfig.ts), the commented sample written to the config page in [src/configuration/configPageInstall.ts](src/configuration/configPageInstall.ts), and the README's configuration rules and reference table.
+A thread config field lives in four places that change together:
 
-A key left empty in YAML parses as null, and ajv admits null for every optional property whose schema allows it, so a new optional field is typed `| null` unless its `enum` excludes null. Stored thread configs are re-validated on every read. A stored config that fails validation throws rather than reading as empty (an empty list means "every thread config removed", and the refresh then forgets every live post), so refreshes and comment-cap rotation stop until moderators re-save the config page; they get one moderator alert asking them to (the `UnreadableConfigAlertSent` key, claimed with NX, keeps it to one until fresh thread configs are stored). A schema change that rejects previously valid stored config therefore needs a migration in `onAppUpgrade`.
+- the `ThreadConfig` interface and the ajv `threadConfigsSchema` in [src/configuration/domain/threadConfig.ts](src/configuration/domain/threadConfig.ts), with the one written form `withoutUnset` gives it in [threadChange.ts](src/configuration/domain/threadChange.ts);
+- the thread and add forms: their fields in [src/threadFields.ts](src/threadFields.ts) and [src/threadFieldLayouts.ts](src/threadFieldLayouts.ts), read back in [src/threadSettings.ts](src/threadSettings.ts);
+- the field order of the backup page in [backupFormat.ts](src/configuration/domain/backupFormat.ts);
+- the README's rules and reference table.
+
+A key left empty in YAML parses as null, and ajv admits null for every optional property whose schema allows it, so a new optional field is typed `| null` unless its `enum` excludes null. Stored thread configs are re-validated on every read. A stored config that fails validation throws rather than reading as empty (an empty list means "every thread config removed", and the refresh then forgets every live post), so refreshes and comment-cap rotation stop until moderators restore the latest backup with Import; they get one moderator alert asking them to (the `UnreadableConfigAlertSent` key, claimed with NX, keeps it to one until fresh thread configs are stored). A schema change that rejects previously valid stored config therefore needs a migration, and Import must keep reading every format the backup page has held, upgrading an old document as it reads it.
 
 ## Strictness
 

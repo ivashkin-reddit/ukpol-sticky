@@ -1,73 +1,156 @@
 # Sticky Manager
 
-Sticky Manager publishes, pins and rotates recurring discussion threads for [r/ukpolitics](https://www.reddit.com/r/ukpolitics/). It runs on Reddit's [Devvit](https://developers.reddit.com/) platform as the app **ukpol-megabot**, and moderators configure it on a subreddit wiki page.
+Sticky Manager publishes, pins and rotates recurring discussion threads for [r/ukpolitics](https://www.reddit.com/r/ukpolitics/). It runs on Reddit's [Devvit](https://developers.reddit.com/) platform as the app **ukpol-megabot**, and moderators manage it from the subreddit's mod menu.
 
 - **Scheduled threads:** a new post every day, or on one day each week, at a set UTC time.
 - **Comment caps:** a thread that fills up is replaced straight away, whatever its schedule.
 - **Clean handovers:** the outgoing post can get a pinned end note pointing readers on, and be locked.
 - **Live edits:** a change to a thread's body is applied to its current post in place.
-- **Moderator alerts:** configuration mistakes and failures are reported by modmail, once per problem.
+- **Pause and resume:** a paused thread keeps its live post, pinned and open, until it resumes.
+- **Backups:** every change is saved to a mod-only wiki page, which can be imported back, or restored after a reinstall.
+- **Moderator alerts:** problems and failures are reported by modmail, once per problem.
 - **Slots:** each thread can keep a highlight slot through every rotation, so the weekly megathread stays in old.reddit's first sticky.
 - **Pin to slot:** moderators can pin any post into a chosen slot from its mod menu, and see who pinned what in the status.
-- **Status:** moderators can see every thread's state, and what needs attention, from the mod tools menu.
+- **Status:** moderators can see every thread's state, and what needs attention, from the mod menu.
 
 ## Getting started
 
 1. Install the app on your subreddit.
-2. Open the wiki page `stickymgr/config`. The app creates it on install with a commented example. If the page already has content, the app keeps it. Either way, the app restricts editing to moderators.
-3. Add one YAML document per thread, separated by `---` (see [Configuration](#configuration)), and save the page.
+2. In the subreddit's mod menu, choose **Sticky Manager threads**, then **Add a thread** (see [Managing threads](#managing-threads)), or **Import thread configs** to bring in several at once (see [The backup page and Import](#the-backup-page-and-import)).
 
-The app checks every save. A valid page takes effect straight away: new threads are published and existing ones updated. An invalid page is rejected with one modmail explaining the problem, and the previous configuration stays in force. If a save is ever missed, the app picks it up within the hour.
+If the app was installed before and its backup page is still there, a new install restores the threads from it.
 
 ## How it works
 
-Each YAML document on the config page is a _thread config_: it describes one recurring thread. The post currently serving it is its _live post_.
+Each managed thread is described by a _thread config_. The post currently serving it is its _live post_.
 
-- **Rotation:** a live post is replaced when its scheduled time arrives or it reaches `maxComments`, whichever comes first. A thread without `frequency` and `postTime` is replaced only at its comment cap.
+- **Rotation:** a live post is replaced when its scheduled time arrives or it reaches its comment cap, whichever comes first. A thread with no schedule ("Only at the comment cap") is replaced only at its comment cap.
 - **The six-hour rule:** a daily post created less than six hours before its next scheduled time stays up until the scheduled time after that. This happens when a comment-cap rotation lands shortly before a scheduled one.
 - **Handover:** in order:
     1. the old post is unpinned;
-    2. the new post is published, distinguished and, if `slot` or `sticky` is set, pinned with the Megathread label: in its `slot`, or else in the slot the old post held;
-    3. the old post gets its `endNote`, then is locked if `lockOnRefresh` is set.
-- **Edits:** changing `body` edits the live post in place, and changing `slot` or `sticky` moves or unpins it at once. Reddit titles cannot be edited, so a changed `title` takes effect at the next rotation.
-- **Slots:** Reddit keeps up to six pinned posts, its community highlights; old.reddit shows the first two as its stickies. A thread's live post returns to its `slot` at each rotation, so moderators can move it in between, by hand or with Pin to slot, without the app moving it back early.
-- **Disabling or removing a thread:** set `enabled: false` or delete its document. The app stops managing the thread and leaves its last post as it is.
-- **Deleted or removed posts:** if a live post is deleted or removed, the app publishes a new one for that thread within the hour. To get one straight away, save the config page (any change will do).
-- **Recovery:** each thread is refreshed on its own, so a thread that fails to rotate does not hold up the others; it is retried within 15 minutes. The retry finishes a rotation the failure interrupted: it pins and distinguishes the new post, and gives the old one its end note and lock, without repeating any step already done. Once an hour, at minute 43, the app also checks that each thread's next refresh is scheduled and on time, replacing one that is stuck. It applies any save to the config page it missed, and refreshes a thread straight away if a saved change has not reached it yet or it has no live post. Each refresh in turn makes sure that hourly check is still scheduled.
+    2. the new post is published, distinguished and, if the thread is pinned, pinned with the Megathread label: in its slot, or else in the slot the old post held;
+    3. the old post gets its end note, then is locked if the thread locks its old posts.
+- **Edits:** a saved body is applied to the live post in place, and a saved pin moves or unpins it at once. Reddit titles cannot be edited, so a new title takes effect at the next rotation.
+- **Slots:** Reddit keeps up to six pinned posts, its community highlights; old.reddit shows the first two as its stickies. A thread's live post returns to its slot at each rotation, so moderators can move it in between, by hand or with Pin to slot, without the app moving it back early.
+- **Deleted or removed posts:** if a live post is deleted or removed, the app publishes a new one for that thread within the hour. Pausing and resuming the thread gets one straight away.
+- **Recovery:** each thread is refreshed on its own, so a thread that fails to rotate does not hold up the others; it is retried within 15 minutes. The retry finishes a rotation the failure interrupted: it pins and distinguishes the new post, and gives the old one its end note and lock, without repeating any step already done. Once an hour, at minute 43, the app also checks that each running thread's next refresh is scheduled and on time, replacing one that is stuck, and refreshes a thread straight away if a saved change has not reached it yet or it has no live post. The same check catches the backup page up if a write to it failed. Each refresh in turn makes sure that hourly check is still scheduled.
 
 The app posts and comments as its own account, u/ukpol-megabot.
 
-## Configuration
+## Managing threads
 
-The config page uses YAML. Each thread is a separate document, and documents are separated by a line containing only `---`.
+In the subreddit's mod menu, choose **Sticky Manager threads**. Moderators with the Everything or Posts permission can use it; old.reddit shows no app menus.
+
+The threads form says how many threads run and how many are paused ("8 of 10 running, 3 paused."), then lists each thread: "regular-mt: running, Sundays 16:00 UTC, slot 1" or "wc-01: paused". Choose a thread to open it, **Add a thread**, or **Import thread configs**.
+
+### A thread's settings
+
+The thread form shows the thread's state and its live post, then its settings:
+
+- **Title:** up to 300 characters, with an optional [date token](#date-tokens).
+- **Frequency:** Daily, Mondays to Sundays, or **Only at the comment cap** for a thread replaced only when it fills.
+- **Post time (UTC):** `HH:mm`, 24-hour. Ignored for Only at the comment cap.
+- **Comment cap:** a whole number, 1 or more.
+- **Pin:** **Not pinned**, **Same slot as the last live post**, or Slot 1 to 6. Slots 1 and 2 are old.reddit's two stickies; a slot another thread holds names it ("Slot 3: wc-01's").
+- **Lock the old post when it rotates.**
+
+**Then** says what follows the save: **Save**; **Save, then edit the text**; **Save, then edit this live post's text** (when the thread has a live post); **Save and pause** or **Save and resume**; or **Delete…**, which opens the delete form without saving.
+
+If another moderator changed the thread after you opened the form, the form comes back with your values, says who changed it and when, and notes beside each field what it is now. Save again to apply your values. A problem with a value, such as a schedule with no post time, is shown beside the field.
+
+### A thread's text
+
+The text form holds the thread's **Body** (up to 40,000 characters), used for the live post now and every later post, and its **End note** (up to 10,000 characters), posted on each live post as it rotates; `{{new post}}` in it becomes a link to the new live post.
+
+If the live post has its own text (below) and the body changes, the form asks whether the new body replaces the live post's own text, or the own text stays until the post rotates.
+
+### One live post's text
+
+**Save, then edit this live post's text** opens the live post text form: the post's text exactly as Reddit holds it, for this post only. Refreshes keep it until the post rotates; the next post takes the thread's body. Reddit can't change titles, and `{{date …}}` is not filled in.
+
+### Deleting a thread
+
+The delete form says what deleting does and asks to confirm. Deleting is final: Sticky Manager forgets the thread. Its live post stays as it is, pinned and open, and its slot is free for Pin to slot. A thread added later under the same name starts with a new post.
+
+### Adding a thread
+
+The add form has a **Name** (up to 64 characters, fixed once created, and not one another thread has), every setting and text above, and **Start**: **Running now**, which publishes its first live post in a few seconds, or **Paused**.
+
+### Running, paused and deleted
+
+- **Running:** the app refreshes and rotates the thread. At most 10 managed threads can run at once: a form that would start an eleventh is refused.
+- **Paused:** the app keeps the thread but neither refreshes nor rotates it. Its live post stays as it is, pinned and open, and the thread keeps its slot. Resuming refreshes it at once, which rotates it if its time has passed.
+- **Deleted:** the app forgets the thread and leaves its live post as it is.
+
+### Limits
+
+| What                   | Limit                                                        |
+| ---------------------- | ------------------------------------------------------------ |
+| Name                   | 64 characters                                                |
+| Title                  | 300 characters, with the date token and once it is filled in |
+| Body, a live post text | 40,000 characters                                            |
+| End note               | 10,000 characters                                            |
+| Running threads        | 10                                                           |
+| Pinned threads         | 6, each in its own slot                                      |
+| Every thread together  | 500,000 characters on the backup page                        |
+
+## The backup page and Import
+
+After every change, the app rewrites the wiki page `stickymgr/backup` with every thread config, as YAML in the format of the [reference](#reference) below. Only moderators can read or edit it. Each revision's reason says who changed what, for example "2026-11-15 10:02 UTC, u/mod_user: changed regular-mt (title, body)".
+
+**Import thread configs** replaces every thread config at once:
+
+1. Choose the **Source**: the text pasted below (up to 500,000 characters), or one of the backup page's last 25 revisions, listed by their reasons. An earlier revision undoes the changes since.
+2. **Show what would change** lists, by name, the threads it adds, changes (with the fields), deletes, pauses and resumes, and anything that would refuse it.
+3. Choose **Replace all thread configs**. If the text was edited, or another moderator changed a thread, after the summary was shown, the app shows the summary as it stands now instead.
+
+Import refuses YAML anchors and aliases (`&` and `*`). When the app's stored thread configs cannot be read, Import is the way back: restore the latest backup.
+
+If the app is uninstalled and installed again, it restores the thread configs from the backup page's latest revision. If that revision cannot be restored, moderators get one modmail, and Import can bring in an earlier one.
+
+## Moving from the config page (2.0.0)
+
+Before version 2.0.0, moderators configured the app on the wiki page `stickymgr/config`. The upgrade to 2.0.0 does this once:
+
+1. If the page's latest revision was saved after the app last read it, the app applies it, as it always did. If it breaks a rule, its author is told by modmail, and the thread configs stay as last applied.
+2. The thread configs move into the app, where the threads menu manages them. The change history records the move.
+3. The app writes the backup page, mod-only.
+4. The config page is replaced with a notice: "Sticky Manager stopped reading this page on _date_ (version 2.0.0). Manage threads from the subreddit's mod menu: Sticky Manager threads. The thread configs as they stood are on stickymgr/backup and in this page's history."
+
+Edits to `stickymgr/config` after the move do nothing; an edit made around the move is reported to its author by modmail. If more than 10 threads were enabled on the page, all keep running, and moderators get the over-ten alert until enough are paused or deleted.
+
+## Configuration reference
+
+The backup page and Import use YAML. Each thread is a separate document, and documents are separated by a line containing only `---`.
 
 ### Rules
 
 - `name`, `enabled`, `title`, `maxComments` and `body` are required. Unknown keys are rejected.
-- `name` must be unique on the page, 1 to 64 characters long, and not a reserved word such as `toString` or `__proto__`.
+- `name` must be unique, 1 to 64 characters long, and not a reserved word such as `toString` or `__proto__`.
 - `maxComments` must be a whole number, 1 or more.
 - `frequency` and `postTime` must both be set, or both be omitted.
 - `postTime` uses the 24-hour `HH:mm` format and is always UTC.
 - `frequency` is one of `daily`, `mondays`, `tuesdays`, `wednesdays`, `thursdays`, `fridays`, `saturdays` or `sundays`.
 - `title` may contain one [date token](#date-tokens).
 - Reddit's limits apply: `title` must not be empty and must be at most 300 characters, `body` at most 40,000, and `endNote` at most 10,000.
-- `slot` is a whole number from 1 to 6. No two enabled threads can share a slot, and at most six enabled threads can be pinned (with `slot` or `sticky: true`), since Reddit holds six highlights. `slot` beside `sticky: false` is rejected.
+- `slot` is a whole number from 1 to 6. Paused threads keep their slots, so no two threads can share a slot, and at most six can be pinned (with `slot` or `sticky: true`), since Reddit holds six highlights. `slot` beside `sticky: false` is rejected.
+- At most 10 threads can have `enabled: true`.
 
 ### Reference
 
-| Option          | Required | Type    | Description                                                                                                                                                           |
-| --------------- | -------- | ------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `name`          | Yes      | string  | Identifies the thread. Keep it stable once the thread is live: a new name makes the app treat it as a different thread.                                               |
-| `enabled`       | Yes      | boolean | Whether the app manages this thread. When `false`, the app stops managing it and leaves its last post as it is.                                                       |
-| `title`         | Yes      | string  | Title for each new post. May contain one date token. A change takes effect at the next rotation.                                                                      |
-| `frequency`     | No       | string  | `daily`, or a weekday such as `wednesdays` for one post a week. Omit it together with `postTime` for a thread replaced only at its comment cap.                       |
-| `postTime`      | No       | string  | Scheduled rotation time, `HH:mm` in UTC. Only valid with `frequency`.                                                                                                 |
-| `sticky`        | No       | boolean | When `true`, each new post is pinned in the highlight slot its predecessor held; the first goes last. Defaults to `false`.                                            |
-| `slot`          | No       | integer | 1 to 6: the highlight slot each new post is pinned in, which implies `sticky`. Slots 1 and 2 are old.reddit's two stickies. A change moves the live post at once.     |
-| `maxComments`   | Yes      | integer | The comment cap: when the live post reaches this many comments, it is replaced.                                                                                       |
-| `body`          | Yes      | string  | Text of each post. A change is applied to the live post in place.                                                                                                     |
-| `endNote`       | No       | string  | A distinguished comment, pinned to the outgoing post once its replacement is published. `{{new post}}` in it becomes a link to the new thread, titled with its title. |
-| `lockOnRefresh` | No       | boolean | When `true`, the outgoing post is locked after its end note is added.                                                                                                 |
+| Option          | Required | Type    | Form field                     | Description                                                                                                                                                           |
+| --------------- | -------- | ------- | ------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `name`          | Yes      | string  | Name                           | Identifies the thread, and is fixed once it is created: a new name is a different thread.                                                                             |
+| `enabled`       | Yes      | boolean | Start, Save and pause / resume | Whether the thread runs. When `false`, the thread is paused: its live post stays as it is, pinned and open.                                                           |
+| `title`         | Yes      | string  | Title                          | Title for each new post. May contain one date token. A change takes effect at the next rotation.                                                                      |
+| `frequency`     | No       | string  | Frequency                      | `daily`, or a weekday such as `wednesdays` for one post a week. Omit it together with `postTime` for a thread replaced only at its comment cap.                       |
+| `postTime`      | No       | string  | Post time (UTC)                | Scheduled rotation time, `HH:mm` in UTC. Only valid with `frequency`.                                                                                                 |
+| `sticky`        | No       | boolean | Pin                            | When `true`, each new post is pinned in the highlight slot its predecessor held; the first goes last. Defaults to `false`.                                            |
+| `slot`          | No       | integer | Pin                            | 1 to 6: the highlight slot each new post is pinned in, which implies `sticky`. Slots 1 and 2 are old.reddit's two stickies. A change moves the live post at once.     |
+| `maxComments`   | Yes      | integer | Comment cap                    | The comment cap: when the live post reaches this many comments, it is replaced.                                                                                       |
+| `body`          | Yes      | string  | Body                           | Text of each post. A change is applied to the live post in place.                                                                                                     |
+| `endNote`       | No       | string  | End note                       | A distinguished comment, pinned to the outgoing post once its replacement is published. `{{new post}}` in it becomes a link to the new thread, titled with its title. |
+| `lockOnRefresh` | No       | boolean | Lock the old post              | When `true`, the outgoing post is locked after its end note is added.                                                                                                 |
 
 Use YAML block scalars such as `|` for `body` and `endNote` to keep paragraphs and line breaks.
 
@@ -81,9 +164,9 @@ A title may contain one `{{date ...}}` token, which is replaced with the date th
 | `{{date EEEE d MMMM yyyy}}` | `Wednesday 22 April 2026` |
 | `{{date dd/MM/yyyy}}`       | `22/04/2026`              |
 
-## Examples
+### Examples for Import
 
-### Daily sticky megathread
+A daily sticky megathread, a weekly thread on a set day, and a live event thread replaced only when full:
 
 ```yaml
 name: daily
@@ -101,11 +184,7 @@ body: |
 endNote: |
     This thread is now closed. Please continue in {{new post}}.
 lockOnRefresh: true
-```
-
-### Weekly thread on a set day
-
-```yaml
+---
 name: weekend-thread
 enabled: true
 title: Weekend discussion thread for {{date EEEE d MMMM yyyy}}
@@ -115,33 +194,9 @@ sticky: true
 maxComments: 1500
 body: |
     Welcome to the weekend thread.
-
-    Use this post for longer-form discussion that does not fit the daily megathread.
-endNote: |
-    The weekend thread has rolled over. Please move to the latest thread.
-lockOnRefresh: true
-```
-
-### Scheduled thread without a sticky slot
-
-```yaml
-name: overnight-roundup
-enabled: true
-title: Overnight links roundup for {{date yyyy-MM-dd}}
-frequency: daily
-postTime: 23:30
-maxComments: 300
-body: |
-    This thread collects overnight links and updates.
-```
-
-### Live event thread, replaced only when full
-
-Omit both `frequency` and `postTime` to keep a thread open until it reaches its comment cap.
-
-```yaml
+---
 name: breaking-news
-enabled: true
+enabled: false
 title: Breaking news megathread
 sticky: true
 maxComments: 2500
@@ -152,55 +207,23 @@ endNote: |
 lockOnRefresh: true
 ```
 
-### Several threads on one page
-
-```yaml
-name: daily
-enabled: true
-title: Daily /r/ukpolitics megathread for {{date yyyy-MM-dd}}
-frequency: daily
-postTime: 02:00
-sticky: true
-maxComments: 1000
-body: |
-    Daily discussion.
----
-name: weekend-thread
-enabled: true
-title: Weekend discussion thread for {{date EEEE d MMMM yyyy}}
-frequency: saturdays
-postTime: 08:00
-sticky: true
-maxComments: 1500
-body: |
-    Weekend discussion.
----
-name: breaking-news
-enabled: true
-title: Breaking news megathread
-sticky: true
-maxComments: 2500
-body: |
-    Live event coverage.
-```
-
 ## Status
 
-To see whether Sticky Manager is working, open the subreddit's mod tools menu and choose **Sticky Manager status**. Only moderators see the item, and only moderators get an answer. The status changes nothing.
+To see whether Sticky Manager is working, open the subreddit's mod menu and choose **Sticky Manager status**. Only moderators see the item, and only moderators get an answer. The status changes nothing.
 
 It shows:
 
-- **Summary:** how many managed threads there are, and how many need attention.
-- **Config page:** whether the config page's latest revision is in force. If it was rejected, the status repeats the problem from the modmail; the thread configs from the last accepted revision stay in force until the page is fixed.
-- **Latest changes:** the five most recent changes moderators made with Pin to slot: who, when, and what.
-- **Disabled:** the thread configs with `enabled: false`.
-- One section per thread, those needing attention first:
-    - **Live post:** its title and ID, the slot it is pinned in (and its thread config's slot when that differs), and when it was posted.
-    - **Comments:** its comment count against its `maxComments`.
-    - **Next refresh:** when the app next looks at the thread, in UTC, and why.
+- **Summary:** how many managed threads there are, how many need attention, and how many are paused.
+- **Thread configs:** how many run and are paused, anything the thread configs break (such as more than 10 running, after the move), and the backup page: up to date, behind the latest change, or failing (the hourly check retries it). When the stored thread configs cannot be read, it says so, and points to Import.
+- **Latest changes:** the five most recent changes: thread changes, imports, restores, the move from the config page, own texts, and Pin to slot, with who and when.
+- One section per thread, those needing attention first and paused ones last:
+    - **Live post:** its title and ID, the slot it is pinned in (and its thread config's slot when that differs), and when it was posted. A paused thread's live post stays as it is until the thread resumes.
+    - **Comments:** its comment count against its comment cap.
+    - **Own text:** who set the live post's own text, and when.
+    - **Next refresh:** when the app next looks at the thread, in UTC, and why. A paused thread has none.
     - **Last refresh:** whether the app's last look at the thread succeeded, and the error if not. **Last success** follows a failure.
     - **Handover:** a rotation that was interrupted part-way; the next refresh finishes it.
-    - **Needs attention:** what is wrong, and what the app does next.
+    - **Needs attention:** what is wrong, and what the app does next. A paused thread never needs attention.
 
 To open a thread's live post, choose it under **Open a live post** and press **Open**. Leave it empty and press **Open** to reload the status.
 
@@ -222,27 +245,25 @@ The form shows the highlights now, then offers:
 - **Label:** Megathread, Announcement, Event or None, shown under the post in new Reddit's highlights.
 - **To make room:** shown when all six slots are taken, since pinning another post makes Reddit unpin the sixth. Choose **Unpin "…" to make room** to go ahead, or **Keep "…" pinned** to pin nothing; the form will not save until you choose. If the highlights change in the meantime, it asks again.
 
-A thread's live post can be moved too; it returns to its thread config's `slot` at its next rotation. Each change is recorded with who made it and when, and the status shows the latest.
+A thread's live post can be moved too; it returns to its thread config's slot at its next rotation. Each change is recorded with who made it and when, and the status shows the latest.
 
 ## Moderator alerts
 
-The app reports problems to the subreddit's moderators by modmail. A rejected save is reported once; editing other wiki pages does not repeat it.
+The app reports problems to the subreddit's moderators by modmail, once per problem.
 
-| Subject                                                    | Meaning                                                                                     | What to do                                                                                               |
-| ---------------------------------------------------------- | ------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
-| Invalid YAML in wiki page stickymgr/config                 | The page is not valid YAML.                                                                 | Fix the YAML and save the page again.                                                                    |
-| Invalid config in wiki page stickymgr/config               | A thread config breaks one of the [rules](#rules). The modmail says which.                  | Fix it and save the page again.                                                                          |
-| Duplicate config names in wiki page stickymgr/config       | Two thread configs share a `name`.                                                          | Rename one and save the page again.                                                                      |
-| Incomplete schedule in config _name_                       | Only one of `frequency` and `postTime` is set.                                              | Set both, or neither.                                                                                    |
-| Invalid date format in config _name_                       | The title's date token is not a valid date-fns format.                                      | Correct the format and save the page again.                                                              |
-| Two configs share slot _n_                                 | Two enabled thread configs ask for the same `slot`.                                         | Give each its own slot and save the page again.                                                          |
-| Too many pinned configs in wiki page stickymgr/config      | More than six enabled thread configs are pinned, but Reddit holds six.                      | Unpin some (remove `slot` and `sticky`) and save the page again.                                         |
-| Sticky Manager unpinned a post to pin thread config _name_ | Pinning the thread's live post needed a seventh highlight, so Reddit unpinned the last one. | Pin it again with Pin to slot if it should stay, or unpin something else first.                          |
-| Sticky Manager cannot read its stored config               | The app's saved copy of the config is unreadable, so it has stopped.                        | Save the config page (any change will do).                                                               |
-| Sticky Manager could not refresh thread config _name_      | A refresh of that thread failed, for example because Reddit was unavailable.                | Nothing, usually: the app retries within 15 minutes. If the failure persists, check that thread.         |
-| Sticky Manager could not schedule its refreshes            | The app could not check or schedule its refreshes.                                          | Nothing, usually: the app tries again at the next hourly check. If it persists, ask the app's developer. |
-
-Until a rejected page is fixed, the previously accepted configuration stays in force.
+| Subject                                                    | Meaning                                                                                                                                     | What to do                                                                                                        |
+| ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| Sticky Manager is running more than 10 managed threads     | More than 10 threads run, as after a move from a config page with more.                                                                     | Pause or delete enough in Sticky Manager threads. Until then, no thread can be added running or resumed.          |
+| Sticky Manager could not update its backup page            | Writing the backup page has failed since the time given. The thread configs themselves are saved.                                           | Nothing, usually: the app retries every hour. If it persists, ask the app's developer.                            |
+| Sticky Manager cannot read its stored thread configs       | The app's saved copy of the thread configs is unreadable, so refreshes and comment-cap rotations stopped.                                   | Open Sticky Manager threads and restore the latest backup with Import.                                            |
+| Sticky Manager could not restore its thread configs        | After a reinstall, the backup page's latest revision could not be restored. The modmail says why.                                           | Open Sticky Manager threads and use Import, with an earlier backup revision, say.                                 |
+| Sticky Manager could not finish upgrading                  | A step of an upgrade failed. Managed threads keep running meanwhile.                                                                        | Nothing, usually: the app tries again every hour. If no finished upgrade follows within a day, ask the developer. |
+| Your last edit to stickymgr/config was not applied         | At the move to 2.0.0, the config page's latest revision broke a rule, so the move kept the thread configs as last applied.                  | Make the change in Sticky Manager threads.                                                                        |
+| An edit to stickymgr/config was not applied                | An edit to the config page came after the move, so the app did not read it. It is in the page's history.                                    | Make the change in Sticky Manager threads.                                                                        |
+| Sticky Manager's thread configs break rules it now checks  | At the move, or at a restore, the thread configs broke a rule the forms enforce, such as two sharing a slot. They were stored as they were. | Fix them in Sticky Manager threads.                                                                               |
+| Sticky Manager unpinned a post to pin thread config _name_ | Pinning the thread's live post needed a seventh highlight, so Reddit unpinned the last one.                                                 | Pin it again with Pin to slot if it should stay, or unpin something else first.                                   |
+| Sticky Manager could not refresh thread config _name_      | A refresh of that thread failed, for example because Reddit was unavailable.                                                                | Nothing, usually: the app retries within 15 minutes. If the failure persists, check that thread.                  |
+| Sticky Manager could not schedule its refreshes            | The app could not check or schedule its refreshes.                                                                                          | Nothing, usually: the app tries again at the next hourly check. If it persists, ask the app's developer.          |
 
 A rotation interrupted part-way leaves its thread part-way through until the retry finishes it, within 15 minutes if Reddit is back by then. Meanwhile the old post may be unpinned with no replacement yet, or the new post published but not yet pinned, and the old post not yet locked. The failure modmail about a thread is sent once; no further one follows until that thread refreshes successfully.
 
@@ -255,7 +276,7 @@ If a rotation interrupted by the failure published its replacement but could not
 
 ## Development
 
-Sticky Manager is a TypeScript [Devvit Web](https://developers.reddit.com/docs/capabilities/devvit-web/devvit_web_overview) app: a small Node server, served with Hono and bundled with Vite, that Devvit calls for each trigger and scheduled task. It is based on [fsvreddit/ukpol-sticky](https://github.com/fsvreddit/ukpol-sticky).
+Sticky Manager is a TypeScript [Devvit Web](https://developers.reddit.com/docs/capabilities/devvit-web/devvit_web_overview) app: a small Node server, served with Hono and bundled with Vite, that Devvit calls for each trigger, scheduled task, menu item and form. It is based on [fsvreddit/ukpol-sticky](https://github.com/fsvreddit/ukpol-sticky).
 
 ```sh
 npm ci

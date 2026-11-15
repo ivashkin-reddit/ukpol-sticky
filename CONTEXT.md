@@ -7,12 +7,16 @@ A subreddit's moderators define recurring discussion threads; the app keeps each
 ### Defining threads
 
 **Thread config**:
-One moderator-written definition of a managed thread: its title, body, schedule, comment cap, slot and retirement options. Moderators write them as YAML documents on the config page.
+One moderator-written definition of a managed thread: its title, body, schedule, comment cap, slot and retirement options. Moderators edit them in the threads forms, or import them as YAML.
 _Avoid_: config (alone), sticky config, managed post
 
-**Config page**:
-The subreddit wiki page `stickymgr/config` that holds the thread configs.
-_Avoid_: config file, wiki config
+**Running**:
+A managed thread the app refreshes and rotates. At most ten run at once.
+_Avoid_: enabled, active
+
+**Paused**:
+A managed thread the app keeps but neither refreshes nor rotates; its live post stays as it is, pinned and open, and it keeps its slot.
+_Avoid_: disabled, inactive
 
 **Schedule**:
 When a thread config's live post is due for rotation by time: daily, or weekly on a named day, at a UTC time. A thread config without one rotates only at its comment cap.
@@ -31,8 +35,20 @@ A place in the highlights, 1 to 6. A thread config can set the slot its live pos
 _Avoid_: sticky slot, position
 
 **Config problem**:
-A reason a config page cannot be accepted, reported back to the moderator who saved it. The previously accepted thread configs stay in force.
+A reason a change to the thread configs is refused, shown beside what it concerns. The thread configs stay as they were.
 _Avoid_: config error, validation failure
+
+**Backup page**:
+The mod-only wiki page `stickymgr/backup`, holding every thread config after every change, and restored from after a reinstall.
+_Avoid_: export, snapshot
+
+**Import**:
+Replacing every thread config with YAML in the backup page's format, pasted or from an earlier backup.
+_Avoid_: upload, restore (that is the app's own, after a reinstall)
+
+**Config page**:
+The subreddit wiki page `stickymgr/config` that held the thread configs until version 2.0.0, which retired it: Sticky Manager reads it only once, at the upgrade, and leaves a notice on it.
+_Avoid_: config file, wiki config
 
 ### Keeping threads current
 
@@ -43,6 +59,10 @@ _Avoid_: megathread (a moderator term for some, not all, managed threads), stick
 **Live post**:
 The Reddit post currently serving a thread config.
 _Avoid_: tracked post, sticky post, current thread
+
+**Own text**:
+Text a moderator set for one live post alone, which refreshes keep until that post rotates.
+_Avoid_: override, custom body
 
 **Rotation**:
 Replacing a thread config's live post with a new one: the old post is retired, the new one published.
@@ -61,15 +81,15 @@ The distinguished, pinned comment a retiring live post receives, usually pointin
 _Avoid_: closing comment
 
 **Refresh**:
-One pass over one enabled thread config: it finishes the thread config's unfinished handover, then rotates its live post if due, publishes one if it has none, or brings its body up to date. Each thread config's refreshes are scheduled on their own.
+One pass over one running thread config: it finishes the thread config's unfinished handover, then rotates its live post if due, publishes one if it has none, or brings its body up to date, unless the post has its own text. Each thread config's refreshes are scheduled on their own.
 _Avoid_: update, sync
 
 **Applied thread config**:
-The version of a thread config that its last refresh applied. While the stored version differs, as after a config page save, the thread config needs a refresh at once.
+The version of a thread config that its last refresh applied. While the stored version differs, as after a saved change, the thread config needs a refresh at once.
 _Avoid_: dirty flag, pending changes
 
 **Refresh check**:
-The hourly check that each thread config in force has the refresh it needs pending and on time, and that the config page's latest revision has been applied. It requests a thread config's refresh when its stored version is not applied, it has no live post or its handover is unfinished, and no refresh of it is due soon; or when it has a schedule and no refresh of it will run. It forgets thread configs no longer in force, and applies a revision nothing applied.
+The hourly check that each running thread config has the refresh it needs pending and on time. It requests a thread config's refresh when its stored version is not applied, it has no live post or its handover is unfinished, and no refresh of it is due soon; or when it has a schedule and no refresh of it will run. It forgets deleted thread configs, catches the backup page up, and finishes an unfinished upgrade.
 _Avoid_: safety net, heartbeat, cron job
 
 **Refresh status**:
@@ -77,11 +97,11 @@ Whether a thread config's refreshes are running: how its last refresh ended, whe
 _Avoid_: health, heartbeat
 
 **Status**:
-The moderators' read-only view of Sticky Manager: each thread config's live post, where it is pinned and comments against its comment cap, when and why its next refresh runs, how its last refresh ended, any unfinished handover, the config page's state, and the latest changes.
+The moderators' read-only view of Sticky Manager: the thread configs and the backup page, then each managed thread's live post, where it is pinned and comments against its comment cap, its own text, when and why its next refresh runs, how its last refresh ended, any unfinished handover, and the latest changes.
 _Avoid_: dashboard, health
 
 **Needs attention**:
-A thread config whose last refresh failed, whose live post or status cannot be read, or for which the refresh check would request a refresh. The status lists these first.
+A running thread config whose last refresh failed, whose live post or status cannot be read, or for which the refresh check would request a refresh. The status lists these first; a paused one never needs attention.
 _Avoid_: unhealthy, broken
 
 ### Pinning posts
@@ -95,11 +115,11 @@ To put a post in the highlights, in a slot; to **unpin** takes it out. Moderator
 _Avoid_: sticky (as a verb; the `sticky` field keeps its name), highlight (as a verb)
 
 **Change history**:
-The moderator changes made through the app: who, when and what. It keeps the last 50, none older than 90 days; the status shows the latest.
+The changes made through the app: thread changes, imports, restores, the move off the config page, own texts and pins, with who made each and when. It keeps the last 50, none older than 90 days; the status shows the latest.
 _Avoid_: audit log, mod log (that is Reddit's)
 
 ### Alerting moderators
 
 **Moderator alert**:
-A message to the subreddit's moderators about something they must act on, such as a config problem.
+A message to the subreddit's moderators about something they must act on, such as more than ten threads running.
 _Avoid_: notification (alone), modmail (that is one channel)
