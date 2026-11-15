@@ -12,6 +12,7 @@ export type {
     LoadThreadConfigs,
     ManagedComment,
     ManagedPost,
+    OwnTextRecord,
     PendingRefresh,
     Posts,
     RefreshJobs,
@@ -31,6 +32,8 @@ export {
     startRefreshCheck,
 } from "./refreshSchedule.js";
 export { findManagingThread, holdLivePostLock } from "./managedPosts.js";
+export { readLivePost, setOwnText } from "./ownText.js";
+export type { LivePostView, OwnTextOutcome, OwnTextRequest } from "./ownText.js";
 export type { ManagingThread } from "./managedPosts.js";
 export { forgetDeletedPost, refreshThreadConfig, rotateIfCapReached } from "./rotation.js";
 export type { NewComment } from "./rotation.js";

@@ -56,7 +56,7 @@ async function getEndNote(post: ManagedPost, endNote: string, context: HandoverC
 
 /**
  * Gives the old post its end note, linking `newPost` where it asks, and its lock, as its thread config asks, and
- * forgets its comment cap.
+ * forgets its comment cap and own text.
  */
 async function retireOldPost(postId: string, newPost: ManagedPost, context: HandoverContext): Promise<void> {
     const { config, ports } = context;
@@ -72,6 +72,8 @@ async function retireOldPost(postId: string, newPost: ManagedPost, context: Hand
 
     // Only a live post's comment cap starts a rotation; a retired post's would cost a lookup per comment.
     await ports.livePosts.forgetCommentCap(post.id);
+    // Own text belongs to the post it was set on; the new live post takes the thread config's body.
+    await ports.livePosts.forgetOwnText(post.id);
     console.log(`Retired live post ${post.id} of thread config ${config.name}.`);
 }
 
@@ -139,14 +141,19 @@ function describeRotationReason(reason: RotationReason): string {
 }
 
 /**
- * Brings a live post that is not due up to date: its body, its comment cap renewed, and its place in the highlights
- * when its thread config's pin setting changed.
+ * Brings a live post that is not due up to date: its body (unless a moderator set its own text), its comment cap
+ * renewed, and its place in the highlights when its thread config's pin setting changed.
  */
 async function updateLivePost(post: ManagedPost, config: ThreadConfig, ports: PublishPorts): Promise<ThreadOutcome> {
-    const bodyChanged = post.body?.trim() !== config.body.trim();
+    const ownText = await ports.livePosts.getOwnText(post.id);
+    const bodyChanged = ownText === undefined && post.body?.trim() !== config.body.trim();
     if (bodyChanged) {
         console.log(`Updating the body of live post ${post.id} for thread config ${config.name}.`);
         await post.edit({ text: config.body });
+    } else if (ownText !== undefined) {
+        console.log(
+            `Live post ${post.id} of thread config ${config.name} keeps the own text u/${ownText.moderator} set.`,
+        );
     }
 
     await ports.livePosts.storeCommentCap(post.id, config.maxComments);

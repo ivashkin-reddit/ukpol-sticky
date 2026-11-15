@@ -76,6 +76,30 @@ describe(refreshThreadConfig, (): void => {
         },
     );
 
+    it("leaves a live post's own text, and still renews its comment cap", TEST_OPTIONS, async (): Promise<void> => {
+        expect.assertions(4);
+
+        const logSpy = silenceConsole("log");
+        const fakes = createFakeRotationPorts([{ ...STICKY_CONFIG, body: "New body" }]);
+        fakes.livePosts.get.mockResolvedValue("t3_live");
+        await fakes.livePosts.setOwnText("t3_live", {
+            configName: "sticky-thread",
+            moderator: "mod_user",
+            at: new Date("2026-04-21T09:00:00Z"),
+        });
+        const live = fullPost("t3_live", 10);
+        fakes.posts.get.mockResolvedValue(live.post);
+
+        await refreshThreadConfig("sticky-thread", fakes.ports);
+
+        expect(live.edit).not.toHaveBeenCalled();
+        expect(fakes.livePosts.storeCommentCap).toHaveBeenCalledExactlyOnceWith("t3_live", 100);
+        expect(logSpy).toHaveBeenCalledWith(
+            "Live post t3_live of thread config sticky-thread keeps the own text u/mod_user set.",
+        );
+        expect(logSpy).toHaveBeenCalledWith("Refresh of thread config sticky-thread finished: unchanged.");
+    });
+
     it("logs what the refresh did", TEST_OPTIONS, async (): Promise<void> => {
         expect.assertions(1);
 

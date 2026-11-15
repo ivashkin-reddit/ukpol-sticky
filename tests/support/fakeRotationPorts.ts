@@ -16,25 +16,15 @@ import type {
 } from "../../src/rotation/index.js";
 import { createFakeAlertLatch } from "./fakeAlertLatch.js";
 import type { FakeAlertLatch } from "./fakeAlertLatch.js";
+import { createFakeChangeHistory } from "./fakeChangeHistory.js";
+import type { FakeChangeHistory } from "./fakeChangeHistory.js";
 import { createFakeHighlights } from "./fakeHighlights.js";
 import type { FakeHighlights } from "./fakeHighlights.js";
+import { createFakeLivePosts } from "./fakeLivePosts.js";
+import type { FakeLivePosts } from "./fakeLivePosts.js";
 import { createFakeThreadFailureAlerts, createFakeThreadLocks } from "./fakeThreadLocks.js";
 import type { FakeThreadLocks } from "./fakeThreadLocks.js";
 import type { CalledMock, Writes } from "./writes.js";
-
-export interface FakeLivePosts {
-    readonly all: Mock<LivePosts["all"]>;
-    readonly get: Mock<LivePosts["get"]>;
-    readonly configNames: Mock<LivePosts["configNames"]>;
-    readonly set: Mock<LivePosts["set"]>;
-    readonly forget: Mock<LivePosts["forget"]>;
-    readonly getCommentCap: Mock<LivePosts["getCommentCap"]>;
-    readonly storeCommentCap: Mock<LivePosts["storeCommentCap"]>;
-    readonly forgetCommentCap: Mock<LivePosts["forgetCommentCap"]>;
-    readonly handovers: Mock<LivePosts["handovers"]>;
-    readonly saveHandover: Mock<LivePosts["saveHandover"]>;
-    readonly forgetHandover: Mock<LivePosts["forgetHandover"]>;
-}
 
 export interface FakeRotationPorts {
     readonly ports: RotationPorts;
@@ -45,6 +35,7 @@ export interface FakeRotationPorts {
         configNames: Mock<AppliedThreadConfigs["configNames"]>;
         forget: Mock<AppliedThreadConfigs["forget"]>;
     }>;
+    readonly changeHistory: FakeChangeHistory;
     readonly highlights: FakeHighlights;
     readonly livePosts: FakeLivePosts;
     readonly notifyModerators: Mock<NotifyModerators>;
@@ -84,10 +75,18 @@ export interface FakeRotationPorts {
 /** The writing methods of a set of rotation fakes, as far as their calls go. */
 type RotationWriteMethods = Readonly<{
     appliedThreadConfigs: Readonly<Record<"forget" | "record", CalledMock>>;
+    changeHistory: Readonly<Record<"add", CalledMock>>;
     highlights: Readonly<Record<"pin" | "reorder" | "unpin", CalledMock>>;
     livePosts: Readonly<
         Record<
-            "forget" | "forgetCommentCap" | "forgetHandover" | "saveHandover" | "set" | "storeCommentCap",
+            | "forget"
+            | "forgetCommentCap"
+            | "forgetHandover"
+            | "forgetOwnText"
+            | "saveHandover"
+            | "set"
+            | "setOwnText"
+            | "storeCommentCap",
             CalledMock
         >
     >;
@@ -105,6 +104,7 @@ function listWrites(fakes: RotationWriteMethods): Writes {
     return {
         "appliedThreadConfigs.record": fakes.appliedThreadConfigs.record,
         "appliedThreadConfigs.forget": fakes.appliedThreadConfigs.forget,
+        "changeHistory.add": fakes.changeHistory.add,
         "highlights.pin": fakes.highlights.pin,
         "highlights.unpin": fakes.highlights.unpin,
         "highlights.reorder": fakes.highlights.reorder,
@@ -114,6 +114,8 @@ function listWrites(fakes: RotationWriteMethods): Writes {
         "livePosts.forgetHandover": fakes.livePosts.forgetHandover,
         "livePosts.storeCommentCap": fakes.livePosts.storeCommentCap,
         "livePosts.forgetCommentCap": fakes.livePosts.forgetCommentCap,
+        "livePosts.setOwnText": fakes.livePosts.setOwnText,
+        "livePosts.forgetOwnText": fakes.livePosts.forgetOwnText,
         "notifyModerators": fakes.notifyModerators,
         "posts.publish": fakes.posts.publish,
         "refreshFailureAlert.claim": fakes.refreshFailureAlert.claim,
@@ -127,28 +129,6 @@ function listWrites(fakes: RotationWriteMethods): Writes {
         "refreshStatus.forget": fakes.refreshStatus.forget,
         "retiredRefreshRecords.delete": fakes.retiredRefreshRecords.delete,
         "threadLocks.tryLock": fakes.threadLocks.tryLock,
-    };
-}
-
-/** Resolves to `value`: a fake live posts method's default, an empty store's answer. */
-function resolving<Value>(value: Value): () => Promise<Value> {
-    return async (): Promise<Value> => await Promise.resolve(value);
-}
-
-/** Live posts whose methods are typed mocks: `stored`'s implementations, or an empty store's answers. */
-function createFakeLivePosts(stored: Partial<LivePosts>): FakeLivePosts {
-    return {
-        all: vi.fn<LivePosts["all"]>(stored.all ?? resolving({})),
-        get: vi.fn<LivePosts["get"]>(stored.get ?? resolving(undefined)),
-        configNames: vi.fn<LivePosts["configNames"]>(stored.configNames ?? resolving([])),
-        set: vi.fn<LivePosts["set"]>(stored.set ?? resolving(undefined)),
-        forget: vi.fn<LivePosts["forget"]>(stored.forget ?? resolving(undefined)),
-        getCommentCap: vi.fn<LivePosts["getCommentCap"]>(stored.getCommentCap ?? resolving(undefined)),
-        storeCommentCap: vi.fn<LivePosts["storeCommentCap"]>(stored.storeCommentCap ?? resolving(undefined)),
-        forgetCommentCap: vi.fn<LivePosts["forgetCommentCap"]>(stored.forgetCommentCap ?? resolving(undefined)),
-        handovers: vi.fn<LivePosts["handovers"]>(stored.handovers ?? resolving({})),
-        saveHandover: vi.fn<LivePosts["saveHandover"]>(stored.saveHandover ?? resolving(undefined)),
-        forgetHandover: vi.fn<LivePosts["forgetHandover"]>(stored.forgetHandover ?? resolving(undefined)),
     };
 }
 
@@ -245,6 +225,7 @@ export function createFakeRotationPorts(
 ): FakeRotationPorts {
     const fakes: Omit<FakeRotationPorts, "ports" | "writes"> = {
         appliedThreadConfigs: createFakeAppliedThreadConfigs(configs),
+        changeHistory: createFakeChangeHistory(),
         highlights: createFakeHighlights(highlights),
         livePosts: createFakeLivePosts(livePosts),
         notifyModerators: vi.fn<NotifyModerators>().mockResolvedValue(undefined),
@@ -266,6 +247,7 @@ export function createFakeRotationPorts(
     return {
         ports: {
             appliedThreadConfigs: fakes.appliedThreadConfigs,
+            changeHistory: fakes.changeHistory.store,
             highlights: fakes.highlights.highlights,
             livePosts: fakes.livePosts,
             notifyModerators: fakes.notifyModerators,

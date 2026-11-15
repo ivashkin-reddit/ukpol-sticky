@@ -137,10 +137,10 @@ describe(rotateLivePost, (): void => {
     });
 
     it(
-        "retires the old post only once its replacement is published and recorded, forgetting its comment cap",
+        "retires the old post only once its replacement is published and recorded, forgetting its comment cap and own text",
         TEST_OPTIONS,
         async (): Promise<void> => {
-            expect.assertions(4);
+            expect.assertions(5);
 
             const { fakes, oldPost } = await rotate(ROTATING_CONFIG);
 
@@ -148,6 +148,7 @@ describe(rotateLivePost, (): void => {
             expect(fakes.livePosts.set).toHaveBeenCalledBefore(oldPost.addComment);
             expect(oldPost.addComment).toHaveBeenCalledBefore(oldPost.lock);
             expect(fakes.livePosts.forgetCommentCap).toHaveBeenCalledExactlyOnceWith("t3_old");
+            expect(fakes.livePosts.forgetOwnText).toHaveBeenCalledExactlyOnceWith("t3_old");
         },
     );
 

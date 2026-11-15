@@ -1,3 +1,4 @@
+import type { ChangeHistoryStore } from "../changes/index.js";
 import type { ThreadConfig } from "../configuration/index.js";
 import type { Highlights } from "../highlights/index.js";
 import type { AlertLatch, NotifyModerators } from "../notifications/index.js";
@@ -52,7 +53,17 @@ export interface Handover {
     readonly slot?: number | undefined;
 }
 
-/** Which post is live for each thread config, each live post's comment cap, and handovers not yet finished. */
+/** A live post's own text: who set it, when, and for which thread config. Refreshes keep it until the post rotates. */
+export interface OwnTextRecord {
+    readonly configName: string;
+    readonly moderator: string;
+    readonly at: Date;
+}
+
+/**
+ * Which post is live for each thread config, each live post's comment cap and own text, and handovers not yet
+ * finished.
+ */
 export interface LivePosts {
     /** Thread config name -> ID of its live post. */
     readonly all: () => Promise<Readonly<Record<string, string>>>;
@@ -61,8 +72,8 @@ export interface LivePosts {
     readonly configNames: () => Promise<readonly string[]>;
     readonly set: (configName: string, postId: string) => Promise<void>;
     /**
-     * Stops recording the named thread configs' live posts and unfinished handovers, and forgets the comment caps of
-     * the given posts.
+     * Stops recording the named thread configs' live posts and unfinished handovers, and forgets the comment caps and
+     * own text of the given posts.
      */
     readonly forget: (configNames: readonly string[], postIds: readonly string[]) => Promise<void>;
     /** Thread config name -> its unfinished handover. */
@@ -74,6 +85,11 @@ export interface LivePosts {
     readonly storeCommentCap: (postId: string, commentCap: number) => Promise<void>;
     /** Forgets a post's comment cap, as when it is retired. */
     readonly forgetCommentCap: (postId: string) => Promise<void>;
+    /** The post's own text, or undefined when it shows its thread config's body. */
+    readonly getOwnText: (postId: string) => Promise<OwnTextRecord | undefined>;
+    readonly setOwnText: (postId: string, record: OwnTextRecord) => Promise<void>;
+    /** Forgets a post's own text, as when it is retired. */
+    readonly forgetOwnText: (postId: string) => Promise<void>;
 }
 
 /**
@@ -178,6 +194,8 @@ export interface RetiredRefreshRecords {
 /** Every port the rotation use cases take; each use case declares the subset it uses. */
 export interface RotationPorts {
     readonly appliedThreadConfigs: AppliedThreadConfigs;
+    /** Where own text changes are recorded. */
+    readonly changeHistory: ChangeHistoryStore;
     readonly highlights: Highlights;
     readonly livePosts: LivePosts;
     readonly notifyModerators: NotifyModerators;

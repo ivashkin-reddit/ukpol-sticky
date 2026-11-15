@@ -48,7 +48,8 @@ export type ChangesContext = Readonly<{ redis: ChangeHistoryRedis }>;
 
 export type ConfigurationContext = ConfigReadContext & WikiConfigPageContext;
 
-export type RotationContext = ConfigReadContext &
+export type RotationContext = ChangesContext &
+    ConfigReadContext &
     RedditHighlightsContext &
     RedditPostsContext &
     Readonly<{
@@ -90,6 +91,7 @@ export function rotationPorts(context: RotationContext): RotationPorts {
     const configRead = configReadPorts(context);
     return {
         appliedThreadConfigs: redisAppliedThreadConfigs(context.redis),
+        changeHistory: changesPorts(context),
         highlights: redditHighlights(context),
         livePosts: redisLivePosts(context.redis),
         notifyModerators: configRead.notifyModerators,
@@ -105,14 +107,14 @@ export function rotationPorts(context: RotationContext): RotationPorts {
     };
 }
 
-/** What "Pin to slot" uses: the highlights, the change history, and rotation's locks; RotationContext carries the highlights. */
-export type HighlightsContext = ChangesContext & RotationContext;
+/** What "Pin to slot" uses: the highlights, the change history, and rotation's locks; RotationContext carries them all. */
+export type HighlightsContext = RotationContext;
 
 export function highlightsPorts(context: HighlightsContext): HighlightsPorts {
     const rotation = rotationPorts(context);
     return {
         highlights: rotation.highlights,
-        changeHistory: changesPorts(context),
+        changeHistory: rotation.changeHistory,
         managedPostLock: async <Result>(
             postId: string,
             run: () => Promise<Result>,

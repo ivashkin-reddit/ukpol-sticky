@@ -45,27 +45,31 @@ describe(redisLivePosts, (): void => {
     });
 
     it(
-        "forgets live posts, their unfinished handovers and the comment caps of the given posts",
+        "forgets live posts, their unfinished handovers, and the comment caps and own text of the given posts",
         TEST_OPTIONS,
         async (): Promise<void> => {
-            expect.assertions(3);
+            expect.assertions(4);
 
             const { redis } = createFakeDevvitContext();
             await redisLivePosts(redis).forget(["alpha", "beta"], ["t3_alpha", "t3_beta"]);
 
             expect(redis.hDel).toHaveBeenNthCalledWith(1, "StickyPostStore", ["alpha", "beta"]);
             expect(redis.hDel).toHaveBeenNthCalledWith(2, "PendingHandovers", ["alpha", "beta"]);
+            expect(redis.hDel).toHaveBeenNthCalledWith(3, "OwnText", ["t3_alpha", "t3_beta"]);
             expect(redis.del).toHaveBeenCalledExactlyOnceWith("CommentCap:t3_alpha", "CommentCap:t3_beta");
         },
     );
 
-    it("deletes no comment cap when no post is given", TEST_OPTIONS, async (): Promise<void> => {
+    it("deletes no comment cap or own text when no post is given", TEST_OPTIONS, async (): Promise<void> => {
         expect.assertions(2);
 
         const { redis } = createFakeDevvitContext();
         await redisLivePosts(redis).forget(["alpha"], []);
 
-        expect(redis.hDel).toHaveBeenCalledWith("StickyPostStore", ["alpha"]);
+        expect(redis.hDel.mock.calls).toStrictEqual([
+            ["StickyPostStore", ["alpha"]],
+            ["PendingHandovers", ["alpha"]],
+        ]);
         expect(redis.del).not.toHaveBeenCalled();
     });
 

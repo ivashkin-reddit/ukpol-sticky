@@ -10,7 +10,10 @@ export interface LivePostStore {
     readonly handovers: Map<string, Handover>;
 }
 
-type StoredLivePosts = Omit<LivePosts, "forgetCommentCap" | "getCommentCap" | "storeCommentCap">;
+type StoredLivePosts = Omit<
+    LivePosts,
+    "forgetCommentCap" | "forgetOwnText" | "getCommentCap" | "getOwnText" | "setOwnText" | "storeCommentCap"
+>;
 
 /** Live post records and handovers kept in maps, as Redis keeps them: what is written is read back. */
 function createInMemoryLivePosts(
@@ -51,7 +54,7 @@ function createInMemoryLivePosts(
 /**
  * Rotation ports over `configs` whose live posts and handovers are kept in memory, starting from `livePostIds`, with
  * `highlights` as the subreddit's highlights. Their methods are still mocks, so a test can fail one step; comment caps
- * stay plain mocks.
+ * stay plain mocks, and own text the fake rotation ports' own.
  */
 export function createStoredRotationPorts(
     configs: readonly ThreadConfig[],
