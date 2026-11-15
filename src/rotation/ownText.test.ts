@@ -191,6 +191,20 @@ describe(setOwnText, (): void => {
         });
         expect(post.edit).not.toHaveBeenCalled();
     });
+
+    it(
+        "changes nothing when the post shows the text already, as after the same form delivered twice",
+        TEST_OPTIONS,
+        async (): Promise<void> => {
+            expect.assertions(2);
+
+            const { fakes, post } = fakesWithLivePost();
+            const delivered = { ...REQUEST, expectedFingerprint: fingerprint("the text before"), text: LIVE_TEXT };
+
+            await expect(setOwnText(delivered, fakes.ports)).resolves.toStrictEqual({ kind: "unchanged" });
+            expect(post.edit).not.toHaveBeenCalled();
+        },
+    );
 });
 
 describe(readLivePost, (): void => {

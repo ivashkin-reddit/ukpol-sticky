@@ -72,11 +72,13 @@ export interface HarnessRevision {
 /** A page's settings as last set. */
 export type HarnessPageSettings = Readonly<{ permLevel: number; listed: boolean }>;
 
-/** What a test reads back from the harness's wiki. */
+/** What a test reads back from the harness's wiki, and writes to it as a moderator would. */
 export interface HarnessWiki {
     /** The page's revisions, oldest first; none for a page that does not exist. */
     readonly revisions: (page: string) => readonly HarnessRevision[];
     readonly settings: (page: string) => HarnessPageSettings | undefined;
+    /** Writes `content` to the page as a new revision by `author`, with `reason`. */
+    readonly write: (page: string, content: string, revision: Readonly<{ author: string; reason: string }>) => void;
 }
 
 /** The harness wiki's pages, each keeping its revisions, oldest first. */
@@ -131,6 +133,17 @@ function listingOf(revisions: readonly HarnessRevision[]): WikiRevisionListing {
     };
 }
 
+/** What a test reads of the wiki's `pages` and their settings, and a moderator's writes to them. */
+function readerOf(pages: HarnessPages, settingsOf: (page: string) => HarnessPageSettings | undefined): HarnessWiki {
+    return {
+        revisions: pages.revisions,
+        settings: settingsOf,
+        write: (page: string, content: string, revision: Readonly<{ author: string; reason: string }>): void => {
+            pages.add(page, { content, ...revision });
+        },
+    };
+}
+
 /**
  * A stand-in for the subreddit wiki, which the harness does not implement: pages that keep every revision, as Reddit's
  * wiki does, starting with the config page holding `wikiContent` (absent when undefined), written by mod_user. The
@@ -179,10 +192,7 @@ function createWiki(wikiContent: string | undefined): Readonly<{ wiki: Wiki; rea
     };
     return {
         wiki,
-        read: {
-            revisions: pages.revisions,
-            settings: (page: string): HarnessPageSettings | undefined => settings.get(page),
-        },
+        read: readerOf(pages, (page: string): HarnessPageSettings | undefined => settings.get(page)),
     };
 }
 

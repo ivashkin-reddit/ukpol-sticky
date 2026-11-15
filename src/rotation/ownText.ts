@@ -108,15 +108,18 @@ async function setHoldingLock(request: OwnTextRequest, ports: OwnTextPorts): Pro
         return { kind: "rotated", livePost };
     }
 
-    if (fingerprint(livePost.body) !== request.expectedFingerprint) {
-        return {
-            kind: "changed",
-            livePost,
-            lastChange: lastChangeOf(request.configName, await ports.changeHistory.all()),
-        };
+    // The post shows the text already, as when the same form is delivered twice: nothing to set, whoever set it.
+    if (livePost.body === request.text) {
+        return { kind: "unchanged" };
     }
 
-    return livePost.body === request.text ? { kind: "unchanged" } : await writeOwnText(request, livePost, ports);
+    return fingerprint(livePost.body) === request.expectedFingerprint
+        ? await writeOwnText(request, livePost, ports)
+        : {
+              kind: "changed",
+              livePost,
+              lastChange: lastChangeOf(request.configName, await ports.changeHistory.all()),
+          };
 }
 
 /**

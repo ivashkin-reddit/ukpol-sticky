@@ -1,0 +1,255 @@
+import { reddit, redis } from "@devvit/web/server";
+import { T3 as asPostId } from "@devvit/web/shared";
+import { describe, expect, vi } from "vitest";
+import { configurationPorts, rotationPorts } from "../src/composition.js";
+import type { DevvitContext } from "../src/composition.js";
+import { fingerprint } from "../src/configuration/index.js";
+import type { ThreadConfig } from "../src/configuration/index.js";
+import { livePostToken, summaryToken } from "../src/threadTokens.js";
+import { submitPostAt } from "./support/devvitHarness.js";
+import { it as devvitIt } from "./support/devvitTest.js";
+import { freezeDate } from "./support/fakeClock.js";
+import { readChanges, readStoredThreadConfigs, refreshJobsFor, threadFormBody } from "./support/harnessManagement.js";
+import { createHarnessWorld } from "./support/harnessWorld.js";
+import type { HarnessWorld } from "./support/harnessWorld.js";
+import { silenceConsole } from "./support/silenceConsole.js";
+import { seedThreadConfigs } from "./support/storedThreadConfigs.js";
+
+// Each test gets a fresh in-memory Devvit world; five seconds covers that setup on a slow machine.
+const TEST_OPTIONS = { timeout: 5000 };
+
+// The threads forms on Devvit's harness: requests delivered to the real routes, run with the real adapters, read back
+// through them. Devvit may deliver a form's submission twice, so the saves are delivered twice.
+
+const REGULAR_MT: ThreadConfig = {
+    name: "regular-mt",
+    enabled: true,
+    title: "Weekly megathread",
+    frequency: "sundays",
+    postTime: "16:00",
+    slot: 1,
+    sticky: true,
+    maxComments: 500,
+    body: "Body",
+};
+
+/** A world at 10:00 whose thread configs are `configs`, with regular-mt's live post published at 09:00. */
+async function managedWorld(
+    configs: readonly ThreadConfig[],
+): Promise<Readonly<{ world: HarnessWorld; postId: string }>> {
+    freezeDate("2026-11-15T10:00:00Z");
+    silenceConsole("log");
+    const world = createHarnessWorld(undefined);
+    await seedThreadConfigs(configs);
+    const postId = await submitPostAt("2026-11-15T09:00:00Z", "Weekly megathread", "Body");
+    vi.setSystemTime(new Date("2026-11-15T10:00:00Z"));
+    await rotationPorts(world.context).livePosts.set(REGULAR_MT.name, postId);
+    return { world, postId };
+}
+
+/** The stored thread config named `configName`. */
+async function stored(context: DevvitContext, configName: string): Promise<ThreadConfig | undefined> {
+    return (await readStoredThreadConfigs(context)).find((config: ThreadConfig): boolean => config.name === configName);
+}
+
+describe("the thread form on the harness", (): void => {
+    devvitIt(
+        "saves a submission delivered twice once: one entry, one pending refresh, one backup",
+        TEST_OPTIONS,
+        async (): Promise<void> => {
+            expect.assertions(5);
+
+            const { world } = await managedWorld([REGULAR_MT]);
+            const body = threadFormBody(REGULAR_MT, { title: "New title" });
+
+            const first = await world.deliver("/internal/forms/thread", body);
+            const second = await world.deliver("/internal/forms/thread", body);
+
+            expect([first.body, second.body]).toStrictEqual([
+                { showToast: "Saved regular-mt: title. Its live post updates in a few seconds." },
+                { showToast: "Saved regular-mt." },
+            ]);
+            await expect(stored(world.context, "regular-mt")).resolves.toMatchObject({ title: "New title" });
+            await expect(readChanges(world.context, "thread")).resolves.toHaveLength(1);
+            await expect(refreshJobsFor("regular-mt")).resolves.toHaveLength(1);
+            // The first revision makes the page, the second holds the thread configs.
+            expect(world.wiki.revisions("stickymgr/backup")).toHaveLength(2);
+        },
+    );
+
+    devvitIt(
+        "pauses a thread, stopping its refreshes but keeping its live post, then resumes it",
+        TEST_OPTIONS,
+        async (): Promise<void> => {
+            expect.assertions(4);
+
+            const { world, postId } = await managedWorld([REGULAR_MT]);
+            await world.deliver("/internal/forms/thread", threadFormBody(REGULAR_MT, { title: "New title" }));
+            const saved = await stored(world.context, "regular-mt");
+
+            await world.deliver(
+                "/internal/forms/thread",
+                threadFormBody(saved ?? REGULAR_MT, { then: ["save-pause"] }),
+            );
+
+            await expect(refreshJobsFor("regular-mt")).resolves.toHaveLength(0);
+            await expect(rotationPorts(world.context).livePosts.get("regular-mt")).resolves.toBe(postId);
+
+            const paused = await stored(world.context, "regular-mt");
+            await world.deliver(
+                "/internal/forms/thread",
+                threadFormBody(paused ?? REGULAR_MT, { then: ["save-resume"] }),
+            );
+
+            await expect(stored(world.context, "regular-mt")).resolves.toMatchObject({ enabled: true });
+            await expect(refreshJobsFor("regular-mt")).resolves.toHaveLength(1);
+        },
+    );
+});
+
+describe("the delete and add forms on the harness", (): void => {
+    devvitIt(
+        "deletes a thread, forgetting its live post, comment cap and applied version, and leaves the post as it is",
+        TEST_OPTIONS,
+        async (): Promise<void> => {
+            expect.assertions(5);
+
+            const { world, postId } = await managedWorld([REGULAR_MT]);
+            const rotation = rotationPorts(world.context);
+            await rotation.livePosts.storeCommentCap(postId, 500);
+            await rotation.appliedThreadConfigs.record(REGULAR_MT);
+            const body = { thread: threadFormBody(REGULAR_MT)["thread"], confirm: ["delete"] };
+
+            await expect(world.deliverTwice("/internal/forms/delete-thread", body)).resolves.toStrictEqual([200, 200]);
+            await expect(rotation.livePosts.get("regular-mt")).resolves.toBeUndefined();
+            await expect(rotation.livePosts.getCommentCap(postId)).resolves.toBeUndefined();
+            await expect(rotation.appliedThreadConfigs.configNames()).resolves.toStrictEqual([]);
+            await expect(reddit.getPostById(asPostId(postId))).resolves.toMatchObject({ locked: false });
+        },
+    );
+
+    devvitIt(
+        "refuses an eleventh running thread beside Start, and adds it paused",
+        TEST_OPTIONS,
+        async (): Promise<void> => {
+            expect.assertions(2);
+
+            const ten = Array.from({ length: 10 }, (_unused: unknown, index: number): ThreadConfig => ({
+                ...REGULAR_MT,
+                name: `t${String(index)}`,
+                slot: null,
+                sticky: false,
+            }));
+            const { world } = await managedWorld(ten);
+            silenceConsole("warn");
+            const add = {
+                name: "wc-12",
+                title: "World Cup",
+                frequency: ["comment-cap"],
+                maxComments: 2000,
+                pin: ["none"],
+                lockOnRefresh: false,
+                body: "Match body",
+                start: ["running"],
+            };
+
+            const refused = await world.deliver("/internal/forms/add-thread", add);
+            await world.deliverTwice("/internal/forms/add-thread", { ...add, start: ["paused"] });
+
+            expect(refused.body).toHaveProperty(
+                ["showForm", "form", "fields", 9, "helpText"],
+                "11 managed threads would run. At most 10 managed threads can run at once.",
+            );
+            await expect(stored(world.context, "wc-12")).resolves.toMatchObject({ enabled: false });
+        },
+    );
+});
+
+/** wc-12, paused, as YAML in the backup page's format. */
+const WC_12_YAML = ["name: wc-12", "enabled: false", "title: World Cup", "maxComments: 2000", "body: Match body"].join(
+    "\n",
+);
+
+describe("own text, import and restore on the harness", (): void => {
+    devvitIt("sets a live post's own text once, which a refresh then keeps", TEST_OPTIONS, async (): Promise<void> => {
+        expect.assertions(4);
+
+        const { world, postId } = await managedWorld([REGULAR_MT]);
+        const body = { livePost: [livePostToken(fingerprint("Body"), postId, "regular-mt")], text: "Own text" };
+
+        const first = await world.deliver("/internal/forms/live-post-text", body);
+        const second = await world.deliver("/internal/forms/live-post-text", body);
+        await world.deliver("/internal/jobs/refresh", {
+            name: "RefreshStickyPosts",
+            data: { configName: "regular-mt" },
+        });
+
+        expect([first.body, second.body]).toStrictEqual([
+            { showToast: "Set the text of regular-mt's live post. Refreshes keep it until the next rotation." },
+            { showToast: "Nothing to change." },
+        ]);
+        await expect(rotationPorts(world.context).livePosts.getOwnText(postId)).resolves.toMatchObject({
+            moderator: "mod_user",
+        });
+        await expect(readChanges(world.context, "ownText")).resolves.toHaveLength(1);
+        await expect(reddit.getPostById(asPostId(postId))).resolves.toMatchObject({ body: "Own text" });
+    });
+
+    devvitIt(
+        "imports a paste once; the same summary confirmed again shows a fresh one",
+        TEST_OPTIONS,
+        async (): Promise<void> => {
+            expect.assertions(4);
+
+            const { world } = await managedWorld([REGULAR_MT]);
+            const summary = await world.deliver("/internal/forms/import", { source: ["paste"], yaml: WC_12_YAML });
+            const { listFingerprint } = await configurationPorts(world.context).threadConfigStore.read();
+            const confirm = {
+                summaryOf: [summaryToken(listFingerprint, fingerprint(WC_12_YAML), "paste")],
+                yaml: WC_12_YAML,
+                next: ["replace"],
+            };
+
+            const first = await world.deliver("/internal/forms/import-summary", confirm);
+            const second = await world.deliver("/internal/forms/import-summary", confirm);
+
+            expect([summary.body, first.body]).toMatchObject([
+                { showForm: { name: "importSummaryForm" } },
+                { showToast: "Imported thread configs: added 1, deleted 1." },
+            ]);
+            expect(second.body).toHaveProperty(
+                ["showForm", "form", "description"],
+                "The threads changed since this summary: this is what it would do now. Nothing changes until you choose Replace all thread configs.",
+            );
+            await expect(readStoredThreadConfigs(world.context)).resolves.toMatchObject([{ name: "wc-12" }]);
+            await expect(readChanges(world.context, "replace")).resolves.toHaveLength(1);
+        },
+    );
+
+    devvitIt(
+        "restores the thread configs from the backup page at an install delivered twice, once",
+        TEST_OPTIONS,
+        async (): Promise<void> => {
+            expect.assertions(4);
+
+            freezeDate("2026-11-15T10:00:00Z");
+            silenceConsole("log");
+            const world = createHarnessWorld(undefined);
+            const backup = [WC_12_YAML, "---", WC_12_YAML.replaceAll("wc-12", "wc-13")].join("\n");
+            world.wiki.write("stickymgr/backup", backup, { author: "ukpol-sticky", reason: "Backup" });
+
+            await expect(
+                world.deliverTwice("/internal/triggers/app-install", { type: "AppInstall" }),
+            ).resolves.toStrictEqual([200, 200]);
+            await expect(readStoredThreadConfigs(world.context)).resolves.toMatchObject([
+                { name: "wc-12" },
+                { name: "wc-13" },
+            ]);
+            await expect(readChanges(world.context, "replace")).resolves.toHaveLength(1);
+            await expect(redis.hKeys("AppliedMigrations")).resolves.toStrictEqual([
+                "refresh-records-per-thread",
+                "retire-config-page",
+            ]);
+        },
+    );
+});
