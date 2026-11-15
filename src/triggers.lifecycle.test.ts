@@ -1,14 +1,23 @@
 import { describe, expect, it, vi } from "vitest";
+import { freezeTime } from "../tests/support/fakeClock.js";
 import { createFakeConfigurationPorts } from "../tests/support/fakeConfigurationPorts.js";
 import { createFakeDevvitContext } from "../tests/support/fakeDevvitContext.js";
 import type { FakeDevvitContext } from "../tests/support/fakeDevvitContext.js";
 import { createFakeRotationPorts } from "../tests/support/fakeRotationPorts.js";
 import type { FakeRotationPorts } from "../tests/support/fakeRotationPorts.js";
+import { silenceConsole } from "../tests/support/silenceConsole.js";
 import { configurationPorts, rotationPorts } from "./composition.js";
 import type * as Composition from "./composition.js";
-import { applyConfigPageRevision, installConfigPage } from "./configuration/index.js";
+import {
+    catchUpBackup,
+    checkRunningCount,
+    recordEveryMigration,
+    restoreFromBackup,
+    retireConfigPage,
+    runMigrations,
+} from "./configuration/index.js";
 import type * as Configuration from "./configuration/index.js";
-import type { ConfigurationPorts } from "./configuration/index.js";
+import type { ConfigurationPorts, Migration } from "./configuration/index.js";
 import {
     checkRefreshes,
     migrateRefreshRecords,
@@ -28,8 +37,12 @@ vi.mock(import("./composition.js"), (): Partial<typeof Composition> => ({
 }));
 
 vi.mock(import("./configuration/index.js"), (): Partial<typeof Configuration> => ({
-    applyConfigPageRevision: vi.fn<typeof applyConfigPageRevision>(),
-    installConfigPage: vi.fn<typeof installConfigPage>(),
+    catchUpBackup: vi.fn<typeof catchUpBackup>(),
+    checkRunningCount: vi.fn<typeof checkRunningCount>(),
+    recordEveryMigration: vi.fn<typeof recordEveryMigration>(),
+    restoreFromBackup: vi.fn<typeof restoreFromBackup>(),
+    retireConfigPage: vi.fn<typeof retireConfigPage>(),
+    runMigrations: vi.fn<typeof runMigrations>(),
 }));
 
 vi.mock(import("./rotation/index.js"), (): Partial<typeof Rotation> => ({
@@ -60,70 +73,70 @@ function wired(): Wiring {
     return { devvit, configuration, rotation };
 }
 
+/** The migrations given, by ID. */
+function migrationIds(migrations: readonly Migration[] | undefined): readonly string[] {
+    return (migrations ?? []).map((migration: Migration): string => migration.id);
+}
+
 describe("install and upgrade", (): void => {
     it(
-        "starts the refresh check, installs the config page, then applies it, on install",
+        "starts the refresh check, records every migration, then restores from the backup page, on install",
         TEST_OPTIONS,
         async (): Promise<void> => {
-            expect.assertions(4);
+            expect.assertions(5);
 
             const { devvit, configuration, rotation } = wired();
             await onAppInstall({}, devvit.context);
 
             expect(vi.mocked(startRefreshCheck)).toHaveBeenCalledExactlyOnceWith(rotation.ports.refreshJobs);
-            expect(vi.mocked(installConfigPage)).toHaveBeenCalledExactlyOnceWith(configuration.page);
-            expect(vi.mocked(startRefreshCheck)).toHaveBeenCalledBefore(vi.mocked(installConfigPage));
-            // A reinstall finds the moderators' thread configs on the page: they apply now, not at the next save.
-            expect(vi.mocked(applyConfigPageRevision)).toHaveBeenCalledAfter(vi.mocked(installConfigPage));
+            expect(migrationIds(vi.mocked(recordEveryMigration).mock.lastCall?.[0])).toStrictEqual([
+                "refresh-records-per-thread",
+                "retire-config-page",
+            ]);
+            expect(vi.mocked(restoreFromBackup)).toHaveBeenCalledExactlyOnceWith(configuration);
+            expect(vi.mocked(startRefreshCheck)).toHaveBeenCalledBefore(vi.mocked(recordEveryMigration));
+            // Recorded first: a failed restore must never leave the retirement to run on a new installation.
+            expect(vi.mocked(recordEveryMigration)).toHaveBeenCalledBefore(vi.mocked(restoreFromBackup));
         },
     );
 
     it(
-        "starts the refresh check, migrates the old records, then schedules each thread config's next refresh, on upgrade",
+        "starts the refresh check, runs the migrations in order, then schedules each thread config's next refresh, on upgrade",
         TEST_OPTIONS,
         async (): Promise<void> => {
             expect.assertions(5);
 
-            const { devvit, rotation } = wired();
+            const { devvit, configuration, rotation } = wired();
             await onAppUpgrade({}, devvit.context);
 
             expect(vi.mocked(startRefreshCheck)).toHaveBeenCalledExactlyOnceWith(rotation.ports.refreshJobs);
-            expect(vi.mocked(migrateRefreshRecords)).toHaveBeenCalledExactlyOnceWith(rotation.ports);
+            expect(vi.mocked(runMigrations).mock.lastCall?.[1]).toBe(configuration);
+            expect(migrationIds(vi.mocked(runMigrations).mock.lastCall?.[0])).toStrictEqual([
+                "refresh-records-per-thread",
+                "retire-config-page",
+            ]);
             expect(vi.mocked(scheduleEveryThreadRefresh)).toHaveBeenCalledExactlyOnceWith(rotation.ports);
-            expect(vi.mocked(startRefreshCheck)).toHaveBeenCalledBefore(vi.mocked(migrateRefreshRecords));
             // Migrated first, or every thread config would read as unapplied and be refreshed at once.
-            expect(vi.mocked(migrateRefreshRecords)).toHaveBeenCalledBefore(vi.mocked(scheduleEveryThreadRefresh));
+            expect(vi.mocked(runMigrations)).toHaveBeenCalledBefore(vi.mocked(scheduleEveryThreadRefresh));
         },
     );
 
-    it("applies the config page last, on upgrade", TEST_OPTIONS, async (): Promise<void> => {
+    it("runs each migration's own use case", TEST_OPTIONS, async (): Promise<void> => {
         expect.assertions(2);
 
-        const { devvit, configuration } = wired();
+        const { devvit, configuration, rotation } = wired();
         await onAppUpgrade({}, devvit.context);
+        const migrations = vi.mocked(runMigrations).mock.lastCall?.[0] ?? [];
 
-        expect(vi.mocked(applyConfigPageRevision)).toHaveBeenCalledExactlyOnceWith(undefined, configuration);
-        // A refresh the page requests must come after scheduleEveryThreadRefresh, or a rotation time replaces it.
-        expect(vi.mocked(scheduleEveryThreadRefresh)).toHaveBeenCalledBefore(vi.mocked(applyConfigPageRevision));
+        await Promise.all(
+            migrations.map(async (migration: Migration): Promise<void> => {
+                await migration.run();
+            }),
+        );
+
+        expect(vi.mocked(migrateRefreshRecords)).toHaveBeenCalledExactlyOnceWith(rotation.ports);
+        expect(vi.mocked(retireConfigPage).mock.lastCall?.[0]).toBe(configuration);
     });
-
-    it(
-        "requests a refresh when the upgrade stores thread configs no trigger applied",
-        TEST_OPTIONS,
-        async (): Promise<void> => {
-            expect.assertions(2);
-
-            const { devvit, rotation } = wired();
-            vi.mocked(applyConfigPageRevision).mockResolvedValue("stored");
-            await onAppUpgrade({}, devvit.context);
-
-            expect(vi.mocked(requestEveryThreadRefresh)).toHaveBeenCalledExactlyOnceWith(
-                rotation.ports,
-                "thread configs stored since the last refresh",
-            );
-            expect(vi.mocked(scheduleEveryThreadRefresh)).toHaveBeenCalledBefore(vi.mocked(requestEveryThreadRefresh));
-        },
-    );
 });
 
 describe("refresh jobs and the refresh check", (): void => {
@@ -154,33 +167,45 @@ describe("refresh jobs and the refresh check", (): void => {
     );
 
     it(
-        "checks each thread config's refresh, then applies a config page revision no trigger applied, when the refresh check runs",
+        "finishes the upgrade, checks the refreshes, catches up the backup page and checks the running count, in order",
         TEST_OPTIONS,
         async (): Promise<void> => {
-            expect.assertions(3);
+            expect.assertions(5);
 
             const { devvit, configuration, rotation } = wired();
             await onRefreshCheck({}, devvit.context);
 
-            expect(vi.mocked(applyConfigPageRevision)).toHaveBeenCalledExactlyOnceWith(undefined, configuration);
             expect(vi.mocked(checkRefreshes)).toHaveBeenCalledExactlyOnceWith(rotation.ports);
-            expect(vi.mocked(checkRefreshes)).toHaveBeenCalledBefore(vi.mocked(applyConfigPageRevision));
+            expect(vi.mocked(catchUpBackup).mock.lastCall?.[0]).toBe(configuration);
+            expect(vi.mocked(checkRunningCount)).toHaveBeenCalledExactlyOnceWith(configuration);
+            expect(vi.mocked(runMigrations)).toHaveBeenCalledBefore(vi.mocked(checkRefreshes));
+            expect(vi.mocked(catchUpBackup)).toHaveBeenCalledBefore(vi.mocked(checkRunningCount));
         },
     );
 
     it(
-        "requests a refresh when the refresh check stores thread configs no trigger applied",
+        "runs every step of the refresh check when one fails, then fails, logging which",
         TEST_OPTIONS,
         async (): Promise<void> => {
-            expect.assertions(1);
+            expect.assertions(4);
 
-            const { devvit, rotation } = wired();
-            vi.mocked(applyConfigPageRevision).mockResolvedValue("stored");
-            await onRefreshCheck({}, devvit.context);
+            freezeTime("2026-11-20T03:00:00Z");
+            const errorSpy = silenceConsole("error");
+            const { devvit, configuration } = wired();
+            const unavailable = new Error("scheduler unavailable");
+            vi.mocked(checkRefreshes).mockRejectedValue(unavailable);
 
-            expect(vi.mocked(requestEveryThreadRefresh)).toHaveBeenCalledExactlyOnceWith(
-                rotation.ports,
-                "thread configs stored since the last refresh",
+            await expect(onRefreshCheck({}, devvit.context)).rejects.toThrow(
+                new AggregateError([unavailable], "The refresh check failed in 1 of its steps."),
+            );
+            expect(vi.mocked(catchUpBackup)).toHaveBeenCalledExactlyOnceWith(
+                configuration,
+                new Date("2026-11-20T03:00:00Z"),
+            );
+            expect(vi.mocked(checkRunningCount)).toHaveBeenCalledExactlyOnceWith(configuration);
+            expect(errorSpy).toHaveBeenCalledExactlyOnceWith(
+                "The refresh check could not check the refreshes:",
+                unavailable,
             );
         },
     );

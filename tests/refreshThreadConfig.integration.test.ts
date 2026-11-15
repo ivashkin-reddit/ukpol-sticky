@@ -1,13 +1,13 @@
 import { reddit, redis } from "@devvit/web/server";
 import { T3 as asPostId } from "@devvit/web/shared";
 import { describe, expect, vi } from "vitest";
-import { configReadPorts, rotationPorts } from "../src/composition.js";
-import { storeThreadConfigs } from "../src/configuration/index.js";
+import { rotationPorts } from "../src/composition.js";
 import type { ThreadConfig } from "../src/configuration/index.js";
 import { refreshThreadConfig, requestEveryThreadRefresh } from "../src/rotation/index.js";
 import { HARNESS_CONTEXT, listRefreshJobs, submitPostAt } from "./support/devvitHarness.js";
 import { it as devvitIt } from "./support/devvitTest.js";
 import { freezeTime } from "./support/fakeClock.js";
+import { seedThreadConfigs } from "./support/storedThreadConfigs.js";
 
 // Each test gets a fresh in-memory Devvit world; five seconds covers that setup on a slow machine.
 const TEST_OPTIONS = { timeout: 5000 };
@@ -34,7 +34,7 @@ async function refreshJobs(): Promise<string[]> {
 async function submitActivePost(configs: readonly ThreadConfig[], body: string): Promise<string> {
     freezeTime("2026-04-21T10:00:00Z");
     vi.spyOn(console, "log").mockImplementation((): undefined => undefined);
-    await storeThreadConfigs(configs, configReadPorts(HARNESS_CONTEXT));
+    await seedThreadConfigs(configs);
     const activePostId = await submitPostAt("2026-04-21T05:00:00Z", "Active thread", body);
     vi.setSystemTime(new Date("2026-04-21T10:00:00Z"));
     await redis.hSet("StickyPostStore", { "active-thread": activePostId });

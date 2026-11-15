@@ -1,4 +1,4 @@
-import type { Change, ChangeHistoryStore } from "../changes/index.js";
+import type { Change, ChangeHistoryStore, MoveEntry } from "../changes/index.js";
 import type { AlertLatch, NotifyModerators } from "../notifications/index.js";
 import type { ThreadConfig } from "./domain/threadConfig.js";
 
@@ -13,18 +13,20 @@ export interface ConfigPageRevision {
     readonly authorName?: string | undefined;
 }
 
-/** The config page: the subreddit wiki page that holds the thread configs. */
+/**
+ * The config page: the subreddit wiki page that held the thread configs until 2.0.0, which moved them into the app and
+ * left a notice on it.
+ */
 export interface ConfigPage {
+    /** Whether the subreddit's wiki has the page, read from its page list rather than from a failed read. */
+    readonly exists: () => Promise<boolean>;
     /** The page's current revision, or undefined when it cannot be fetched (the adapter logs why). */
     readonly read: () => Promise<ConfigPageRevision | undefined>;
-    /**
-     * Writes `content` to the page unless it already has content, and makes it editable by moderators only. Rejects,
-     * writing nothing, when it cannot tell whether the page has content.
-     */
-    readonly install: (content: string) => Promise<void>;
+    /** Replaces the page's content with the notice, keeping it editable by moderators only. */
+    readonly writeNotice: (content: string, reason: string) => Promise<void>;
 }
 
-/** The stored thread configs exist but cannot be read; re-saving the config page stores a fresh copy. */
+/** The stored thread configs exist but cannot be read; restoring the latest backup with Import stores a fresh copy. */
 export class UnreadableConfigError extends Error {
     public override readonly name = "UnreadableConfigError";
 }
@@ -36,7 +38,6 @@ export interface ConfigStore {
      * Rejects with an UnreadableConfigError when the stored copy cannot be read.
      */
     readonly readConfigs: () => Promise<readonly ThreadConfig[] | undefined>;
-    readonly writeConfigs: (configs: readonly ThreadConfig[]) => Promise<void>;
     /** The config page revision whose thread configs were last accepted. */
     readonly readAcceptedRevision: () => Promise<string | undefined>;
     readonly writeAcceptedRevision: (revisionId: string) => Promise<void>;
@@ -119,6 +120,32 @@ export interface BackupState {
     readonly unlock: () => Promise<void>;
 }
 
+/** Which migrations have run in this installation. */
+export interface MigrationLog {
+    readonly applied: () => Promise<ReadonlySet<string>>;
+    readonly record: (id: string, at: Date) => Promise<void>;
+}
+
+/** That the config page was retired into the app, and how far its retirement got. */
+export interface RetiredMarker {
+    readonly at: Date;
+    /** The config page revision the thread configs were last taken from; undefined when there was no page. */
+    readonly revisionId: string | undefined;
+    readonly noticeWritten: boolean;
+    readonly problemsAlerted: boolean;
+}
+
+/** The config page's retirement, as stored. */
+export interface RetirementRecord {
+    readonly read: () => Promise<RetiredMarker | undefined>;
+    /**
+     * Marks the page retired, records `entry` in the change history and forgets the config page's revision records, in
+     * one transaction; "already" when another invocation marked it first.
+     */
+    readonly markRetired: (marker: RetiredMarker, entry: MoveEntry) => Promise<"already" | "marked">;
+    readonly update: (marker: RetiredMarker) => Promise<void>;
+}
+
 /**
  * What a saved change asks of rotation; rotation implements it, wired in src/composition.ts, so configuration never
  * imports rotation.
@@ -141,9 +168,13 @@ export interface ConfigurationPorts {
     readonly backupPage: BackupPage;
     readonly backupState: BackupState;
     readonly changeHistory: ChangeHistoryStore;
+    /** Keeps the alert that an upgrade is unfinished to one until the migrations finish. */
+    readonly migrationFailureAlert: AlertLatch;
+    readonly migrationLog: MigrationLog;
     readonly notifyModerators: NotifyModerators;
     /** Keeps the alert that the backup page could not be restored to one. */
     readonly restoreFailureAlert: AlertLatch;
+    readonly retirement: RetirementRecord;
     readonly page: ConfigPage;
     readonly store: ConfigStore;
     readonly threadConfigStore: ThreadConfigStore;

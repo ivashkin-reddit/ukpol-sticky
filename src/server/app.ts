@@ -10,7 +10,6 @@ import {
     onAppInstall,
     onAppUpgrade,
     onCommentCreate,
-    onModAction,
     onPostDelete,
     onRefreshCheck,
     onRefreshJob,
@@ -18,7 +17,6 @@ import {
 import {
     isJsonObject,
     readCommentCreateEvent,
-    readModActionEvent,
     readPinFormEvent,
     readPinMenuEvent,
     readPostDeleteEvent,
@@ -58,14 +56,6 @@ function describeRefreshJob(body: JsonObject): string | undefined {
 }
 
 const ROUTES: readonly Route[] = [
-    {
-        path: "/internal/triggers/mod-action",
-        name: "ModAction trigger",
-        successLogging: "failures only",
-        handle: async (body: JsonObject, context: DevvitContext): Promise<void> => {
-            await onModAction(readModActionEvent(body), context);
-        },
-    },
     {
         path: "/internal/triggers/comment-create",
         name: "CommentCreate trigger",

@@ -1,8 +1,7 @@
 import { reddit, redis } from "@devvit/web/server";
 import { T3 as asPostId } from "@devvit/web/shared";
 import { describe, expect, vi } from "vitest";
-import { configReadPorts, rotationPorts } from "../src/composition.js";
-import { storeThreadConfigs } from "../src/configuration/index.js";
+import { rotationPorts } from "../src/composition.js";
 import type { ThreadConfig } from "../src/configuration/index.js";
 import {
     checkRefreshes,
@@ -14,6 +13,7 @@ import { HARNESS_CONTEXT, listRefreshJobs, submitPostAt } from "./support/devvit
 import { it as devvitIt } from "./support/devvitTest.js";
 import { freezeTime } from "./support/fakeClock.js";
 import { silenceConsole } from "./support/silenceConsole.js";
+import { seedThreadConfigs } from "./support/storedThreadConfigs.js";
 
 // Each test gets a fresh in-memory Devvit world; five seconds covers that setup on a slow machine.
 const TEST_OPTIONS = { timeout: 5000 };
@@ -46,7 +46,7 @@ async function refreshJobIds(): Promise<string[]> {
 async function refreshedDailyThread(): Promise<string> {
     freezeTime("2026-04-21T10:00:00Z");
     silenceConsole("log");
-    await storeThreadConfigs([DAILY_CONFIG], configReadPorts(HARNESS_CONTEXT));
+    await seedThreadConfigs([DAILY_CONFIG]);
     const postId = await submitPostAt("2026-04-21T05:00:00Z", "Daily thread", "Daily body");
     vi.setSystemTime(new Date("2026-04-21T10:00:00Z"));
     await redis.hSet("StickyPostStore", { "daily-thread": postId });
@@ -66,7 +66,7 @@ describe("thread configs stored since the last refresh", (): void => {
             await expect(refreshJobTimes()).resolves.toStrictEqual(["2026-04-21T12:30:05.000Z"]);
 
             // A moderator saves a new body: it is stored, and a refresh is requested to apply it.
-            await storeThreadConfigs([EDITED_CONFIG], configReadPorts(HARNESS_CONTEXT));
+            await seedThreadConfigs([EDITED_CONFIG]);
             await requestEveryThreadRefresh(
                 rotationPorts(HARNESS_CONTEXT),
                 "thread configs stored since the last refresh",
@@ -85,7 +85,7 @@ describe("thread configs stored since the last refresh", (): void => {
             expect.assertions(2);
 
             const postId = await refreshedDailyThread();
-            await storeThreadConfigs([EDITED_CONFIG], configReadPorts(HARNESS_CONTEXT));
+            await seedThreadConfigs([EDITED_CONFIG]);
 
             await refreshThreadConfig("daily-thread", rotationPorts(HARNESS_CONTEXT));
 
@@ -121,7 +121,7 @@ describe("the refresh check, with thread configs stored since the last refresh",
             await refreshedDailyThread();
             const errorSpy = silenceConsole("error");
             // A save stored them, but its request for a refresh failed, leaving the 12:30 rotation as the only refresh.
-            await storeThreadConfigs([EDITED_CONFIG], configReadPorts(HARNESS_CONTEXT));
+            await seedThreadConfigs([EDITED_CONFIG]);
             vi.setSystemTime(new Date("2026-04-21T10:43:00Z"));
 
             await checkRefreshes(rotationPorts(HARNESS_CONTEXT));
@@ -137,7 +137,7 @@ describe("the refresh check, with thread configs stored since the last refresh",
         expect.assertions(1);
 
         await refreshedDailyThread();
-        await storeThreadConfigs([EDITED_CONFIG], configReadPorts(HARNESS_CONTEXT));
+        await seedThreadConfigs([EDITED_CONFIG]);
         await requestEveryThreadRefresh(rotationPorts(HARNESS_CONTEXT), "thread configs stored since the last refresh");
         const pendingIds = await refreshJobIds();
         // The check runs before Devvit has run the requested refresh.

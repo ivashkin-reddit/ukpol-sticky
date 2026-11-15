@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { createFakeConfigurationPorts } from "../../tests/support/fakeConfigurationPorts.js";
 import type { ThreadConfig } from "./domain/threadConfig.js";
 import { UnreadableConfigError } from "./ports.js";
-import { getThreadConfigs, storeThreadConfigs } from "./storedConfigs.js";
+import { getThreadConfigs } from "./storedConfigs.js";
 
 // Unit tests run in milliseconds; a second is far beyond any legitimate run.
 const TEST_OPTIONS = { timeout: 1000 };
@@ -65,10 +65,10 @@ describe("getThreadConfigs with an unreadable stored copy", (): void => {
 
             await expect(getThreadConfigs(fakes.ports)).rejects.toBe(UNREADABLE_ERROR);
             expect(fakes.notifyModerators).toHaveBeenCalledExactlyOnceWith({
-                subject: "Sticky Manager cannot read its stored config",
+                subject: "Sticky Manager cannot read its stored thread configs",
                 bodyMarkdown: [
-                    "The app's stored copy of the config cannot be read, so sticky posts will not be refreshed or replaced at their comment caps.",
-                    "Edit and save the wiki page stickymgr/config (any change will do) to store a fresh copy.",
+                    "The app's stored copy of the thread configs cannot be read, so managed threads will not be refreshed or replaced at their comment caps.",
+                    "Open Sticky Manager threads and restore the latest backup with Import.",
                     "Details: the stored copy is not JSON",
                 ].join("\n\n"),
             });
@@ -90,7 +90,7 @@ describe("getThreadConfigs with an unreadable stored copy", (): void => {
 
             await expect(reading).rejects.toThrow(
                 new Error(
-                    "Moderators were alerted that the stored config cannot be read (the stored copy is not JSON), but the alert could not be recorded as sent",
+                    "Moderators were alerted that the stored thread configs cannot be read (the stored copy is not JSON), but the alert could not be recorded as sent",
                 ),
             );
             await expect(reading).rejects.toHaveProperty("cause", confirmError);
@@ -123,28 +123,12 @@ describe("getThreadConfigs with an unreadable stored copy", (): void => {
 
             await expect(reading).rejects.toThrow(
                 new Error(
-                    "Could not alert moderators that the stored config cannot be read (the stored copy is not JSON)",
+                    "Could not alert moderators that the stored thread configs cannot be read (the stored copy is not JSON)",
                 ),
             );
             await expect(reading).rejects.toHaveProperty("cause", sendError);
             expect(fakes.unreadableAlert.release).toHaveBeenCalledExactlyOnceWith();
             expect(fakes.unreadableAlert.confirm).not.toHaveBeenCalled();
-        },
-    );
-});
-
-describe(storeThreadConfigs, (): void => {
-    it(
-        "stores the thread configs, then releases the alert claim so a later breakage alerts again",
-        TEST_OPTIONS,
-        async (): Promise<void> => {
-            expect.assertions(2);
-
-            const fakes = createFakeConfigurationPorts();
-            await storeThreadConfigs([MINIMAL_CONFIG], fakes.ports);
-
-            expect(fakes.store.writeConfigs).toHaveBeenCalledExactlyOnceWith([MINIMAL_CONFIG]);
-            expect(fakes.store.writeConfigs).toHaveBeenCalledBefore(fakes.unreadableAlert.release);
         },
     );
 });

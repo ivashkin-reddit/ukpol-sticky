@@ -3,15 +3,13 @@ import type {
     OnAppInstallRequest,
     OnAppUpgradeRequest,
     OnCommentCreateRequest,
-    OnModActionRequest,
     OnPostDeleteRequest,
 } from "@devvit/web/shared";
 import { describe, expect, expectTypeOf, it } from "vitest";
-import type { CommentCreateEvent, ModActionEvent, PostDeleteEvent, RefreshJobEvent } from "../triggers.js";
+import type { CommentCreateEvent, PostDeleteEvent, RefreshJobEvent } from "../triggers.js";
 import {
     isJsonObject,
     readCommentCreateEvent,
-    readModActionEvent,
     readPostDeleteEvent,
     readRefreshJobEvent,
     readStatusFormEvent,
@@ -39,37 +37,6 @@ describe(isJsonObject, (): void => {
             expect.assertions(1);
 
             expect(isJsonObject(value)).toBe(false);
-        },
-    );
-});
-
-describe(readModActionEvent, (): void => {
-    it.for<readonly [JsonObject, ModActionEvent]>([
-        [
-            {
-                type: "ModAction",
-                action: "wikirevise",
-                moderator: { id: "t2_mod", name: "mod_user" },
-                subreddit: { id: "t5_testsub", name: "testsub" },
-            },
-            { action: "wikirevise", moderator: { name: "mod_user" } },
-        ],
-        [{}, { action: undefined, moderator: undefined }],
-        [
-            { action: 7, moderator: "mod_user" },
-            { action: undefined, moderator: undefined },
-        ],
-        [
-            { action: "wikirevise", moderator: { name: 7 } },
-            { action: "wikirevise", moderator: undefined },
-        ],
-    ])(
-        "keeps the action and the moderator's name, reading a missing or mistyped one as absent (%j)",
-        TEST_OPTIONS,
-        ([body, event]: readonly [JsonObject, ModActionEvent]): void => {
-            expect.assertions(1);
-
-            expect(readModActionEvent(body)).toStrictEqual(event);
         },
     );
 });
@@ -139,13 +106,6 @@ describe(readRefreshJobEvent, (): void => {
 // Compile-time contract: `npm run typecheck` fails when a Devvit upgrade renames or retypes a field the server reads.
 // The edge's event fields are optional, so only a per-field check catches a payload that lost one.
 describe("the request types Devvit Web sends", (): void => {
-    it("still carry ModAction's action and moderator name", TEST_OPTIONS, (): void => {
-        expect.assertions(0);
-
-        expectTypeOf<OnModActionRequest["action"]>().toEqualTypeOf<string | undefined>();
-        expectTypeOf<NonNullable<OnModActionRequest["moderator"]>["name"]>().toEqualTypeOf<string>();
-    });
-
     it("still carry CommentCreate's author name, post ID and comment count", TEST_OPTIONS, (): void => {
         expect.assertions(0);
 

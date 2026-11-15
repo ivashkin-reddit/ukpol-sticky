@@ -146,7 +146,7 @@ const FORBIDDEN_IMPORTS: readonly ImportCase[] = [
     {
         rule: "tests reach other modules only through their interfaces and adapters",
         file: "tests/support/defer.ts",
-        source: 'export { storeThreadConfigs } from "../../src/configuration/storedConfigs.js";',
+        source: 'export { getThreadConfigs } from "../../src/configuration/storedConfigs.js";',
     },
 ];
 

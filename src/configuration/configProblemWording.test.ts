@@ -1,6 +1,5 @@
-import json2md from "json2md";
 import { describe, expect, it } from "vitest";
-import { describeProblem, describeProblemForStatus, summarizeProblem } from "./configProblemWording.js";
+import { describeProblemForStatus, summarizeProblem } from "./configProblemWording.js";
 import type { ConfigPageProblem } from "./domain/threadConfigsText.js";
 
 // Unit tests run in milliseconds; a second is far beyond any legitimate run.
@@ -43,36 +42,6 @@ describe(describeProblemForStatus, (): void => {
             expect(describeProblemForStatus(problem)).toBe(text);
         },
     );
-});
-
-describe(describeProblem, (): void => {
-    it("tells moderators which two configs share a slot", TEST_OPTIONS, (): void => {
-        expect.assertions(1);
-
-        expect(describeProblem(SHARED_SLOT, "/u/mod")).toStrictEqual({
-            subject: "Two configs share slot 1",
-            bodyMarkdown: json2md([
-                {
-                    p: "/u/mod, configs weekly and daily both ask for slot 1 in wiki page stickymgr/config. Give each pinned config its own slot.",
-                },
-                { p: "The existing config will be used until the issue is resolved." },
-            ]),
-        });
-    });
-
-    it("tells moderators how many configs are pinned past Reddit's six", TEST_OPTIONS, (): void => {
-        expect.assertions(1);
-
-        expect(describeProblem(TOO_MANY_PINNED, "/u/mod")).toStrictEqual({
-            subject: "Too many pinned configs in wiki page stickymgr/config",
-            bodyMarkdown: json2md([
-                {
-                    p: "/u/mod, 7 enabled configs in wiki page stickymgr/config are pinned (with slot or sticky: true), but Reddit holds at most 6 highlights. Unpin some, then save the page again.",
-                },
-                { p: "The existing config will be used until the issue is resolved." },
-            ]),
-        });
-    });
 });
 
 describe(summarizeProblem, (): void => {

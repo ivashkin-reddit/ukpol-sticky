@@ -3,7 +3,6 @@
   "name": "ukpol-megabot",
   "server": { "dir": "dist/server", "entry": "index.cjs" },
   "triggers": {
-    "onModAction": "/internal/triggers/mod-action",
     "onCommentCreate": "/internal/triggers/comment-create",
     "onPostDelete": "/internal/triggers/post-delete",
     "onAppInstall": "/internal/triggers/app-install",

@@ -13,7 +13,6 @@ import type {
     onAppInstall,
     onAppUpgrade,
     onCommentCreate,
-    onModAction,
     onPostDelete,
     onRefreshCheck,
     onRefreshJob,
@@ -25,7 +24,6 @@ vi.mock(import("../src/triggers.js"), (): Partial<typeof Triggers> => ({
     onAppInstall: vi.fn<typeof onAppInstall>(),
     onAppUpgrade: vi.fn<typeof onAppUpgrade>(),
     onCommentCreate: vi.fn<typeof onCommentCreate>(),
-    onModAction: vi.fn<typeof onModAction>(),
     onPostDelete: vi.fn<typeof onPostDelete>(),
     onRefreshCheck: vi.fn<typeof onRefreshCheck>(),
     onRefreshJob: vi.fn<typeof onRefreshJob>(),
@@ -52,7 +50,6 @@ const EXPECTED_CONFIG = {
     name: "ukpol-megabot",
     server: { dir: "dist/server", entry: "index.cjs" },
     triggers: {
-        onModAction: "/internal/triggers/mod-action",
         onCommentCreate: "/internal/triggers/comment-create",
         onPostDelete: "/internal/triggers/post-delete",
         onAppInstall: "/internal/triggers/app-install",

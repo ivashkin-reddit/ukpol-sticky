@@ -1,6 +1,14 @@
 import { configurationPorts, rotationPorts } from "./composition.js";
-import type { ConfigurationContext, RotationContext } from "./composition.js";
-import { applyConfigPageRevision, installConfigPage } from "./configuration/index.js";
+import type { ManagementContext, RotationContext } from "./composition.js";
+import {
+    catchUpBackup,
+    checkRunningCount,
+    recordEveryMigration,
+    restoreFromBackup,
+    retireConfigPage,
+    runMigrations,
+} from "./configuration/index.js";
+import type { Migration } from "./configuration/index.js";
 import {
     checkRefreshes,
     forgetDeletedPost,
@@ -17,11 +25,6 @@ import type { NewComment } from "./rotation/index.js";
 // Trigger events are protobuf messages, whose string fields default to "" and number fields to 0, so an empty string or
 // a 0 count means the field is missing.
 
-export type ModActionEvent = Readonly<{
-    action?: string | undefined;
-    moderator?: Readonly<{ name: string }> | undefined;
-}>;
-
 export type CommentCreateEvent = Readonly<{
     author?: Readonly<{ name: string }> | undefined;
     post?: Readonly<{ id: string; numComments?: number | undefined }> | undefined;
@@ -33,47 +36,50 @@ export type PostDeleteEvent = Readonly<{ postId?: string | undefined }>;
 export type RefreshJobEvent = Readonly<{ configName?: string | undefined }>;
 
 // Why a refresh of every thread config is requested, as its log line ends.
-const STORED_CONFIGS = "thread configs stored since the last refresh";
 const PRE_UPGRADE_JOB = "a refresh scheduled before the upgrade";
 
-function getRevisingModerator(event: ModActionEvent): string | undefined {
-    if (event.action !== "wikirevise") {
-        return undefined;
-    }
-
-    const moderatorName = event.moderator?.name ?? "";
-    if (moderatorName === "") {
-        console.warn("Ignoring a wiki revision ModAction event without a moderator name.");
-        return undefined;
-    }
-
-    return moderatorName;
+/** The migrations, in the order they run: what each upgrade still has to do to stored state. */
+function migrationsFor(context: ManagementContext): readonly Migration[] {
+    return [
+        {
+            id: "refresh-records-per-thread",
+            run: async (): Promise<void> => {
+                await migrateRefreshRecords(rotationPorts(context));
+            },
+        },
+        {
+            id: "retire-config-page",
+            run: async (): Promise<void> => {
+                await retireConfigPage(configurationPorts(context), new Date());
+            },
+        },
+    ];
 }
 
-/**
- * Applies the config page's current revision if nothing has applied it yet, and requests a refresh if that stored
- * thread configs. `moderatorName` is whom a wiki revision event names, if one did.
- */
-async function applyConfigPage(
-    moderatorName: string | undefined,
-    context: ConfigurationContext & RotationContext,
-): Promise<void> {
-    if ((await applyConfigPageRevision(moderatorName, configurationPorts(context))) === "stored") {
-        await requestEveryThreadRefresh(rotationPorts(context), STORED_CONFIGS);
+/** One step of the hourly check: what it does, for its log line, and the step. */
+type CheckStep = readonly [string, () => Promise<unknown>];
+
+/** Runs `step`; its failure, logged, or undefined when it succeeded. */
+async function attemptStep([what, step]: CheckStep): Promise<Readonly<{ error: unknown }> | undefined> {
+    try {
+        await step();
+        return undefined;
+    } catch (error: unknown) {
+        console.error(`The refresh check could not ${what}:`, error);
+        return { error };
     }
 }
 
-/** A wiki page was revised: newly stored thread configs are applied by a refresh shortly afterwards. */
-export async function onModAction(
-    event: ModActionEvent,
-    context: ConfigurationContext & RotationContext,
-): Promise<void> {
-    const moderatorName = getRevisingModerator(event);
-    if (moderatorName === undefined) {
-        return;
+/** Runs each step in order, even when one before it failed, and returns the failures. */
+async function runEach(steps: readonly CheckStep[]): Promise<readonly unknown[]> {
+    const [next, ...rest] = steps;
+    if (next === undefined) {
+        return [];
     }
 
-    await applyConfigPage(moderatorName, context);
+    const failure = await attemptStep(next);
+    const later = await runEach(rest);
+    return failure === undefined ? later : [failure.error, ...later];
 }
 
 /** The new comment, or undefined when it cannot count towards a comment cap. */
@@ -108,27 +114,31 @@ export async function onPostDelete(event: PostDeleteEvent, context: RotationCont
     await forgetDeletedPost(postId, rotationPorts(context).livePosts);
 }
 
-// The refresh check starts first on install and upgrade: it is what recovers from any failure after it.
-export async function onAppInstall(_event: unknown, context: ConfigurationContext & RotationContext): Promise<void> {
+/**
+ * Install: the refresh check starts first, as it recovers from any failure after it. A new installation has nothing to
+ * migrate, so every migration is recorded before anything can fail; then the thread configs are restored from the
+ * backup page, as after a reinstall, or the app starts with none.
+ */
+export async function onAppInstall(_event: unknown, context: ManagementContext): Promise<void> {
+    const ports = configurationPorts(context);
     await startRefreshCheck(rotationPorts(context).refreshJobs);
-    await installConfigPage(configurationPorts(context).page);
-    // A reinstall finds the moderators' thread configs on the page: they apply now, not at the next save.
-    await applyConfigPage(undefined, context);
+    await recordEveryMigration(migrationsFor(context), ports, new Date());
+    await restoreFromBackup(ports);
 }
 
-export async function onAppUpgrade(_event: unknown, context: ConfigurationContext & RotationContext): Promise<void> {
-    const ports = rotationPorts(context);
-    await startRefreshCheck(ports.refreshJobs);
-    // Before scheduling, or every thread config would read as unapplied and be refreshed at once.
-    await migrateRefreshRecords(ports);
-    await scheduleEveryThreadRefresh(ports);
-    // Last, so a refresh it requests for newly stored thread configs is not replaced by a rotation time.
-    await applyConfigPage(undefined, context);
+/**
+ * Upgrade: the refresh check starts first; then the migrations not yet run, before scheduling: the refresh records
+ * migration keeps rotation times, and a thread config stored since is unapplied, which schedules its refresh at once.
+ */
+export async function onAppUpgrade(_event: unknown, context: ManagementContext): Promise<void> {
+    await startRefreshCheck(rotationPorts(context).refreshJobs);
+    await runMigrations(migrationsFor(context), configurationPorts(context));
+    await scheduleEveryThreadRefresh(rotationPorts(context));
 }
 
 /**
  * A refresh job: it refreshes the thread config it names, or, scheduled before refreshes were per thread config,
- * requests a refresh of every thread config.
+ * requests a refresh of every running thread config.
  */
 export async function onRefreshJob(event: RefreshJobEvent, context: RotationContext): Promise<void> {
     const ports = rotationPorts(context);
@@ -138,11 +148,29 @@ export async function onRefreshJob(event: RefreshJobEvent, context: RotationCont
 }
 
 /**
- * The hourly check: each thread config's refresh is pending and on time, and the config page's current revision has
- * been applied, in case its wiki revision trigger failed or never came. The refreshes come first, so a config page
- * that cannot be applied cannot stop them.
+ * The hourly check: any unfinished migration, then each running thread config's refresh pending and on time, the
+ * backup page caught up, and the count of running threads checked against the limit. One step failing does not stop
+ * the others; the check then fails, so the failure is logged.
  */
-export async function onRefreshCheck(_event: unknown, context: ConfigurationContext & RotationContext): Promise<void> {
-    await checkRefreshes(rotationPorts(context));
-    await applyConfigPage(undefined, context);
+export async function onRefreshCheck(_event: unknown, context: ManagementContext): Promise<void> {
+    const ports = configurationPorts(context);
+    const failures = await runEach([
+        ["finish the upgrade", async (): Promise<unknown> => await runMigrations(migrationsFor(context), ports)],
+        [
+            "check the refreshes",
+            async (): Promise<void> => {
+                await checkRefreshes(rotationPorts(context));
+            },
+        ],
+        ["catch up the backup page", async (): Promise<unknown> => await catchUpBackup(ports, new Date())],
+        [
+            "check the number of running threads",
+            async (): Promise<void> => {
+                await checkRunningCount(ports);
+            },
+        ],
+    ]);
+    if (failures.length > 0) {
+        throw new AggregateError(failures, `The refresh check failed in ${String(failures.length)} of its steps.`);
+    }
 }

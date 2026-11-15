@@ -1,7 +1,6 @@
 import { redis } from "@devvit/web/server";
 import { describe, expect, vi } from "vitest";
-import { configReadPorts, rotationPorts } from "../src/composition.js";
-import { storeThreadConfigs } from "../src/configuration/index.js";
+import { rotationPorts } from "../src/composition.js";
 import type { ThreadConfig } from "../src/configuration/index.js";
 import {
     checkRefreshes,
@@ -13,6 +12,7 @@ import { HARNESS_CONTEXT, listRefreshCheckCrons, listRefreshJobs, submitPostAt }
 import { it as devvitIt } from "./support/devvitTest.js";
 import { freezeTime } from "./support/fakeClock.js";
 import { silenceConsole } from "./support/silenceConsole.js";
+import { seedThreadConfigs } from "./support/storedThreadConfigs.js";
 
 // Each test gets a fresh in-memory Devvit world; five seconds covers that setup on a slow machine.
 const TEST_OPTIONS = { timeout: 5000 };
@@ -39,7 +39,7 @@ async function refreshJobIds(): Promise<string[]> {
 async function dailyThreadAt1043(): Promise<void> {
     freezeTime("2026-04-21T10:43:00Z");
     silenceConsole("log");
-    await storeThreadConfigs([DAILY_CONFIG], configReadPorts(HARNESS_CONTEXT));
+    await seedThreadConfigs([DAILY_CONFIG]);
     const ports = rotationPorts(HARNESS_CONTEXT);
     await Promise.all(
         (await ports.threadConfigs()).map(async (config: ThreadConfig): Promise<void> => {

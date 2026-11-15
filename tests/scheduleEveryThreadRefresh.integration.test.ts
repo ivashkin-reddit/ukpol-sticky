@@ -1,13 +1,13 @@
 import { redis, scheduler } from "@devvit/web/server";
 import { describe, expect, vi } from "vitest";
-import { configReadPorts, rotationPorts } from "../src/composition.js";
-import { storeThreadConfigs } from "../src/configuration/index.js";
+import { rotationPorts } from "../src/composition.js";
 import type { ThreadConfig } from "../src/configuration/index.js";
 import { REFRESH_JOB_NAME } from "../src/rotation/adapters/schedulerRefreshJobs.js";
 import { scheduleEveryThreadRefresh } from "../src/rotation/index.js";
 import { HARNESS_CONTEXT, listRefreshJobs, submitPostAt } from "./support/devvitHarness.js";
 import { it as devvitIt } from "./support/devvitTest.js";
 import { freezeTime } from "./support/fakeClock.js";
+import { seedThreadConfigs } from "./support/storedThreadConfigs.js";
 
 // Each test gets a fresh in-memory Devvit world; five seconds covers that setup on a slow machine.
 const TEST_OPTIONS = { timeout: 5000 };
@@ -53,7 +53,7 @@ async function jobNames(): Promise<string[]> {
 
 /** Stores `configs`, each recorded as applied, as they are once their refreshes have run. */
 async function storeAppliedThreadConfigs(configs: readonly ThreadConfig[]): Promise<void> {
-    await storeThreadConfigs(configs, configReadPorts(HARNESS_CONTEXT));
+    await seedThreadConfigs(configs);
     const ports = rotationPorts(HARNESS_CONTEXT);
     await Promise.all(
         (await ports.threadConfigs()).map(async (config: ThreadConfig): Promise<void> => {

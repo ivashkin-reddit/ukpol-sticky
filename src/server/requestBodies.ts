@@ -2,7 +2,7 @@ import { PIN_FIELDS } from "../pinForm.js";
 import type { PinFormEvent, PinMenuEvent } from "../pinToSlot.js";
 import type { StatusFormEvent } from "../status.js";
 import { STATUS_FORM_CHOICE } from "../statusForm.js";
-import type { CommentCreateEvent, ModActionEvent, PostDeleteEvent, RefreshJobEvent } from "../triggers.js";
+import type { CommentCreateEvent, PostDeleteEvent, RefreshJobEvent } from "../triggers.js";
 
 // Devvit Web delivers each trigger and task as a JSON body, which the server treats as untrusted input: each route
 // narrows its body to the handler's event, keeping a field only when it has the expected type. A missing or mistyped
@@ -30,7 +30,7 @@ function objectField(object: JsonObject, key: string): JsonObject | undefined {
     return isJsonObject(value) ? value : undefined;
 }
 
-/** The user an event names under `key`, such as a moderator or an author, if it names one. */
+/** The user an event names under `key`, such as an author, if it names one. */
 function userField(object: JsonObject, key: string): Readonly<{ name: string }> | undefined {
     const user = objectField(object, key);
     if (user === undefined) {
@@ -49,10 +49,6 @@ function postField(object: JsonObject): CommentCreateEvent["post"] {
 
     const id = stringField(post, "id");
     return id === undefined ? undefined : { id, numComments: numberField(post, "numComments") };
-}
-
-export function readModActionEvent(body: JsonObject): ModActionEvent {
-    return { action: stringField(body, "action"), moderator: userField(body, "moderator") };
 }
 
 export function readCommentCreateEvent(body: JsonObject): CommentCreateEvent {

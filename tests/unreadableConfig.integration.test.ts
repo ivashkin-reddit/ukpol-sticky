@@ -1,7 +1,7 @@
 import { redis } from "@devvit/web/server";
 import { describe, expect, vi } from "vitest";
 import { configReadPorts } from "../src/composition.js";
-import { getThreadConfigs, storeThreadConfigs, UnreadableConfigError } from "../src/configuration/index.js";
+import { getThreadConfigs, UnreadableConfigError } from "../src/configuration/index.js";
 import type { ConfigReadPorts } from "../src/configuration/index.js";
 import { redisAlertLatch } from "../src/notifications/adapters/redisAlertLatch.js";
 import { TEST_SUBREDDIT_ID } from "./support/devvitHarness.js";
@@ -17,10 +17,10 @@ const UNREADABLE_ALERT_KEY = "UnreadableConfigAlertSent";
 
 const EXPECTED_ALERT = {
     subredditId: TEST_SUBREDDIT_ID,
-    subject: "Sticky Manager cannot read its stored config",
+    subject: "Sticky Manager cannot read its stored thread configs",
     bodyMarkdown: [
-        "The app's stored copy of the config cannot be read, so sticky posts will not be refreshed or replaced at their comment caps.",
-        "Edit and save the wiki page stickymgr/config (any change will do) to store a fresh copy.",
+        "The app's stored copy of the thread configs cannot be read, so managed threads will not be refreshed or replaced at their comment caps.",
+        "Open Sticky Manager threads and restore the latest backup with Import.",
         'Details: Stored configuration (Redis key "Configuration") is invalid: data must be array',
     ].join("\n\n"),
 };
@@ -57,7 +57,9 @@ describe("an unreadable stored config", (): void => {
             await expect(getThreadConfigs(ports)).rejects.toBeInstanceOf(UnreadableConfigError);
             expect(createModInboxConversation).toHaveBeenCalledExactlyOnceWith(EXPECTED_ALERT);
 
-            await storeThreadConfigs([], ports);
+            // Fresh thread configs stored, as any change through the change path does, which lets go of the latch.
+            await redis.set("Configuration", "[]");
+            await ports.unreadableAlert.release();
             await redis.set("Configuration", "{}");
 
             await expect(getThreadConfigs(ports)).rejects.toBeInstanceOf(UnreadableConfigError);

@@ -7,7 +7,6 @@ import {
     onAppInstall,
     onAppUpgrade,
     onCommentCreate,
-    onModAction,
     onPostDelete,
     onRefreshCheck,
     onRefreshJob,
@@ -19,7 +18,6 @@ vi.mock(import("../triggers.js"), (): Partial<typeof Triggers> => ({
     onAppInstall: vi.fn<typeof onAppInstall>(),
     onAppUpgrade: vi.fn<typeof onAppUpgrade>(),
     onCommentCreate: vi.fn<typeof onCommentCreate>(),
-    onModAction: vi.fn<typeof onModAction>(),
     onPostDelete: vi.fn<typeof onPostDelete>(),
     onRefreshCheck: vi.fn<typeof onRefreshCheck>(),
     onRefreshJob: vi.fn<typeof onRefreshJob>(),
@@ -56,13 +54,6 @@ interface RouteCase {
 }
 
 const ROUTE_CASES: readonly RouteCase[] = [
-    {
-        path: "/internal/triggers/mod-action",
-        body: { type: "ModAction", action: "wikirevise", moderator: { id: "t2_mod", name: "mod_user" } },
-        event: { action: "wikirevise", moderator: { name: "mod_user" } },
-        handlerCalls: (): readonly unknown[] => vi.mocked(onModAction).mock.calls,
-        successLogs: [],
-    },
     {
         path: "/internal/triggers/comment-create",
         body: { type: "CommentCreate", author: { name: "someone" }, post: { id: "t3_alpha", numComments: 42 } },
@@ -194,12 +185,12 @@ describe(createApp, (): void => {
                 throw failure;
             });
 
-            await expect(send("POST", "/internal/triggers/mod-action", "{}")).resolves.toStrictEqual({
+            await expect(send("POST", "/internal/triggers/comment-create", "{}")).resolves.toStrictEqual({
                 status: 500,
                 body: { status: "error" },
             });
-            expect(errorSpy).toHaveBeenCalledExactlyOnceWith("ModAction trigger failed after 0 ms:", failure);
-            expect(vi.mocked(onModAction)).not.toHaveBeenCalled();
+            expect(errorSpy).toHaveBeenCalledExactlyOnceWith("CommentCreate trigger failed after 0 ms:", failure);
+            expect(vi.mocked(onCommentCreate)).not.toHaveBeenCalled();
         },
     );
 
@@ -213,15 +204,15 @@ describe(createApp, (): void => {
             const { context } = createFakeDevvitContext();
 
             await expect(
-                serving((): DevvitContext => context)("POST", "/internal/triggers/mod-action", body),
+                serving((): DevvitContext => context)("POST", "/internal/triggers/comment-create", body),
             ).resolves.toStrictEqual({
                 status: 400,
                 body: { status: "error" },
             });
             expect(warnSpy).toHaveBeenCalledExactlyOnceWith(
-                "Ignoring a request to /internal/triggers/mod-action whose body is not a JSON object.",
+                "Ignoring a request to /internal/triggers/comment-create whose body is not a JSON object.",
             );
-            expect(vi.mocked(onModAction)).not.toHaveBeenCalled();
+            expect(vi.mocked(onCommentCreate)).not.toHaveBeenCalled();
         },
     );
 
@@ -229,7 +220,8 @@ describe(createApp, (): void => {
         ["POST", "/internal/triggers/unknown"],
         ["POST", "/api/threads"],
         ["POST", "/external/anything"],
-        ["GET", "/internal/triggers/mod-action"],
+        ["GET", "/internal/triggers/comment-create"],
+        ["POST", "/internal/triggers/mod-action"],
         ["GET", "/internal/menu/status"],
     ])(
         "answers %s %s, which devvit.json does not declare, with HTTP 404",

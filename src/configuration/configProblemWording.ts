@@ -1,91 +1,15 @@
-import json2md from "json2md";
-import type { ModeratorAlert } from "../notifications/index.js";
 import { MAX_BACKUP_LENGTH } from "./domain/backupFormat.js";
 import { MAX_RUNNING } from "./domain/listProblems.js";
 import type { ListProblem } from "./domain/listProblems.js";
-import { CONFIG_PAGE, MAX_SLOT } from "./domain/threadConfig.js";
+import { MAX_SLOT } from "./domain/threadConfig.js";
 import type { ConfigProblem, ThreadField } from "./domain/threadConfigChecks.js";
 import type { ConfigPageProblem } from "./domain/threadConfigsText.js";
 
-// A config problem in the places it is worded: the moderator alert to whoever saved the config page, the developer
-// log, the status, and the threads forms. Kept together, so they cannot drift apart.
-
-const KEEPING_EXISTING_CONFIG = "The existing config will be used until the issue is resolved.";
-
-type MarkdownBlock = Readonly<{ blockquote: string }> | Readonly<{ p: string }>;
-
-function alert(subject: string, body: readonly MarkdownBlock[]): ModeratorAlert {
-    return { subject, bodyMarkdown: json2md([...body]) };
-}
+// A config problem in the places it is worded: the developer log, the status, the threads forms and the alerts.
+// Kept together, so they cannot drift apart.
 
 function trimmed(errors: readonly string[]): string[] {
     return errors.map((error: string): string => error.trim());
-}
-
-type PinProblem = Extract<ConfigPageProblem, Readonly<{ kind: "sharedSlot" | "tooManyPinned" }>>;
-
-/** The alert for a problem with the thread configs' pins. */
-function describePinProblem(problem: PinProblem, addressee: string): ModeratorAlert {
-    if (problem.kind === "sharedSlot") {
-        return alert(`Two configs share slot ${String(problem.slot)}`, [
-            {
-                p: `${addressee}, configs ${problem.configNames[0]} and ${problem.configNames[1]} both ask for slot ${String(problem.slot)} in wiki page ${CONFIG_PAGE}. Give each pinned config its own slot.`,
-            },
-            { p: KEEPING_EXISTING_CONFIG },
-        ]);
-    }
-
-    return alert(`Too many pinned configs in wiki page ${CONFIG_PAGE}`, [
-        {
-            p: `${addressee}, ${String(problem.count)} enabled configs in wiki page ${CONFIG_PAGE} are pinned (with slot or sticky: true), but Reddit holds at most ${String(MAX_SLOT)} highlights. Unpin some, then save the page again.`,
-        },
-        { p: KEEPING_EXISTING_CONFIG },
-    ]);
-}
-
-/** The alert for a config problem, addressed to the moderator who saved the config page. */
-export function describeProblem(problem: ConfigPageProblem, addressee: string): ModeratorAlert {
-    switch (problem.kind) {
-        case "invalidYaml":
-            return alert(`Invalid YAML in wiki page ${CONFIG_PAGE}`, [
-                { p: `${addressee}, the wiki page ${CONFIG_PAGE} contains invalid YAML. Please fix it.` },
-                { p: "Errors:" },
-                { blockquote: problem.errors.join("\n") },
-                { p: KEEPING_EXISTING_CONFIG },
-            ]);
-        case "invalidSchema":
-            return alert(`Invalid config in wiki page ${CONFIG_PAGE}`, [
-                { p: `${addressee}, the config in wiki page ${CONFIG_PAGE} is invalid. Please fix it.` },
-                { p: "Errors:" },
-                { blockquote: problem.errors },
-                { p: KEEPING_EXISTING_CONFIG },
-            ]);
-        case "incompleteSchedule":
-            return alert(`Incomplete schedule in config ${problem.configName}`, [
-                {
-                    p: `${addressee}, config ${problem.configName} must define both frequency and postTime, or omit both to refresh only when maxComments is reached.`,
-                },
-            ]);
-        case "invalidDateFormat":
-            return alert(`Invalid date format in config ${problem.configName}`, [
-                { p: `${addressee}, the date format in config ${problem.configName} is invalid. Please fix it.` },
-                { p: `The date format \`${problem.dateFormat}\` is not a valid format string.` },
-            ]);
-        case "duplicateNames":
-            return alert(`Duplicate config names in wiki page ${CONFIG_PAGE}`, [
-                {
-                    p: `${addressee}, there are duplicate config names in wiki page ${CONFIG_PAGE}. Please ensure all config names are unique.`,
-                },
-            ]);
-        case "invalidValue":
-            return alert(`Invalid config in wiki page ${CONFIG_PAGE}`, [
-                { p: `${addressee}, config "${problem.configName}" is invalid: ${problem.reason}. Please fix it.` },
-                { p: KEEPING_EXISTING_CONFIG },
-            ]);
-        case "sharedSlot":
-        case "tooManyPinned":
-            return describePinProblem(problem, addressee);
-    }
 }
 
 /** A config problem in one line, for the app's logs. */

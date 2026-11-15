@@ -1,8 +1,7 @@
 import { reddit, redis, scheduler } from "@devvit/web/server";
 import { T3 as asPostId } from "@devvit/web/shared";
 import { describe, expect, vi } from "vitest";
-import { configReadPorts, configurationPorts, rotationPorts } from "../src/composition.js";
-import { applyConfigPageRevision, storeThreadConfigs } from "../src/configuration/index.js";
+import { rotationPorts } from "../src/composition.js";
 import type { ThreadConfig } from "../src/configuration/index.js";
 import { REFRESH_JOB_NAME } from "../src/rotation/adapters/schedulerRefreshJobs.js";
 import { requestEveryThreadRefresh } from "../src/rotation/index.js";
@@ -10,9 +9,10 @@ import type { RotationPorts } from "../src/rotation/index.js";
 import { listRefreshJobs, submitPostAt } from "./support/devvitHarness.js";
 import { it as devvitIt } from "./support/devvitTest.js";
 import { freezeDate } from "./support/fakeClock.js";
-import { VALID_CONFIG_PAGE } from "./support/fakeConfigurationPorts.js";
+import { VALID_CONFIG_PAGE, VALID_PAGE_CONFIG } from "./support/fakeConfigurationPorts.js";
 import { createHarnessWorld, harnessRevisionId } from "./support/harnessWorld.js";
 import { silenceConsole } from "./support/silenceConsole.js";
+import { seedThreadConfigs } from "./support/storedThreadConfigs.js";
 
 // Each test gets a fresh in-memory Devvit world; five seconds covers that setup on a slow machine.
 const TEST_OPTIONS = { timeout: 5000 };
@@ -62,7 +62,7 @@ describe("refreshes per thread config", (): void => {
             freezeDate("2026-04-21T10:00:00Z");
             silenceConsole("log");
             const world = createHarnessWorld(VALID_CONFIG_PAGE);
-            await storeThreadConfigs(WC_NAMES.map(wcConfig), configReadPorts(world.context));
+            await seedThreadConfigs(WC_NAMES.map(wcConfig));
             const entries = await Promise.all(
                 WC_NAMES.map(async (name: string): Promise<readonly [string, string]> => [
                     name,
@@ -108,7 +108,8 @@ describe("refreshes per thread config", (): void => {
             silenceConsole("log");
             const world = createHarnessWorld(VALID_CONFIG_PAGE);
             // 1.0.3.1's state: the page accepted and applied, a live post, and its one pending refresh, with no data.
-            await applyConfigPageRevision(undefined, configurationPorts(world.context));
+            await seedThreadConfigs([VALID_PAGE_CONFIG]);
+            await redis.set("LastRevision", harnessRevisionId(1));
             const ports = rotationPorts(world.context);
             await redis.set("AppliedThreadConfigs", JSON.stringify(await ports.threadConfigs()));
             await redis.hSet("RefreshStatus", { lastRefreshOutcome: "succeeded" });
@@ -133,7 +134,7 @@ describe("refreshes per thread config", (): void => {
         const logSpy = silenceConsole("log");
         const world = createHarnessWorld(VALID_CONFIG_PAGE);
         await redis.set("LastRevision", harnessRevisionId(1));
-        await storeThreadConfigs([wcConfig("wc-01")], configReadPorts(world.context));
+        await seedThreadConfigs([wcConfig("wc-01")]);
         const ports = rotationPorts(world.context);
         await recordAllApplied(ports);
         const postId = await submitPostAt("2026-04-21T05:00:00Z", "TEST worst case wc-01", "Edited body of wc-01");

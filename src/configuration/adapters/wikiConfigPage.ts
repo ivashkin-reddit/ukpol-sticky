@@ -19,7 +19,7 @@ export type WikiConfigPageContext = SubredditNamePort &
             >;
             getWikiPages: (subredditName: string) => Promise<readonly string[]>;
             updateWikiPage: (
-                options: Readonly<{ content: string; page: string; subredditName: string }>,
+                options: Readonly<{ content: string; page: string; reason: string; subredditName: string }>,
             ) => Promise<unknown>;
             updateWikiPageSettings: (
                 options: Readonly<{
@@ -47,42 +47,29 @@ async function readRevision(context: WikiConfigPageContext): Promise<ConfigPageR
     }
 }
 
-/**
- * The config page's current content, or undefined when the subreddit's wiki has no such page. Absence is read from the
- * wiki's page list, never inferred from a failed read: a read can fail for an existing page (Reddit unavailable, a
- * permissions error), and treating that as absence would replace the moderators' thread configs with the template.
- */
-async function readExistingContent(context: WikiConfigPageContext, subredditName: string): Promise<string | undefined> {
-    if (!(await context.reddit.getWikiPages(subredditName)).includes(CONFIG_PAGE)) {
-        return undefined;
-    }
-
-    return (await context.reddit.getWikiPage(subredditName, CONFIG_PAGE)).content;
+async function exists(context: WikiConfigPageContext): Promise<boolean> {
+    return (await context.reddit.getWikiPages(context.subredditName)).includes(CONFIG_PAGE);
 }
 
-async function install(context: WikiConfigPageContext, content: string): Promise<void> {
+/** The notice replaces the page's content; the page stays editable by moderators only, as it was installed. */
+async function writeNotice(context: WikiConfigPageContext, content: string, reason: string): Promise<void> {
     const { subredditName } = context;
-    // A reinstall finds the moderators' thread configs on the page; replacing them would forget every live post.
-    if (((await readExistingContent(context, subredditName)) ?? "").trim() === "") {
-        await context.reddit.updateWikiPage({ subredditName, page: CONFIG_PAGE, content });
-    } else {
-        console.log(`Kept the existing content of the config page ${CONFIG_PAGE}.`);
-    }
-
     await context.reddit.updateWikiPageSettings({
         subredditName,
         page: CONFIG_PAGE,
         permLevel: MODS_ONLY,
         listed: true,
     });
+    await context.reddit.updateWikiPage({ subredditName, page: CONFIG_PAGE, content, reason });
 }
 
 /** The config page as a page on the subreddit's wiki. */
 export function wikiConfigPage(context: WikiConfigPageContext): ConfigPage {
     return {
+        exists: async (): Promise<boolean> => await exists(context),
         read: async (): Promise<ConfigPageRevision | undefined> => await readRevision(context),
-        install: async (content: string): Promise<void> => {
-            await install(context, content);
+        writeNotice: async (content: string, reason: string): Promise<void> => {
+            await writeNotice(context, content, reason);
         },
     };
 }

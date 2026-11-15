@@ -1,31 +1,21 @@
-import { CONFIG_PAGE } from "./domain/threadConfig.js";
 import type { ThreadConfig } from "./domain/threadConfig.js";
 import { alertOnce } from "./latchedAlert.js";
 import { UnreadableConfigError } from "./ports.js";
 import type { ConfigReadPorts } from "./ports.js";
-
-/** Stores accepted thread configs. They are readable again, so a later breakage alerts moderators again. */
-export async function storeThreadConfigs(
-    configs: readonly ThreadConfig[],
-    ports: Pick<ConfigReadPorts, "store" | "unreadableAlert">,
-): Promise<void> {
-    await ports.store.writeConfigs(configs);
-    await ports.unreadableAlert.release();
-}
 
 /** Sends moderators one alert per broken stored copy; the latch lets concurrent readers agree on one sender. */
 async function alertModeratorsOnce(ports: ConfigReadPorts, reason: string): Promise<void> {
     await alertOnce(
         { latch: ports.unreadableAlert, notifyModerators: ports.notifyModerators },
         {
-            subject: "Sticky Manager cannot read its stored config",
+            subject: "Sticky Manager cannot read its stored thread configs",
             bodyMarkdown: [
-                "The app's stored copy of the config cannot be read, so sticky posts will not be refreshed or replaced at their comment caps.",
-                `Edit and save the wiki page ${CONFIG_PAGE} (any change will do) to store a fresh copy.`,
+                "The app's stored copy of the thread configs cannot be read, so managed threads will not be refreshed or replaced at their comment caps.",
+                "Open Sticky Manager threads and restore the latest backup with Import.",
                 `Details: ${reason}`,
             ].join("\n\n"),
         },
-        `that the stored config cannot be read (${reason})`,
+        `that the stored thread configs cannot be read (${reason})`,
     );
 }
 

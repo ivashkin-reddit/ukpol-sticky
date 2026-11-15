@@ -1,8 +1,7 @@
 import { redis } from "@devvit/web/server";
 import { T3 as asPostId } from "@devvit/web/shared";
 import { describe, expect, vi } from "vitest";
-import { configReadPorts, rotationPorts } from "../src/composition.js";
-import { storeThreadConfigs } from "../src/configuration/index.js";
+import { rotationPorts } from "../src/composition.js";
 import type { ThreadConfig } from "../src/configuration/index.js";
 import { refreshThreadConfig } from "../src/rotation/index.js";
 import { submitPostAt } from "./support/devvitHarness.js";
@@ -14,6 +13,7 @@ import type { HarnessHighlight } from "./support/harnessHighlights.js";
 import { createHarnessWorld } from "./support/harnessWorld.js";
 import type { HarnessWorld } from "./support/harnessWorld.js";
 import { silenceConsole } from "./support/silenceConsole.js";
+import { seedThreadConfigs } from "./support/storedThreadConfigs.js";
 
 // Highlights on Devvit's harness, through the composition root and the routes: a rotation keeps its thread config's
 // slot, and "Pin to slot" pins a post, asks before Reddit would unpin one, and records each change once.
@@ -55,7 +55,7 @@ describe("highlights on the harness", (): void => {
             expect.assertions(2);
 
             const { world, postId: amaId } = await worldWithPost("AMA");
-            await storeThreadConfigs([WEEKLY], configReadPorts(world.context));
+            await seedThreadConfigs([WEEKLY]);
             const liveId = await submitPostAt("2026-04-21T05:00:00Z", "Weekly", "Body");
             const ports = rotationPorts(world.context);
             await ports.livePosts.set("weekly", liveId);
