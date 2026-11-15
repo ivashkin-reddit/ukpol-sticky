@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { keptTitle, latestKept, oldestKept } from "./changeRules.js";
+import { MOVE_ENTRY, OWN_TEXT_ENTRY, REPLACE_ENTRY, THREAD_ENTRY } from "../../../tests/support/changeFixtures.js";
+import { keptTitle, lastChangeOf, latestKept, oldestKept } from "./changeRules.js";
 import type { Change } from "./changeRules.js";
 
 // Unit tests run in milliseconds; a second is far beyond any legitimate run.
@@ -82,4 +83,26 @@ describe(keptTitle, (): void => {
 
         expect(keptTitle("x".repeat(301))).toBe(`${"x".repeat(299)}…`);
     });
+});
+
+describe(lastChangeOf, (): void => {
+    it("finds the newest entry naming the thread config, whatever its kind", TEST_OPTIONS, (): void => {
+        expect.assertions(3);
+
+        const changes = [OWN_TEXT_ENTRY, THREAD_ENTRY, REPLACE_ENTRY, MOVE_ENTRY];
+
+        expect(lastChangeOf("regular-mt", changes)).toStrictEqual(OWN_TEXT_ENTRY);
+        expect(lastChangeOf("regular-mt", [THREAD_ENTRY, REPLACE_ENTRY])).toStrictEqual(REPLACE_ENTRY);
+        expect(lastChangeOf("unnamed-mt", changes)).toBeUndefined();
+    });
+
+    it.for(["wc-01", "regular-mt", "old-mt", "quiet-mt", "back-mt"])(
+        "finds a replacement naming %s in any of its lists",
+        TEST_OPTIONS,
+        (configName: string): void => {
+            expect.assertions(1);
+
+            expect(lastChangeOf(configName, [REPLACE_ENTRY, MOVE_ENTRY, changeAt(NOW)])).toStrictEqual(REPLACE_ENTRY);
+        },
+    );
 });

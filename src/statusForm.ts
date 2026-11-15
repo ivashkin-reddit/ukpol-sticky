@@ -1,4 +1,5 @@
 import type { Form, FormField } from "@devvit/web/shared";
+import { describeChanges } from "./changeText.js";
 import type { Change } from "./changes/index.js";
 import type { ConfigPageStatus } from "./configuration/index.js";
 import { needsAttention } from "./rotation/index.js";
@@ -6,7 +7,6 @@ import type { ReadableThreadStatus, ThreadStatus, ThreadStatuses } from "./rotat
 import {
     cut,
     describeAttention,
-    describeChanges,
     describeComments,
     describeConfigPage,
     describeHandover,

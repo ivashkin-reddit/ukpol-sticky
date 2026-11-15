@@ -2,6 +2,18 @@
 // Other modules record into it through ChangeHistoryStore; src/composition.ts wires the adapter.
 
 export { readLatestChanges } from "./changeHistory.js";
-export { KEPT_CHANGES, KEPT_DAYS, keptTitle } from "./domain/changeRules.js";
-export type { Change, PinAction, PinChange, PostRef } from "./domain/changeRules.js";
+export { KEPT_CHANGES, KEPT_DAYS, keptTitle, lastChangeOf } from "./domain/changeRules.js";
+export type {
+    Change,
+    FieldChange,
+    MoveEntry,
+    OwnTextEntry,
+    PinAction,
+    PinChange,
+    PostRef,
+    ReplaceEntry,
+    ReplaceSource,
+    ThreadAction,
+    ThreadEntry,
+} from "./domain/changeRules.js";
 export type { ChangeHistoryStore } from "./ports.js";

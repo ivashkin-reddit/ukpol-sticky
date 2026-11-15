@@ -1,8 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
+import { MOVE_ENTRY, OWN_TEXT_ENTRY, REPLACE_ENTRY, THREAD_ENTRY } from "../../../tests/support/changeFixtures.js";
 import { createFakeDevvitContext } from "../../../tests/support/fakeDevvitContext.js";
 import type { FakeRedis } from "../../../tests/support/fakeDevvitContext.js";
 import type { Change } from "../domain/changeRules.js";
-import { redisChangeHistory } from "./redisChangeHistory.js";
+import { addChangeInTransaction, redisChangeHistory } from "./redisChangeHistory.js";
+import type { ChangeHistoryTransaction } from "./redisChangeHistory.js";
 
 // Unit tests run in milliseconds; a second is far beyond any legitimate run.
 const TEST_OPTIONS = { timeout: 1000 };
@@ -107,4 +109,77 @@ describe("redisChangeHistory().all", (): void => {
             );
         },
     );
+});
+
+/** The member `add` stores for `change`. */
+async function storedMember(change: Change): Promise<string> {
+    const { redis } = createFakeDevvitContext();
+    await redisChangeHistory(redis).add(change);
+    const member = redis.zAdd.mock.lastCall?.[1]?.member;
+    if (member === undefined) {
+        throw new Error("add stored no member");
+    }
+
+    return member;
+}
+
+describe("redisChangeHistory, for thread changes, replacements, the move and own text", (): void => {
+    it.for<readonly [string, Change]>([
+        ["a thread change", THREAD_ENTRY],
+        ["a thread change with no fields", { ...THREAD_ENTRY, action: "paused", fields: [] }],
+        ["an import", REPLACE_ENTRY],
+        ["a restore", { ...REPLACE_ENTRY, source: "restore", moderator: undefined, revisionId: undefined }],
+        ["the move", MOVE_ENTRY],
+        ["the move with no revision", { ...MOVE_ENTRY, revisionId: undefined }],
+        ["own text", OWN_TEXT_ENTRY],
+    ])("reads back %s as it was added", TEST_OPTIONS, async ([, change]: readonly [string, Change]): Promise<void> => {
+        expect.assertions(1);
+
+        const redis = redisHolding([await storedMember(change)]);
+
+        await expect(redisChangeHistory(redis).all()).resolves.toStrictEqual([change]);
+    });
+
+    it.for([
+        JSON.stringify({ ...THREAD_ENTRY, at: "2026-11-15T10:02:00.000Z", action: "renamed" }),
+        JSON.stringify({ ...THREAD_ENTRY, at: "2026-11-15T10:02:00.000Z", fields: [{ field: 1 }] }),
+        JSON.stringify({ ...THREAD_ENTRY, at: "2026-11-15T10:02:00.000Z", fields: "title" }),
+        JSON.stringify({ ...REPLACE_ENTRY, at: "2026-11-15T11:00:00.000Z", source: "paste" }),
+        JSON.stringify({ ...REPLACE_ENTRY, at: "2026-11-15T11:00:00.000Z", deleted: [1] }),
+        JSON.stringify({ ...MOVE_ENTRY, at: "2026-11-15T12:00:00.000Z", revisionId: 9 }),
+        JSON.stringify({ ...OWN_TEXT_ENTRY, at: "2026-11-15T13:00:00.000Z", lengthAfter: "1456" }),
+        JSON.stringify({ ...OWN_TEXT_ENTRY, at: "2026-11-15T13:00:00.000Z", post: "t3_live" }),
+    ])("skips the unreadable entry %s", TEST_OPTIONS, async (member: string): Promise<void> => {
+        expect.assertions(1);
+
+        vi.spyOn(console, "warn").mockImplementation((): undefined => undefined);
+        const redis = redisHolding([member, STORED_CHANGE]);
+
+        await expect(redisChangeHistory(redis).all()).resolves.toStrictEqual([CHANGE]);
+    });
+});
+
+describe(addChangeInTransaction, (): void => {
+    it("queues the add and both trims on the caller's transaction", TEST_OPTIONS, async (): Promise<void> => {
+        expect.assertions(3);
+
+        const transaction = {
+            zAdd: vi.fn<ChangeHistoryTransaction["zAdd"]>(),
+            zRemRangeByRank: vi.fn<ChangeHistoryTransaction["zRemRangeByRank"]>(),
+            zRemRangeByScore: vi.fn<ChangeHistoryTransaction["zRemRangeByScore"]>(),
+        };
+
+        await addChangeInTransaction(transaction, THREAD_ENTRY);
+
+        expect(transaction.zAdd).toHaveBeenCalledExactlyOnceWith("ChangeHistory", {
+            member: JSON.stringify({ ...THREAD_ENTRY, at: "2026-11-15T10:02:00.000Z" }),
+            score: THREAD_ENTRY.at.getTime(),
+        });
+        expect(transaction.zRemRangeByScore).toHaveBeenCalledExactlyOnceWith(
+            "ChangeHistory",
+            0,
+            new Date("2026-08-17T10:02:00Z").getTime() - 1,
+        );
+        expect(transaction.zRemRangeByRank).toHaveBeenCalledExactlyOnceWith("ChangeHistory", 0, -51);
+    });
 });
