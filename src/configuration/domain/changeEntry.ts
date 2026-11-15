@@ -45,6 +45,9 @@ export interface ChangeEffects {
     readonly forget: readonly string[];
 }
 
+/** Which threads a replacement added, changed, deleted, paused and resumed, by name. */
+export type ListDiff = Pick<ReplaceEntry, "added" | "changed" | "deleted" | "paused" | "resumed">;
+
 /** The list before and after a change. */
 export interface ListChange {
     readonly before: readonly ThreadConfig[];
@@ -96,10 +99,7 @@ function namesOf(configs: readonly ThreadConfig[]): string[] {
 }
 
 /** Which threads a replacement added, changed, deleted, paused and resumed, by name. */
-export function diffLists(
-    before: readonly ThreadConfig[],
-    after: readonly ThreadConfig[],
-): Pick<ReplaceEntry, "added" | "changed" | "deleted" | "paused" | "resumed"> {
+export function diffLists(before: readonly ThreadConfig[], after: readonly ThreadConfig[]): ListDiff {
     const old = new Map(before.map((config: ThreadConfig): [string, ThreadConfig] => [config.name, config]));
     const next = new Set(namesOf(after));
     const kept = after.filter((config: ThreadConfig): boolean => old.has(config.name));

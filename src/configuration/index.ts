@@ -14,7 +14,7 @@ export type { BackupOutcome } from "./backup.js";
 export { BACKUP_PAGE, MAX_PASTE_LENGTH } from "./domain/backupFormat.js";
 export type { BackupHeader } from "./domain/backupFormat.js";
 export { diffLists } from "./domain/changeEntry.js";
-export type { ChangeEffects, PlanContext } from "./domain/changeEntry.js";
+export type { ChangeEffects, ListDiff, PlanContext } from "./domain/changeEntry.js";
 export { fingerprint } from "./domain/fingerprint.js";
 export { listProblems, MAX_RUNNING } from "./domain/listProblems.js";
 export type { ListProblem } from "./domain/listProblems.js";
@@ -28,6 +28,8 @@ export { readThreadConfigsText } from "./domain/threadConfigsText.js";
 export type { ConfigPageProblem, ThreadConfigsRead } from "./domain/threadConfigsText.js";
 export { renderTitle } from "./domain/titleTemplate.js";
 export { describeFields } from "./fieldNames.js";
+export { describeImport } from "./importing.js";
+export type { ImportSource, ImportSummary } from "./importing.js";
 export { checkRunningCount } from "./runningCount.js";
 export { UnreadableConfigError } from "./ports.js";
 export type {
