@@ -1,11 +1,11 @@
 import type { Form, FormField } from "@devvit/web/shared";
 import type { BackupRevision } from "./configuration/index.js";
+import { describeImportSummary } from "./importText.js";
+import type { SummarisedImport } from "./importText.js";
 import { cut } from "./statusText.js";
 import { choiceField, describe, identityField, listField, yamlField } from "./threadFieldLayouts.js";
 import { NEXT, REVISION_PREFIX, SOURCE_PASTE, THREAD_FIELDS } from "./threadFields.js";
 import type { FieldHelp } from "./threadFields.js";
-import { describeImportSummary } from "./threadText.js";
-import type { SummarisedImport } from "./threadText.js";
 import { summaryToken } from "./threadTokens.js";
 
 // The import forms: a source, pasted or one of the backup page's revisions, then a summary of what replacing every

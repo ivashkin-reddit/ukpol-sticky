@@ -9,7 +9,12 @@ export { changeThreadConfigs } from "./changePath.js";
 export type { ChangeOutcome, ChangeRequest, Expectation } from "./changePath.js";
 export { getConfigPageStatus } from "./configPageStatus.js";
 export type { ConfigPageState, ConfigPageStatus, ConfigStatusPorts, StoredThreadConfigs } from "./configPageStatus.js";
-export { describeListProblem, describeProblemForStatus, problemField } from "./configProblemWording.js";
+export {
+    describeListProblem,
+    describeProblemForStatus,
+    describeTextProblem,
+    problemField,
+} from "./configProblemWording.js";
 export { BACKUP_PAGE, MAX_PASTE_LENGTH } from "./domain/backupFormat.js";
 export type { BackupHeader } from "./domain/backupFormat.js";
 export { diffLists } from "./domain/changeEntry.js";

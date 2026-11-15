@@ -1,0 +1,129 @@
+import type { UiResponse } from "@devvit/web/shared";
+import { onAddForm } from "../addThread.js";
+import type { DevvitContext } from "../composition.js";
+import { onDeleteForm } from "../deleteThread.js";
+import { onLivePostTextForm } from "../editLivePostText.js";
+import { onTextForm } from "../editTexts.js";
+import { onThreadForm } from "../editThread.js";
+import { onImportForm, onImportSummaryForm } from "../importThreads.js";
+import { onPinForm, onPinMenu } from "../pinToSlot.js";
+import { onStatusForm, onStatusMenu } from "../status.js";
+import { onThreadsForm, onThreadsMenu } from "../threads.js";
+import {
+    readAddFormEvent,
+    readDeleteFormEvent,
+    readImportFormEvent,
+    readImportSummaryFormEvent,
+    readLivePostTextFormEvent,
+    readPinFormEvent,
+    readPinMenuEvent,
+    readStatusFormEvent,
+    readTextFormEvent,
+    readThreadFormEvent,
+    readThreadsFormEvent,
+} from "./requestBodies.js";
+import type { JsonObject } from "./requestBodies.js";
+
+// The routes for moderators' actions in Reddit's UI: each menu item and form devvit.json declares. Each answers with
+// what the UI shows next, and a failure with its fixed toast, without detail.
+
+/** A route for a moderator's action in Reddit's UI: it answers with what the UI shows next. */
+export interface UiRoute {
+    readonly path: string;
+    /** The handler's name in logs. */
+    readonly name: string;
+    /** The toast the UI shows when the handler fails: a fixed message, with no detail. */
+    readonly failureToast: string;
+    readonly handle: (body: JsonObject, context: DevvitContext) => Promise<UiResponse>;
+}
+
+const STATUS_FAILURE = "Sticky Manager could not show its status. Try again shortly.";
+const PIN_MENU_FAILURE = "Sticky Manager could not open Pin to slot. Try again shortly.";
+const PIN_FORM_FAILURE = "Sticky Manager could not pin that post. Try again shortly.";
+const THREADS_FAILURE = "Sticky Manager could not open its threads. Try again shortly.";
+const SAVE_FAILURE = "Sticky Manager could not save that change. Try again shortly.";
+const IMPORT_FAILURE = "Sticky Manager could not import those thread configs. Try again shortly.";
+
+/**
+ * A form's route: its body narrowed by `read` to the handler's event. Typed by the event, so a reader and its handler
+ * cannot be paired wrongly.
+ */
+function formRoute<Event>(
+    route: Readonly<{ path: string; name: string; failureToast: string }>,
+    read: (body: JsonObject) => Event,
+    handle: (event: Event, context: DevvitContext) => Promise<UiResponse>,
+): UiRoute {
+    return {
+        ...route,
+        handle: async (body: JsonObject, context: DevvitContext): Promise<UiResponse> =>
+            await handle(read(body), context),
+    };
+}
+
+const STATUS_ROUTES: readonly UiRoute[] = [
+    { path: "/internal/menu/status", name: "Status menu", failureToast: STATUS_FAILURE, handle: onStatusMenu },
+    formRoute(
+        { path: "/internal/forms/status", name: "Status form", failureToast: STATUS_FAILURE },
+        readStatusFormEvent,
+        onStatusForm,
+    ),
+];
+
+const PIN_ROUTES: readonly UiRoute[] = [
+    formRoute(
+        { path: "/internal/menu/pin", name: "Pin menu", failureToast: PIN_MENU_FAILURE },
+        readPinMenuEvent,
+        onPinMenu,
+    ),
+    formRoute(
+        { path: "/internal/forms/pin", name: "Pin form", failureToast: PIN_FORM_FAILURE },
+        readPinFormEvent,
+        onPinForm,
+    ),
+];
+
+const THREADS_ROUTES: readonly UiRoute[] = [
+    { path: "/internal/menu/threads", name: "Threads menu", failureToast: THREADS_FAILURE, handle: onThreadsMenu },
+    formRoute(
+        { path: "/internal/forms/threads", name: "Threads form", failureToast: THREADS_FAILURE },
+        readThreadsFormEvent,
+        onThreadsForm,
+    ),
+    formRoute(
+        { path: "/internal/forms/thread", name: "Thread form", failureToast: SAVE_FAILURE },
+        readThreadFormEvent,
+        onThreadForm,
+    ),
+    formRoute(
+        { path: "/internal/forms/thread-text", name: "Text form", failureToast: SAVE_FAILURE },
+        readTextFormEvent,
+        onTextForm,
+    ),
+    formRoute(
+        { path: "/internal/forms/live-post-text", name: "Live post text form", failureToast: SAVE_FAILURE },
+        readLivePostTextFormEvent,
+        onLivePostTextForm,
+    ),
+    formRoute(
+        { path: "/internal/forms/delete-thread", name: "Delete form", failureToast: SAVE_FAILURE },
+        readDeleteFormEvent,
+        onDeleteForm,
+    ),
+    formRoute(
+        { path: "/internal/forms/add-thread", name: "Add form", failureToast: SAVE_FAILURE },
+        readAddFormEvent,
+        onAddForm,
+    ),
+    formRoute(
+        { path: "/internal/forms/import", name: "Import form", failureToast: IMPORT_FAILURE },
+        readImportFormEvent,
+        onImportForm,
+    ),
+    formRoute(
+        { path: "/internal/forms/import-summary", name: "Import summary form", failureToast: IMPORT_FAILURE },
+        readImportSummaryFormEvent,
+        onImportSummaryForm,
+    ),
+];
+
+export const UI_ROUTES: readonly UiRoute[] = [...STATUS_ROUTES, ...PIN_ROUTES, ...THREADS_ROUTES];

@@ -4,8 +4,6 @@ import type { Context } from "hono";
 import type { DevvitContext } from "../composition.js";
 import { observed } from "../observed.js";
 import type { SuccessLogging } from "../observed.js";
-import { onPinForm, onPinMenu } from "../pinToSlot.js";
-import { onStatusForm, onStatusMenu } from "../status.js";
 import {
     onAppInstall,
     onAppUpgrade,
@@ -14,16 +12,10 @@ import {
     onRefreshCheck,
     onRefreshJob,
 } from "../triggers.js";
-import {
-    isJsonObject,
-    readCommentCreateEvent,
-    readPinFormEvent,
-    readPinMenuEvent,
-    readPostDeleteEvent,
-    readRefreshJobEvent,
-    readStatusFormEvent,
-} from "./requestBodies.js";
+import { isJsonObject, readCommentCreateEvent, readPostDeleteEvent, readRefreshJobEvent } from "./requestBodies.js";
 import type { JsonObject } from "./requestBodies.js";
+import { UI_ROUTES } from "./uiRoutes.js";
+import type { UiRoute } from "./uiRoutes.js";
 
 // The app's whole HTTP surface. Devvit Web delivers each trigger and scheduled task that devvit.json declares as a JSON
 // POST to its /internal/ endpoint; these routes are exactly those endpoints, and anything else is not found. Each route
@@ -98,45 +90,6 @@ const ROUTES: readonly Route[] = [
         name: "Refresh check",
         successLogging: "every run",
         handle: onRefreshCheck,
-    },
-];
-
-/** A route for a moderator's action in Reddit's UI: it answers with what the UI shows next. */
-interface UiRoute {
-    readonly path: string;
-    /** The handler's name in logs. */
-    readonly name: string;
-    /** The toast the UI shows when the handler fails: a fixed message, with no detail. */
-    readonly failureToast: string;
-    readonly handle: (body: JsonObject, context: DevvitContext) => Promise<UiResponse>;
-}
-
-const STATUS_FAILURE = "Sticky Manager could not show its status. Try again shortly.";
-const PIN_MENU_FAILURE = "Sticky Manager could not open Pin to slot. Try again shortly.";
-const PIN_FORM_FAILURE = "Sticky Manager could not pin that post. Try again shortly.";
-
-const UI_ROUTES: readonly UiRoute[] = [
-    { path: "/internal/menu/status", name: "Status menu", failureToast: STATUS_FAILURE, handle: onStatusMenu },
-    {
-        path: "/internal/forms/status",
-        name: "Status form",
-        failureToast: STATUS_FAILURE,
-        handle: async (body: JsonObject, context: DevvitContext): Promise<UiResponse> =>
-            await onStatusForm(readStatusFormEvent(body), context),
-    },
-    {
-        path: "/internal/menu/pin",
-        name: "Pin menu",
-        failureToast: PIN_MENU_FAILURE,
-        handle: async (body: JsonObject, context: DevvitContext): Promise<UiResponse> =>
-            await onPinMenu(readPinMenuEvent(body), context),
-    },
-    {
-        path: "/internal/forms/pin",
-        name: "Pin form",
-        failureToast: PIN_FORM_FAILURE,
-        handle: async (body: JsonObject, context: DevvitContext): Promise<UiResponse> =>
-            await onPinForm(readPinFormEvent(body), context),
     },
 ];
 

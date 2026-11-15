@@ -1,5 +1,5 @@
 import { getPin } from "./configuration/index.js";
-import type { ThreadConfig } from "./configuration/index.js";
+import type { ThreadConfig, ThreadField } from "./configuration/index.js";
 
 // The threads forms' vocabulary: each form's name as devvit.json declares it, each field's name as a submission keys
 // its value, the values each choice submits, and the values a form shown again carries. The layouts and the handlers
@@ -64,6 +64,36 @@ export const CONFIRM = { delete: "delete", keep: "keep" } as const;
 export const SOURCE_PASTE = "paste";
 export const REVISION_PREFIX = "rev:";
 export const NEXT = { replace: "replace", again: "again" } as const;
+
+/** Where a form shows a problem with a thread config field: the form field beside it, by the field the problem names. */
+export type ProblemPlaces = Readonly<Partial<Record<ThreadField | "then", string>>>;
+
+/** The thread form shows a problem beside the setting it names, and too many running beside Then. */
+export const THREAD_FORM_PLACES: ProblemPlaces = {
+    title: THREAD_FIELDS.title,
+    postTime: THREAD_FIELDS.postTime,
+    pin: THREAD_FIELDS.pin,
+    then: THREAD_FIELDS.then,
+};
+export const TEXT_FORM_PLACES: ProblemPlaces = { body: THREAD_FIELDS.body, endNote: THREAD_FIELDS.endNote };
+/** The add form shows too many running beside Start. */
+export const ADD_FORM_PLACES: ProblemPlaces = {
+    ...THREAD_FORM_PLACES,
+    ...TEXT_FORM_PLACES,
+    name: THREAD_FIELDS.name,
+    then: THREAD_FIELDS.start,
+};
+
+/** The thread form's settings and the text form's texts: where each shows another moderator's change. */
+export const THREAD_FORM_SETTINGS: readonly string[] = [
+    THREAD_FIELDS.title,
+    THREAD_FIELDS.frequency,
+    THREAD_FIELDS.postTime,
+    THREAD_FIELDS.maxComments,
+    THREAD_FIELDS.pin,
+    THREAD_FIELDS.lockOnRefresh,
+];
+export const TEXT_FORM_TEXTS: readonly string[] = [THREAD_FIELDS.body, THREAD_FIELDS.endNote];
 
 /** The thread form's settings as a form holds them, so a form shown again carries the moderator's input. */
 export interface SettingsValues {

@@ -18,10 +18,17 @@
     "items": [
       {
         "label": "Sticky Manager status",
-        "description": "Managed threads, refreshes and the config page",
+        "description": "Managed threads, refreshes and the backup",
         "forUserType": "moderator",
         "location": "subreddit",
         "endpoint": "/internal/menu/status"
+      },
+      {
+        "label": "Sticky Manager threads",
+        "description": "Edit, add and import managed threads",
+        "forUserType": "moderator",
+        "location": "subreddit",
+        "endpoint": "/internal/menu/threads"
       },
       {
         "label": "Pin to slot",
@@ -32,7 +39,18 @@
       }
     ]
   },
-  "forms": { "statusForm": "/internal/forms/status", "pinForm": "/internal/forms/pin" },
+  "forms": {
+    "statusForm": "/internal/forms/status",
+    "pinForm": "/internal/forms/pin",
+    "threadsForm": "/internal/forms/threads",
+    "threadForm": "/internal/forms/thread",
+    "threadTextForm": "/internal/forms/thread-text",
+    "livePostTextForm": "/internal/forms/live-post-text",
+    "deleteThreadForm": "/internal/forms/delete-thread",
+    "addThreadForm": "/internal/forms/add-thread",
+    "importForm": "/internal/forms/import",
+    "importSummaryForm": "/internal/forms/import-summary"
+  },
   "permissions": {
     "http": { "enable": false },
     "redis": true,

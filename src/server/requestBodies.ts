@@ -1,7 +1,16 @@
+import type { AddFormEvent } from "../addThread.js";
+import type { DeleteFormEvent } from "../deleteThread.js";
+import type { LivePostTextFormEvent } from "../editLivePostText.js";
+import type { TextFormEvent } from "../editTexts.js";
+import type { ThreadFormEvent } from "../editThread.js";
+import type { ImportFormEvent, ImportSummaryFormEvent } from "../importThreads.js";
 import { PIN_FIELDS } from "../pinForm.js";
 import type { PinFormEvent, PinMenuEvent } from "../pinToSlot.js";
 import type { StatusFormEvent } from "../status.js";
 import { STATUS_FORM_CHOICE } from "../statusForm.js";
+import { THREAD_FIELDS } from "../threadFields.js";
+import type { SettingsEvent } from "../threadSettings.js";
+import type { ThreadsFormEvent } from "../threads.js";
 import type { CommentCreateEvent, PostDeleteEvent, RefreshJobEvent } from "../triggers.js";
 
 // Devvit Web delivers each trigger and task as a JSON body, which the server treats as untrusted input: each route
@@ -23,6 +32,11 @@ function stringField(object: JsonObject, key: string): string | undefined {
 function numberField(object: JsonObject, key: string): number | undefined {
     const value = object[key];
     return typeof value === "number" ? value : undefined;
+}
+
+function booleanField(object: JsonObject, key: string): boolean | undefined {
+    const value = object[key];
+    return typeof value === "boolean" ? value : undefined;
 }
 
 function objectField(object: JsonObject, key: string): JsonObject | undefined {
@@ -109,5 +123,72 @@ export function readPinFormEvent(body: JsonObject): PinFormEvent {
         slot: onlyString(body[PIN_FIELDS.slot]),
         label: onlyString(body[PIN_FIELDS.label]),
         confirmUnpin: onlyString(body[PIN_FIELDS.confirm]),
+    };
+}
+
+// The threads forms. Each reader keeps a field only with the type its form submits: a select as exactly one string,
+// a string or paragraph field as a string, the comment cap as a number and the lock as a boolean. A read-only list a
+// form shows, and anything else a submission carries, is not read.
+
+export function readThreadsFormEvent(body: JsonObject): ThreadsFormEvent {
+    return { open: onlyString(body[THREAD_FIELDS.open]) };
+}
+
+/** The settings the thread and add forms submit. */
+function readSettingsEvent(body: JsonObject): SettingsEvent {
+    return {
+        title: stringField(body, THREAD_FIELDS.title),
+        frequency: onlyString(body[THREAD_FIELDS.frequency]),
+        postTime: stringField(body, THREAD_FIELDS.postTime),
+        maxComments: numberField(body, THREAD_FIELDS.maxComments),
+        pin: onlyString(body[THREAD_FIELDS.pin]),
+        lockOnRefresh: booleanField(body, THREAD_FIELDS.lockOnRefresh),
+    };
+}
+
+export function readThreadFormEvent(body: JsonObject): ThreadFormEvent {
+    return {
+        thread: onlyString(body[THREAD_FIELDS.thread]),
+        ...readSettingsEvent(body),
+        then: onlyString(body[THREAD_FIELDS.then]),
+    };
+}
+
+export function readTextFormEvent(body: JsonObject): TextFormEvent {
+    return {
+        thread: onlyString(body[THREAD_FIELDS.thread]),
+        body: stringField(body, THREAD_FIELDS.body),
+        endNote: stringField(body, THREAD_FIELDS.endNote),
+        ownText: onlyString(body[THREAD_FIELDS.ownText]),
+    };
+}
+
+export function readLivePostTextFormEvent(body: JsonObject): LivePostTextFormEvent {
+    return { livePost: onlyString(body[THREAD_FIELDS.livePost]), text: stringField(body, THREAD_FIELDS.text) };
+}
+
+export function readDeleteFormEvent(body: JsonObject): DeleteFormEvent {
+    return { thread: onlyString(body[THREAD_FIELDS.thread]), confirm: onlyString(body[THREAD_FIELDS.confirm]) };
+}
+
+export function readAddFormEvent(body: JsonObject): AddFormEvent {
+    return {
+        name: stringField(body, THREAD_FIELDS.name),
+        ...readSettingsEvent(body),
+        body: stringField(body, THREAD_FIELDS.body),
+        endNote: stringField(body, THREAD_FIELDS.endNote),
+        start: onlyString(body[THREAD_FIELDS.start]),
+    };
+}
+
+export function readImportFormEvent(body: JsonObject): ImportFormEvent {
+    return { source: onlyString(body[THREAD_FIELDS.source]), yaml: stringField(body, THREAD_FIELDS.yaml) };
+}
+
+export function readImportSummaryFormEvent(body: JsonObject): ImportSummaryFormEvent {
+    return {
+        summaryOf: onlyString(body[THREAD_FIELDS.summaryOf]),
+        yaml: stringField(body, THREAD_FIELDS.yaml),
+        next: onlyString(body[THREAD_FIELDS.next]),
     };
 }

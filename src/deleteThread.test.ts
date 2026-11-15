@@ -1,0 +1,97 @@
+import { describe, expect, it, vi } from "vitest";
+import { silenceConsole } from "../tests/support/silenceConsole.js";
+import { REGULAR_MT, shown, threadsWorld, WC_01 } from "../tests/support/threadsWorld.js";
+import type { configurationPorts, rotationPorts } from "./composition.js";
+import type * as Composition from "./composition.js";
+import { fingerprint } from "./configuration/index.js";
+import type { ThreadConfig } from "./configuration/index.js";
+import { onDeleteForm } from "./deleteThread.js";
+import { threadToken } from "./threadTokens.js";
+
+vi.mock(import("./composition.js"), (): Partial<typeof Composition> => ({
+    configurationPorts: vi.fn<typeof configurationPorts>(),
+    rotationPorts: vi.fn<typeof rotationPorts>(),
+}));
+
+// Unit tests run in milliseconds; a second is far beyond any legitimate run.
+const TEST_OPTIONS = { timeout: 1000 };
+
+const OPENED = threadToken(fingerprint(REGULAR_MT), "regular-mt");
+
+function storedNames(configs: readonly ThreadConfig[] | undefined): readonly string[] | undefined {
+    return configs?.map((config: ThreadConfig): string => config.name);
+}
+
+describe(onDeleteForm, (): void => {
+    it("deletes the thread, which forgets it, its live post left as it is", TEST_OPTIONS, async (): Promise<void> => {
+        expect.assertions(3);
+
+        silenceConsole("log");
+        const world = threadsWorld();
+
+        await expect(onDeleteForm({ thread: OPENED, confirm: "delete" }, world.context)).resolves.toStrictEqual({
+            showToast: "Deleted regular-mt. Its live post stays pinned and open.",
+        });
+        expect(storedNames(world.configuration.storedConfigs())).toStrictEqual(["wc-01"]);
+        expect(world.configuration.threadRefreshes.forget).toHaveBeenCalledExactlyOnceWith(["regular-mt"]);
+    });
+
+    it("keeps the thread when the moderator chose to", TEST_OPTIONS, async (): Promise<void> => {
+        expect.assertions(2);
+
+        silenceConsole("log");
+        const world = threadsWorld();
+
+        await expect(onDeleteForm({ thread: OPENED, confirm: "keep" }, world.context)).resolves.toStrictEqual({
+            showToast: "Kept regular-mt.",
+        });
+        expect(world.configuration.threadConfigStore.begin).not.toHaveBeenCalled();
+    });
+
+    it("shows the delete form again for a choice it never offers", TEST_OPTIONS, async (): Promise<void> => {
+        expect.assertions(2);
+
+        silenceConsole("warn");
+        const world = threadsWorld();
+
+        await expect(
+            onDeleteForm({ thread: OPENED, confirm: undefined }, world.context).then(shown),
+        ).resolves.toMatchObject({ form: "deleteThreadForm" });
+        expect(world.configuration.threadConfigStore.begin).not.toHaveBeenCalled();
+    });
+
+    it(
+        "shows the thread form after another moderator's change, deleting nothing",
+        TEST_OPTIONS,
+        async (): Promise<void> => {
+            expect.assertions(2);
+
+            silenceConsole("warn");
+            const world = threadsWorld({
+                configuration: { storedConfigs: [{ ...REGULAR_MT, title: "Theirs" }, WC_01] },
+            });
+
+            const form = shown(await onDeleteForm({ thread: OPENED, confirm: "delete" }, world.context));
+
+            expect(form.form).toBe("threadForm");
+            expect(storedNames(world.configuration.storedConfigs())).toStrictEqual(["regular-mt", "wc-01"]);
+        },
+    );
+
+    it(
+        "answers a delete delivered again with the threads form, the thread already gone",
+        TEST_OPTIONS,
+        async (): Promise<void> => {
+            expect.assertions(1);
+
+            const world = threadsWorld({ configuration: { storedConfigs: [WC_01] } });
+
+            await expect(
+                onDeleteForm({ thread: OPENED, confirm: "delete" }, world.context).then(shown),
+            ).resolves.toMatchObject({
+                form: "threadsForm",
+                description: "regular-mt was deleted since this form was opened. 0 of 10 running.",
+            });
+        },
+    );
+});

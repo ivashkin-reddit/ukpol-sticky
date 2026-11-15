@@ -1,6 +1,18 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
+import type { onAddForm } from "../src/addThread.js";
+import type * as AddThread from "../src/addThread.js";
 import type { DevvitContext } from "../src/composition.js";
+import type { onDeleteForm } from "../src/deleteThread.js";
+import type * as DeleteThread from "../src/deleteThread.js";
+import type { onLivePostTextForm } from "../src/editLivePostText.js";
+import type * as EditLivePostText from "../src/editLivePostText.js";
+import type { onTextForm } from "../src/editTexts.js";
+import type * as EditTexts from "../src/editTexts.js";
+import type { onThreadForm } from "../src/editThread.js";
+import type * as EditThread from "../src/editThread.js";
+import type { onImportForm, onImportSummaryForm } from "../src/importThreads.js";
+import type * as ImportThreads from "../src/importThreads.js";
 import { PIN_FORM_NAME } from "../src/pinForm.js";
 import type { onPinForm, onPinMenu } from "../src/pinToSlot.js";
 import type * as PinToSlot from "../src/pinToSlot.js";
@@ -9,6 +21,9 @@ import { createApp } from "../src/server/app.js";
 import type { onStatusForm, onStatusMenu } from "../src/status.js";
 import type * as Status from "../src/status.js";
 import { STATUS_FORM_NAME } from "../src/statusForm.js";
+import { THREAD_FORM_NAMES } from "../src/threadFields.js";
+import type { onThreadsForm, onThreadsMenu } from "../src/threads.js";
+import type * as Threads from "../src/threads.js";
 import type {
     onAppInstall,
     onAppUpgrade,
@@ -39,6 +54,36 @@ vi.mock(import("../src/status.js"), (): Partial<typeof Status> => ({
     onStatusMenu: vi.fn<typeof onStatusMenu>().mockResolvedValue({}),
 }));
 
+vi.mock(import("../src/threads.js"), (): Partial<typeof Threads> => ({
+    onThreadsForm: vi.fn<typeof onThreadsForm>().mockResolvedValue({}),
+    onThreadsMenu: vi.fn<typeof onThreadsMenu>().mockResolvedValue({}),
+}));
+
+vi.mock(import("../src/editThread.js"), (): Partial<typeof EditThread> => ({
+    onThreadForm: vi.fn<typeof onThreadForm>().mockResolvedValue({}),
+}));
+
+vi.mock(import("../src/editTexts.js"), (): Partial<typeof EditTexts> => ({
+    onTextForm: vi.fn<typeof onTextForm>().mockResolvedValue({}),
+}));
+
+vi.mock(import("../src/editLivePostText.js"), (): Partial<typeof EditLivePostText> => ({
+    onLivePostTextForm: vi.fn<typeof onLivePostTextForm>().mockResolvedValue({}),
+}));
+
+vi.mock(import("../src/deleteThread.js"), (): Partial<typeof DeleteThread> => ({
+    onDeleteForm: vi.fn<typeof onDeleteForm>().mockResolvedValue({}),
+}));
+
+vi.mock(import("../src/addThread.js"), (): Partial<typeof AddThread> => ({
+    onAddForm: vi.fn<typeof onAddForm>().mockResolvedValue({}),
+}));
+
+vi.mock(import("../src/importThreads.js"), (): Partial<typeof ImportThreads> => ({
+    onImportForm: vi.fn<typeof onImportForm>().mockResolvedValue({}),
+    onImportSummaryForm: vi.fn<typeof onImportSummaryForm>().mockResolvedValue({}),
+}));
+
 // Unit tests run in milliseconds; a second is far beyond any legitimate run.
 const TEST_OPTIONS = { timeout: 1000 };
 
@@ -66,10 +111,17 @@ const EXPECTED_CONFIG = {
         items: [
             {
                 label: "Sticky Manager status",
-                description: "Managed threads, refreshes and the config page",
+                description: "Managed threads, refreshes and the backup",
                 forUserType: "moderator",
                 location: "subreddit",
                 endpoint: "/internal/menu/status",
+            },
+            {
+                label: "Sticky Manager threads",
+                description: "Edit, add and import managed threads",
+                forUserType: "moderator",
+                location: "subreddit",
+                endpoint: "/internal/menu/threads",
             },
             {
                 label: "Pin to slot",
@@ -81,7 +133,18 @@ const EXPECTED_CONFIG = {
         ],
     },
     // Keyed by the names the forms are shown under, so devvit.json and the forms cannot drift apart.
-    forms: { [STATUS_FORM_NAME]: "/internal/forms/status", [PIN_FORM_NAME]: "/internal/forms/pin" },
+    forms: {
+        [STATUS_FORM_NAME]: "/internal/forms/status",
+        [PIN_FORM_NAME]: "/internal/forms/pin",
+        [THREAD_FORM_NAMES.threads]: "/internal/forms/threads",
+        [THREAD_FORM_NAMES.thread]: "/internal/forms/thread",
+        [THREAD_FORM_NAMES.text]: "/internal/forms/thread-text",
+        [THREAD_FORM_NAMES.livePostText]: "/internal/forms/live-post-text",
+        [THREAD_FORM_NAMES.delete]: "/internal/forms/delete-thread",
+        [THREAD_FORM_NAMES.add]: "/internal/forms/add-thread",
+        [THREAD_FORM_NAMES.import]: "/internal/forms/import",
+        [THREAD_FORM_NAMES.importSummary]: "/internal/forms/import-summary",
+    },
     permissions: { http: { enable: false }, redis: true, reddit: { enable: true, scope: "user" } },
     scripts: { build: "vite build", dev: "vite build --watch" },
     dev: { subreddit: "ukpol_megabot_dev" },

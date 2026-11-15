@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { describeListProblem, problemField } from "./configProblemWording.js";
+import { describeListProblem, describeTextProblem, problemField } from "./configProblemWording.js";
 import type { ListProblem } from "./domain/listProblems.js";
+import type { ConfigPageProblem } from "./domain/threadConfigsText.js";
 
 // Unit tests run in milliseconds; a second is far beyond any legitimate run.
 const TEST_OPTIONS = { timeout: 1000 };
@@ -104,4 +105,18 @@ describe(problemField, (): void => {
             expect(problemField(problem)).toBe(field);
         },
     );
+});
+
+describe(describeTextProblem, (): void => {
+    it.for<readonly [ConfigPageProblem, string]>([
+        [
+            { kind: "invalidYaml", errors: [" Unexpected end ", "at line 2"] },
+            "The text is not valid YAML: Unexpected end at line 2",
+        ],
+        [{ kind: "duplicateNames" }, "Two threads share a name; every name must be unique."],
+    ])("words %j for the import form", TEST_OPTIONS, ([problem, expected]): void => {
+        expect.assertions(1);
+
+        expect(describeTextProblem(problem)).toBe(expected);
+    });
 });

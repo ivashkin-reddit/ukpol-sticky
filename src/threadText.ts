@@ -1,6 +1,6 @@
 import type { Change, ReplaceEntry, ThreadEntry } from "./changes/index.js";
-import { describeFields, describeListProblem, getPin, MAX_RUNNING } from "./configuration/index.js";
-import type { ChangedThread, ImportSummary, ThreadConfig } from "./configuration/index.js";
+import { describeFields, getPin, MAX_RUNNING } from "./configuration/index.js";
+import type { ThreadConfig } from "./configuration/index.js";
 import type { LivePostView, OwnTextRecord } from "./rotation/index.js";
 import { formatUtc } from "./statusText.js";
 
@@ -13,6 +13,16 @@ export const NOTHING_TO_CHANGE = "Nothing to change.";
 export const NO_THREADS = "No managed threads yet.";
 export const UNREADABLE_NOTICE =
     "Sticky Manager can't read its stored thread configs. Restore the latest backup with Import.";
+export const CHOOSE_NOTICE = "Choose a thread, Add a thread or Import thread configs.";
+/** A form whose identity does not read: no form Sticky Manager shows sends one. */
+export const FORM_UNREADABLE_NOTICE = "Sticky Manager could not read that form. Open it again from here.";
+/** A choice no form offers: only a changed client sends one. */
+export const NOT_OFFERED_NOTICE = "Some choices were not ones this form offers. Check them and save again.";
+export const OWN_TEXT_CHOICE_NOTICE = "This live post has its own text: choose below whether the new body replaces it.";
+export const REDDIT_REFUSED_NOTICE = "Reddit refused the edit. Try again.";
+export const CAP_HELP = "Set a whole number of comments, 1 or more.";
+/** A body or a live post's text left empty: the forms require one. */
+export const EMPTY_TEXT_HELP = "This can't be empty.";
 
 /** Who the forms name for a change no moderator made. */
 const APP_NAME = "Sticky Manager";
@@ -61,19 +71,33 @@ export function savedToast(entry: ThreadEntry, running: boolean): string {
     }
 }
 
-/** The toast after an import: how many threads each group holds. */
-export function importedToast(entry: ReplaceEntry): string {
-    const groups: readonly (readonly [string, number])[] = [
-        ["added", entry.added.length],
-        ["changed", entry.changed.length],
-        ["deleted", entry.deleted.length],
-        ["paused", entry.paused.length],
-        ["resumed", entry.resumed.length],
-    ];
-    const parts = groups
-        .filter(([, count]: readonly [string, number]): boolean => count > 0)
-        .map(([what, count]: readonly [string, number]): string => `${what} ${String(count)}`);
-    return `Imported thread configs: ${parts.length === 0 ? "nothing changed" : parts.join(", ")}.`;
+/** The toast after a saved text whose live post keeps its own text: the new body waits for the next rotation. */
+export function keptOwnTextToast(entry: ThreadEntry): string {
+    return `Saved ${entry.configName}: ${changedFields(entry)}. Its live post keeps its own text until it rotates.`;
+}
+
+/** The toast after a change delivered again, which the first delivery already made. */
+export function repeatedToast(configName: string): string {
+    return `Saved ${configName}.`;
+}
+
+/** The notice for a form whose thread was deleted since it was opened. */
+export function deletedNotice(configName: string): string {
+    return `${configName} was deleted since this form was opened.`;
+}
+
+export function noLivePostNotice(configName: string): string {
+    return `${configName} has no live post now.`;
+}
+
+/** The notice for a live post text form whose post rotated since it was opened. */
+export function rotatedNotice(configName: string): string {
+    return `${configName}'s live post rotated since you opened this form. Your text is below for its new live post; save again to apply it.`;
+}
+
+/** The help beside a text too long to save. */
+export function tooLongHelp(length: number, limit: number): string {
+    return `This is ${length.toLocaleString("en")} characters; at most ${limit.toLocaleString("en")} fit.`;
 }
 
 function describeReplacement(entry: ReplaceEntry): string {
@@ -158,33 +182,6 @@ export function describeThreadLine(config: ThreadConfig): string {
 /** Who set a live post's own text, and when. */
 export function describeOwnText(record: OwnTextRecord): string {
     return `has its own text (u/${record.moderator}, ${formatUtc(record.at)})`;
-}
-
-/** An import's summary, as the summary form shows it. */
-export type SummarisedImport = Extract<ImportSummary, Readonly<{ kind: "summary" }>>;
-
-/** What an import would do, one line per thread by name, then what would refuse it. */
-export function describeImportSummary(summary: SummarisedImport): string {
-    const { diff } = summary;
-    const running = new Set(
-        summary.configs.filter((config: ThreadConfig): boolean => config.enabled).map(({ name }): string => name),
-    );
-    const lines = [
-        ...(summary.replacesUnreadable ? ["It replaces the stored thread configs, which can't be read."] : []),
-        ...diff.added.map((name: string): string =>
-            running.has(name) ? `Adds ${name}, running: publishes a new live post.` : `Adds ${name}, paused.`,
-        ),
-        ...summary.changedFields.map(
-            (thread: ChangedThread): string => `Changes ${thread.configName}: ${describeFields(thread.fields)}.`,
-        ),
-        ...diff.deleted.map((name: string): string => `Deletes ${name}: its live post stays pinned and open.`),
-        ...diff.paused.map((name: string): string => `Pauses ${name}: its live post stays pinned and open.`),
-        ...diff.resumed.map((name: string): string => `Resumes ${name}.`),
-        ...(summary.problems.length === 0
-            ? []
-            : ["It cannot be imported:", ...summary.problems.map(describeListProblem)]),
-    ];
-    return lines.length === 0 ? "It changes nothing." : lines.join("\n");
 }
 
 /** The thread form's first line: whether the thread runs, and its live post. */

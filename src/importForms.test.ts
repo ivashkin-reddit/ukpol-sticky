@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { fieldNamed, fieldNames, optionLabels, optionValues } from "../tests/support/formFields.js";
 import { layOutImport, layOutImportSummary, PASTE_LABEL } from "./importForms.js";
 import type { ImportSummaryView } from "./importForms.js";
-import type { SummarisedImport } from "./threadText.js";
+import type { SummarisedImport } from "./importText.js";
 import { summaryToken } from "./threadTokens.js";
 
 // Unit tests run in milliseconds; a second is far beyond any legitimate run.

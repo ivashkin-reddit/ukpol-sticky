@@ -93,6 +93,13 @@ function describeProblemForForm(problem: ConfigProblem): string {
     }
 }
 
+/** Why text could not be read as thread configs, for the import form: no mention of the wiki. */
+export function describeTextProblem(problem: ConfigPageProblem): string {
+    return problem.kind === "invalidYaml"
+        ? `The text is not valid YAML: ${trimmed(problem.errors).join(" ")}`
+        : describeProblemForForm(problem);
+}
+
 /** A problem with a change to the thread configs, in one or two sentences, for the forms and the status. */
 export function describeListProblem(problem: ListProblem): string {
     switch (problem.kind) {

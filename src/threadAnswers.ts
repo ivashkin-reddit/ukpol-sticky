@@ -1,0 +1,75 @@
+import type { UiResponse } from "@devvit/web/shared";
+import { describeListProblem } from "./configuration/index.js";
+import type { ChangeOutcome } from "./configuration/index.js";
+import type { ThreadsContext } from "./threadAccess.js";
+import type { FieldHelp, ProblemPlaces } from "./threadFields.js";
+import { conflictHelp, placeProblems } from "./threadHelp.js";
+import { BUSY_TOAST, deletedNotice, describeConflict, UNREADABLE_NOTICE } from "./threadText.js";
+import { showThreads } from "./threadViews.js";
+
+// What a threads form answers when its change was not saved: the form again, over the thread as it stands now, with
+// each problem or another moderator's change beside its field; the threads form when the thread or the list is gone;
+// or a toast when Sticky Manager is busy. Each is logged, naming the moderator and the thread config.
+
+/** A change that was not saved. */
+export type Unsaved = Exclude<ChangeOutcome, Readonly<{ kind: "repeated" | "saved" | "unchanged" }>>;
+
+/** How the form a change came from is shown again, and how the logs name the change. */
+export interface Reshow {
+    readonly moderator: string;
+    readonly configName: string;
+    /** The change as the logs name it, such as "change to the settings". */
+    readonly what: string;
+    /** Where the form shows each problem. */
+    readonly places: ProblemPlaces;
+    /** The fields the form shows another moderator's change beside. */
+    readonly shown: readonly string[];
+    /** The form again, with the moderator's values, `help` beside its fields, and `notice`. */
+    readonly again: (help: FieldHelp, notice: string | undefined) => Promise<UiResponse>;
+}
+
+function describeSubject(reshow: Reshow): string {
+    return `u/${reshow.moderator}'s ${reshow.what} of thread config ${reshow.configName}`;
+}
+
+async function answerConflict(
+    outcome: Extract<Unsaved, Readonly<{ kind: "conflict" }>>,
+    reshow: Reshow,
+    context: ThreadsContext,
+): Promise<UiResponse> {
+    if (outcome.current === undefined) {
+        console.warn(`${describeSubject(reshow)} was not saved: the thread config was deleted since its form opened.`);
+        return await showThreads(context, deletedNotice(reshow.configName));
+    }
+
+    console.warn(`${describeSubject(reshow)} met a change made since its form opened; showed the form again.`);
+    return await reshow.again(conflictHelp(outcome.lastChange, reshow.shown), describeConflict(outcome.lastChange));
+}
+
+async function answerRefused(
+    problems: Extract<Unsaved, Readonly<{ kind: "refused" }>>["problems"],
+    reshow: Reshow,
+): Promise<UiResponse> {
+    console.warn(`Refused ${describeSubject(reshow)}: ${problems.map(describeListProblem).join(" ")}`);
+    const placed = placeProblems(problems, reshow.places);
+    return await reshow.again(placed.help, placed.notice);
+}
+
+/** The answer to a change that was not saved, after its log line. */
+export async function answerUnsaved(outcome: Unsaved, reshow: Reshow, context: ThreadsContext): Promise<UiResponse> {
+    switch (outcome.kind) {
+        case "conflict":
+            return await answerConflict(outcome, reshow, context);
+        case "stale":
+            console.warn(`${describeSubject(reshow)} met a change made since its form opened; showed the form again.`);
+            return await reshow.again({}, describeConflict(undefined));
+        case "refused":
+            return await answerRefused(outcome.problems, reshow);
+        case "unreadable":
+            console.warn(`${describeSubject(reshow)} was not saved: the stored thread configs cannot be read.`);
+            return await showThreads(context, UNREADABLE_NOTICE);
+        case "busy":
+            console.log(`${describeSubject(reshow)} found Sticky Manager busy with other changes; asked to try again.`);
+            return { showToast: BUSY_TOAST };
+    }
+}

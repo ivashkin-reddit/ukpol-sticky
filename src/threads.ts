@@ -1,0 +1,41 @@
+import type { UiResponse } from "@devvit/web/shared";
+import { authorise } from "./threadAccess.js";
+import type { ThreadsContext } from "./threadAccess.js";
+import { OPEN } from "./threadFields.js";
+import { CHOOSE_NOTICE } from "./threadText.js";
+import { FRESH, showAdd, showImport, showThread, showThreads } from "./threadViews.js";
+
+// "Sticky Manager threads": a subreddit menu item that answers with the threads form, which opens a thread's form, the
+// add form or the import form. Each checks the caller and the Everything or Posts permission before it reads anything
+// else. The forms' own submissions are served by editThread.ts, editTexts.ts, deleteThread.ts, addThread.ts and
+// importThreads.ts.
+
+/** A threads form submission's choice, as submitted, not yet checked. */
+export type ThreadsFormEvent = Readonly<{ open: string | undefined }>;
+
+/** The subreddit menu item: the threads form. */
+export async function onThreadsMenu(_event: unknown, context: ThreadsContext): Promise<UiResponse> {
+    const access = await authorise(context, "the threads menu");
+    return access.kind === "refused" ? access.response : await showThreads(context, undefined);
+}
+
+/** The threads form's submission: the chosen thread's form, the add form or the import form. */
+export async function onThreadsForm(event: ThreadsFormEvent, context: ThreadsContext): Promise<UiResponse> {
+    const access = await authorise(context, "the threads form");
+    if (access.kind === "refused") {
+        return access.response;
+    }
+
+    const { open } = event;
+    if (open === OPEN.add) {
+        return await showAdd(FRESH, context);
+    }
+
+    if (open === OPEN.import) {
+        return await showImport(FRESH, context);
+    }
+
+    return open?.startsWith(OPEN.thread) === true
+        ? await showThread(open.slice(OPEN.thread.length), FRESH, context)
+        : await showThreads(context, CHOOSE_NOTICE);
+}
