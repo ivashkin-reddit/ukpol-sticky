@@ -16,6 +16,14 @@ const MAX_TITLE_LENGTH = 300;
 const MAX_BODY_LENGTH = 40_000;
 const MAX_END_NOTE_LENGTH = 10_000;
 
+/** The limits above, for the forms' help text. */
+export const THREAD_LIMITS = {
+    name: MAX_NAME_LENGTH,
+    title: MAX_TITLE_LENGTH,
+    body: MAX_BODY_LENGTH,
+    endNote: MAX_END_NOTE_LENGTH,
+} as const;
+
 /** The setting a thread config's invalid value is in, so a form can show the problem beside it. */
 export type ThreadField = "body" | "endNote" | "name" | "pin" | "postTime" | "title";
 
@@ -36,7 +44,7 @@ export type ThreadConfigsCheck =
 /** A name that could not key a thread config's records, or would not fit in an alert subject. */
 function checkName(config: ThreadConfig): ConfigProblem | undefined {
     const { name } = config;
-    const configName = name.length > MAX_NAME_LENGTH ? `${name.slice(0, MAX_NAME_LENGTH)}…` : name;
+    const configName = name.length > THREAD_LIMITS.name ? `${name.slice(0, THREAD_LIMITS.name)}…` : name;
     if (name.trim() === "") {
         return { kind: "invalidValue", configName, reason: "its name is empty", field: "name" };
     }
@@ -46,11 +54,11 @@ function checkName(config: ThreadConfig): ConfigProblem | undefined {
         return { kind: "invalidValue", configName, reason: "its name is reserved", field: "name" };
     }
 
-    return name.length > MAX_NAME_LENGTH
+    return name.length > THREAD_LIMITS.name
         ? {
               kind: "invalidValue",
               configName,
-              reason: `its name is longer than ${String(MAX_NAME_LENGTH)} characters`,
+              reason: `its name is longer than ${String(THREAD_LIMITS.name)} characters`,
               field: "name",
           }
         : undefined;
@@ -62,18 +70,18 @@ function checkText(config: ThreadConfig): ConfigProblem | undefined {
     const reasons: readonly (readonly [boolean, string, ThreadField])[] = [
         [title.trim() === "", "its title is empty", "title"],
         [
-            Math.max(config.title.length, title.length) > MAX_TITLE_LENGTH,
-            `its title is longer than Reddit's limit of ${String(MAX_TITLE_LENGTH)} characters`,
+            Math.max(config.title.length, title.length) > THREAD_LIMITS.title,
+            `its title is longer than Reddit's limit of ${String(THREAD_LIMITS.title)} characters`,
             "title",
         ],
         [
-            config.body.length > MAX_BODY_LENGTH,
-            `its body is longer than Reddit's limit of ${MAX_BODY_LENGTH.toLocaleString("en")} characters`,
+            config.body.length > THREAD_LIMITS.body,
+            `its body is longer than Reddit's limit of ${THREAD_LIMITS.body.toLocaleString("en")} characters`,
             "body",
         ],
         [
-            (config.endNote ?? "").length > MAX_END_NOTE_LENGTH,
-            `its end note is longer than Reddit's limit of ${MAX_END_NOTE_LENGTH.toLocaleString("en")} characters for a comment`,
+            (config.endNote ?? "").length > THREAD_LIMITS.endNote,
+            `its end note is longer than Reddit's limit of ${THREAD_LIMITS.endNote.toLocaleString("en")} characters for a comment`,
             "endNote",
         ],
     ];

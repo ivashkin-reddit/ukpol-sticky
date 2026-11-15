@@ -1,7 +1,7 @@
 import { listBackupRevisions } from "./backup.js";
 import { MAX_PASTE_LENGTH } from "./domain/backupFormat.js";
-import { diffLists } from "./domain/changeEntry.js";
-import type { ListDiff } from "./domain/changeEntry.js";
+import { changedThreads, diffLists } from "./domain/changeEntry.js";
+import type { ChangedThread, ListDiff } from "./domain/changeEntry.js";
 import { fingerprint } from "./domain/fingerprint.js";
 import type { ListProblem } from "./domain/listProblems.js";
 import { planChange } from "./domain/threadChange.js";
@@ -21,6 +21,8 @@ export type ImportSummary =
           kind: "summary";
           configs: readonly ThreadConfig[];
           diff: ListDiff;
+          /** The fields each thread in `diff.changed` would change. */
+          changedFields: readonly ChangedThread[];
           /** What would refuse the import: it is saved only without any. */
           problems: readonly ListProblem[];
           /** The stored list's fingerprint as summarised: "Replace all" is refused if the list changed since. */
@@ -66,6 +68,7 @@ async function summarise(
         kind: "summary",
         configs,
         diff: diffLists(current, configs),
+        changedFields: changedThreads(current, configs),
         problems: plan.kind === "refused" ? plan.problems : [],
         listFingerprint,
         textFingerprint: fingerprint(text),

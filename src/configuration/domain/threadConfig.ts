@@ -14,7 +14,7 @@ const WEEKLY_FREQUENCIES = [
     "fridays",
     "saturdays",
 ] as const;
-const SCHEDULE_FREQUENCIES = ["daily", ...WEEKLY_FREQUENCIES] as const;
+export const SCHEDULE_FREQUENCIES = ["daily", ...WEEKLY_FREQUENCIES] as const;
 type ScheduleFrequency = (typeof SCHEDULE_FREQUENCIES)[number];
 
 /** HH:mm, 24-hour, interpreted as UTC. */

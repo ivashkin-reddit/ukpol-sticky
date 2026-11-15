@@ -1,6 +1,6 @@
 import type { Change, ReplaceEntry, ThreadEntry } from "./changes/index.js";
-import { describeFields, getPin, MAX_RUNNING } from "./configuration/index.js";
-import type { ThreadConfig } from "./configuration/index.js";
+import { describeFields, describeListProblem, getPin, MAX_RUNNING } from "./configuration/index.js";
+import type { ChangedThread, ImportSummary, ThreadConfig } from "./configuration/index.js";
 import type { LivePostView, OwnTextRecord } from "./rotation/index.js";
 import { formatUtc } from "./statusText.js";
 
@@ -158,6 +158,33 @@ export function describeThreadLine(config: ThreadConfig): string {
 /** Who set a live post's own text, and when. */
 export function describeOwnText(record: OwnTextRecord): string {
     return `has its own text (u/${record.moderator}, ${formatUtc(record.at)})`;
+}
+
+/** An import's summary, as the summary form shows it. */
+export type SummarisedImport = Extract<ImportSummary, Readonly<{ kind: "summary" }>>;
+
+/** What an import would do, one line per thread by name, then what would refuse it. */
+export function describeImportSummary(summary: SummarisedImport): string {
+    const { diff } = summary;
+    const running = new Set(
+        summary.configs.filter((config: ThreadConfig): boolean => config.enabled).map(({ name }): string => name),
+    );
+    const lines = [
+        ...(summary.replacesUnreadable ? ["It replaces the stored thread configs, which can't be read."] : []),
+        ...diff.added.map((name: string): string =>
+            running.has(name) ? `Adds ${name}, running: publishes a new live post.` : `Adds ${name}, paused.`,
+        ),
+        ...summary.changedFields.map(
+            (thread: ChangedThread): string => `Changes ${thread.configName}: ${describeFields(thread.fields)}.`,
+        ),
+        ...diff.deleted.map((name: string): string => `Deletes ${name}: its live post stays pinned and open.`),
+        ...diff.paused.map((name: string): string => `Pauses ${name}: its live post stays pinned and open.`),
+        ...diff.resumed.map((name: string): string => `Resumes ${name}.`),
+        ...(summary.problems.length === 0
+            ? []
+            : ["It cannot be imported:", ...summary.problems.map(describeListProblem)]),
+    ];
+    return lines.length === 0 ? "It changes nothing." : lines.join("\n");
 }
 
 /** The thread form's first line: whether the thread runs, and its live post. */

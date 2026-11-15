@@ -13,15 +13,16 @@ export { describeListProblem, describeProblemForStatus, problemField } from "./c
 export { BACKUP_PAGE, MAX_PASTE_LENGTH } from "./domain/backupFormat.js";
 export type { BackupHeader } from "./domain/backupFormat.js";
 export { diffLists } from "./domain/changeEntry.js";
-export type { ChangeEffects, ListDiff, PlanContext } from "./domain/changeEntry.js";
+export type { ChangedThread, ChangeEffects, ListDiff, PlanContext } from "./domain/changeEntry.js";
 export { markdownLink, renderEndNote } from "./domain/endNoteTemplate.js";
 export { fingerprint } from "./domain/fingerprint.js";
 export { listProblems, MAX_RUNNING } from "./domain/listProblems.js";
 export type { ListProblem } from "./domain/listProblems.js";
 export { planChange } from "./domain/threadChange.js";
 export type { ChangePlan, ThreadChange, ThreadSettings, ThreadTexts } from "./domain/threadChange.js";
-export { checkThreadConfigSchema, getPin, getSchedule, MAX_SLOT } from "./domain/threadConfig.js";
+export { checkThreadConfigSchema, getPin, getSchedule, MAX_SLOT, SCHEDULE_FREQUENCIES } from "./domain/threadConfig.js";
 export type { Pin, Schedule, ThreadConfig } from "./domain/threadConfig.js";
+export { THREAD_LIMITS } from "./domain/threadConfigChecks.js";
 export type { ThreadField } from "./domain/threadConfigChecks.js";
 export { readThreadConfigsText } from "./domain/threadConfigsText.js";
 export type { ConfigPageProblem, ThreadConfigsRead } from "./domain/threadConfigsText.js";

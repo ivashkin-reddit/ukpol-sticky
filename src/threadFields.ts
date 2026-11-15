@@ -1,0 +1,122 @@
+import { getPin } from "./configuration/index.js";
+import type { ThreadConfig } from "./configuration/index.js";
+
+// The threads forms' vocabulary: each form's name as devvit.json declares it, each field's name as a submission keys
+// its value, the values each choice submits, and the values a form shown again carries. The layouts and the handlers
+// in threads.ts share it.
+
+export const THREAD_FORM_NAMES = {
+    threads: "threadsForm",
+    thread: "threadForm",
+    text: "threadTextForm",
+    livePostText: "livePostTextForm",
+    delete: "deleteThreadForm",
+    add: "addThreadForm",
+    import: "importForm",
+    importSummary: "importSummaryForm",
+} as const;
+
+export const THREAD_FIELDS = {
+    open: "open",
+    threads: "threads",
+    thread: "thread",
+    name: "name",
+    title: "title",
+    frequency: "frequency",
+    postTime: "postTime",
+    maxComments: "maxComments",
+    pin: "pin",
+    lockOnRefresh: "lockOnRefresh",
+    then: "then",
+    start: "start",
+    body: "body",
+    endNote: "endNote",
+    ownText: "ownText",
+    livePost: "livePost",
+    text: "text",
+    confirm: "confirm",
+    source: "source",
+    yaml: "yaml",
+    summaryOf: "summaryOf",
+    changes: "changes",
+    next: "next",
+} as const;
+
+/** The threads form's Open choices: a thread, by name after the prefix, or an action. */
+export const OPEN = { thread: "thread:", add: "action:add", import: "action:import" } as const;
+/** The thread form's Then choices: every one but Delete saves first. */
+export const THEN = {
+    save: "save",
+    saveThenText: "save-text",
+    saveThenLivePostText: "save-live-post-text",
+    saveAndPause: "save-pause",
+    saveAndResume: "save-resume",
+    delete: "delete",
+} as const;
+/** The Frequency choice for no schedule: the thread rotates only at its comment cap. */
+export const FREQUENCY_ONLY_CAP = "comment-cap";
+/** The Pin choices besides a slot, which submits its number. */
+export const PIN = { none: "none", keep: "keep" } as const;
+export const START = { running: "running", paused: "paused" } as const;
+export const OWN_TEXT = { replace: "replace", keep: "keep" } as const;
+export const CONFIRM = { delete: "delete", keep: "keep" } as const;
+/** The import form's Source choices: the pasted text, or a backup revision by its ID after the prefix. */
+export const SOURCE_PASTE = "paste";
+export const REVISION_PREFIX = "rev:";
+export const NEXT = { replace: "replace", again: "again" } as const;
+
+/** The thread form's settings as a form holds them, so a form shown again carries the moderator's input. */
+export interface SettingsValues {
+    readonly title: string;
+    readonly frequency: string;
+    readonly postTime: string;
+    /** Undefined when the field was left empty. */
+    readonly maxComments: number | undefined;
+    readonly pin: string;
+    readonly lockOnRefresh: boolean;
+}
+
+/** The text form's texts as a form holds them; an empty end note is none. */
+export interface TextValues {
+    readonly body: string;
+    readonly endNote: string;
+}
+
+/** The add form's values. */
+export type AddValues = SettingsValues & TextValues & Readonly<{ name: string; start: string }>;
+
+/** Help text shown beside a field, by the field's name: a problem, or another moderator's change. */
+export type FieldHelp = Readonly<Partial<Record<string, string>>>;
+
+/** A slot another thread's pin holds, so the Pin choice can name it. */
+export interface SlotHolder {
+    readonly slot: number;
+    readonly configName: string;
+}
+
+function pinValueOf(config: ThreadConfig): string {
+    const pin = getPin(config);
+    switch (pin.kind) {
+        case "slot":
+            return String(pin.slot);
+        case "keepSlot":
+            return PIN.keep;
+        case "none":
+            return PIN.none;
+    }
+}
+
+export function settingsValuesOf(config: ThreadConfig): SettingsValues {
+    return {
+        title: config.title,
+        frequency: config.frequency ?? FREQUENCY_ONLY_CAP,
+        postTime: config.postTime ?? "",
+        maxComments: config.maxComments,
+        pin: pinValueOf(config),
+        lockOnRefresh: config.lockOnRefresh === true,
+    };
+}
+
+export function textValuesOf(config: ThreadConfig): TextValues {
+    return { body: config.body, endNote: config.endNote ?? "" };
+}

@@ -6,6 +6,7 @@ import type { LivePostView, OwnTextRecord } from "./rotation/index.js";
 import {
     deletedToast,
     describeConflict,
+    describeImportSummary,
     describeLivePost,
     describeOwnText,
     describeRunning,
@@ -17,6 +18,7 @@ import {
     rotatingToast,
     savedToast,
 } from "./threadText.js";
+import type { SummarisedImport } from "./threadText.js";
 
 // Unit tests run in milliseconds; a second is far beyond any legitimate run.
 const TEST_OPTIONS = { timeout: 1000 };
@@ -119,6 +121,62 @@ describe(describeConflict, (): void => {
         expect.assertions(1);
 
         expect(describeConflict(lastChange)).toBe(expected);
+    });
+});
+
+const NO_DIFF = { added: [], changed: [], deleted: [], paused: [], resumed: [] };
+const SUMMARY: SummarisedImport = {
+    kind: "summary",
+    configs: [RUNNING, { ...PAUSED, name: "wc-12" }, { ...RUNNING, name: "new-mt", slot: 2 }],
+    diff: {
+        added: ["wc-12", "new-mt"],
+        changed: ["regular-mt"],
+        deleted: ["wc-03"],
+        paused: ["wc-01"],
+        resumed: ["wc-02"],
+    },
+    changedFields: [{ configName: "regular-mt", fields: ["title", "maxComments"] }],
+    problems: [],
+    listFingerprint: "0123456789abcdef",
+    textFingerprint: "fedcba9876543210",
+    replacesUnreadable: false,
+};
+
+describe(describeImportSummary, (): void => {
+    it.for<readonly [string, SummarisedImport, string]>([
+        [
+            "each thread by name, in the order added, changed, deleted, paused, resumed",
+            SUMMARY,
+            [
+                "Adds wc-12, paused.",
+                "Adds new-mt, running: publishes a new live post.",
+                "Changes regular-mt: title, comment cap.",
+                "Deletes wc-03: its live post stays pinned and open.",
+                "Pauses wc-01: its live post stays pinned and open.",
+                "Resumes wc-02.",
+            ].join("\n"),
+        ],
+        [
+            "an unreadable list replaced, and what refuses the import",
+            {
+                ...SUMMARY,
+                diff: { ...NO_DIFF, added: ["regular-mt"] },
+                changedFields: [],
+                problems: [{ kind: "tooManyRunning", count: 11 }],
+                replacesUnreadable: true,
+            },
+            [
+                "It replaces the stored thread configs, which can't be read.",
+                "Adds regular-mt, running: publishes a new live post.",
+                "It cannot be imported:",
+                "11 managed threads would run. At most 10 managed threads can run at once.",
+            ].join("\n"),
+        ],
+        ["nothing", { ...SUMMARY, diff: NO_DIFF, changedFields: [] }, "It changes nothing."],
+    ])("words %s", TEST_OPTIONS, ([, summary, expected]): void => {
+        expect.assertions(1);
+
+        expect(describeImportSummary(summary)).toBe(expected);
     });
 });
 

@@ -1,0 +1,90 @@
+import type { Form, FormField } from "@devvit/web/shared";
+import type { ThreadConfig } from "./configuration/index.js";
+import type { LivePostView, OwnTextRecord } from "./rotation/index.js";
+import { formatUtc } from "./statusText.js";
+import { choiceField, describe, identityField, livePostTextField, textFields } from "./threadFieldLayouts.js";
+import { OWN_TEXT, textValuesOf, THREAD_FIELDS } from "./threadFields.js";
+import type { FieldHelp, TextValues } from "./threadFields.js";
+import { threadField } from "./threadForms.js";
+import { livePostToken } from "./threadTokens.js";
+
+// The threads forms for a thread's texts: its body and end note, which every later post takes, and one live post's own
+// text, which refreshes keep until that post rotates.
+
+/** What the text form shows. */
+export interface TextView {
+    readonly config: ThreadConfig;
+    readonly fingerprint: string;
+    /** The moderator's texts, when the form is shown again; undefined shows the stored ones. */
+    readonly values: TextValues | undefined;
+    /** The live post's own text, which a new body would replace; undefined when it has none. */
+    readonly ownText: OwnTextRecord | undefined;
+    readonly help: FieldHelp;
+    readonly notice: string | undefined;
+}
+
+function ownTextField(ownText: OwnTextRecord | undefined, help: FieldHelp): FormField[] {
+    if (ownText === undefined) {
+        return [];
+    }
+
+    const replace = `Replace u/${ownText.moderator}'s live post text (set ${formatUtc(ownText.at)}) with the new body`;
+    const options = [
+        { label: replace, value: OWN_TEXT.replace },
+        { label: "Keep it until the next rotation", value: OWN_TEXT.keep },
+    ];
+    return [
+        choiceField(
+            { name: THREAD_FIELDS.ownText, label: "This live post's own text", options, chosen: undefined },
+            { [THREAD_FIELDS.ownText]: "Asked only when the body changes.", ...help },
+        ),
+    ];
+}
+
+/** The text form: the thread's body and end note, and what happens to its live post's own text. */
+export function layOutText(view: TextView): Form {
+    return {
+        title: `${view.config.name}: text`,
+        description: describe([
+            view.notice,
+            "The body applies to the live post now and to every later post. The end note is posted on each live post as it rotates.",
+        ]),
+        fields: [
+            threadField(view.config.name, view.fingerprint),
+            ...textFields(view.values ?? textValuesOf(view.config), view.help),
+            ...ownTextField(view.ownText, view.help),
+        ],
+        acceptLabel: "Save",
+        cancelLabel: "Cancel",
+    };
+}
+
+/** What the live post text form shows. */
+export interface LivePostTextView {
+    readonly configName: string;
+    readonly livePost: LivePostView;
+    /** The fingerprint of the post's text as Reddit held it when the form was opened. */
+    readonly fingerprint: string;
+    /** The moderator's text, when the form is shown again; otherwise the post's. */
+    readonly text: string;
+    readonly help: FieldHelp;
+    readonly notice: string | undefined;
+}
+
+/** The live post text form: one live post's text, kept by refreshes until it rotates. */
+export function layOutLivePostText(view: LivePostTextView): Form {
+    const { livePost } = view;
+    return {
+        title: `${view.configName}: this live post's text`,
+        description: describe([view.notice, "This post only, until it rotates. Reddit can't change titles."]),
+        fields: [
+            identityField(THREAD_FIELDS.livePost, "Live post", {
+                label: livePost.title,
+                value: livePostToken(view.fingerprint, livePost.postId, view.configName),
+            }),
+            livePostTextField(view.text, view.help),
+        ],
+        acceptLabel: "Save",
+        cancelLabel: "Cancel",
+    };
+}

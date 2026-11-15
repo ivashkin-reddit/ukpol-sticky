@@ -1,0 +1,116 @@
+import { describe, expect, it } from "vitest";
+import { fieldNamed, fieldNames, optionLabels, optionValues } from "../tests/support/formFields.js";
+import { layOutImport, layOutImportSummary, PASTE_LABEL } from "./importForms.js";
+import type { ImportSummaryView } from "./importForms.js";
+import type { SummarisedImport } from "./threadText.js";
+import { summaryToken } from "./threadTokens.js";
+
+// Unit tests run in milliseconds; a second is far beyond any legitimate run.
+const TEST_OPTIONS = { timeout: 1000 };
+
+const LIST_FP = "0123456789abcdef";
+const TEXT_FP = "fedcba9876543210";
+const REVISION_ID = "123e4567-e89b-12d3-a456-426614174000";
+const SUMMARY: SummarisedImport = {
+    kind: "summary",
+    configs: [{ name: "wc-12", enabled: false, title: "T", maxComments: 5, body: "B" }],
+    diff: { added: ["wc-12"], changed: [], deleted: [], paused: [], resumed: [] },
+    changedFields: [],
+    problems: [],
+    listFingerprint: LIST_FP,
+    textFingerprint: TEXT_FP,
+    replacesUnreadable: false,
+};
+
+function summaryView(fields: Partial<ImportSummaryView> = {}): ImportSummaryView {
+    return {
+        summary: SUMMARY,
+        source: "paste",
+        sourceLabel: PASTE_LABEL,
+        text: "- name: wc-12",
+        notice: undefined,
+        ...fields,
+    };
+}
+
+describe(layOutImport, (): void => {
+    it("offers the pasted text, then each backup revision by its reason", TEST_OPTIONS, (): void => {
+        expect.assertions(4);
+
+        const form = layOutImport({
+            revisions: [{ revisionId: REVISION_ID, reason: "2026-11-15 10:02 UTC, u/mod_user: added wc-12" }],
+            source: "paste",
+            text: "",
+            help: {},
+            notice: undefined,
+        });
+
+        expect(optionLabels(form.fields, "source")).toStrictEqual([
+            "The text pasted below",
+            "2026-11-15 10:02 UTC, u/mod_user: added wc-12",
+        ]);
+        expect(optionValues(form.fields, "source")).toStrictEqual(["paste", `rev:${REVISION_ID}`]);
+        expect(fieldNamed(form.fields, "yaml")?.helpText).toBe(
+            "YAML in the backup page's format. Ignored when a revision is chosen. Up to 500,000 characters.",
+        );
+        expect(form.acceptLabel).toBe("Show what would change");
+    });
+
+    it("shows the moderator's choice and text again, with the problem beside the text", TEST_OPTIONS, (): void => {
+        expect.assertions(2);
+
+        const form = layOutImport({
+            revisions: [],
+            source: "paste",
+            text: "name: [unclosed",
+            help: { yaml: "The text is not valid YAML." },
+            notice: undefined,
+        });
+
+        expect(fieldNamed(form.fields, "yaml")).toMatchObject({
+            defaultValue: "name: [unclosed",
+            helpText: "The text is not valid YAML.",
+        });
+        expect(fieldNamed(form.fields, "source")?.defaultValue).toStrictEqual(["paste"]);
+    });
+});
+
+describe(layOutImportSummary, (): void => {
+    it("carries the summary's fingerprints and source, and offers Replace all", TEST_OPTIONS, (): void => {
+        expect.assertions(4);
+
+        const form = layOutImportSummary(summaryView());
+
+        expect(fieldNames(form.fields)).toStrictEqual(["summaryOf", "changes", "yaml", "next"]);
+        expect(optionValues(form.fields, "summaryOf")).toStrictEqual([summaryToken(LIST_FP, TEXT_FP, "paste")]);
+        expect(fieldNamed(form.fields, "changes")?.defaultValue).toBe("Adds wc-12, paused.");
+        expect(optionValues(form.fields, "next")).toStrictEqual(["replace", "again"]);
+    });
+
+    it("offers only Show again when something would refuse the import", TEST_OPTIONS, (): void => {
+        expect.assertions(3);
+
+        const form = layOutImportSummary(
+            summaryView({ summary: { ...SUMMARY, problems: [{ kind: "nameTaken", configName: "wc-12" }] } }),
+        );
+
+        expect(optionValues(form.fields, "next")).toStrictEqual(["again"]);
+        expect(fieldNamed(form.fields, "next")?.defaultValue).toStrictEqual(["again"]);
+        expect(form.description).toBe("It cannot be imported until the problems listed are fixed.");
+    });
+
+    it("shows no text to edit for a backup revision", TEST_OPTIONS, (): void => {
+        expect.assertions(2);
+
+        const form = layOutImportSummary(
+            summaryView({
+                source: `rev:${REVISION_ID}`,
+                sourceLabel: "2026-11-15 10:02 UTC, u/mod_user",
+                text: undefined,
+            }),
+        );
+
+        expect(fieldNames(form.fields)).toStrictEqual(["summaryOf", "changes", "next"]);
+        expect(optionLabels(form.fields, "summaryOf")).toStrictEqual(["2026-11-15 10:02 UTC, u/mod_user"]);
+    });
+});

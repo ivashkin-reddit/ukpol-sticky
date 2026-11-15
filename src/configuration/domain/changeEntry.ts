@@ -98,6 +98,24 @@ function namesOf(configs: readonly ThreadConfig[]): string[] {
     return configs.map((config: ThreadConfig): string => config.name);
 }
 
+/** A thread a replacement keeps but changes, and the settings and texts it changes. */
+export interface ChangedThread {
+    readonly configName: string;
+    readonly fields: readonly string[];
+}
+
+/** The threads in both lists whose settings or texts differ, in the later list's order, each with its fields. */
+export function changedThreads(before: readonly ThreadConfig[], after: readonly ThreadConfig[]): ChangedThread[] {
+    const old = new Map(before.map((config: ThreadConfig): [string, ThreadConfig] => [config.name, config]));
+    return after.flatMap((config: ThreadConfig): ChangedThread[] => {
+        const previous = old.get(config.name);
+        const fields = previous === undefined ? [] : fieldChanges(previous, config);
+        return fields.length === 0
+            ? []
+            : [{ configName: config.name, fields: fields.map((change: FieldChange): string => change.field) }];
+    });
+}
+
 /** Which threads a replacement added, changed, deleted, paused and resumed, by name. */
 export function diffLists(before: readonly ThreadConfig[], after: readonly ThreadConfig[]): ListDiff {
     const old = new Map(before.map((config: ThreadConfig): [string, ThreadConfig] => [config.name, config]));
@@ -106,9 +124,7 @@ export function diffLists(before: readonly ThreadConfig[], after: readonly Threa
     const wasRunning = (config: ThreadConfig): boolean | undefined => old.get(config.name)?.enabled;
     return {
         added: namesOf(after.filter((config: ThreadConfig): boolean => !old.has(config.name))),
-        changed: namesOf(
-            kept.filter((config: ThreadConfig): boolean => fieldChanges(old.get(config.name), config).length > 0),
-        ),
+        changed: changedThreads(before, after).map((thread: ChangedThread): string => thread.configName),
         deleted: namesOf(before.filter((config: ThreadConfig): boolean => !next.has(config.name))),
         paused: namesOf(kept.filter((config: ThreadConfig): boolean => wasRunning(config) === true && !config.enabled)),
         resumed: namesOf(

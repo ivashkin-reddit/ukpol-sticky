@@ -21,12 +21,14 @@ describe(describeImport, (): void => {
         expect.assertions(2);
 
         const fakes = createFakeConfigurationPorts({ storedConfigs: [THREAD_A, THREAD_B] });
-        const text = writeBackupPage([{ ...THREAD_A, enabled: false }, THREAD_C], HEADER);
+        const pausedA: ThreadConfig = { ...THREAD_A, enabled: false, title: "New A", maxComments: 6 };
+        const text = writeBackupPage([pausedA, THREAD_C], HEADER);
 
         await expect(describeImport({ kind: "paste", text }, fakes.ports)).resolves.toStrictEqual({
             kind: "summary",
-            configs: [{ ...THREAD_A, enabled: false }, THREAD_C],
-            diff: { added: ["c"], changed: [], deleted: ["b"], paused: ["a"], resumed: [] },
+            configs: [pausedA, THREAD_C],
+            diff: { added: ["c"], changed: ["a"], deleted: ["b"], paused: ["a"], resumed: [] },
+            changedFields: [{ configName: "a", fields: ["title", "maxComments"] }],
             problems: [],
             listFingerprint: fakes.listFingerprint(),
             textFingerprint: fingerprint(text),
