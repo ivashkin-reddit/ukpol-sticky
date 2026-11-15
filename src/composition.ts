@@ -10,7 +10,7 @@ import type { WikiBackupPageContext } from "./configuration/adapters/wikiBackupP
 import { wikiConfigPage } from "./configuration/adapters/wikiConfigPage.js";
 import type { WikiConfigPageContext } from "./configuration/adapters/wikiConfigPage.js";
 import { getThreadConfigs } from "./configuration/index.js";
-import type { ConfigReadPorts, ConfigurationPorts, ThreadConfig } from "./configuration/index.js";
+import type { ConfigReadPorts, ConfigurationPorts, ThreadConfig, ThreadRefreshes } from "./configuration/index.js";
 import { redditHighlights } from "./highlights/adapters/redditHighlights.js";
 import type { RedditHighlightsContext } from "./highlights/adapters/redditHighlights.js";
 import type { HighlightsPorts } from "./highlights/index.js";
@@ -34,7 +34,13 @@ import { redisThreadLocks } from "./rotation/adapters/redisThreadLocks.js";
 import type { ThreadLocksRedis } from "./rotation/adapters/redisThreadLocks.js";
 import { schedulerRefreshJobs } from "./rotation/adapters/schedulerRefreshJobs.js";
 import type { RefreshScheduler } from "./rotation/adapters/schedulerRefreshJobs.js";
-import { holdLivePostLock } from "./rotation/index.js";
+import {
+    dropOwnText,
+    forgetDeletedThreads,
+    holdLivePostLock,
+    requestRefreshOf,
+    stopRefreshing,
+} from "./rotation/index.js";
 import type { RotationPorts } from "./rotation/index.js";
 
 // The only code that builds adapters: each function turns the Devvit context a handler receives into the ports a
@@ -44,6 +50,7 @@ import type { RotationPorts } from "./rotation/index.js";
 const UNREADABLE_CONFIG_ALERT_KEY = "UnreadableConfigAlertSent";
 const REFRESH_FAILURE_ALERT_KEY = "RefreshFailureAlertSent";
 const BACKUP_FAILURE_ALERT_KEY = "BackupFailureAlertSent";
+const TOO_MANY_RUNNING_ALERT_KEY = "TooManyRunningAlertSent";
 // One per thread config: the latch of the alert about its failed refreshes.
 const THREAD_FAILURE_ALERT_KEY_PREFIX = "RefreshFailureAlertSent:";
 
@@ -92,18 +99,6 @@ export function configReadPorts(context: ConfigReadContext): ConfigReadPorts {
     };
 }
 
-export function configurationPorts(context: ConfigurationContext): ConfigurationPorts {
-    return {
-        ...configReadPorts(context),
-        backupFailureAlert: redisAlertLatch(context.redis, BACKUP_FAILURE_ALERT_KEY),
-        backupPage: wikiBackupPage(context),
-        backupState: redisBackupState(context.redis),
-        changeHistory: changesPorts(context),
-        page: wikiConfigPage(context),
-        threadConfigStore: redisThreadConfigStore(context.redis, addChangeInTransaction),
-    };
-}
-
 export function rotationPorts(context: RotationContext): RotationPorts {
     const configRead = configReadPorts(context);
     return {
@@ -121,6 +116,41 @@ export function rotationPorts(context: RotationContext): RotationPorts {
         threadFailureAlert: (configName: string): AlertLatch =>
             redisAlertLatch(context.redis, `${THREAD_FAILURE_ALERT_KEY_PREFIX}${configName}`),
         threadLocks: redisThreadLocks(context.redis),
+    };
+}
+
+/** What a change to the thread configs uses: configuration's adapters, and rotation's for what follows it. */
+export type ManagementContext = ConfigurationContext & RotationContext;
+
+/** What a saved change asks of rotation, wired to rotation's use cases. */
+function threadRefreshesOver(rotation: RotationPorts): ThreadRefreshes {
+    return {
+        request: async (configName: string): Promise<void> => {
+            await requestRefreshOf(configName, rotation);
+        },
+        stop: async (configName: string): Promise<void> => {
+            await stopRefreshing(configName, rotation);
+        },
+        forget: async (configNames: readonly string[]): Promise<void> => {
+            await forgetDeletedThreads(configNames, rotation);
+        },
+        dropOwnText: async (configName: string): Promise<void> => {
+            await dropOwnText(configName, rotation);
+        },
+    };
+}
+
+export function configurationPorts(context: ManagementContext): ConfigurationPorts {
+    return {
+        ...configReadPorts(context),
+        backupFailureAlert: redisAlertLatch(context.redis, BACKUP_FAILURE_ALERT_KEY),
+        backupPage: wikiBackupPage(context),
+        backupState: redisBackupState(context.redis),
+        changeHistory: changesPorts(context),
+        page: wikiConfigPage(context),
+        threadConfigStore: redisThreadConfigStore(context.redis, addChangeInTransaction),
+        threadRefreshes: threadRefreshesOver(rotationPorts(context)),
+        tooManyRunningAlert: redisAlertLatch(context.redis, TOO_MANY_RUNNING_ALERT_KEY),
     };
 }
 

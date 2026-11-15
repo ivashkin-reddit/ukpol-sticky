@@ -1,7 +1,13 @@
 import { vi } from "vitest";
 import type { Mock } from "vitest";
 import type { Change } from "../../src/changes/index.js";
-import type { ConfigPage, ConfigStore, ConfigurationPorts, ThreadConfig } from "../../src/configuration/index.js";
+import type {
+    ConfigPage,
+    ConfigStore,
+    ConfigurationPorts,
+    ThreadConfig,
+    ThreadRefreshes,
+} from "../../src/configuration/index.js";
 import type { NotifyModerators } from "../../src/notifications/index.js";
 import { createFakeAlertLatch } from "./fakeAlertLatch.js";
 import type { FakeAlertLatch } from "./fakeAlertLatch.js";
@@ -34,6 +40,14 @@ export interface FakeConfigStore {
     readonly writeRejectedRevision: Mock<ConfigStore["writeRejectedRevision"]>;
 }
 
+export interface FakeThreadRefreshes {
+    readonly refreshes: ThreadRefreshes;
+    readonly request: Mock<ThreadRefreshes["request"]>;
+    readonly stop: Mock<ThreadRefreshes["stop"]>;
+    readonly forget: Mock<ThreadRefreshes["forget"]>;
+    readonly dropOwnText: Mock<ThreadRefreshes["dropOwnText"]>;
+}
+
 export interface FakeConfigurationPorts {
     readonly ports: ConfigurationPorts;
     readonly backupFailureAlert: FakeAlertLatch;
@@ -44,9 +58,15 @@ export interface FakeConfigurationPorts {
     readonly page: Readonly<{ read: Mock<ConfigPage["read"]>; install: Mock<ConfigPage["install"]> }>;
     readonly store: FakeConfigStore;
     readonly threadConfigStore: FakeThreadConfigStore;
+    readonly threadRefreshes: FakeThreadRefreshes;
+    readonly tooManyRunningAlert: FakeAlertLatch;
     readonly unreadableAlert: FakeAlertLatch;
+    /** The thread configs stored now; undefined while none are, or they cannot be read. */
+    readonly storedConfigs: () => readonly ThreadConfig[] | undefined;
     /** Stores `configs` as the thread configs, as another invocation's change would. */
     readonly setStoredConfigs: (configs: readonly ThreadConfig[]) => void;
+    /** The fingerprint a read of the stored thread configs gives now. */
+    readonly listFingerprint: () => string;
     /** Every method that writes, sends or claims, for checking that a use case only reads. */
     readonly writes: Writes;
 }
@@ -59,6 +79,8 @@ export type FakeConfigurationOptions = Readonly<{
     backupRevisions?: readonly StoredBackupRevision[];
     /** The change history's entries. */
     changes?: readonly Change[];
+    /** How many commits answer "conflict" first, as when other changes land in between. */
+    conflicts?: number;
     pageContent?: string;
     storedConfigs?: readonly ThreadConfig[];
     /** Why the stored thread configs cannot be read, when they cannot. */
@@ -95,6 +117,15 @@ function createFakeStore(options: FakeConfigurationOptions): FakeConfigStore {
     };
 }
 
+/** Thread refreshes whose every method is a mock that resolves. */
+function createFakeThreadRefreshes(): FakeThreadRefreshes {
+    const request = vi.fn<ThreadRefreshes["request"]>().mockResolvedValue(undefined);
+    const stop = vi.fn<ThreadRefreshes["stop"]>().mockResolvedValue(undefined);
+    const forget = vi.fn<ThreadRefreshes["forget"]>().mockResolvedValue(undefined);
+    const dropOwnText = vi.fn<ThreadRefreshes["dropOwnText"]>().mockResolvedValue(undefined);
+    return { refreshes: { request, stop, forget, dropOwnText }, request, stop, forget, dropOwnText };
+}
+
 /** The writing methods of a set of configuration fakes, as far as their calls go. */
 type ConfigurationWriteMethods = Readonly<{
     backupFailureAlert: Readonly<Record<"claim", CalledMock>>;
@@ -105,6 +136,8 @@ type ConfigurationWriteMethods = Readonly<{
     page: Readonly<Record<"install", CalledMock>>;
     store: Readonly<Record<"writeAcceptedRevision" | "writeConfigs" | "writeRejectedRevision", CalledMock>>;
     threadConfigStore: Readonly<Record<"commit", CalledMock>>;
+    threadRefreshes: Readonly<Record<"dropOwnText" | "forget" | "request" | "stop", CalledMock>>;
+    tooManyRunningAlert: Readonly<Record<"claim" | "release", CalledMock>>;
     unreadableAlert: Readonly<Record<"claim" | "confirm" | "release", CalledMock>>;
 }>;
 
@@ -115,6 +148,12 @@ function listWrites(fakes: ConfigurationWriteMethods): Writes {
         "store.writeAcceptedRevision": fakes.store.writeAcceptedRevision,
         "store.writeRejectedRevision": fakes.store.writeRejectedRevision,
         "threadConfigStore.commit": fakes.threadConfigStore.commit,
+        "threadRefreshes.request": fakes.threadRefreshes.request,
+        "threadRefreshes.stop": fakes.threadRefreshes.stop,
+        "threadRefreshes.forget": fakes.threadRefreshes.forget,
+        "threadRefreshes.dropOwnText": fakes.threadRefreshes.dropOwnText,
+        "tooManyRunningAlert.claim": fakes.tooManyRunningAlert.claim,
+        "tooManyRunningAlert.release": fakes.tooManyRunningAlert.release,
         "backupPage.write": fakes.backupPage.write,
         "backupState.recordWritten": fakes.backupState.recordWritten,
         "backupState.recordFailure": fakes.backupState.recordFailure,
@@ -134,11 +173,12 @@ function listWrites(fakes: ConfigurationWriteMethods): Writes {
  * given; the change history holds `changes`; the backup page holds `backupRevisions`.
  */
 export function createFakeConfigurationPorts(options: FakeConfigurationOptions = {}): FakeConfigurationPorts {
+    const changeHistory = createFakeChangeHistory(options.changes);
     const fakes = {
         backupFailureAlert: createFakeAlertLatch(),
         backupPage: createFakeBackupPage(options.backupRevisions),
         backupState: createFakeBackupState(options.backupFingerprint),
-        changeHistory: createFakeChangeHistory(options.changes),
+        changeHistory,
         notifyModerators: vi.fn<NotifyModerators>().mockResolvedValue(undefined),
         page: {
             read: vi.fn<ConfigPage["read"]>().mockResolvedValue({
@@ -151,7 +191,11 @@ export function createFakeConfigurationPorts(options: FakeConfigurationOptions =
         threadConfigStore: createFakeThreadConfigStore({
             ...(options.storedConfigs === undefined ? {} : { configs: options.storedConfigs }),
             ...(options.unreadableList === undefined ? {} : { unreadable: options.unreadableList }),
+            conflicts: options.conflicts ?? 0,
+            changeHistory: changeHistory.store,
         }),
+        threadRefreshes: createFakeThreadRefreshes(),
+        tooManyRunningAlert: createFakeAlertLatch(),
         unreadableAlert: createFakeAlertLatch(),
     };
 
@@ -165,10 +209,14 @@ export function createFakeConfigurationPorts(options: FakeConfigurationOptions =
             page: fakes.page,
             store: fakes.store,
             threadConfigStore: fakes.threadConfigStore.store,
+            threadRefreshes: fakes.threadRefreshes.refreshes,
+            tooManyRunningAlert: fakes.tooManyRunningAlert.latch,
             unreadableAlert: fakes.unreadableAlert.latch,
         },
         ...fakes,
+        storedConfigs: fakes.threadConfigStore.stored,
         setStoredConfigs: fakes.threadConfigStore.setStored,
+        listFingerprint: fakes.threadConfigStore.listFingerprint,
         writes: listWrites(fakes),
     };
 }

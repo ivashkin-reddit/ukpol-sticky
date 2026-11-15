@@ -117,6 +117,21 @@ export interface BackupState {
     readonly unlock: () => Promise<void>;
 }
 
+/**
+ * What a saved change asks of rotation; rotation implements it, wired in src/composition.ts, so configuration never
+ * imports rotation.
+ */
+export interface ThreadRefreshes {
+    /** A refresh of a running thread the change added, changed or resumed. */
+    readonly request: (configName: string) => Promise<void>;
+    /** A paused thread's pending refresh cancelled. */
+    readonly stop: (configName: string) => Promise<void>;
+    /** Everything recorded for deleted threads forgotten, each under its lock. */
+    readonly forget: (configNames: readonly string[]) => Promise<void>;
+    /** The own text of the thread's live post forgotten, so its next refresh gives it the thread's body. */
+    readonly dropOwnText: (configName: string) => Promise<void>;
+}
+
 /** Every port the configuration use cases take; each use case declares the subset it uses. */
 export interface ConfigurationPorts {
     /** Keeps the alert that the backup page is behind to one until a write succeeds. */
@@ -128,6 +143,9 @@ export interface ConfigurationPorts {
     readonly page: ConfigPage;
     readonly store: ConfigStore;
     readonly threadConfigStore: ThreadConfigStore;
+    readonly threadRefreshes: ThreadRefreshes;
+    /** Keeps the alert that more than ten threads run to one until ten or fewer do. */
+    readonly tooManyRunningAlert: AlertLatch;
     /** Keeps the alert about an unreadable stored copy to one until fresh thread configs are stored. */
     readonly unreadableAlert: AlertLatch;
 }

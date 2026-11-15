@@ -130,6 +130,23 @@ export function lastChangeOf(configName: string, changes: readonly Change[]): Ch
         .toSorted((first: Change, second: Change): number => second.at.getTime() - first.at.getTime())[0];
 }
 
+/** A replacement's groups in one line, leaving out empty ones: "added a, b; deleted c"; empty when it changed none. */
+export function describeReplaceGroups(
+    entry: Pick<ReplaceEntry, "added" | "changed" | "deleted" | "paused" | "resumed">,
+): string {
+    const groups: readonly (readonly [string, readonly string[]])[] = [
+        ["added", entry.added],
+        ["changed", entry.changed],
+        ["deleted", entry.deleted],
+        ["paused", entry.paused],
+        ["resumed", entry.resumed],
+    ];
+    return groups
+        .filter(([, names]: readonly [string, readonly string[]]): boolean => names.length > 0)
+        .map(([what, names]: readonly [string, readonly string[]]): string => `${what} ${names.join(", ")}`)
+        .join("; ");
+}
+
 /** A title as a change keeps it: whole up to Reddit's 300 characters, cut with an ellipsis beyond. */
 export function keptTitle(title: string): string {
     return title.length > MAX_TITLE ? `${title.slice(0, MAX_TITLE - 1)}…` : title;

@@ -1,3 +1,4 @@
+import { describeReplaceGroups } from "./changes/index.js";
 import type { Change, FieldChange, PinChange, ReplaceEntry, ThreadEntry } from "./changes/index.js";
 import { describeFields } from "./configuration/index.js";
 import { formatUtc } from "./statusText.js";
@@ -53,24 +54,9 @@ function describeThreadEntry(change: ThreadEntry): string {
     }
 }
 
-/** A replacement's groups, leaving out empty ones: "added a, b; deleted c". */
-function describeGroups(change: ReplaceEntry): string {
-    const groups: readonly (readonly [string, readonly string[]])[] = [
-        ["added", change.added],
-        ["changed", change.changed],
-        ["deleted", change.deleted],
-        ["paused", change.paused],
-        ["resumed", change.resumed],
-    ];
-    return groups
-        .filter(([, names]: readonly [string, readonly string[]]): boolean => names.length > 0)
-        .map(([what, names]: readonly [string, readonly string[]]): string => `${what} ${names.join(", ")}`)
-        .join("; ");
-}
-
 function describeReplaceEntry(change: ReplaceEntry): string {
     const who = change.moderator === undefined ? APP_NAME : `u/${change.moderator}`;
-    const groups = describeGroups(change);
+    const groups = describeReplaceGroups(change);
     const listed = groups === "" ? "" : `: ${groups}`;
     switch (change.source) {
         case "restore":

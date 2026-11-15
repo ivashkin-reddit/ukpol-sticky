@@ -147,7 +147,11 @@ describe("planChange for one thread", (): void => {
     });
 
     it.for<readonly [string, ThreadChange, ListProblem]>([
-        ["an add under a taken name", { kind: "add", config: thread("a") }, { kind: "nameTaken", configName: "a" }],
+        [
+            "an add under a taken name",
+            { kind: "add", config: thread("a", { title: "Other" }) },
+            { kind: "nameTaken", configName: "a" },
+        ],
         [
             "an edit of a deleted thread",
             { kind: "edit", configName: "gone", settings: settingsOf(thread("gone")) },
@@ -216,6 +220,17 @@ describe("planChange for one thread", (): void => {
                 MODERATOR_CONTEXT,
             ),
         ).toStrictEqual({ kind: "unchanged" });
+    });
+
+    it("finds nothing to change in adding a thread the list already holds exactly", TEST_OPTIONS, (): void => {
+        expect.assertions(2);
+
+        expect(planChange([thread("a")], { kind: "add", config: thread("a") }, MODERATOR_CONTEXT)).toStrictEqual({
+            kind: "unchanged",
+        });
+        expect(
+            planChange([thread("a")], { kind: "add", config: thread("a", { title: "Other" }) }, MODERATOR_CONTEXT),
+        ).toStrictEqual({ kind: "refused", problems: [{ kind: "nameTaken", configName: "a" }] });
     });
 
     it("reads unset fields stored as null as unset, so a save of them changes nothing", TEST_OPTIONS, (): void => {

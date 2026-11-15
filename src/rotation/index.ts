@@ -30,7 +30,9 @@ export {
     requestEveryThreadRefresh,
     scheduleEveryThreadRefresh,
     startRefreshCheck,
+    stopRefreshing,
 } from "./refreshSchedule.js";
+export { dropOwnText, forgetDeletedThreads, requestRefreshOf } from "./threadRefreshes.js";
 export { findManagingThread, holdLivePostLock } from "./managedPosts.js";
 export { readLivePost, setOwnText } from "./ownText.js";
 export type { LivePostView, OwnTextOutcome, OwnTextRequest } from "./ownText.js";

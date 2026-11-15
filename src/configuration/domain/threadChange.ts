@@ -101,9 +101,13 @@ function applyToThread(
     };
 }
 
+/** Adds a thread; an add of one the list already holds exactly, as a repeated submission makes, changes nothing. */
 function applyAdd(configs: readonly ThreadConfig[], added: ThreadConfig): Applied {
-    if (named(configs, added.name) !== undefined) {
-        return { kind: "refused", problem: { kind: "nameTaken", configName: added.name } };
+    const existing = named(configs, added.name);
+    if (existing !== undefined) {
+        return isEqual(existing, withoutUnset(added))
+            ? { kind: "applied", configs, written: [], startsRunning: [] }
+            : { kind: "refused", problem: { kind: "nameTaken", configName: added.name } };
     }
 
     return {
