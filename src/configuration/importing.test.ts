@@ -37,6 +37,18 @@ describe(describeImport, (): void => {
         expect(writesMade(fakes.writes)).toStrictEqual([]);
     });
 
+    it("finds no change in a thread written another way that means the same", TEST_OPTIONS, async (): Promise<void> => {
+        expect.assertions(1);
+
+        const fakes = createFakeConfigurationPorts({ storedConfigs: [{ ...THREAD_A, slot: 2, sticky: true }] });
+        const text = writeBackupPage([{ ...THREAD_A, slot: 2, lockOnRefresh: false }], HEADER);
+
+        await expect(describeImport({ kind: "paste", text }, fakes.ports)).resolves.toMatchObject({
+            diff: { added: [], changed: [], deleted: [], paused: [], resumed: [] },
+            changedFields: [],
+        });
+    });
+
     it("refuses a paste over 500,000 characters before parsing it", TEST_OPTIONS, async (): Promise<void> => {
         expect.assertions(2);
 

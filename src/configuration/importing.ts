@@ -4,7 +4,7 @@ import { changedThreads, diffLists } from "./domain/changeEntry.js";
 import type { ChangedThread, ListDiff } from "./domain/changeEntry.js";
 import { fingerprint } from "./domain/fingerprint.js";
 import type { ListProblem } from "./domain/listProblems.js";
-import { planChange } from "./domain/threadChange.js";
+import { planChange, withoutUnset } from "./domain/threadChange.js";
 import type { ThreadConfig } from "./domain/threadConfig.js";
 import { readThreadConfigsText } from "./domain/threadConfigsText.js";
 import type { ConfigPageProblem } from "./domain/threadConfigsText.js";
@@ -64,11 +64,13 @@ async function summarise(
         { kind: "replace", configs, source: "import", revisionId: undefined },
         { at: new Date(), moderator: undefined },
     );
+    // Compared as the change would store them, so a thread written another way that means the same is no change.
+    const [before, after] = [current.map(withoutUnset), configs.map(withoutUnset)];
     return {
         kind: "summary",
         configs,
-        diff: diffLists(current, configs),
-        changedFields: changedThreads(current, configs),
+        diff: diffLists(before, after),
+        changedFields: changedThreads(before, after),
         problems: plan.kind === "refused" ? plan.problems : [],
         listFingerprint,
         textFingerprint: fingerprint(text),

@@ -57,19 +57,31 @@ type Applied =
     | Readonly<{ kind: "refused"; problem: ListProblem }>;
 
 /**
- * The thread config with unset fields left out, as the forms leave them, so equal lists compare equal: a key left
- * empty in YAML reads as null, and an empty end note is no end note.
+ * The pin in one form: a slot with sticky on, unless sticky is turned off beside it (a contradiction the checks
+ * refuse); sticky on alone to keep the last live post's slot; neither when not pinned.
  */
-function withoutUnset(config: ThreadConfig): ThreadConfig {
+function pinFields(sticky: boolean | null | undefined, slot: number | null | undefined): Partial<ThreadConfig> {
+    if (slot != null) {
+        return { slot, sticky: sticky !== false };
+    }
+
+    return sticky === true ? { sticky } : {};
+}
+
+/**
+ * The thread config in one form, as the forms save it, so equal lists compare equal: unset fields are left out (a key
+ * left empty in YAML reads as null, and an empty end note is no end note), a lock left off is no lock, and the pin is
+ * written one way.
+ */
+export function withoutUnset(config: ThreadConfig): ThreadConfig {
     const { frequency, postTime, sticky, slot, endNote, lockOnRefresh, ...required } = config;
     return {
         ...required,
         ...(frequency === undefined ? {} : { frequency }),
         ...(postTime == null ? {} : { postTime }),
-        ...(sticky == null ? {} : { sticky }),
-        ...(slot == null ? {} : { slot }),
+        ...pinFields(sticky, slot),
         ...(endNote == null || endNote === "" ? {} : { endNote }),
-        ...(lockOnRefresh == null ? {} : { lockOnRefresh }),
+        ...(lockOnRefresh === true ? { lockOnRefresh } : {}),
     };
 }
 

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { MODERATOR_CONTEXT, PLANNED_AT, settingsOf, thread } from "../../../tests/support/threadChangeFixtures.js";
 import type { ListProblem } from "./listProblems.js";
 import { planChange } from "./threadChange.js";
-import type { ChangePlan, ThreadChange } from "./threadChange.js";
+import type { ChangePlan, ThreadChange, ThreadSettings } from "./threadChange.js";
 import type { ThreadConfig } from "./threadConfig.js";
 
 // Unit tests run in milliseconds; a second is far beyond any legitimate run.
@@ -245,6 +245,46 @@ describe("planChange for one thread", (): void => {
                 MODERATOR_CONTEXT,
             ),
         ).toStrictEqual({ kind: "unchanged" });
+    });
+
+    it.for<readonly [string, ThreadConfig, ThreadSettings]>([
+        [
+            "sticky and the lock turned off, with no slot",
+            thread("a", { sticky: false, lockOnRefresh: false }),
+            settingsOf(thread("a")),
+        ],
+        [
+            "a slot with sticky left out",
+            thread("a", { slot: 2 }),
+            { ...settingsOf(thread("a")), slot: 2, sticky: true },
+        ],
+    ])("reads %s as the form saves it, so a save of it changes nothing", TEST_OPTIONS, ([, stored, settings]): void => {
+        expect.assertions(1);
+
+        expect(planChange([stored], { kind: "edit", configName: "a", settings }, MODERATOR_CONTEXT)).toStrictEqual({
+            kind: "unchanged",
+        });
+    });
+
+    it("still refuses a slot beside sticky turned off", TEST_OPTIONS, (): void => {
+        expect.assertions(1);
+
+        expect(
+            planChange([], { kind: "add", config: thread("a", { slot: 2, sticky: false }) }, MODERATOR_CONTEXT),
+        ).toStrictEqual({
+            kind: "refused",
+            problems: [
+                {
+                    kind: "config",
+                    problem: {
+                        kind: "invalidValue",
+                        configName: "a",
+                        reason: "it sets a slot but turns sticky off",
+                        field: "pin",
+                    },
+                },
+            ],
+        });
     });
 
     it("names the app as the moderator of a change no moderator made", TEST_OPTIONS, (): void => {
