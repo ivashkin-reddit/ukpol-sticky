@@ -70,7 +70,7 @@ describe(requestEveryThreadRefresh, (): void => {
         },
     );
 
-    it("forgets the thread configs no longer in force", TEST_OPTIONS, async (): Promise<void> => {
+    it("forgets deleted thread configs", TEST_OPTIONS, async (): Promise<void> => {
         expect.assertions(1);
 
         silenceConsole("log");
@@ -82,7 +82,7 @@ describe(requestEveryThreadRefresh, (): void => {
         expect(fakes.appliedThreadConfigs.forget).toHaveBeenCalledExactlyOnceWith(["gone-thread"]);
     });
 
-    it("logs that no thread config is in force", TEST_OPTIONS, async (): Promise<void> => {
+    it("logs that no thread config is running", TEST_OPTIONS, async (): Promise<void> => {
         expect.assertions(1);
 
         const logSpy = silenceConsole("log");
@@ -90,7 +90,7 @@ describe(requestEveryThreadRefresh, (): void => {
 
         await requestEveryThreadRefresh(fakes.ports, STORED_CONFIGS);
 
-        expect(logSpy).toHaveBeenCalledExactlyOnceWith("No thread configs are in force, so no refresh is requested.");
+        expect(logSpy).toHaveBeenCalledExactlyOnceWith("No thread configs are running, so no refresh is requested.");
     });
 
     it(

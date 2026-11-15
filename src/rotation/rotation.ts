@@ -3,7 +3,14 @@ import { isClearlyBelowCommentCap } from "./domain/rotationRules.js";
 import { forgetThreadConfigs } from "./forgetThreadConfigs.js";
 import type { Handover, LivePosts, RotationPorts } from "./ports.js";
 import { alertingOnThreadFailure, describeFailure } from "./refreshFailures.js";
-import { findConfigInForce, keepRefreshCheckRunning, scheduleNextRefresh, scheduleRetry } from "./refreshSchedule.js";
+import {
+    findRunningThreadConfig,
+    findThreadConfig,
+    keepRefreshCheckRunning,
+    scheduleNextRefresh,
+    scheduleRetry,
+    stopRefreshing,
+} from "./refreshSchedule.js";
 import { refreshThread } from "./threadRefresh.js";
 
 function findConfigNameOfLivePost(livePostIds: Readonly<Record<string, string>>, postId: string): string | undefined {
@@ -76,14 +83,19 @@ async function refreshAndRecord(config: ThreadConfig, ports: RotationPorts): Pro
  * One thread config's refresh: its live post published, rotated or brought up to date, the thread config recorded as
  * applied, its next refresh scheduled (a retry soon if this one failed), and the outcome recorded in its refresh
  * status. A failure alerts moderators about this thread config; a success lets its next failure alert them again. A
- * thread config no longer in force is forgotten instead.
+ * paused thread config's refreshes stop instead; a deleted one is forgotten.
  */
 export async function refreshThreadConfig(configName: string, ports: RotationPorts): Promise<void> {
     await keepRefreshCheckRunning(ports.refreshJobs);
-    const config = findConfigInForce(await ports.threadConfigs(), configName);
+    const config = findThreadConfig(await ports.threadConfigs(), configName);
     if (config === undefined) {
-        console.log(`Thread config ${configName} is no longer in force, so it is forgotten.`);
+        console.log(`Thread config ${configName} was deleted, so it is forgotten.`);
         await forgetThreadConfigs([configName], ports);
+        return;
+    }
+
+    if (!config.enabled) {
+        await stopRefreshing(configName, ports);
         return;
     }
 
@@ -94,8 +106,8 @@ export async function refreshThreadConfig(configName: string, ports: RotationPor
 
 async function refreshThreadOfLivePost(postId: string, ports: RotationPorts): Promise<void> {
     const configName = findConfigNameOfLivePost(await ports.livePosts.all(), postId);
-    // A disabled thread config's live post is left alone: the next save or refresh check forgets it.
-    if (configName !== undefined && findConfigInForce(await ports.threadConfigs(), configName) !== undefined) {
+    // A paused thread config's live post is not rotated at its comment cap.
+    if (configName !== undefined && findRunningThreadConfig(await ports.threadConfigs(), configName) !== undefined) {
         await refreshThreadConfig(configName, ports);
     }
 }

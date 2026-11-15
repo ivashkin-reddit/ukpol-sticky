@@ -125,8 +125,8 @@ describe("rotateIfCapReached and the comment count its event reports", (): void 
 });
 
 describe("rotateIfCapReached, beyond the comment cap itself", (): void => {
-    it("leaves a disabled thread config's live post alone", TEST_OPTIONS, async (): Promise<void> => {
-        expect.assertions(1);
+    it("leaves a paused thread config's live post alone", TEST_OPTIONS, async (): Promise<void> => {
+        expect.assertions(2);
 
         vi.spyOn(console, "log").mockImplementation((): undefined => undefined);
         const fakes = createFakeRotationPorts([{ ...STICKY_CONFIG, enabled: false }]);
@@ -137,6 +137,7 @@ describe("rotateIfCapReached, beyond the comment cap itself", (): void => {
         await rotateIfCapReached(commentOn("t3_full"), fakes.ports);
 
         expect(fakes.posts.publish).not.toHaveBeenCalled();
+        expect(fakes.livePosts.forget).not.toHaveBeenCalled();
     });
 
     it("schedules a retry fifteen minutes on when the rotation fails", TEST_OPTIONS, async (): Promise<void> => {

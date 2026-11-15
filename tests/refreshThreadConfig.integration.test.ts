@@ -59,7 +59,7 @@ describe(refreshThreadConfig, (): void => {
     );
 
     devvitIt(
-        "forgets a thread config no longer in force, with its live post and comment cap",
+        "forgets a deleted thread config, with its live post and comment cap",
         TEST_OPTIONS,
         async (): Promise<void> => {
             expect.assertions(2);
@@ -78,21 +78,24 @@ describe(refreshThreadConfig, (): void => {
 
 describe(requestEveryThreadRefresh, (): void => {
     devvitIt(
-        "requests a refresh of each enabled thread config and forgets disabled ones",
+        "requests a refresh of each running thread config, keeps paused ones' live posts and forgets deleted ones",
         TEST_OPTIONS,
         async (): Promise<void> => {
             expect.assertions(2);
 
-            const disabledConfig: ThreadConfig = { ...ACTIVE_CONFIG, name: "disabled-thread", enabled: false };
-            const activePostId = await submitActivePost([ACTIVE_CONFIG, disabledConfig], "Active body");
-            await redis.hSet("StickyPostStore", { "disabled-thread": "t3_disabled" });
+            const pausedConfig: ThreadConfig = { ...ACTIVE_CONFIG, name: "paused-thread", enabled: false };
+            const activePostId = await submitActivePost([ACTIVE_CONFIG, pausedConfig], "Active body");
+            await redis.hSet("StickyPostStore", { "paused-thread": "t3_paused", "deleted-thread": "t3_deleted" });
 
             await requestEveryThreadRefresh(
                 rotationPorts(HARNESS_CONTEXT),
                 "thread configs stored since the last refresh",
             );
 
-            await expect(redis.hGetAll("StickyPostStore")).resolves.toStrictEqual({ "active-thread": activePostId });
+            await expect(redis.hGetAll("StickyPostStore")).resolves.toStrictEqual({
+                "active-thread": activePostId,
+                "paused-thread": "t3_paused",
+            });
             await expect(refreshJobs()).resolves.toStrictEqual(["active-thread 2026-04-21T10:00:01.000Z"]);
         },
     );

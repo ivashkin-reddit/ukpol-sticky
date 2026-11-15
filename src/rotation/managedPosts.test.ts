@@ -87,7 +87,7 @@ describe(holdLivePostLock, (): void => {
 });
 
 describe(findManagingThread, (): void => {
-    it("finds the enabled thread config whose live post it is, with its pin", TEST_OPTIONS, async (): Promise<void> => {
+    it("finds the running thread config whose live post it is, with its pin", TEST_OPTIONS, async (): Promise<void> => {
         expect.assertions(1);
 
         const fakes = createFakeRotationPorts([STICKY_CONFIG, DISABLED_CONFIG], livePostsReturning(LIVE_POSTS));
@@ -98,8 +98,19 @@ describe(findManagingThread, (): void => {
         });
     });
 
-    it.for(["t3_other", "t3_disabled"])(
-        "finds none for %s, which no enabled thread config has live",
+    it("finds a paused thread config's live post", TEST_OPTIONS, async (): Promise<void> => {
+        expect.assertions(1);
+
+        const fakes = createFakeRotationPorts([LOOSE_CONFIG, DISABLED_CONFIG], livePostsReturning(LIVE_POSTS));
+
+        await expect(findManagingThread("t3_disabled", fakes.ports)).resolves.toStrictEqual({
+            configName: "disabled-thread",
+            pin: { kind: "none" },
+        });
+    });
+
+    it.for(["t3_other", "t3_sticky"])(
+        "finds none for %s, which no stored thread config has live",
         TEST_OPTIONS,
         async (postId: string): Promise<void> => {
             expect.assertions(1);

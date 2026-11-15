@@ -18,9 +18,27 @@ export type SchedulePorts = ForgetPorts & Pick<RotationPorts, "posts">;
 
 export type RequestPorts = RefreshFailureAlertPorts & SchedulePorts;
 
-/** The enabled thread config named `configName`, if one is in force. */
-export function findConfigInForce(configs: readonly ThreadConfig[], configName: string): ThreadConfig | undefined {
-    return inRefreshOrder(configs).find((config): boolean => config.name === configName);
+/** The thread config named `configName`, running or paused; undefined once it is deleted. */
+export function findThreadConfig(configs: readonly ThreadConfig[], configName: string): ThreadConfig | undefined {
+    return configs.find((config: ThreadConfig): boolean => config.name === configName);
+}
+
+/** The running thread config named `configName`; undefined when it is paused or deleted. */
+export function findRunningThreadConfig(
+    configs: readonly ThreadConfig[],
+    configName: string,
+): ThreadConfig | undefined {
+    return inRefreshOrder(configs).find((config: ThreadConfig): boolean => config.name === configName);
+}
+
+/** A paused thread config's refreshes stop: its pending refresh is cancelled, and its status records none. */
+export async function stopRefreshing(
+    configName: string,
+    ports: Pick<RotationPorts, "refreshJobs" | "refreshStatus">,
+): Promise<void> {
+    await ports.refreshJobs.cancelFor(configName);
+    await ports.refreshStatus.recordNextRefresh(configName, undefined);
+    console.log(`Thread config ${configName} is paused, so no refresh of it is scheduled.`);
 }
 
 /** Thread configs by name, for a log line: "thread config a" or "thread configs a, b". */
@@ -66,12 +84,20 @@ async function applyNextRefresh(
     console.log(`Next refresh of thread config ${configName} scheduled for ${next.at.toISOString()}, ${next.reason}.`);
 }
 
-/** Schedules the thread config's next refresh by findNextRefresh, or forgets it if it is no longer in force. */
+/**
+ * Schedules the thread config's next refresh by findNextRefresh; a paused one's refreshes stop, and a deleted one is
+ * forgotten.
+ */
 async function scheduleThread(configName: string, failed: boolean, ports: SchedulePorts): Promise<void> {
     // Read first, so thread configs that cannot be read fail before any pending refresh is replaced.
-    const config = findConfigInForce(await ports.threadConfigs(), configName);
+    const config = findThreadConfig(await ports.threadConfigs(), configName);
     if (config === undefined) {
         await forgetThreadConfigs([configName], ports);
+        return;
+    }
+
+    if (!config.enabled) {
+        await stopRefreshing(configName, ports);
         return;
     }
 
@@ -84,7 +110,7 @@ async function scheduleThread(configName: string, failed: boolean, ports: Schedu
 
 /**
  * Schedules the thread config's next refresh, as after a refresh of it succeeded or at the upgrade; see
- * findNextRefresh. A thread config no longer in force is forgotten instead.
+ * findNextRefresh. A paused thread config's refreshes stop; a deleted one is forgotten.
  */
 export async function scheduleNextRefresh(configName: string, ports: SchedulePorts): Promise<void> {
     await scheduleThread(configName, false, ports);
@@ -130,8 +156,8 @@ async function requestSoon(
 }
 
 /**
- * Requests a refresh of every thread config in force, due in a second, and forgets the thread configs no longer in
- * force; `why` ends the log line. A thread config whose pending refresh is due at once keeps it, so repeated saves do
+ * Requests a refresh of every running thread config, due in a second, and forgets deleted thread configs; `why` ends
+ * the log line. A thread config whose pending refresh is due at once keeps it, so repeated saves do
  * not spend the scheduler's limit of 60 new jobs a minute. A failure alerts moderators.
  */
 export async function requestEveryThreadRefresh(ports: RequestPorts, why: string): Promise<void> {
@@ -146,7 +172,7 @@ export async function requestEveryThreadRefresh(ports: RequestPorts, why: string
         await forgetRemovedThreadConfigs(ports);
         console.log(
             configNames.length === 0
-                ? "No thread configs are in force, so no refresh is requested."
+                ? "No thread configs are running, so no refresh is requested."
                 : `Requested a refresh of ${describeThreadConfigs(configNames)}: ${why}.`,
         );
     });

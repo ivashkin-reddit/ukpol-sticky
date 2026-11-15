@@ -89,20 +89,41 @@ describe(refreshThreadConfig, (): void => {
         expect(logSpy).toHaveBeenCalledWith("Refresh of thread config loose-thread finished: unchanged.");
     });
 
-    it("forgets a thread config no longer in force instead of refreshing it", TEST_OPTIONS, async (): Promise<void> => {
-        expect.assertions(3);
+    it(
+        "neither refreshes nor forgets a paused thread config: its pending refresh is cancelled and none is recorded",
+        TEST_OPTIONS,
+        async (): Promise<void> => {
+            expect.assertions(5);
+
+            const logSpy = silenceConsole("log");
+            const fakes = createFakeRotationPorts([DISABLED_CONFIG]);
+            fakes.livePosts.all.mockResolvedValue({ "disabled-thread": "t3_paused" });
+
+            await refreshThreadConfig("disabled-thread", fakes.ports);
+
+            expect(fakes.refreshJobs.cancelFor).toHaveBeenCalledExactlyOnceWith("disabled-thread");
+            expect(fakes.refreshStatus.recordNextRefresh).toHaveBeenCalledExactlyOnceWith("disabled-thread", undefined);
+            expect(fakes.livePosts.forget).not.toHaveBeenCalled();
+            expect(fakes.posts.publish).not.toHaveBeenCalled();
+            expect(logSpy).toHaveBeenCalledExactlyOnceWith(
+                "Thread config disabled-thread is paused, so no refresh of it is scheduled.",
+            );
+        },
+    );
+
+    it("forgets a deleted thread config holding its lock", TEST_OPTIONS, async (): Promise<void> => {
+        expect.assertions(4);
 
         const logSpy = silenceConsole("log");
-        const fakes = createFakeRotationPorts([DISABLED_CONFIG]);
-        fakes.livePosts.all.mockResolvedValue({ "disabled-thread": "t3_disabled" });
+        const fakes = createFakeRotationPorts([]);
+        fakes.livePosts.all.mockResolvedValue({ gone: "t3_gone" });
 
-        await refreshThreadConfig("disabled-thread", fakes.ports);
+        await refreshThreadConfig("gone", fakes.ports);
 
-        expect(fakes.livePosts.forget).toHaveBeenCalledExactlyOnceWith(["disabled-thread"], ["t3_disabled"]);
-        expect(fakes.posts.publish).not.toHaveBeenCalled();
-        expect(logSpy).toHaveBeenCalledExactlyOnceWith(
-            "Thread config disabled-thread is no longer in force, so it is forgotten.",
-        );
+        expect(fakes.threadLocks.tryLock).toHaveBeenCalledExactlyOnceWith("gone");
+        expect(fakes.livePosts.forget).toHaveBeenCalledExactlyOnceWith(["gone"], ["t3_gone"]);
+        expect(fakes.threadLocks.unlock).toHaveBeenCalledExactlyOnceWith("gone");
+        expect(logSpy).toHaveBeenCalledExactlyOnceWith("Thread config gone was deleted, so it is forgotten.");
     });
 
     it("fails, touching nothing, when the thread configs cannot be read", TEST_OPTIONS, async (): Promise<void> => {

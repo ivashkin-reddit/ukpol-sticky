@@ -53,13 +53,13 @@ export async function holdLivePostLock<Result>(
     return { kind: "ran", result: await runHolding(configName, run, ports) };
 }
 
-/** The thread config in force whose live post a post is, and how it pins its live posts. */
+/** The thread config whose live post a post is, and how it pins its live posts. */
 export interface ManagingThread {
     readonly configName: string;
     readonly pin: Pin;
 }
 
-/** The enabled thread config whose live post `postId` is; undefined for any other post. */
+/** The thread config, running or paused, whose live post `postId` is; undefined for any other post. */
 export async function findManagingThread(
     postId: string,
     ports: Pick<RotationPorts, "livePosts" | "threadConfigs">,
@@ -67,7 +67,7 @@ export async function findManagingThread(
     const [livePosts, configs] = await Promise.all([ports.livePosts.all(), ports.threadConfigs()]);
     const config = configs.find(
         (candidate: ThreadConfig): boolean =>
-            candidate.enabled && Object.hasOwn(livePosts, candidate.name) && livePosts[candidate.name] === postId,
+            Object.hasOwn(livePosts, candidate.name) && livePosts[candidate.name] === postId,
     );
     return config === undefined ? undefined : { configName: config.name, pin: getPin(config) };
 }

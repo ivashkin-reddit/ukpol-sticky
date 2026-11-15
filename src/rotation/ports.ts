@@ -146,7 +146,7 @@ export interface RefreshStatusStore {
     readonly forget: (configNames: readonly string[]) => Promise<void>;
 }
 
-/** The thread configs in force. */
+/** The stored thread configs, running and paused. */
 export type LoadThreadConfigs = () => Promise<readonly ThreadConfig[]>;
 
 /**

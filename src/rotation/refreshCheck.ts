@@ -125,8 +125,8 @@ function describePendingRefreshes(pending: readonly PendingRefresh[]): string {
 }
 
 /**
- * The hourly refresh check: each thread config in force has the refresh it needs pending and on time, thread configs
- * no longer in force are forgotten, then every pending refresh is restated in the log. One thread config's failure does
+ * The hourly refresh check: each running thread config has the refresh it needs pending and on time, deleted thread
+ * configs are forgotten, then every pending refresh is restated in the log. One thread config's failure does
  * not stop the check of the others; the check then fails, naming it. A failure alerts moderators; a successful check
  * lets the next alert of its kind be sent.
  */

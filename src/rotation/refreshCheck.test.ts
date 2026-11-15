@@ -224,7 +224,7 @@ describe(checkRefreshes, (): void => {
         },
     );
 
-    it("forgets thread configs no longer in force", TEST_OPTIONS, async (): Promise<void> => {
+    it("forgets deleted thread configs", TEST_OPTIONS, async (): Promise<void> => {
         expect.assertions(1);
 
         silenceConsole("log");

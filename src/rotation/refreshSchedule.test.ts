@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { freezeTime } from "../../tests/support/fakeClock.js";
 import { createFakeRotationPorts } from "../../tests/support/fakeRotationPorts.js";
 import type { FakeRotationPorts } from "../../tests/support/fakeRotationPorts.js";
-import { DAILY_CONFIG, dailyPost, DISABLED_CONFIG, LOOSE_CONFIG } from "../../tests/support/rotationFixtures.js";
+import { DAILY_CONFIG, dailyPost, LOOSE_CONFIG } from "../../tests/support/rotationFixtures.js";
 import { silenceConsole } from "../../tests/support/silenceConsole.js";
 import { UnreadableConfigError } from "../configuration/index.js";
 import type { ThreadConfig } from "../configuration/index.js";
@@ -124,17 +124,6 @@ describe(scheduleNextRefresh, (): void => {
             );
         },
     );
-
-    it("forgets a thread config no longer in force instead", TEST_OPTIONS, async (): Promise<void> => {
-        expect.assertions(2);
-
-        const fakes = createFakeRotationPorts([DISABLED_CONFIG]);
-
-        await scheduleNextRefresh("disabled-thread", fakes.ports);
-
-        expect(fakes.appliedThreadConfigs.forget).toHaveBeenCalledExactlyOnceWith(["disabled-thread"]);
-        expect(fakes.refreshJobs.replaceFor).not.toHaveBeenCalled();
-    });
 
     it(
         "fails without touching pending refreshes when the thread configs cannot be read",
