@@ -4,7 +4,7 @@ import { highlightsPorts, rotationPorts } from "./composition.js";
 import type { HighlightsContext } from "./composition.js";
 import { describeHighlights, isHighlightLabel, MAX_HIGHLIGHTS, pinToSlot } from "./highlights/index.js";
 import type { HighlightLabel, PinOutcome } from "./highlights/index.js";
-import { canManagePosts, identifyCaller } from "./moderators.js";
+import { authoriseManager } from "./moderators.js";
 import type { Moderator, ModeratorsContext } from "./moderators.js";
 import { KEEP_PINNED, layOutPinForm, NO_LABEL, NOT_PINNED, PIN_FORM_NAME } from "./pinForm.js";
 import {
@@ -42,21 +42,21 @@ type Authorisation =
 
 /** Whether the caller may pin: a moderator with the Everything or Posts permission; otherwise the refusal. */
 async function authorise(context: PinContext): Promise<Authorisation> {
-    const caller = await identifyCaller(context);
-    if (caller.kind !== "moderator") {
-        const who = caller.username === undefined ? "a request with no user" : `u/${caller.username}`;
-        console.warn(`Refused Pin to slot to ${who}: not a moderator of r/${context.subredditName}.`);
-        return { kind: "refused", response: { showToast: notModeratorToast(context.subredditName) } };
+    const check = await authoriseManager(context);
+    switch (check.kind) {
+        case "notModerator": {
+            const who = check.username === undefined ? "a request with no user" : `u/${check.username}`;
+            console.warn(`Refused Pin to slot to ${who}: not a moderator of r/${context.subredditName}.`);
+            return { kind: "refused", response: { showToast: notModeratorToast(context.subredditName) } };
+        }
+        case "noPermission":
+            console.warn(
+                `Refused Pin to slot to u/${check.moderator.username}: needs the Everything or Posts permission.`,
+            );
+            return { kind: "refused", response: { showToast: PERMISSION_TOAST } };
+        case "allowed":
+            return check;
     }
-
-    if (!canManagePosts(caller.moderator)) {
-        console.warn(
-            `Refused Pin to slot to u/${caller.moderator.username}: needs the Everything or Posts permission.`,
-        );
-        return { kind: "refused", response: { showToast: PERMISSION_TOAST } };
-    }
-
-    return { kind: "allowed", moderator: caller.moderator };
 }
 
 /** The post, read from Reddit and checked to be this subreddit's; undefined otherwise. */

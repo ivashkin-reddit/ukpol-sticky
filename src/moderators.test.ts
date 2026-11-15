@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { createFakeDevvitContext, listingOf } from "../tests/support/fakeDevvitContext.js";
-import { canManagePosts, identifyCaller } from "./moderators.js";
+import { authoriseManager, canManagePosts, identifyCaller } from "./moderators.js";
 
 // Unit tests run in milliseconds; a second is far beyond any legitimate run.
 const TEST_OPTIONS = { timeout: 1000 };
@@ -92,6 +92,48 @@ describe(canManagePosts, (): void => {
             expect.assertions(1);
 
             expect(canManagePosts({ username: "mod_user", permissions })).toBe(false);
+        },
+    );
+});
+
+describe(authoriseManager, (): void => {
+    it("refuses a caller who does not moderate the subreddit, naming them", TEST_OPTIONS, async (): Promise<void> => {
+        expect.assertions(1);
+
+        const { context, reddit } = createFakeDevvitContext();
+        reddit.getCurrentUsername.mockResolvedValue("someone");
+        reddit.getModerators.mockReturnValue(listingOf([]));
+
+        await expect(authoriseManager(context)).resolves.toStrictEqual({ kind: "notModerator", username: "someone" });
+    });
+
+    it("refuses a moderator without the Everything or Posts permission", TEST_OPTIONS, async (): Promise<void> => {
+        expect.assertions(1);
+
+        const { context, reddit } = createFakeDevvitContext();
+        reddit.getCurrentUsername.mockResolvedValue("mod_user");
+        reddit.getModerators.mockReturnValue(listingOf([{ username: "mod_user", permissions: ["config"] }]));
+
+        await expect(authoriseManager(context)).resolves.toStrictEqual({
+            kind: "noPermission",
+            moderator: { username: "mod_user", permissions: ["config"] },
+        });
+    });
+
+    it.for<readonly string[]>([["posts"], ["all"]])(
+        "allows a moderator with %j",
+        TEST_OPTIONS,
+        async (permissions: readonly string[]): Promise<void> => {
+            expect.assertions(1);
+
+            const { context, reddit } = createFakeDevvitContext();
+            reddit.getCurrentUsername.mockResolvedValue("mod_user");
+            reddit.getModerators.mockReturnValue(listingOf([{ username: "mod_user", permissions }]));
+
+            await expect(authoriseManager(context)).resolves.toStrictEqual({
+                kind: "allowed",
+                moderator: { username: "mod_user", permissions },
+            });
         },
     );
 });

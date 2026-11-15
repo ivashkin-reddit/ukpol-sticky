@@ -58,3 +58,24 @@ export async function identifyCaller(context: ModeratorsContext): Promise<Caller
 export function canManagePosts(moderator: Moderator): boolean {
     return moderator.permissions.some((permission: string): boolean => permission === "all" || permission === "posts");
 }
+
+/** Whether a caller may manage posts and threads through the app; each management route words its own refusal. */
+export type ManagerCheck =
+    | Readonly<{ kind: "allowed"; moderator: Moderator }>
+    | Readonly<{ kind: "noPermission"; moderator: Moderator }>
+    | Readonly<{ kind: "notModerator"; username: string | undefined }>;
+
+/**
+ * Whether the caller may change posts and threads through the app: a moderator of the subreddit with the Everything or
+ * Posts permission. Every management route asks this first, before it reads anything else.
+ */
+export async function authoriseManager(context: ModeratorsContext): Promise<ManagerCheck> {
+    const caller = await identifyCaller(context);
+    if (caller.kind !== "moderator") {
+        return { kind: "notModerator", username: caller.username };
+    }
+
+    return canManagePosts(caller.moderator)
+        ? { kind: "allowed", moderator: caller.moderator }
+        : { kind: "noPermission", moderator: caller.moderator };
+}
