@@ -3,16 +3,24 @@ import type { T3 } from "@devvit/web/shared";
 import { vi } from "vitest";
 import type { Mock } from "vitest";
 import type { ConfigurationContext, DevvitContext, RotationContext } from "../../src/composition.js";
+import type { ConfigTransaction } from "../../src/configuration/adapters/redisConfigStore.js";
 import type { ModeratorEntry, ModeratorsContext } from "../../src/moderators.js";
-import type { LockReleaseTransaction, ThreadLocksRedis } from "../../src/rotation/adapters/redisThreadLocks.js";
+import type { LockReleaseTransaction } from "../../src/rotation/adapters/redisThreadLocks.js";
 import type { FakeRedditPost } from "./fakePosts.js";
 
+/** A Redis transaction as both the thread locks and the thread config store use it. */
+export type TransactionClient = ConfigTransaction & LockReleaseTransaction;
+
 export interface FakeTransaction {
-    readonly transaction: LockReleaseTransaction;
-    readonly multi: Mock<LockReleaseTransaction["multi"]>;
-    readonly del: Mock<LockReleaseTransaction["del"]>;
-    readonly exec: Mock<LockReleaseTransaction["exec"]>;
-    readonly unwatch: Mock<LockReleaseTransaction["unwatch"]>;
+    readonly transaction: TransactionClient;
+    readonly multi: Mock<ConfigTransaction["multi"]>;
+    readonly del: Mock<ConfigTransaction["del"]>;
+    readonly exec: Mock<ConfigTransaction["exec"]>;
+    readonly unwatch: Mock<ConfigTransaction["unwatch"]>;
+    readonly set: Mock<ConfigTransaction["set"]>;
+    readonly zAdd: Mock<ConfigTransaction["zAdd"]>;
+    readonly zRemRangeByRank: Mock<ConfigTransaction["zRemRangeByRank"]>;
+    readonly zRemRangeByScore: Mock<ConfigTransaction["zRemRangeByScore"]>;
 }
 
 export interface FakeRedis {
@@ -24,7 +32,7 @@ export interface FakeRedis {
     readonly hKeys: Mock<RedisClient["hKeys"]>;
     readonly hSet: Mock<RedisClient["hSet"]>;
     readonly set: Mock<RedisClient["set"]>;
-    readonly watch: Mock<ThreadLocksRedis["watch"]>;
+    readonly watch: Mock<(key: string) => Promise<TransactionClient>>;
     readonly zAdd: Mock<RedisClient["zAdd"]>;
     readonly zRange: Mock<RedisClient["zRange"]>;
     readonly zRemRangeByRank: Mock<RedisClient["zRemRangeByRank"]>;
@@ -105,12 +113,22 @@ function createFakeReddit(): FakeReddit {
     };
 }
 
+/**
+ * A transaction whose commands are typed mocks. Queued commands resolve to nothing: the adapters ignore what Devvit's
+ * transaction client returns for them.
+ */
 function createFakeTransaction(): FakeTransaction {
-    const multi = vi.fn<LockReleaseTransaction["multi"]>().mockResolvedValue(undefined);
-    const del = vi.fn<LockReleaseTransaction["del"]>().mockResolvedValue(undefined);
-    const exec = vi.fn<LockReleaseTransaction["exec"]>().mockResolvedValue([]);
-    const unwatch = vi.fn<LockReleaseTransaction["unwatch"]>().mockResolvedValue(undefined);
-    return { transaction: { multi, del, exec, unwatch }, multi, del, exec, unwatch };
+    const commands = {
+        multi: vi.fn<ConfigTransaction["multi"]>().mockResolvedValue(undefined),
+        del: vi.fn<ConfigTransaction["del"]>(),
+        exec: vi.fn<ConfigTransaction["exec"]>().mockResolvedValue([]),
+        unwatch: vi.fn<ConfigTransaction["unwatch"]>(),
+        set: vi.fn<ConfigTransaction["set"]>(),
+        zAdd: vi.fn<ConfigTransaction["zAdd"]>(),
+        zRemRangeByRank: vi.fn<ConfigTransaction["zRemRangeByRank"]>(),
+        zRemRangeByScore: vi.fn<ConfigTransaction["zRemRangeByScore"]>(),
+    };
+    return { transaction: commands, ...commands };
 }
 
 /** A Devvit context whose every dependency is a typed mock with an empty-store default. */
@@ -125,7 +143,7 @@ export function createFakeDevvitContext(subredditName = "testsub"): FakeDevvitCo
         hKeys: vi.fn<RedisClient["hKeys"]>().mockResolvedValue([]),
         hSet: vi.fn<RedisClient["hSet"]>().mockResolvedValue(0),
         set: vi.fn<RedisClient["set"]>().mockResolvedValue("OK"),
-        watch: vi.fn<ThreadLocksRedis["watch"]>().mockResolvedValue(transaction.transaction),
+        watch: vi.fn<(key: string) => Promise<TransactionClient>>().mockResolvedValue(transaction.transaction),
         zAdd: vi.fn<RedisClient["zAdd"]>().mockResolvedValue(1),
         zRange: vi.fn<RedisClient["zRange"]>().mockResolvedValue([]),
         zRemRangeByRank: vi.fn<RedisClient["zRemRangeByRank"]>().mockResolvedValue(0),

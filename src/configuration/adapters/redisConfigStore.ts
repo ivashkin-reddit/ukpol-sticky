@@ -1,8 +1,10 @@
-import type { RedisPort } from "../../platform/index.js";
+import type { Change } from "../../changes/index.js";
+import type { RedisPort, RedisTransactionPort } from "../../platform/index.js";
+import { fingerprint } from "../domain/fingerprint.js";
 import { checkThreadConfigSchema } from "../domain/threadConfig.js";
 import type { ThreadConfig } from "../domain/threadConfig.js";
 import { UnreadableConfigError } from "../ports.js";
-import type { ConfigStore } from "../ports.js";
+import type { ConfigStore, ListRead, ListTransaction, StoredList, ThreadConfigStore } from "../ports.js";
 
 // Live state in every installed subreddit, so these keys stay stable: the accepted thread configs, the config page
 // revision they came from, and the revision most recently rejected.
@@ -10,7 +12,29 @@ const CONFIG_STORAGE = "Configuration";
 const LAST_REVISION_KEY = "LastRevision";
 const LAST_REJECTED_REVISION_KEY = "LastRejectedRevision";
 
-export type ConfigStoreRedis = RedisPort<"get" | "set">;
+/** The commands the configuration adapters queue on a Redis transaction. */
+export type ConfigTransaction = RedisTransactionPort<
+    "del" | "exec" | "multi" | "set" | "unwatch" | "zAdd" | "zRemRangeByRank" | "zRemRangeByScore"
+>;
+
+export type ConfigStoreRedis = RedisPort<"get" | "set"> &
+    Readonly<{ watch: (key: string) => Promise<ConfigTransaction> }>;
+
+/** Adds a change history entry on a transaction; the changes adapter supplies it, so the entry's layout stays there. */
+export type AddChangeInTransaction = (
+    transaction: RedisTransactionPort<"zAdd" | "zRemRangeByRank" | "zRemRangeByScore">,
+    change: Change,
+) => Promise<void>;
+
+// WORKAROUND: a transaction that failed because its watched key changed is told apart by its error message
+//   cause: Devvit's Redis reports EXEC after a watched key changed as a generic gRPC error,
+//     "2 UNKNOWN: redis: transaction failed" (probed on r/ukpol_megabot_dev, 2026-11-15), with no typed error and no
+//     null result.
+//   blocked: the error is raised inside Devvit's Redis plugin; this repo cannot give it a type.
+//   fix: test for Devvit's typed abort, or exec()'s null result, once @devvit/redis provides one.
+//   until: @devvit/redis types exec()'s outcome on an aborted transaction.
+// An error this test misses is thrown, and the route answers its fixed toast: the failure is safe, not silent.
+const TRANSACTION_FAILED = "transaction failed";
 
 function parseStoredJson(stored: string): unknown {
     try {
@@ -42,6 +66,72 @@ function parseStoredConfigs(stored: string): readonly ThreadConfig[] {
 async function readConfigs(redis: ConfigStoreRedis): Promise<readonly ThreadConfig[] | undefined> {
     const stored = await redis.get(CONFIG_STORAGE);
     return stored === undefined ? undefined : parseStoredConfigs(stored);
+}
+
+function isTransactionConflict(error: unknown): boolean {
+    return error instanceof Error && error.message.includes(TRANSACTION_FAILED);
+}
+
+function readList(stored: string | undefined): StoredList {
+    if (stored === undefined) {
+        return { kind: "absent" };
+    }
+
+    try {
+        return { kind: "readable", configs: parseStoredConfigs(stored) };
+    } catch (error: unknown) {
+        if (error instanceof UnreadableConfigError) {
+            return { kind: "unreadable", reason: error.message };
+        }
+
+        throw error;
+    }
+}
+
+function toListRead(stored: string | undefined): ListRead {
+    return { list: readList(stored), listFingerprint: fingerprint(stored ?? null) };
+}
+
+/** Writes the list and its entry on `transaction`; "conflict" when the watched list changed since it was read. */
+async function commitList(
+    transaction: ConfigTransaction,
+    write: Readonly<{ configs: readonly ThreadConfig[]; entry: Change; addChange: AddChangeInTransaction }>,
+): Promise<"committed" | "conflict"> {
+    await transaction.multi();
+    await transaction.set(CONFIG_STORAGE, JSON.stringify(write.configs));
+    await write.addChange(transaction, write.entry);
+    try {
+        await transaction.exec();
+        return "committed";
+    } catch (error: unknown) {
+        if (isTransactionConflict(error)) {
+            return "conflict";
+        }
+
+        throw error;
+    }
+}
+
+/**
+ * The stored thread configs as a list a change replaces in one transaction: read under a watch with the plain client
+ * (a command on the transaction client before multi() returns the client, not a value), then the list and its change
+ * history entry written together, or neither when anything wrote the list meanwhile.
+ */
+export function redisThreadConfigStore(redis: ConfigStoreRedis, addChange: AddChangeInTransaction): ThreadConfigStore {
+    return {
+        read: async (): Promise<ListRead> => toListRead(await redis.get(CONFIG_STORAGE)),
+        begin: async (): Promise<ListTransaction> => {
+            const transaction = await redis.watch(CONFIG_STORAGE);
+            return {
+                ...toListRead(await redis.get(CONFIG_STORAGE)),
+                commit: async (configs: readonly ThreadConfig[], entry: Change): Promise<"committed" | "conflict"> =>
+                    await commitList(transaction, { configs, entry, addChange }),
+                abandon: async (): Promise<void> => {
+                    await transaction.unwatch();
+                },
+            };
+        },
+    };
 }
 
 /** The configuration module's state in the subreddit's Redis. */

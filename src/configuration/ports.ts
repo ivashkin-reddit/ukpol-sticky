@@ -1,3 +1,4 @@
+import type { Change } from "../changes/index.js";
 import type { AlertLatch, NotifyModerators } from "../notifications/index.js";
 import type { ThreadConfig } from "./domain/threadConfig.js";
 
@@ -44,11 +45,41 @@ export interface ConfigStore {
     readonly writeRejectedRevision: (revisionId: string) => Promise<void>;
 }
 
+/** The stored thread configs as a change reads them: none stored yet, the list, or why it cannot be read. */
+export type StoredList =
+    | Readonly<{ kind: "absent" }>
+    | Readonly<{ kind: "readable"; configs: readonly ThreadConfig[] }>
+    | Readonly<{ kind: "unreadable"; reason: string }>;
+
+/** The stored list, and the fingerprint of its stored text, which tells whether it changed since a form showed it. */
+export interface ListRead {
+    readonly list: StoredList;
+    readonly listFingerprint: string;
+}
+
+/** The stored list read under a watch, for one change: committed whole, or not at all if it changed meanwhile. */
+export interface ListTransaction extends ListRead {
+    /**
+     * Stores `configs` and adds `entry` to the change history in one transaction; "conflict", writing nothing, when the
+     * list changed since it was read.
+     */
+    readonly commit: (configs: readonly ThreadConfig[], entry: Change) => Promise<"committed" | "conflict">;
+    /** Ends the change without writing. */
+    readonly abandon: () => Promise<void>;
+}
+
+/** Where the thread configs are stored, as the change path reads and replaces them. */
+export interface ThreadConfigStore {
+    readonly begin: () => Promise<ListTransaction>;
+    readonly read: () => Promise<ListRead>;
+}
+
 /** Every port the configuration use cases take; each use case declares the subset it uses. */
 export interface ConfigurationPorts {
     readonly notifyModerators: NotifyModerators;
     readonly page: ConfigPage;
     readonly store: ConfigStore;
+    readonly threadConfigStore: ThreadConfigStore;
     /** Keeps the alert about an unreadable stored copy to one until fresh thread configs are stored. */
     readonly unreadableAlert: AlertLatch;
 }

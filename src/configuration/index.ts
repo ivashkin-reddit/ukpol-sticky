@@ -24,5 +24,15 @@ export { readThreadConfigsText } from "./domain/threadConfigsText.js";
 export type { ConfigPageProblem, ThreadConfigsRead } from "./domain/threadConfigsText.js";
 export { renderTitle } from "./domain/titleTemplate.js";
 export { UnreadableConfigError } from "./ports.js";
-export type { ConfigPage, ConfigPageRevision, ConfigReadPorts, ConfigStore, ConfigurationPorts } from "./ports.js";
+export type {
+    ConfigPage,
+    ConfigPageRevision,
+    ConfigReadPorts,
+    ConfigStore,
+    ConfigurationPorts,
+    ListRead,
+    ListTransaction,
+    StoredList,
+    ThreadConfigStore,
+} from "./ports.js";
 export { getThreadConfigs, storeThreadConfigs } from "./storedConfigs.js";

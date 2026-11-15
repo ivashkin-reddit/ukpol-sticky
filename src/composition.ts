@@ -1,7 +1,7 @@
-import { redisChangeHistory } from "./changes/adapters/redisChangeHistory.js";
+import { addChangeInTransaction, redisChangeHistory } from "./changes/adapters/redisChangeHistory.js";
 import type { ChangeHistoryRedis } from "./changes/adapters/redisChangeHistory.js";
 import type { ChangeHistoryStore } from "./changes/index.js";
-import { redisConfigStore } from "./configuration/adapters/redisConfigStore.js";
+import { redisConfigStore, redisThreadConfigStore } from "./configuration/adapters/redisConfigStore.js";
 import type { ConfigStoreRedis } from "./configuration/adapters/redisConfigStore.js";
 import { wikiConfigPage } from "./configuration/adapters/wikiConfigPage.js";
 import type { WikiConfigPageContext } from "./configuration/adapters/wikiConfigPage.js";
@@ -84,7 +84,11 @@ export function configReadPorts(context: ConfigReadContext): ConfigReadPorts {
 }
 
 export function configurationPorts(context: ConfigurationContext): ConfigurationPorts {
-    return { ...configReadPorts(context), page: wikiConfigPage(context) };
+    return {
+        ...configReadPorts(context),
+        page: wikiConfigPage(context),
+        threadConfigStore: redisThreadConfigStore(context.redis, addChangeInTransaction),
+    };
 }
 
 export function rotationPorts(context: RotationContext): RotationPorts {
