@@ -1,8 +1,8 @@
 import type { ModeratorAlert } from "../notifications/index.js";
-import { checkConfigPage } from "./configPageCheck.js";
-import type { ConfigPageProblem } from "./configPageCheck.js";
 import { describeProblem, summarizeProblem } from "./configProblemWording.js";
 import type { ThreadConfig } from "./domain/threadConfig.js";
+import { readThreadConfigsText } from "./domain/threadConfigsText.js";
+import type { ConfigPageProblem } from "./domain/threadConfigsText.js";
 import type { ConfigPageRevision, ConfigurationPorts } from "./ports.js";
 import { storeThreadConfigs } from "./storedConfigs.js";
 
@@ -81,7 +81,7 @@ async function applyRevision(
     moderatorName: string | undefined,
     ports: ConfigurationPorts,
 ): Promise<"rejected" | "stored"> {
-    const check = checkConfigPage(revision.content);
+    const check = readThreadConfigsText(revision.content);
     if (check.kind === "invalid") {
         await rejectRevision(revision, rejectionFor(check.problem, addresseeOf(revision, moderatorName)), ports);
         return "rejected";

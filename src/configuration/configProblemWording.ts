@@ -1,7 +1,7 @@
 import json2md from "json2md";
 import type { ModeratorAlert } from "../notifications/index.js";
-import type { ConfigPageProblem } from "./configPageCheck.js";
 import { CONFIG_PAGE, MAX_SLOT } from "./domain/threadConfig.js";
+import type { ConfigPageProblem } from "./domain/threadConfigsText.js";
 
 // A config problem in the three places it is worded: the moderator alert to whoever saved the config page, the
 // developer log, and the status. Kept together, so the three cannot drift apart.

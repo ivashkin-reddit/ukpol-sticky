@@ -121,15 +121,14 @@ const PROBLEM_CASES: readonly ProblemCase[] = [
             'Rejected config page revision rev-2: thread config "long-title" is invalid: its title is longer than Reddit\'s limit of 300 characters.',
     },
     {
-        problem: "an alias to an anchor that does not exist",
+        problem: "an alias",
         pageContent: ["name: aliased", "enabled: true", "title: Aliased", "maxComments: 5", "body: *missing"].join(
             "\n",
         ),
         subject: "Invalid YAML in wiki page stickymgr/config",
         bodyMarkdown:
-            "\n/u/mod_user, the wiki page stickymgr/config contains invalid YAML. Please fix it.\n\n\nErrors:\n\n> Document 1: Unresolved alias (the anchor must be set before the alias): missing\n\n\nThe existing config will be used until the issue is resolved.\n",
-        warnLog:
-            "Rejected config page revision rev-2: invalid YAML: Document 1: Unresolved alias (the anchor must be set before the alias): missing.",
+            "\n/u/mod_user, the wiki page stickymgr/config contains invalid YAML. Please fix it.\n\n\nErrors:\n\n> Anchors and aliases (& and *) are not allowed.\n\n\nThe existing config will be used until the issue is resolved.\n",
+        warnLog: "Rejected config page revision rev-2: invalid YAML: Anchors and aliases (& and *) are not allowed..",
     },
 ];
 

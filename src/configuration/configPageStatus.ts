@@ -1,6 +1,6 @@
-import { checkConfigPage } from "./configPageCheck.js";
-import type { ConfigPageProblem } from "./configPageCheck.js";
 import type { ThreadConfig } from "./domain/threadConfig.js";
+import { readThreadConfigsText } from "./domain/threadConfigsText.js";
+import type { ConfigPageProblem } from "./domain/threadConfigsText.js";
 import { UnreadableConfigError } from "./ports.js";
 import type { ConfigPageRevision, ConfigStore, ConfigurationPorts } from "./ports.js";
 
@@ -53,7 +53,7 @@ function describeRevision(
     }
 
     if (revision.revisionId === rejectedRevision) {
-        const check = checkConfigPage(revision.content);
+        const check = readThreadConfigsText(revision.content);
         return { kind: "rejected", problem: check.kind === "invalid" ? check.problem : undefined };
     }
 

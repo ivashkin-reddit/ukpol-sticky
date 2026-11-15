@@ -1,7 +1,7 @@
 import json2md from "json2md";
 import { describe, expect, it } from "vitest";
-import type { ConfigPageProblem } from "./configPageCheck.js";
 import { describeProblem, describeProblemForStatus, summarizeProblem } from "./configProblemWording.js";
+import type { ConfigPageProblem } from "./domain/threadConfigsText.js";
 
 // Unit tests run in milliseconds; a second is far beyond any legitimate run.
 const TEST_OPTIONS = { timeout: 1000 };
