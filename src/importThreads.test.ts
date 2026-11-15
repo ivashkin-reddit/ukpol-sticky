@@ -153,6 +153,26 @@ describe(onImportSummaryForm, (): void => {
         },
     );
 
+    it(
+        "says the threads changed since when the summary is shown again, before any Replace all",
+        TEST_OPTIONS,
+        async (): Promise<void> => {
+            expect.assertions(2);
+
+            const world = threadsWorld();
+            const token = summarised(fingerprint("the list as it was"));
+
+            const form = shown(
+                await onImportSummaryForm({ summaryOf: token, yaml: PASTE, next: "again" }, world.context),
+            );
+
+            expect(
+                form.description?.startsWith("The threads changed since this summary: this is what it would do now."),
+            ).toBe(true);
+            expect(world.configuration.threadConfigStore.begin).not.toHaveBeenCalled();
+        },
+    );
+
     it("shows the summary again on Show what would change again", TEST_OPTIONS, async (): Promise<void> => {
         expect.assertions(2);
 
