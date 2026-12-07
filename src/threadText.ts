@@ -59,9 +59,13 @@ export function savedToast(entry: ThreadEntry, running: boolean): string {
                 ? `Added ${entry.configName}; its first live post appears in a few seconds.`
                 : `Added ${entry.configName}, paused.`;
         case "paused":
-            return `Paused ${entry.configName}. Its live post stays pinned and open.`;
+            return entry.fields.length === 0
+                ? `Paused ${entry.configName}. Its live post stays pinned and open.`
+                : `Paused ${entry.configName}, and saved its ${changedFields(entry)} for when it resumes. Its live post stays pinned and open.`;
         case "resumed":
-            return `Resumed ${entry.configName}. Its live post updates in a few seconds.`;
+            return entry.fields.length === 0
+                ? `Resumed ${entry.configName}. Its live post updates in a few seconds.`
+                : `Resumed ${entry.configName}, and changed its ${changedFields(entry)}. Its live post updates in a few seconds.`;
         case "deleted":
             return deletedToast(entry.configName);
         case "changed":

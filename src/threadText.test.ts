@@ -33,6 +33,8 @@ const CHANGED: ThreadEntry = {
         { field: "maxComments", before: "500", after: "600" },
     ],
 };
+/** A pin moved into slot 1, saved with a pause or a resume. */
+const PIN_TO_SLOT_1 = { field: "slot", before: undefined, after: "1" };
 const RUNNING: ThreadConfig = {
     name: "regular-mt",
     enabled: true,
@@ -63,12 +65,20 @@ describe("the threads forms' toasts", (): void => {
         [savedToast(CHANGED, true), "Saved regular-mt: title, comment cap. Its live post updates in a few seconds."],
         [savedToast(CHANGED, false), "Saved regular-mt: title, comment cap. It applies when the thread resumes."],
         [
-            savedToast({ ...CHANGED, action: "paused", configName: "wc-01" }, false),
+            savedToast({ ...CHANGED, action: "paused", configName: "wc-01", fields: [] }, false),
             "Paused wc-01. Its live post stays pinned and open.",
         ],
         [
-            savedToast({ ...CHANGED, action: "resumed", configName: "wc-01" }, true),
+            savedToast({ ...CHANGED, action: "resumed", configName: "wc-01", fields: [] }, true),
             "Resumed wc-01. Its live post updates in a few seconds.",
+        ],
+        [
+            savedToast({ ...CHANGED, action: "paused", configName: "wc-01", fields: [PIN_TO_SLOT_1] }, false),
+            "Paused wc-01, and saved its pin for when it resumes. Its live post stays pinned and open.",
+        ],
+        [
+            savedToast({ ...CHANGED, action: "resumed", configName: "wc-01", fields: [PIN_TO_SLOT_1] }, true),
+            "Resumed wc-01, and changed its pin. Its live post updates in a few seconds.",
         ],
         [
             savedToast({ ...CHANGED, action: "added" }, true),

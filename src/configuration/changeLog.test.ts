@@ -1,10 +1,59 @@
 import { describe, expect, it } from "vitest";
 import { REPLACE_ENTRY, THREAD_ENTRY } from "../../tests/support/changeFixtures.js";
-import type { Change } from "../changes/index.js";
-import { describeRefreshReason } from "./changeLog.js";
+import type { Change, ThreadEntry } from "../changes/index.js";
+import { describeRefreshReason, describeSaved } from "./changeLog.js";
+import type { ChangeEffects } from "./domain/changeEntry.js";
 
 // Unit tests run in milliseconds; a second is far beyond any legitimate run.
 const TEST_OPTIONS = { timeout: 1000 };
+
+const NO_EFFECTS: ChangeEffects = { refresh: [], stop: [], forget: [] };
+/** A pin moved into slot 1, saved with a pause or a resume. */
+const PIN_TO_SLOT_1 = { field: "slot", before: undefined, after: "1" };
+
+/** The log line for a saved thread change, with `effects`. */
+function savedLine(entry: ThreadEntry, effects: Partial<ChangeEffects>): string {
+    return describeSaved({ kind: "planned", configs: [], entry, effects: { ...NO_EFFECTS, ...effects }, warnings: [] });
+}
+
+describe(describeSaved, (): void => {
+    it.for<readonly [string, ThreadEntry, Partial<ChangeEffects>, string]>([
+        [
+            "a change, naming its fields",
+            THREAD_ENTRY,
+            { refresh: ["regular-mt"] },
+            "u/mod_user changed thread config regular-mt: title, body; requested its refresh.",
+        ],
+        [
+            "a pause",
+            { ...THREAD_ENTRY, action: "paused", fields: [] },
+            { stop: ["regular-mt"] },
+            "u/mod_user paused thread config regular-mt; stopped its refreshes.",
+        ],
+        [
+            "a pause that saved other settings too, naming them",
+            { ...THREAD_ENTRY, action: "paused", fields: [PIN_TO_SLOT_1] },
+            { stop: ["regular-mt"] },
+            "u/mod_user paused thread config regular-mt, and changed its pin; stopped its refreshes.",
+        ],
+        [
+            "a resume that saved other settings too, naming them",
+            { ...THREAD_ENTRY, action: "resumed", fields: [PIN_TO_SLOT_1] },
+            { refresh: ["regular-mt"] },
+            "u/mod_user resumed thread config regular-mt, and changed its pin; requested its refresh.",
+        ],
+        [
+            "a deletion, which cannot know whether the thread had a live post",
+            { ...THREAD_ENTRY, action: "deleted", fields: [] },
+            { forget: ["regular-mt"] },
+            "u/mod_user deleted thread config regular-mt; any live post it had stays as it is.",
+        ],
+    ])("says who saved %s, and what followed", TEST_OPTIONS, ([, entry, effects, line]): void => {
+        expect.assertions(1);
+
+        expect(savedLine(entry, effects)).toBe(line);
+    });
+});
 
 describe(describeRefreshReason, (): void => {
     it.for<readonly [string, Change, string]>([

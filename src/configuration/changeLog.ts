@@ -52,13 +52,32 @@ function describeFollowing(configName: string, effects: ChangeEffects): string {
         return "stopped its refreshes";
     }
 
-    return effects.forget.includes(configName) ? "its live post stays as it is" : "it stays paused";
+    // Configuration does not know whether the thread had a live post; rotation's line for the forgetting names it.
+    return effects.forget.includes(configName) ? "any live post it had stays as it is" : "it stays paused";
+}
+
+/** The settings a thread change saved, as the change history words them: a pause or resume names its others too. */
+function describeSettings(entry: ThreadEntry): string {
+    const fields = describeFields(entry.fields.map((field): string => field.field));
+    if (fields === "") {
+        return "";
+    }
+
+    switch (entry.action) {
+        case "changed":
+            return `: ${fields}`;
+        case "paused":
+        case "resumed":
+            return `, and changed its ${fields}`;
+        case "added":
+        case "deleted":
+            return "";
+    }
 }
 
 function describeThreadSaved(entry: ThreadEntry, effects: ChangeEffects): string {
-    const fields = entry.action === "changed" ? describeFields(entry.fields.map((field): string => field.field)) : "";
     const what = `u/${entry.moderator} ${entry.action} thread config ${entry.configName}`;
-    return `${what}${fields === "" ? "" : `: ${fields}`}; ${describeFollowing(entry.configName, effects)}.`;
+    return `${what}${describeSettings(entry)}; ${describeFollowing(entry.configName, effects)}.`;
 }
 
 function describeReplaceSaved(entry: ReplaceEntry): string {
