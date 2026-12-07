@@ -6,6 +6,7 @@ import { choiceField, describe, identityField, livePostTextField, textFields } f
 import { OWN_TEXT, textValuesOf, THREAD_FIELDS } from "./threadFields.js";
 import type { FieldHelp, TextValues } from "./threadFields.js";
 import { threadField } from "./threadForms.js";
+import { textFieldFingerprints } from "./threadMerge.js";
 import { livePostToken } from "./threadTokens.js";
 
 // The threads forms for a thread's texts: its body and end note, which every later post takes, and one live post's own
@@ -50,7 +51,7 @@ export function layOutText(view: TextView): Form {
             "The body applies to the live post now and to every later post. The end note is posted on each live post as it rotates.",
         ]),
         fields: [
-            threadField(view.config.name, view.fingerprint),
+            threadField(view.config.name, view.fingerprint, textFieldFingerprints(view.config)),
             ...textFields(view.values ?? textValuesOf(view.config), view.help),
             ...ownTextField(view.ownText, view.help),
         ],

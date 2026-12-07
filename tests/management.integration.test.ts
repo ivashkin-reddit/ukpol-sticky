@@ -1,56 +1,29 @@
 import { reddit, redis } from "@devvit/web/server";
 import { T3 as asPostId } from "@devvit/web/shared";
-import { describe, expect, vi } from "vitest";
+import { describe, expect } from "vitest";
 import { configurationPorts, rotationPorts } from "../src/composition.js";
-import type { DevvitContext } from "../src/composition.js";
 import { fingerprint } from "../src/configuration/index.js";
 import type { ThreadConfig } from "../src/configuration/index.js";
 import { livePostToken, summaryToken } from "../src/threadTokens.js";
-import { submitPostAt } from "./support/devvitHarness.js";
 import { it as devvitIt } from "./support/devvitTest.js";
 import { freezeDate } from "./support/fakeClock.js";
-import { readChanges, readStoredThreadConfigs, refreshJobsFor, threadFormBody } from "./support/harnessManagement.js";
+import {
+    managedWorld,
+    MANAGED_REGULAR_MT as REGULAR_MT,
+    readChanges,
+    readStoredThreadConfigs,
+    refreshJobsFor,
+    storedThread as stored,
+    threadFormBody,
+} from "./support/harnessManagement.js";
 import { createHarnessWorld } from "./support/harnessWorld.js";
-import type { HarnessWorld } from "./support/harnessWorld.js";
 import { silenceConsole } from "./support/silenceConsole.js";
-import { seedThreadConfigs } from "./support/storedThreadConfigs.js";
 
 // Each test gets a fresh in-memory Devvit world; five seconds covers that setup on a slow machine.
 const TEST_OPTIONS = { timeout: 5000 };
 
 // The threads forms on Devvit's harness: requests delivered to the real routes, run with the real adapters, read back
 // through them. Devvit may deliver a form's submission twice, so the saves are delivered twice.
-
-const REGULAR_MT: ThreadConfig = {
-    name: "regular-mt",
-    enabled: true,
-    title: "Weekly megathread",
-    frequency: "sundays",
-    postTime: "16:00",
-    slot: 1,
-    sticky: true,
-    maxComments: 500,
-    body: "Body",
-};
-
-/** A world at 10:00 whose thread configs are `configs`, with regular-mt's live post published at 09:00. */
-async function managedWorld(
-    configs: readonly ThreadConfig[],
-): Promise<Readonly<{ world: HarnessWorld; postId: string }>> {
-    freezeDate("2026-11-15T10:00:00Z");
-    silenceConsole("log");
-    const world = createHarnessWorld(undefined);
-    await seedThreadConfigs(configs);
-    const postId = await submitPostAt("2026-11-15T09:00:00Z", "Weekly megathread", "Body");
-    vi.setSystemTime(new Date("2026-11-15T10:00:00Z"));
-    await rotationPorts(world.context).livePosts.set(REGULAR_MT.name, postId);
-    return { world, postId };
-}
-
-/** The stored thread config named `configName`. */
-async function stored(context: DevvitContext, configName: string): Promise<ThreadConfig | undefined> {
-    return (await readStoredThreadConfigs(context)).find((config: ThreadConfig): boolean => config.name === configName);
-}
 
 describe("the thread form on the harness", (): void => {
     devvitIt(

@@ -56,7 +56,7 @@ The thread form shows the thread's state and its live post, then its settings:
 
 **Then** says what follows the save: **Save**; **Save, then edit the text**; **Save, then edit this live post's text** (when the thread has a live post); **Save and pause** or **Save and resume**; or **Delete…**, which opens the delete form without saving.
 
-If another moderator changed the thread after you opened the form, the form comes back with your values, says who changed it and when, and notes beside each field what it is now. Save again to apply your values. A problem with a value, such as a schedule with no post time, is shown beside the field.
+If another moderator changed the thread after you opened the form, the form comes back showing their change, with your own changes kept, and says who changed it and when. Beside each field they changed it notes what it is now; where you both changed the same field, yours is kept, and the note says so. Save again to apply the form as shown. A problem with a value, such as a schedule with no post time, is shown beside the field.
 
 ### A thread's text
 

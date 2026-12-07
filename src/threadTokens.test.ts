@@ -16,10 +16,34 @@ const OTHER_FP = "fedcba9876543210";
 
 describe("the threads forms' tokens", (): void => {
     it("carry a thread's fingerprint and any name, colons and newlines included", TEST_OPTIONS, (): void => {
-        expect.assertions(2);
+        expect.assertions(3);
 
-        expect(readThreadToken(threadToken(FP, "wc:01"))).toStrictEqual({ fingerprint: FP, configName: "wc:01" });
-        expect(readThreadToken(threadToken(FP, "a\nb"))).toStrictEqual({ fingerprint: FP, configName: "a\nb" });
+        expect(readThreadToken(threadToken(FP, "wc:01"))).toStrictEqual({
+            fingerprint: FP,
+            fields: [],
+            configName: "wc:01",
+        });
+        expect(readThreadToken(threadToken(FP, "a\nb"))).toStrictEqual({
+            fingerprint: FP,
+            fields: [],
+            configName: "a\nb",
+        });
+        // A name that reads like a field's fingerprint stays the name.
+        expect(readThreadToken(threadToken(FP, "0123abcd:x"))).toStrictEqual({
+            fingerprint: FP,
+            fields: [],
+            configName: "0123abcd:x",
+        });
+    });
+
+    it("carry the fingerprint of each field the form shows, in order", TEST_OPTIONS, (): void => {
+        expect.assertions(1);
+
+        expect(readThreadToken(threadToken(FP, "wc:01", ["0123abcd", "4567ef01"]))).toStrictEqual({
+            fingerprint: FP,
+            fields: ["0123abcd", "4567ef01"],
+            configName: "wc:01",
+        });
     });
 
     it("carry a live post's thread, post and text fingerprint", TEST_OPTIONS, (): void => {
@@ -52,7 +76,10 @@ describe("the threads forms' tokens", (): void => {
         ["text with no fingerprint", "regular-mt"],
         ["a short fingerprint", "0123456789abcde:regular-mt"],
         ["an uppercase fingerprint", "0123456789ABCDEF:regular-mt"],
-        ["a fingerprint with no name", `${FP}:`],
+        ["a fingerprint with no name", `${FP}::`],
+        ["a token from before field fingerprints", `${FP}:regular-mt`],
+        ["a field fingerprint of the wrong length", `${FP}:0123abc:regular-mt`],
+        ["a live post token", livePostToken(FP, "t3_abc", "regular-mt")],
     ])("read %s as no thread", TEST_OPTIONS, ([, value]): void => {
         expect.assertions(1);
 

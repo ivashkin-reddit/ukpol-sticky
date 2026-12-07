@@ -82,4 +82,25 @@ describe(conflictHelp, (): void => {
         expect(conflictHelp(OWN_TEXT_ENTRY, THREAD_FORM_SETTINGS)).toStrictEqual({});
         expect(conflictHelp(undefined, THREAD_FORM_SETTINGS)).toStrictEqual({});
     });
+
+    it(
+        "adds, beside each field both moderators changed, that the moderator's value is kept",
+        TEST_OPTIONS,
+        (): void => {
+            expect.assertions(1);
+
+            // The last change named the title; an earlier one changed the comment cap, which the history entry omits.
+            const lastChange = {
+                ...THREAD_ENTRY,
+                moderator: "other_mod",
+                fields: [{ field: "title", before: "Old", after: "New" }],
+            };
+
+            expect(conflictHelp(lastChange, THREAD_FORM_SETTINGS, ["title", "maxComments"])).toStrictEqual({
+                title: "u/other_mod changed this at 2026-11-15 10:02 UTC; it is now New. Yours is kept; save to apply it, or change it.",
+                maxComments:
+                    "Another moderator changed this since you opened the form. Yours is kept; save to apply it, or change it.",
+            });
+        },
+    );
 });

@@ -84,8 +84,11 @@ export const ADD_FORM_PLACES: ProblemPlaces = {
     then: THREAD_FIELDS.start,
 };
 
-/** The thread form's settings and the text form's texts: where each shows another moderator's change. */
-export const THREAD_FORM_SETTINGS: readonly string[] = [
+/**
+ * The thread form's settings and the text form's texts, in each form's order: where each shows another moderator's
+ * change, and the order of the fields' fingerprints its identity carries.
+ */
+export const THREAD_FORM_SETTINGS: readonly (keyof SettingsValues)[] = [
     THREAD_FIELDS.title,
     THREAD_FIELDS.frequency,
     THREAD_FIELDS.postTime,
@@ -93,7 +96,7 @@ export const THREAD_FORM_SETTINGS: readonly string[] = [
     THREAD_FIELDS.pin,
     THREAD_FIELDS.lockOnRefresh,
 ];
-export const TEXT_FORM_TEXTS: readonly string[] = [THREAD_FIELDS.body, THREAD_FIELDS.endNote];
+export const TEXT_FORM_TEXTS: readonly (keyof TextValues)[] = [THREAD_FIELDS.body, THREAD_FIELDS.endNote];
 
 /** The thread form's settings as a form holds them, so a form shown again carries the moderator's input. */
 export interface SettingsValues {

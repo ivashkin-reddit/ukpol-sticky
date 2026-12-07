@@ -5,6 +5,7 @@ import type { LivePostView } from "./rotation/index.js";
 import { settingsValuesOf } from "./threadFields.js";
 import { layOutAdd, layOutDelete, layOutThread, layOutThreads } from "./threadForms.js";
 import type { DeleteView, ThreadView } from "./threadForms.js";
+import { settingsFieldFingerprints } from "./threadMerge.js";
 import { threadToken } from "./threadTokens.js";
 
 // Unit tests run in milliseconds; a second is far beyond any legitimate run.
@@ -95,13 +96,14 @@ describe(layOutThread, (): void => {
         expect.assertions(3);
 
         const form = layOutThread(threadView());
+        const token = threadToken(FP, "regular-mt", settingsFieldFingerprints(REGULAR_MT));
 
         expect(form.fields[0]).toStrictEqual({
             type: "select",
             name: "thread",
             label: "Thread",
-            options: [{ label: "regular-mt", value: threadToken(FP, "regular-mt") }],
-            defaultValue: [threadToken(FP, "regular-mt")],
+            options: [{ label: "regular-mt", value: token }],
+            defaultValue: [token],
             disabled: true,
             required: true,
         });

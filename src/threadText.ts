@@ -131,13 +131,24 @@ function describeWho(change: Change): string {
 }
 
 /** The notice a form shows again with when another change landed since it was opened. */
-export function describeConflict(lastChange: Change | undefined): string {
-    const tail = "since you opened it. Your values are below; save again to apply them.";
+function describeConflictWith(lastChange: Change | undefined, tail: string): string {
     if (lastChange === undefined) {
         return `Another moderator changed this thread ${tail}`;
     }
 
     return `${describeWho(lastChange)} ${describeChangeTo(lastChange)} at ${formatUtc(lastChange.at)} ${tail}`;
+}
+
+export function describeConflict(lastChange: Change | undefined): string {
+    return describeConflictWith(lastChange, "since you opened it. Your values are below; save again to apply them.");
+}
+
+/** A form shown again merged: it shows the other change, with the moderator's own changes kept. */
+export function describeMergedConflict(lastChange: Change | undefined): string {
+    return describeConflictWith(
+        lastChange,
+        "since you opened it. The form shows that change, with your own changes kept; save again to apply them.",
+    );
 }
 
 function describeSchedule(config: ThreadConfig): string {

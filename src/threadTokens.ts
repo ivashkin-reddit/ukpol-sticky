@@ -5,9 +5,14 @@
 /** A fingerprint as `fingerprint` writes one, then a colon and the rest. */
 const FINGERPRINTED = /^(?<fingerprint>[\da-f]{16}):(?<rest>[\s\S]+)$/v;
 const LIVE_POST = /^(?<postId>t3_[\da-z]+):(?<configName>[\s\S]+)$/v;
+/** The fields' fingerprints, 8 hex characters each and dot-separated, possibly none; then a colon and the name. */
+const FIELDS_THEN_NAME = /^(?<fields>(?:[\da-f]{8}(?:\.[\da-f]{8})*)?):(?<configName>[\s\S]+)$/v;
 
-/** A thread as its form was opened: the thread's name, and its fingerprint then. */
-export type ThreadToken = Readonly<{ fingerprint: string; configName: string }>;
+/**
+ * A thread as its form was opened: the thread's name, its fingerprint then, and a short fingerprint of each field the
+ * form shows, in the form's order (none for a form with no fields to merge).
+ */
+export type ThreadToken = Readonly<{ fingerprint: string; fields: readonly string[]; configName: string }>;
 
 /** A live post as its form was opened: the thread's name, the post's ID, and the fingerprint of its text then. */
 export type LivePostToken = Readonly<{ fingerprint: string; postId: string; configName: string }>;
@@ -22,14 +27,19 @@ function readFingerprinted(value: string | undefined): Readonly<{ fingerprint: s
     return fingerprint === undefined || rest === undefined ? undefined : { fingerprint, rest };
 }
 
-export function threadToken(fingerprint: string, configName: string): string {
-    return `${fingerprint}:${configName}`;
+export function threadToken(fingerprint: string, configName: string, fields: readonly string[] = []): string {
+    return `${fingerprint}:${fields.join(".")}:${configName}`;
 }
 
 /** The thread a submission names; undefined for a value no form writes. */
 export function readThreadToken(value: string | undefined): ThreadToken | undefined {
     const read = readFingerprinted(value);
-    return read === undefined ? undefined : { fingerprint: read.fingerprint, configName: read.rest };
+    const groups = FIELDS_THEN_NAME.exec(read?.rest ?? "")?.groups;
+    const fields = groups?.["fields"];
+    const configName = groups?.["configName"];
+    return read === undefined || fields === undefined || configName === undefined
+        ? undefined
+        : { fingerprint: read.fingerprint, fields: fields === "" ? [] : fields.split("."), configName };
 }
 
 export function livePostToken(fingerprint: string, postId: string, configName: string): string {

@@ -9,6 +9,7 @@ import { fingerprint } from "./configuration/index.js";
 import type { ThreadConfig } from "./configuration/index.js";
 import { onThreadForm } from "./editThread.js";
 import type { ThreadFormEvent } from "./editThread.js";
+import { settingsFieldFingerprints } from "./threadMerge.js";
 import { threadToken } from "./threadTokens.js";
 
 vi.mock(import("./composition.js"), (): Partial<typeof Composition> => ({
@@ -19,10 +20,21 @@ vi.mock(import("./composition.js"), (): Partial<typeof Composition> => ({
 // Unit tests run in milliseconds; a second is far beyond any legitimate run.
 const TEST_OPTIONS = { timeout: 1000 };
 
+/** regular-mt with the title another moderator saved after the form opened. */
+const THEIRS: ThreadConfig = { ...REGULAR_MT, title: "Theirs" };
+const THEIR_ENTRY: ThreadEntry = {
+    kind: "thread",
+    at: new Date("2026-11-15T09:58:00Z"),
+    moderator: "other_mod",
+    action: "changed",
+    configName: "regular-mt",
+    fields: [{ field: "title", before: REGULAR_MT.title, after: "Theirs" }],
+};
+
 /** regular-mt's thread form as submitted unchanged, but for `fields`. */
 function submitted(fields: Partial<ThreadFormEvent> = {}): ThreadFormEvent {
     return {
-        thread: threadToken(fingerprint(REGULAR_MT), "regular-mt"),
+        thread: threadToken(fingerprint(REGULAR_MT), "regular-mt", settingsFieldFingerprints(REGULAR_MT)),
         title: REGULAR_MT.title,
         frequency: "sundays",
         postTime: "16:00",
@@ -109,36 +121,74 @@ describe(onThreadForm, (): void => {
     );
 
     it(
-        "shows the form again after another moderator's change, with the moderator's values, a fresh fingerprint and who changed what",
+        "shows the form again after another moderator's change to the same field, keeping the moderator's value, with fresh fingerprints and who changed what",
         TEST_OPTIONS,
         async (): Promise<void> => {
             expect.assertions(4);
 
             silenceConsole("warn");
-            const theirs: ThreadConfig = { ...REGULAR_MT, title: "Theirs" };
-            const entry: ThreadEntry = {
-                kind: "thread",
-                at: new Date("2026-11-15T09:58:00Z"),
-                moderator: "other_mod",
-                action: "changed",
-                configName: "regular-mt",
-                fields: [{ field: "title", before: REGULAR_MT.title, after: "Theirs" }],
-            };
-            const world = threadsWorld({ configuration: { storedConfigs: [theirs, WC_01], changes: [entry] } });
+            const world = threadsWorld({ configuration: { storedConfigs: [THEIRS, WC_01], changes: [THEIR_ENTRY] } });
 
             const form = shown(await onThreadForm(submitted({ title: "Mine" }), world.context));
+
+            expect(
+                form.description?.startsWith(
+                    "u/other_mod changed regular-mt at 2026-11-15 09:58 UTC since you opened it. The form shows that change, with your own changes kept; save again to apply them.",
+                ),
+            ).toBe(true);
+            expect(fieldNamed(form.fields, "title")).toMatchObject({
+                defaultValue: "Mine",
+                helpText:
+                    "u/other_mod changed this at 2026-11-15 09:58 UTC; it is now Theirs. Yours is kept; save to apply it, or change it.",
+            });
+            expect(optionValues(form.fields, "thread")).toStrictEqual([
+                threadToken(fingerprint(THEIRS), "regular-mt", settingsFieldFingerprints(THEIRS)),
+            ]);
+            expect(world.configuration.threadConfigStore.commit).not.toHaveBeenCalled();
+        },
+    );
+
+    it(
+        "merges another moderator's change to a field the moderator left as opened, so a second save keeps it",
+        TEST_OPTIONS,
+        async (): Promise<void> => {
+            expect.assertions(3);
+
+            // The playtest's case: one moderator saved a title while another's form, opened before, changed the cap.
+            silenceConsole("warn");
+            const world = threadsWorld({ configuration: { storedConfigs: [THEIRS, WC_01], changes: [THEIR_ENTRY] } });
+
+            const form = shown(await onThreadForm(submitted({ maxComments: 1000 }), world.context));
+
+            expect(fieldNamed(form.fields, "title")).toMatchObject({
+                defaultValue: "Theirs",
+                helpText: "u/other_mod changed this at 2026-11-15 09:58 UTC; it is now Theirs.",
+            });
+            expect(fieldNamed(form.fields, "maxComments")).toMatchObject({ defaultValue: 1000 });
+            expect(world.configuration.threadConfigStore.commit).not.toHaveBeenCalled();
+        },
+    );
+
+    it(
+        "shows the moderator's values unmerged when the form carried no fields' fingerprints",
+        TEST_OPTIONS,
+        async (): Promise<void> => {
+            expect.assertions(2);
+
+            silenceConsole("warn");
+            const world = threadsWorld({ configuration: { storedConfigs: [THEIRS, WC_01], changes: [THEIR_ENTRY] } });
+            const unfingerprinted = threadToken(fingerprint(REGULAR_MT), "regular-mt");
+
+            const form = shown(
+                await onThreadForm(submitted({ thread: unfingerprinted, maxComments: 1000 }), world.context),
+            );
 
             expect(
                 form.description?.startsWith(
                     "u/other_mod changed regular-mt at 2026-11-15 09:58 UTC since you opened it. Your values are below; save again to apply them.",
                 ),
             ).toBe(true);
-            expect(fieldNamed(form.fields, "title")).toMatchObject({
-                defaultValue: "Mine",
-                helpText: "u/other_mod changed this at 2026-11-15 09:58 UTC; it is now Theirs.",
-            });
-            expect(optionValues(form.fields, "thread")).toStrictEqual([threadToken(fingerprint(theirs), "regular-mt")]);
-            expect(world.configuration.threadConfigStore.commit).not.toHaveBeenCalled();
+            expect(fieldNamed(form.fields, "title")).toMatchObject({ defaultValue: REGULAR_MT.title });
         },
     );
 

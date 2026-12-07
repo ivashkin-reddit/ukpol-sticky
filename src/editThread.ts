@@ -7,8 +7,10 @@ import type { Moderator } from "./moderators.js";
 import { authorise } from "./threadAccess.js";
 import type { ThreadsContext } from "./threadAccess.js";
 import { answerUnsaved } from "./threadAnswers.js";
+import type { MergedReshow, Reshow } from "./threadAnswers.js";
 import { settingsValuesOf, THEN, THREAD_FORM_PLACES, THREAD_FORM_SETTINGS } from "./threadFields.js";
 import type { FieldHelp, SettingsValues } from "./threadFields.js";
+import { mergeOver } from "./threadMerge.js";
 import { readSettings, submittedSettings } from "./threadSettings.js";
 import type { SettingsEvent } from "./threadSettings.js";
 import { NOT_OFFERED_NOTICE, NOTHING_TO_CHANGE, repeatedToast, savedToast } from "./threadText.js";
@@ -31,6 +33,8 @@ interface SettingsSave {
     readonly configName: string;
     readonly then: Then;
     readonly values: SettingsValues;
+    /** The fields' fingerprints as the form opened, which a form shown again after a conflict merges by. */
+    readonly opened: readonly string[];
     /** Whether the thread runs after the save. */
     readonly running: boolean;
 }
@@ -59,6 +63,32 @@ async function next(submitted: SettingsSave, toast: string, context: ThreadsCont
     }
 }
 
+/** How the thread form is shown again: with the moderator's values, or after a conflict merged over the thread now. */
+function reshowSettings(submitted: SettingsSave, context: ThreadsContext): Reshow {
+    const { configName } = submitted;
+    const showWith =
+        (values: SettingsValues): Reshow["again"] =>
+        async (help: FieldHelp, notice: string | undefined): Promise<UiResponse> =>
+            await showThread(configName, { values, help, notice }, context);
+    return {
+        moderator: submitted.moderator.username,
+        configName,
+        what: "change to the settings",
+        places: THREAD_FORM_PLACES,
+        shown: THREAD_FORM_SETTINGS,
+        again: showWith(submitted.values),
+        merge: (current: ThreadConfig): MergedReshow | undefined => {
+            const merged = mergeOver({
+                submitted: submitted.values,
+                current: settingsValuesOf(current),
+                opened: submitted.opened,
+                fields: THREAD_FORM_SETTINGS,
+            });
+            return merged === undefined ? undefined : { clashing: merged.clashing, again: showWith(merged.values) };
+        },
+    };
+}
+
 async function answer(outcome: ChangeOutcome, submitted: SettingsSave, context: ThreadsContext): Promise<UiResponse> {
     const { configName } = submitted;
     switch (outcome.kind) {
@@ -78,16 +108,8 @@ async function answer(outcome: ChangeOutcome, submitted: SettingsSave, context: 
         case "conflict":
         case "refused":
         case "stale":
-        case "unreadable": {
-            const again = async (help: FieldHelp, notice: string | undefined): Promise<UiResponse> =>
-                await showThread(configName, { values: submitted.values, help, notice }, context);
-            const reshow = { moderator: submitted.moderator.username, configName, what: "change to the settings" };
-            return await answerUnsaved(
-                outcome,
-                { ...reshow, places: THREAD_FORM_PLACES, shown: THREAD_FORM_SETTINGS, again },
-                context,
-            );
-        }
+        case "unreadable":
+            return await answerUnsaved(outcome, reshowSettings(submitted, context), context);
     }
 }
 
@@ -127,7 +149,12 @@ async function saveSettings(
     context: ThreadsContext,
 ): Promise<UiResponse> {
     const { event, token, moderator } = submission;
-    const submitted = { moderator, configName: token.configName, values: submittedSettings(event) };
+    const submitted = {
+        moderator,
+        configName: token.configName,
+        values: submittedSettings(event),
+        opened: token.fields,
+    };
     const read = readSettings(event);
     const then = Object.values(THEN).find((candidate: Then): boolean => candidate === event.then);
     if (read.kind === "invalid" || then === undefined) {

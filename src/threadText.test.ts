@@ -7,6 +7,7 @@ import {
     deletedToast,
     describeConflict,
     describeLivePost,
+    describeMergedConflict,
     describeOwnText,
     describeThreadLine,
     deletedNotice,
@@ -134,6 +135,28 @@ describe(describeConflict, (): void => {
 
         expect(describeConflict(lastChange)).toBe(expected);
     });
+});
+
+describe(describeMergedConflict, (): void => {
+    const tail =
+        "since you opened it. The form shows that change, with your own changes kept; save again to apply them.";
+
+    it.for<readonly [string, Parameters<typeof describeMergedConflict>[0], string]>([
+        [
+            "a thread change",
+            { ...CHANGED, moderator: "other_mod" },
+            `u/other_mod changed regular-mt at 2026-11-15 10:02 UTC ${tail}`,
+        ],
+        ["no change kept", undefined, `Another moderator changed this thread ${tail}`],
+    ])(
+        "names who changed the thread, after %s, and that the form shows it",
+        TEST_OPTIONS,
+        ([, last, expected]): void => {
+            expect.assertions(1);
+
+            expect(describeMergedConflict(last)).toBe(expected);
+        },
+    );
 });
 
 describe("the lines that describe threads", (): void => {

@@ -90,7 +90,13 @@ async function answer(
             const again = async (help: FieldHelp, notice: string | undefined): Promise<UiResponse> =>
                 await showAdd({ values: submitted.values, help, notice }, context);
             const reshow = { moderator: submitted.moderator.username, configName, what: "addition" };
-            return await answerUnsaved(outcome, { ...reshow, places: ADD_FORM_PLACES, shown: [], again }, context);
+            // A new thread was opened as nothing, so the add form has nothing to merge.
+            const merge = (): undefined => undefined;
+            return await answerUnsaved(
+                outcome,
+                { ...reshow, places: ADD_FORM_PLACES, shown: [], again, merge },
+                context,
+            );
         }
     }
 }

@@ -42,9 +42,11 @@ async function commitDelete(token: ThreadToken, moderator: Moderator, context: T
             const again = async (help: FieldHelp, notice: string | undefined): Promise<UiResponse> =>
                 await showThread(configName, { values: undefined, help, notice }, context);
             const reshow = { moderator: moderator.username, configName, what: "deletion" };
+            // The delete form has no fields to merge: a conflict shows the thread form as it stands now.
+            const merge = (): undefined => undefined;
             return await answerUnsaved(
                 outcome,
-                { ...reshow, places: THREAD_FORM_PLACES, shown: THREAD_FORM_SETTINGS, again },
+                { ...reshow, places: THREAD_FORM_PLACES, shown: THREAD_FORM_SETTINGS, again, merge },
                 context,
             );
         }

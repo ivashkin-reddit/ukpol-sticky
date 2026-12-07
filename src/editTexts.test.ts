@@ -9,6 +9,7 @@ import { fingerprint } from "./configuration/index.js";
 import type { ThreadConfig } from "./configuration/index.js";
 import { onTextForm } from "./editTexts.js";
 import type { TextFormEvent } from "./editTexts.js";
+import { textFieldFingerprints } from "./threadMerge.js";
 import { threadToken } from "./threadTokens.js";
 
 vi.mock(import("./composition.js"), (): Partial<typeof Composition> => ({
@@ -22,7 +23,7 @@ const TEST_OPTIONS = { timeout: 1000 };
 /** regular-mt's text form as submitted, with `fields`. */
 function submitted(fields: Partial<TextFormEvent> = {}): TextFormEvent {
     return {
-        thread: threadToken(fingerprint(REGULAR_MT), "regular-mt"),
+        thread: threadToken(fingerprint(REGULAR_MT), "regular-mt", textFieldFingerprints(REGULAR_MT)),
         body: "New body",
         endNote: undefined,
         ownText: undefined,
@@ -138,4 +139,24 @@ describe(onTextForm, (): void => {
             "regular-mt: its body is longer than Reddit's limit of 40,000 characters.",
         );
     });
+
+    it(
+        "keeps the moderator's new body and another moderator's new end note when the form is shown again",
+        TEST_OPTIONS,
+        async (): Promise<void> => {
+            expect.assertions(3);
+
+            silenceConsole("warn");
+            const theirs: ThreadConfig = { ...REGULAR_MT, endNote: "Their note" };
+            const world = threadsWorld({ configuration: { storedConfigs: [theirs] } });
+
+            const form = shown(await onTextForm(submitted({ body: "New body" }), world.context));
+
+            expect(fieldNamed(form.fields, "body")).toMatchObject({ defaultValue: "New body" });
+            expect(fieldNamed(form.fields, "endNote")).toMatchObject({ defaultValue: "Their note" });
+            expect(optionValues(form.fields, "thread")).toStrictEqual([
+                threadToken(fingerprint(theirs), "regular-mt", textFieldFingerprints(theirs)),
+            ]);
+        },
+    );
 });

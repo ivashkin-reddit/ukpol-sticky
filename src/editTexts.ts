@@ -8,8 +8,10 @@ import type { OwnTextRecord } from "./rotation/index.js";
 import { authorise } from "./threadAccess.js";
 import type { ThreadsContext } from "./threadAccess.js";
 import { answerUnsaved } from "./threadAnswers.js";
-import { OWN_TEXT, TEXT_FORM_PLACES, TEXT_FORM_TEXTS, THREAD_FIELDS } from "./threadFields.js";
+import type { MergedReshow, Reshow } from "./threadAnswers.js";
+import { OWN_TEXT, TEXT_FORM_PLACES, TEXT_FORM_TEXTS, textValuesOf, THREAD_FIELDS } from "./threadFields.js";
 import type { FieldHelp, TextValues } from "./threadFields.js";
+import { mergeOver } from "./threadMerge.js";
 import {
     EMPTY_TEXT_HELP,
     keptOwnTextToast,
@@ -41,6 +43,8 @@ interface TextSave {
     readonly moderator: Moderator;
     readonly configName: string;
     readonly values: TextValues;
+    /** The fields' fingerprints as the form opened, which a form shown again after a conflict merges by. */
+    readonly opened: readonly string[];
     readonly running: boolean;
     readonly ownText: OwnTextDecision;
 }
@@ -70,6 +74,32 @@ function savedTextToast(outcome: Extract<ChangeOutcome, Readonly<{ kind: "saved"
     return submitted.ownText === "keep" ? keptOwnTextToast(entry) : savedToast(entry, submitted.running);
 }
 
+/** How the text form is shown again: with the moderator's texts, or after a conflict merged over the thread now. */
+function reshowTexts(submitted: TextSave, context: ThreadsContext): Reshow {
+    const { configName } = submitted;
+    const showWith =
+        (values: TextValues): Reshow["again"] =>
+        async (help: FieldHelp, notice: string | undefined): Promise<UiResponse> =>
+            await showText(configName, { values, help, notice }, context);
+    return {
+        moderator: submitted.moderator.username,
+        configName,
+        what: "change to the texts",
+        places: TEXT_FORM_PLACES,
+        shown: TEXT_FORM_TEXTS,
+        again: showWith(submitted.values),
+        merge: (current: ThreadConfig): MergedReshow | undefined => {
+            const merged = mergeOver({
+                submitted: submitted.values,
+                current: textValuesOf(current),
+                opened: submitted.opened,
+                fields: TEXT_FORM_TEXTS,
+            });
+            return merged === undefined ? undefined : { clashing: merged.clashing, again: showWith(merged.values) };
+        },
+    };
+}
+
 async function answer(outcome: ChangeOutcome, submitted: TextSave, context: ThreadsContext): Promise<UiResponse> {
     const { configName } = submitted;
     switch (outcome.kind) {
@@ -83,16 +113,8 @@ async function answer(outcome: ChangeOutcome, submitted: TextSave, context: Thre
         case "conflict":
         case "refused":
         case "stale":
-        case "unreadable": {
-            const again = async (help: FieldHelp, notice: string | undefined): Promise<UiResponse> =>
-                await showText(configName, { values: submitted.values, help, notice }, context);
-            const reshow = { moderator: submitted.moderator.username, configName, what: "change to the texts" };
-            return await answerUnsaved(
-                outcome,
-                { ...reshow, places: TEXT_FORM_PLACES, shown: TEXT_FORM_TEXTS, again },
-                context,
-            );
-        }
+        case "unreadable":
+            return await answerUnsaved(outcome, reshowTexts(submitted, context), context);
     }
 }
 
@@ -133,7 +155,14 @@ async function saveWithBody(
         return await showText(token.configName, { values, help: {}, notice: OWN_TEXT_CHOICE_NOTICE }, context);
     }
 
-    const submitted: TextSave = { moderator, configName: token.configName, values, running: current.enabled, ownText };
+    const submitted: TextSave = {
+        moderator,
+        configName: token.configName,
+        values,
+        opened: token.fields,
+        running: current.enabled,
+        ownText,
+    };
     return await commitTexts(token, submitted, context);
 }
 

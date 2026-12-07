@@ -1,18 +1,33 @@
 import type { UiResponse } from "@devvit/web/shared";
 import { describeListProblem } from "./configuration/index.js";
-import type { ChangeOutcome } from "./configuration/index.js";
+import type { ChangeOutcome, ThreadConfig } from "./configuration/index.js";
 import type { ThreadsContext } from "./threadAccess.js";
 import type { FieldHelp, ProblemPlaces } from "./threadFields.js";
 import { conflictHelp, placeProblems } from "./threadHelp.js";
-import { BUSY_TOAST, deletedNotice, describeConflict, UNREADABLE_NOTICE } from "./threadText.js";
+import {
+    BUSY_TOAST,
+    deletedNotice,
+    describeConflict,
+    describeMergedConflict,
+    UNREADABLE_NOTICE,
+} from "./threadText.js";
 import { showThreads } from "./threadViews.js";
 
 // What a threads form answers when its change was not saved: the form again, over the thread as it stands now, with
 // each problem or another moderator's change beside its field; the threads form when the thread or the list is gone;
-// or a toast when Sticky Manager is busy. Each is logged, naming the moderator and the thread config.
+// or a toast when Sticky Manager is busy. Each is logged, naming the moderator and the thread config. After a conflict,
+// a form that can be merged shows the other change, keeping the moderator's own (threadMerge.ts).
 
 /** A change that was not saved. */
 export type Unsaved = Exclude<ChangeOutcome, Readonly<{ kind: "repeated" | "saved" | "unchanged" }>>;
+
+/** A form shown again merged over the thread as it stands now. */
+export interface MergedReshow {
+    /** The fields both moderators changed, which keep the moderator's value. */
+    readonly clashing: readonly string[];
+    /** The form again, with the merged values, `help` beside its fields, and `notice`. */
+    readonly again: (help: FieldHelp, notice: string | undefined) => Promise<UiResponse>;
+}
 
 /** How the form a change came from is shown again, and how the logs name the change. */
 export interface Reshow {
@@ -26,6 +41,11 @@ export interface Reshow {
     readonly shown: readonly string[];
     /** The form again, with the moderator's values, `help` beside its fields, and `notice`. */
     readonly again: (help: FieldHelp, notice: string | undefined) => Promise<UiResponse>;
+    /**
+     * After a conflict, the form merged over `current`, the thread as it stands now; undefined when it cannot be merged
+     * (a form with no fields to merge, or one that carried no fields' fingerprints), which shows the moderator's values.
+     */
+    readonly merge: (current: ThreadConfig) => MergedReshow | undefined;
 }
 
 function describeSubject(reshow: Reshow): string {
@@ -42,8 +62,20 @@ async function answerConflict(
         return await showThreads(context, deletedNotice(reshow.configName));
     }
 
-    console.warn(`${describeSubject(reshow)} met a change made since its form opened; showed the form again.`);
-    return await reshow.again(conflictHelp(outcome.lastChange, reshow.shown), describeConflict(outcome.lastChange));
+    const { lastChange } = outcome;
+    const merged = reshow.merge(outcome.current);
+    if (merged === undefined) {
+        console.warn(`${describeSubject(reshow)} met a change made since its form opened; showed the form again.`);
+        return await reshow.again(conflictHelp(lastChange, reshow.shown), describeConflict(lastChange));
+    }
+
+    console.warn(
+        `${describeSubject(reshow)} met a change made since its form opened; showed the form again, merged (${String(merged.clashing.length)} fields both changed).`,
+    );
+    return await merged.again(
+        conflictHelp(lastChange, reshow.shown, merged.clashing),
+        describeMergedConflict(lastChange),
+    );
 }
 
 async function answerRefused(

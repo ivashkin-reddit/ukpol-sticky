@@ -13,6 +13,7 @@ import { onTextForm } from "./editTexts.js";
 import { onThreadForm } from "./editThread.js";
 import { onImportForm, onImportSummaryForm } from "./importThreads.js";
 import type { Caller } from "./moderators.js";
+import { settingsFieldFingerprints } from "./threadMerge.js";
 import { threadToken } from "./threadTokens.js";
 import { onThreadsForm, onThreadsMenu } from "./threads.js";
 
@@ -199,7 +200,7 @@ describe(onThreadsForm, (): void => {
 
             expect(form.form).toBe("threadForm");
             expect(optionValues(form.fields, "thread")).toStrictEqual([
-                threadToken(fingerprint(REGULAR_MT), "regular-mt"),
+                threadToken(fingerprint(REGULAR_MT), "regular-mt", settingsFieldFingerprints(REGULAR_MT)),
             ]);
             expect(form.description).toBe('Running. Live post: "Weekly megathread 15 November", 312 of 500 comments.');
         },

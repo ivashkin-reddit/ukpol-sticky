@@ -4,6 +4,7 @@ import type { ThreadConfig } from "./configuration/index.js";
 import type { LivePostView, OwnTextRecord } from "./rotation/index.js";
 import { layOutLivePostText, layOutText } from "./textForms.js";
 import type { TextView } from "./textForms.js";
+import { textFieldFingerprints } from "./threadMerge.js";
 import { livePostToken, threadToken } from "./threadTokens.js";
 
 // Unit tests run in milliseconds; a second is far beyond any legitimate run.
@@ -50,7 +51,9 @@ describe(layOutText, (): void => {
         const form = layOutText(textView());
 
         expect(fieldNames(form.fields)).toStrictEqual(["thread", "body", "endNote"]);
-        expect(optionValues(form.fields, "thread")).toStrictEqual([threadToken(FP, "regular-mt")]);
+        expect(optionValues(form.fields, "thread")).toStrictEqual([
+            threadToken(FP, "regular-mt", textFieldFingerprints(REGULAR_MT)),
+        ]);
         expect(fieldNamed(form.fields, "body")).toMatchObject({
             defaultValue: "Body",
             required: true,

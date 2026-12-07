@@ -23,6 +23,7 @@ import {
     THREAD_FIELDS,
 } from "./threadFields.js";
 import type { AddValues, FieldHelp, SettingsValues, SlotHolder } from "./threadFields.js";
+import { settingsFieldFingerprints } from "./threadMerge.js";
 import { describeLivePost, describeThreadLine, NO_THREADS, UNREADABLE_NOTICE } from "./threadText.js";
 import { threadToken } from "./threadTokens.js";
 
@@ -45,11 +46,14 @@ const NEW_THREAD: AddValues = {
     start: START.running,
 };
 
-/** The thread a form edits, carried as its name and its fingerprint as opened. */
-export function threadField(configName: string, fingerprint: string): FormField {
+/**
+ * The thread a form edits, carried as its name, its fingerprint as opened, and the fingerprints of the fields the form
+ * shows, which a form shown again after a conflict merges by.
+ */
+export function threadField(configName: string, fingerprint: string, fields: readonly string[] = []): FormField {
     return identityField(THREAD_FIELDS.thread, "Thread", {
         label: configName,
-        value: threadToken(fingerprint, configName),
+        value: threadToken(fingerprint, configName, fields),
     });
 }
 
@@ -137,7 +141,7 @@ export function layOutThread(view: ThreadView): Form {
         title: config.name,
         description: describe([view.notice, describeLivePost(view.livePost, config)]),
         fields: [
-            threadField(config.name, view.fingerprint),
+            threadField(config.name, view.fingerprint, settingsFieldFingerprints(config)),
             ...settingsFields(view.values ?? settingsValuesOf(config), view.holders, view.help),
             choiceField(then, view.help),
         ],

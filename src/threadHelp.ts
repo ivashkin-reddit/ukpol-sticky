@@ -50,8 +50,13 @@ function formFieldOf(field: string): string {
     return field === "slot" || field === "sticky" ? THREAD_FIELDS.pin : field;
 }
 
+/** What a field both moderators changed says after who changed it: the moderator's own value stays. */
+const YOURS_KEPT = "Yours is kept; save to apply it, or change it.";
+/** Who changed a clashing field, when the last change to the thread does not name it. */
+const CHANGED_SINCE = "Another moderator changed this since you opened the form.";
+
 /** Beside each field among `shown` that the last change to the thread touched: who changed it, when, and to what. */
-export function conflictHelp(lastChange: Change | undefined, shown: readonly string[]): FieldHelp {
+function lastChangeHelp(lastChange: Change | undefined, shown: readonly string[]): FieldHelp {
     if (lastChange?.kind !== "thread") {
         return {};
     }
@@ -68,4 +73,22 @@ export function conflictHelp(lastChange: Change | undefined, shown: readonly str
                     : `${who}.`,
             ]),
     );
+}
+
+/**
+ * Beside each field among `shown` that the last change to the thread touched: who changed it, when, and to what; and
+ * beside each field in `clashing`, which both moderators changed, that the moderator's own value is kept.
+ */
+export function conflictHelp(
+    lastChange: Change | undefined,
+    shown: readonly string[],
+    clashing: readonly string[] = [],
+): FieldHelp {
+    const help = lastChangeHelp(lastChange, shown);
+    return {
+        ...help,
+        ...Object.fromEntries(
+            clashing.map((field: string): [string, string] => [field, `${help[field] ?? CHANGED_SINCE} ${YOURS_KEPT}`]),
+        ),
+    };
 }
