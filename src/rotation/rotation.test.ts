@@ -147,7 +147,9 @@ describe(refreshThreadConfig, (): void => {
         expect(fakes.threadLocks.tryLock).toHaveBeenCalledExactlyOnceWith("gone");
         expect(fakes.livePosts.forget).toHaveBeenCalledExactlyOnceWith(["gone"], ["t3_gone"]);
         expect(fakes.threadLocks.unlock).toHaveBeenCalledExactlyOnceWith("gone");
-        expect(logSpy).toHaveBeenCalledExactlyOnceWith("Thread config gone was deleted, so it is forgotten.");
+        expect(logSpy).toHaveBeenCalledExactlyOnceWith(
+            "Forgot deleted thread config gone; its live post t3_gone stays as it is.",
+        );
     });
 
     it("fails, touching nothing, when the thread configs cannot be read", TEST_OPTIONS, async (): Promise<void> => {

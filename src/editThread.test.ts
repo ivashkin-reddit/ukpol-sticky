@@ -49,7 +49,10 @@ describe(onThreadForm, (): void => {
             showToast: "Saved regular-mt: title. Its live post updates in a few seconds.",
         });
         expect(storedNamed(world.configuration.storedConfigs(), "regular-mt")?.title).toBe("New title");
-        expect(world.configuration.threadRefreshes.request).toHaveBeenCalledExactlyOnceWith("regular-mt");
+        expect(world.configuration.threadRefreshes.request).toHaveBeenCalledExactlyOnceWith(
+            "regular-mt",
+            "u/mod_user changed it",
+        );
     });
 
     it("saves, then opens the text form saying what was saved", TEST_OPTIONS, async (): Promise<void> => {

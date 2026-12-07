@@ -1,15 +1,46 @@
 import { describeReplaceGroups } from "../changes/index.js";
-import type { ReplaceEntry, ThreadEntry } from "../changes/index.js";
+import type { Change, ReplaceEntry, ThreadEntry } from "../changes/index.js";
 import type { ChangeEffects } from "./domain/changeEntry.js";
 import type { ChangePlan } from "./domain/threadChange.js";
 import { describeFields } from "./fieldNames.js";
 
-// The log line for a saved change to the thread configs: who, what, and what followed it.
+// The log lines for a saved change to the thread configs: who, what, and what followed it; and why it asks for each
+// refresh, which rotation's line for the request carries.
 
 /** Who the logs name for a change no moderator made. */
 const APP_NAME = "Sticky Manager";
 
 type Planned = Extract<ChangePlan, Readonly<{ kind: "planned" }>>;
+
+function nameOf(moderator: string | undefined): string {
+    return moderator === undefined ? APP_NAME : `u/${moderator}`;
+}
+
+function describeReplaceReason(entry: ReplaceEntry): string {
+    switch (entry.source) {
+        case "restore":
+            return "it was restored from the backup page";
+        case "import":
+            return `${nameOf(entry.moderator)} imported it`;
+        case "configPage":
+            return `it came from stickymgr/config revision ${String(entry.revisionId)}`;
+    }
+}
+
+/** Who or what asked for the refreshes a saved change requests, as its history entry records the change. */
+export function describeRefreshReason(entry: Change): string {
+    switch (entry.kind) {
+        case "thread":
+            return `u/${entry.moderator} ${entry.action} it`;
+        case "replace":
+            return describeReplaceReason(entry);
+        case "move":
+            return "the thread configs moved from stickymgr/config";
+        case "ownText":
+        case "pin":
+            return `u/${entry.moderator} changed it`;
+    }
+}
 
 /** What followed a thread change, for its log line. */
 function describeFollowing(configName: string, effects: ChangeEffects): string {
@@ -31,7 +62,7 @@ function describeThreadSaved(entry: ThreadEntry, effects: ChangeEffects): string
 }
 
 function describeReplaceSaved(entry: ReplaceEntry): string {
-    const who = entry.moderator === undefined ? APP_NAME : `u/${entry.moderator}`;
+    const who = nameOf(entry.moderator);
     const groups = describeReplaceGroups(entry);
     const listed = groups === "" ? "" : `: ${groups}`;
     switch (entry.source) {

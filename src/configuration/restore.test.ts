@@ -57,7 +57,10 @@ describe(restoreFromBackup, (): void => {
 
             await restoreFromBackup(fakes.ports);
 
-            expect(fakes.threadRefreshes.request).toHaveBeenCalledExactlyOnceWith("a");
+            expect(fakes.threadRefreshes.request).toHaveBeenCalledExactlyOnceWith(
+                "a",
+                "it was restored from the backup page",
+            );
         },
     );
 

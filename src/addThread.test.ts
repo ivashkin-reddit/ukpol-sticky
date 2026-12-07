@@ -54,7 +54,10 @@ describe(onAddForm, (): void => {
             maxComments: 2000,
             body: "Match body",
         });
-        expect(world.configuration.threadRefreshes.request).toHaveBeenCalledExactlyOnceWith("wc-12");
+        expect(world.configuration.threadRefreshes.request).toHaveBeenCalledExactlyOnceWith(
+            "wc-12",
+            "u/mod_user added it",
+        );
     });
 
     it("adds a paused thread, with its pin, schedule, lock and end note", TEST_OPTIONS, async (): Promise<void> => {

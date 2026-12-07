@@ -151,8 +151,11 @@ export interface RetirementRecord {
  * imports rotation.
  */
 export interface ThreadRefreshes {
-    /** A refresh of a running thread the change added, changed or resumed. */
-    readonly request: (configName: string) => Promise<void>;
+    /**
+     * A refresh of a running thread the change added, changed or resumed; `reason` says who or what asked, as "u/x
+     * changed it", for the request's log line.
+     */
+    readonly request: (configName: string, reason: string) => Promise<void>;
     /** A paused thread's pending refresh cancelled. */
     readonly stop: (configName: string) => Promise<void>;
     /** Everything recorded for deleted threads forgotten, each under its lock. */

@@ -21,7 +21,7 @@ describe(requestRefreshOf, (): void => {
             const logSpy = silenceConsole("log");
             const fakes = createFakeRotationPorts([DAILY_CONFIG]);
 
-            await requestRefreshOf("daily-thread", fakes.ports);
+            await requestRefreshOf("daily-thread", "u/mod_user changed it", fakes.ports);
 
             expect(fakes.refreshJobs.replaceFor).toHaveBeenCalledExactlyOnceWith(
                 "daily-thread",
@@ -32,7 +32,7 @@ describe(requestRefreshOf, (): void => {
                 reason: "requested",
             });
             expect(logSpy).toHaveBeenCalledExactlyOnceWith(
-                "Requested a refresh of thread config daily-thread: a moderator changed it.",
+                "Requested a refresh of thread config daily-thread: u/mod_user changed it.",
             );
         },
     );
@@ -79,7 +79,7 @@ describe(forgetDeletedThreads, (): void => {
 
             expect(fakes.threadLocks.tryLock).toHaveBeenCalledExactlyOnceWith("gone");
             expect(fakes.appliedThreadConfigs.forget).toHaveBeenCalledExactlyOnceWith(["gone"]);
-            expect(logSpy).toHaveBeenCalledExactlyOnceWith("Forgot deleted thread configs: gone.");
+            expect(logSpy).toHaveBeenCalledExactlyOnceWith("Forgot deleted thread config gone; it had no live post.");
         },
     );
 });

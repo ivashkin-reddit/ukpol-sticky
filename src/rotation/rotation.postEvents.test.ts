@@ -58,7 +58,10 @@ describe(rotateIfCapReached, (): void => {
 
         await rotateIfCapReached(commentOn("t3_full"), fakes.ports);
 
-        expect(logSpy).toHaveBeenNthCalledWith(1, "Post t3_full has reached its comment cap of 100.");
+        expect(logSpy).toHaveBeenNthCalledWith(
+            1,
+            "Live post t3_full of thread config sticky-thread has reached its comment cap of 100.",
+        );
         expect(fakes.highlights.unpin).toHaveBeenCalledExactlyOnceWith("t3_full");
         expect(fakes.livePosts.set).toHaveBeenCalledExactlyOnceWith("sticky-thread", "t3_next");
     });
@@ -125,10 +128,11 @@ describe("rotateIfCapReached and the comment count its event reports", (): void 
 });
 
 describe("rotateIfCapReached, beyond the comment cap itself", (): void => {
-    it("leaves a paused thread config's live post alone", TEST_OPTIONS, async (): Promise<void> => {
-        expect.assertions(2);
+    it("leaves a paused thread config's live post alone, logging nothing", TEST_OPTIONS, async (): Promise<void> => {
+        expect.assertions(3);
 
-        vi.spyOn(console, "log").mockImplementation((): undefined => undefined);
+        // Every comment on a paused thread's live post past its cap comes here: a line for each would flood the log.
+        const logSpy = vi.spyOn(console, "log").mockImplementation((): undefined => undefined);
         const fakes = createFakeRotationPorts([{ ...STICKY_CONFIG, enabled: false }]);
         fakes.livePosts.getCommentCap.mockResolvedValue(100);
         fakes.livePosts.all.mockResolvedValue({ "sticky-thread": "t3_full" });
@@ -138,6 +142,7 @@ describe("rotateIfCapReached, beyond the comment cap itself", (): void => {
 
         expect(fakes.posts.publish).not.toHaveBeenCalled();
         expect(fakes.livePosts.forget).not.toHaveBeenCalled();
+        expect(logSpy).not.toHaveBeenCalled();
     });
 
     it("schedules a retry fifteen minutes on when the rotation fails", TEST_OPTIONS, async (): Promise<void> => {

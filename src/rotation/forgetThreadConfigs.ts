@@ -11,7 +11,7 @@ export type ForgetPorts = Pick<
     | "threadLocks"
 >;
 
-/** Forgets one thread config whose lock this invocation holds. */
+/** Forgets one thread config whose lock this invocation holds, and logs it, naming the live post it leaves as it is. */
 async function forgetHeld(configName: string, ports: ForgetPorts): Promise<void> {
     const postId = (await ports.livePosts.all())[configName];
     await ports.livePosts.forget([configName], postId === undefined ? [] : [postId]);
@@ -19,6 +19,8 @@ async function forgetHeld(configName: string, ports: ForgetPorts): Promise<void>
     await ports.refreshStatus.forget([configName]);
     await ports.threadFailureAlert(configName).release();
     await ports.refreshJobs.cancelFor(configName);
+    const left = postId === undefined ? "it had no live post" : `its live post ${postId} stays as it is`;
+    console.log(`Forgot deleted thread config ${configName}; ${left}.`);
 }
 
 /** Forgets one thread config holding its lock; false, logged, while another invocation holds it. */

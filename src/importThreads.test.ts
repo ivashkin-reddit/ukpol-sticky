@@ -119,26 +119,35 @@ describe(onImportSummaryForm, (): void => {
         expect(storedNames(world.configuration.storedConfigs())).toStrictEqual(["wc-12"]);
     });
 
-    it("shows the new summary, replacing nothing, when the text was edited", TEST_OPTIONS, async (): Promise<void> => {
-        expect.assertions(2);
-
-        const world = threadsWorld();
-        const token = summarised(world.configuration.listFingerprint());
-
-        const form = shown(
-            await onImportSummaryForm({ summaryOf: token, yaml: `${PASTE}\n`, next: "replace" }, world.context),
-        );
-
-        expect(form.description?.startsWith("The text changed: this is what it would do now.")).toBe(true);
-        expect(world.configuration.threadConfigStore.begin).not.toHaveBeenCalled();
-    });
-
     it(
-        "shows a fresh summary, replacing nothing, when the threads changed since",
+        "shows the new summary, replacing nothing, when the text was edited, and warns",
         TEST_OPTIONS,
         async (): Promise<void> => {
-            expect.assertions(2);
+            expect.assertions(3);
 
+            const warnSpy = silenceConsole("warn");
+            const world = threadsWorld();
+            const token = summarised(world.configuration.listFingerprint());
+
+            const form = shown(
+                await onImportSummaryForm({ summaryOf: token, yaml: `${PASTE}\n`, next: "replace" }, world.context),
+            );
+
+            expect(form.description?.startsWith("The text changed: this is what it would do now.")).toBe(true);
+            expect(world.configuration.threadConfigStore.begin).not.toHaveBeenCalled();
+            expect(warnSpy).toHaveBeenCalledExactlyOnceWith(
+                "u/mod_user's import summary no longer matches its pasted text; showed a fresh one.",
+            );
+        },
+    );
+
+    it(
+        "shows a fresh summary, replacing nothing, when the threads changed since, and warns",
+        TEST_OPTIONS,
+        async (): Promise<void> => {
+            expect.assertions(3);
+
+            const warnSpy = silenceConsole("warn");
             const world = threadsWorld();
             const token = summarised(fingerprint("the list as it was"));
 
@@ -150,15 +159,19 @@ describe(onImportSummaryForm, (): void => {
                 form.description?.startsWith("The threads changed since this summary: this is what it would do now."),
             ).toBe(true);
             expect(storedNames(world.configuration.storedConfigs())).toStrictEqual(["regular-mt", "wc-01"]);
+            expect(warnSpy).toHaveBeenCalledExactlyOnceWith(
+                "u/mod_user's import met a change to the thread configs since its summary; showed a fresh one.",
+            );
         },
     );
 
     it(
-        "says the threads changed since when the summary is shown again, before any Replace all",
+        "says the threads changed since when the summary is shown again, before any Replace all, refusing nothing",
         TEST_OPTIONS,
         async (): Promise<void> => {
-            expect.assertions(2);
+            expect.assertions(3);
 
+            const warnSpy = silenceConsole("warn");
             const world = threadsWorld();
             const token = summarised(fingerprint("the list as it was"));
 
@@ -170,6 +183,7 @@ describe(onImportSummaryForm, (): void => {
                 form.description?.startsWith("The threads changed since this summary: this is what it would do now."),
             ).toBe(true);
             expect(world.configuration.threadConfigStore.begin).not.toHaveBeenCalled();
+            expect(warnSpy).not.toHaveBeenCalled();
         },
     );
 

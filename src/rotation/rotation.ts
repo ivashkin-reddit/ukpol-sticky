@@ -89,7 +89,7 @@ export async function refreshThreadConfig(configName: string, ports: RotationPor
     await keepRefreshCheckRunning(ports.refreshJobs);
     const config = findThreadConfig(await ports.threadConfigs(), configName);
     if (config === undefined) {
-        console.log(`Thread config ${configName} was deleted, so it is forgotten.`);
+        // forgetThreadConfigs logs it, naming the live post it leaves.
         await forgetThreadConfigs([configName], ports);
         return;
     }
@@ -104,12 +104,15 @@ export async function refreshThreadConfig(configName: string, ports: RotationPor
     });
 }
 
-async function refreshThreadOfLivePost(postId: string, ports: RotationPorts): Promise<void> {
+/**
+ * The running thread config whose live post `postId` is; undefined when the post is no longer a live post, or its
+ * thread is paused, whose live post is not rotated at its comment cap.
+ */
+async function findRunningThreadOf(postId: string, ports: RotationPorts): Promise<string | undefined> {
     const configName = findConfigNameOfLivePost(await ports.livePosts.all(), postId);
-    // A paused thread config's live post is not rotated at its comment cap.
-    if (configName !== undefined && findRunningThreadConfig(await ports.threadConfigs(), configName) !== undefined) {
-        await refreshThreadConfig(configName, ports);
-    }
+    return configName !== undefined && findRunningThreadConfig(await ports.threadConfigs(), configName) !== undefined
+        ? configName
+        : undefined;
 }
 
 /** A new comment, as its event reports it. */
@@ -120,21 +123,37 @@ export interface NewComment {
 }
 
 /**
- * After a new comment: if its post is a live post that has reached its comment cap, its thread config is refreshed
- * now, which rotates it. The count the comment's event reports spares a Reddit read for the many comments clearly below
- * the cap; past that, the post is read for its current count.
+ * The comment cap the commented post has reached; undefined when it has none or is below it. The count the comment's
+ * event reports spares a Reddit read for a comment clearly below the cap.
+ */
+async function findCommentCapReached(comment: NewComment, ports: RotationPorts): Promise<number | undefined> {
+    const commentCap = await ports.livePosts.getCommentCap(comment.postId);
+    if (commentCap === undefined || isClearlyBelowCommentCap(comment.reportedComments, commentCap)) {
+        return undefined;
+    }
+
+    const post = await ports.posts.get(comment.postId);
+    return post.numberOfComments >= commentCap ? commentCap : undefined;
+}
+
+/**
+ * After a new comment: if its post is a running thread's live post that has reached its comment cap, its thread config
+ * is refreshed now, which rotates it. The count the comment's event reports spares a Reddit read for the many comments
+ * clearly below the cap; past that, the post is read for its current count. This runs for every comment, so it logs
+ * only a rotation it starts: a paused thread's live post past its cap changes nothing, and logs nothing.
  */
 export async function rotateIfCapReached(comment: NewComment, ports: RotationPorts): Promise<void> {
-    const { postId } = comment;
-    const commentCap = await ports.livePosts.getCommentCap(postId);
-    if (commentCap === undefined || isClearlyBelowCommentCap(comment.reportedComments, commentCap)) {
+    const commentCap = await findCommentCapReached(comment, ports);
+    if (commentCap === undefined) {
         return;
     }
 
-    const post = await ports.posts.get(postId);
-    if (post.numberOfComments >= commentCap) {
-        console.log(`Post ${post.id} has reached its comment cap of ${String(commentCap)}.`);
-        await refreshThreadOfLivePost(postId, ports);
+    const configName = await findRunningThreadOf(comment.postId, ports);
+    if (configName !== undefined) {
+        console.log(
+            `Live post ${comment.postId} of thread config ${configName} has reached its comment cap of ${String(commentCap)}.`,
+        );
+        await refreshThreadConfig(configName, ports);
     }
 }
 

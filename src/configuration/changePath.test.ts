@@ -49,7 +49,7 @@ describe(changeThreadConfigs, (): void => {
             expect(fakes.changeHistory.add).toHaveBeenCalledExactlyOnceWith(
                 outcome.kind === "saved" ? outcome.entry : undefined,
             );
-            expect(fakes.threadRefreshes.request).toHaveBeenCalledExactlyOnceWith("a");
+            expect(fakes.threadRefreshes.request).toHaveBeenCalledExactlyOnceWith("a", "u/mod_user changed it");
             expect(fakes.backupPage.write).toHaveBeenCalledExactlyOnceWith(
                 writeBackupPage([{ ...THREAD_A, title: "New" }], {
                     savedAt: new Date("2026-11-15T10:05:00Z"),

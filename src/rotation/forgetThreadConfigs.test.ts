@@ -12,8 +12,9 @@ describe(forgetThreadConfigs, (): void => {
         "forgets each thread config's live post holding its lock, and returns the names forgotten",
         TEST_OPTIONS,
         async (): Promise<void> => {
-            expect.assertions(4);
+            expect.assertions(5);
 
+            const logSpy = silenceConsole("log");
             const fakes = createFakeRotationPorts();
             fakes.livePosts.all.mockResolvedValue({ alpha: "t3_alpha", beta: "t3_beta" });
 
@@ -27,6 +28,10 @@ describe(forgetThreadConfigs, (): void => {
             ]);
             expect(fakes.threadLocks.tryLock.mock.calls).toStrictEqual([["alpha"], ["gamma"]]);
             expect(fakes.threadLocks.unlock.mock.calls).toStrictEqual([["alpha"], ["gamma"]]);
+            expect(logSpy.mock.calls).toStrictEqual([
+                ["Forgot deleted thread config alpha; its live post t3_alpha stays as it is."],
+                ["Forgot deleted thread config gamma; it had no live post."],
+            ]);
         },
     );
 
@@ -101,7 +106,10 @@ describe(forgetRemovedThreadConfigs, (): void => {
             await forgetRemovedThreadConfigs(fakes.ports);
 
             expect(fakes.appliedThreadConfigs.forget).toHaveBeenCalledExactlyOnceWith(["stale-thread"]);
-            expect(logSpy).toHaveBeenCalledExactlyOnceWith("Forgetting deleted thread configs: stale-thread.");
+            expect(logSpy.mock.calls).toStrictEqual([
+                ["Forgetting deleted thread configs: stale-thread."],
+                ["Forgot deleted thread config stale-thread; it had no live post."],
+            ]);
         },
     );
 

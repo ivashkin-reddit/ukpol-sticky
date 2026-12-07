@@ -200,6 +200,26 @@ async function replaceAll(confirmed: Confirmed, context: ThreadsContext): Promis
     return await answer(outcome, confirmed, context);
 }
 
+/** What stopped a summary holding: the notice the fresh summary shows, and the warning a refused Replace all logs. */
+interface SummaryChanged {
+    readonly next: string | undefined;
+    readonly notice: string;
+    readonly warning: string;
+}
+
+/** The summary as it stands now, after the one the moderator saw stopped holding; a refused Replace all is warned. */
+async function showChanged(
+    confirmed: Confirmed,
+    changed: SummaryChanged,
+    context: ThreadsContext,
+): Promise<UiResponse> {
+    if (changed.next === NEXT.replace) {
+        console.warn(`u/${confirmed.moderator.username}'s ${changed.warning}; showed a fresh one.`);
+    }
+
+    return await showSummary(confirmed.summary, { ...confirmed.submission, notice: changed.notice }, context);
+}
+
 /**
  * Replaces every thread config when the moderator chose to and the summary still holds: the text and the stored list
  * as summarised, and nothing that would refuse it. Otherwise the summary as it stands now.
@@ -207,11 +227,13 @@ async function replaceAll(confirmed: Confirmed, context: ThreadsContext): Promis
 async function confirm(confirmed: Confirmed, next: string | undefined, context: ThreadsContext): Promise<UiResponse> {
     const { token, summary, submission } = confirmed;
     if (submission.source.kind === "paste" && summary.textFingerprint !== token.textFingerprint) {
-        return await showSummary(summary, { ...submission, notice: TEXT_CHANGED_NOTICE }, context);
+        const warning = "import summary no longer matches its pasted text";
+        return await showChanged(confirmed, { next, notice: TEXT_CHANGED_NOTICE, warning }, context);
     }
 
     if (summary.listFingerprint !== token.listFingerprint) {
-        return await showSummary(summary, { ...submission, notice: LIST_CHANGED_NOTICE }, context);
+        const warning = "import met a change to the thread configs since its summary";
+        return await showChanged(confirmed, { next, notice: LIST_CHANGED_NOTICE, warning }, context);
     }
 
     return next === NEXT.replace && summary.problems.length === 0

@@ -133,8 +133,8 @@ export type ManagementContext = ConfigurationContext & RotationContext;
 /** What a saved change asks of rotation, wired to rotation's use cases. */
 function threadRefreshesOver(rotation: RotationPorts): ThreadRefreshes {
     return {
-        request: async (configName: string): Promise<void> => {
-            await requestRefreshOf(configName, rotation);
+        request: async (configName: string, reason: string): Promise<void> => {
+            await requestRefreshOf(configName, reason, rotation);
         },
         stop: async (configName: string): Promise<void> => {
             await stopRefreshing(configName, rotation);

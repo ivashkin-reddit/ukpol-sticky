@@ -8,18 +8,18 @@ import type { SchedulePorts } from "./refreshSchedule.js";
 // to these: a refresh of a thread it changed, deleted threads forgotten, and a live post's own text forgotten before its
 // new body applies. A paused thread's refreshes stop through stopRefreshing (refreshSchedule.ts).
 
-/** Requests a refresh of a thread a moderator changed, due in a second. */
-export async function requestRefreshOf(configName: string, ports: SchedulePorts): Promise<void> {
+/** Requests a refresh of a thread a saved change touched, due in a second; `reason` says who or what asked. */
+export async function requestRefreshOf(configName: string, reason: string, ports: SchedulePorts): Promise<void> {
     await requestThreadRefresh(configName, ports);
-    console.log(`Requested a refresh of thread config ${configName}: a moderator changed it.`);
+    console.log(`Requested a refresh of thread config ${configName}: ${reason}.`);
 }
 
-/** Forgets deleted threads, each under its lock; one a refresh holds is left for the next refresh check. */
+/**
+ * Forgets deleted threads, each under its lock, logging each with the live post it leaves; one a refresh holds is left
+ * for the next refresh check.
+ */
 export async function forgetDeletedThreads(configNames: readonly string[], ports: ForgetPorts): Promise<void> {
-    const forgotten = await forgetThreadConfigs(configNames, ports);
-    if (forgotten.length > 0) {
-        console.log(`Forgot deleted thread configs: ${forgotten.join(", ")}.`);
-    }
+    await forgetThreadConfigs(configNames, ports);
 }
 
 /** Forgets the own text of the thread's live post, so its next refresh gives it the thread's body. */

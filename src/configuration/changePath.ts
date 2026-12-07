@@ -2,7 +2,7 @@ import { lastChangeOf } from "../changes/index.js";
 import type { Change } from "../changes/index.js";
 import { writeBackup } from "./backup.js";
 import type { BackupPorts } from "./backup.js";
-import { describeSaved } from "./changeLog.js";
+import { describeRefreshReason, describeSaved } from "./changeLog.js";
 import type { ChangeEffects } from "./domain/changeEntry.js";
 import { fingerprint } from "./domain/fingerprint.js";
 import type { ListProblem } from "./domain/listProblems.js";
@@ -172,7 +172,7 @@ async function forgetAndStop(effects: ChangeEffects, ports: ChangePathPorts): Pr
 }
 
 /** Refreshes of the running threads the change touched, the live post's own text forgotten first when asked. */
-async function requestRefreshes(request: ChangeRequest, effects: ChangeEffects, ports: ChangePathPorts): Promise<void> {
+async function requestRefreshes(request: ChangeRequest, plan: Planned, ports: ChangePathPorts): Promise<void> {
     const thread = changedThread(request.change);
     if (request.dropOwnText && thread !== undefined) {
         await followUp(`Forgetting the own text of thread config ${thread}'s live post`, async (): Promise<void> => {
@@ -180,10 +180,11 @@ async function requestRefreshes(request: ChangeRequest, effects: ChangeEffects, 
         });
     }
 
+    const reason = describeRefreshReason(plan.entry);
     await Promise.all(
-        effects.refresh.map(async (configName: string): Promise<void> => {
+        plan.effects.refresh.map(async (configName: string): Promise<void> => {
             await followUp(`Requesting a refresh of thread config ${configName}`, async (): Promise<void> => {
-                await ports.threadRefreshes.request(configName);
+                await ports.threadRefreshes.request(configName, reason);
             });
         }),
     );
@@ -195,7 +196,7 @@ async function follow(request: ChangeRequest, plan: Planned, ports: ChangePathPo
         await ports.unreadableAlert.release();
     });
     await forgetAndStop(plan.effects, ports);
-    await requestRefreshes(request, plan.effects, ports);
+    await requestRefreshes(request, plan, ports);
     await followUp("Writing the backup page", async (): Promise<void> => {
         await writeBackup(ports, new Date());
     });
