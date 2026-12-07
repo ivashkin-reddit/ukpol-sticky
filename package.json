@@ -55,16 +55,22 @@
     "  until: `npm ls external-editor` is empty after a devvit upgrade.",
     "WORKAROUND: @devvit/cli's isomorphic-git is overridden to a patched release",
     "  cause: devvit 0.15.2's CLI pins isomorphic-git 1.33.1, which can write outside the working tree through a '..' tree entry (GHSA-cw2g-2vwq-88w6) or a directory symlink (GHSA-9qw7-j9xw-fv9c), and loop on circular symbolic references (GHSA-96wc-2m84-2cj7), all on clone or checkout. The CLI calls only git.init, in `devvit init`, which 1.44 keeps.",
-    "  blocked: devvit 0.15.3 (latest) and its next build still pin isomorphic-git 1.33.1.",
+    "  blocked: devvit 0.15.6 (latest) and its next build still pin isomorphic-git 1.33.1.",
     "  fix: a devvit release whose CLI asks for isomorphic-git above 1.38.5; then delete this override.",
-    "  until: `npm ls isomorphic-git` shows a release above 1.38.5 without the override, after a devvit upgrade."
+    "  until: `npm ls isomorphic-git` shows a release above 1.38.5 without the override, after a devvit upgrade.",
+    "WORKAROUND: @devvit/cli's ws is overridden to a patched release",
+    "  cause: devvit 0.15.2's CLI pins ws 8.21.0, whose automatic pong replies are unbounded, so a client sending pings can exhaust memory (GHSA-37g9-w4hg-h9qr). The CLI uses ws only for `devvit playtest`'s WebSocketServer on port 5678, which listens on every interface; 8.23 keeps WebSocketServer, ping, pong and verifyClient.",
+    "  blocked: devvit 0.15.6 (latest) and its next build still pin ws 8.21.0.",
+    "  fix: a devvit release whose CLI asks for ws 8.23.0 or later; then delete this override.",
+    "  until: `npm ls ws` shows 8.23.0 or later without the override, after a devvit upgrade."
   ],
   "overrides": {
     "external-editor": {
       "tmp": "^0.2.7"
     },
     "@devvit/cli": {
-      "isomorphic-git": "^1.44.12"
+      "isomorphic-git": "^1.44.12",
+      "ws": "^8.23.0"
     }
   }
 }
