@@ -13,7 +13,7 @@ export type { BackupHeader } from "./domain/backupFormat.js";
 export { diffLists } from "./domain/changeEntry.js";
 export type { ChangedThread, ChangeEffects, ListDiff, PlanContext } from "./domain/changeEntry.js";
 export { markdownLink, renderEndNote } from "./domain/endNoteTemplate.js";
-export { fingerprint } from "./domain/fingerprint.js";
+export { canonicalJson, fingerprint } from "./domain/fingerprint.js";
 export { listProblems, MAX_RUNNING } from "./domain/listProblems.js";
 export type { ListProblem } from "./domain/listProblems.js";
 export { planChange } from "./domain/threadChange.js";

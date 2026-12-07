@@ -32,9 +32,16 @@ function canonical(value: unknown): unknown {
     return value;
 }
 
+/**
+ * A value's canonical JSON: the same for equal values, whatever order their keys were written in. Two stored values are
+ * equal exactly when their canonical JSON is.
+ */
+export function canonicalJson(value: unknown): string {
+    // JSON has no undefined: JSON.stringify gives undefined for it, though its declared type says string.
+    return value === undefined ? "undefined" : JSON.stringify(canonical(value));
+}
+
 /** The fingerprint of a stored value: the first 16 hex characters of the SHA-256 of its canonical JSON. */
 export function fingerprint(value: unknown): string {
-    // JSON has no undefined: JSON.stringify gives undefined for it, though its declared type says string.
-    const json = value === undefined ? "undefined" : JSON.stringify(canonical(value));
-    return createHash("sha256").update(json).digest("hex").slice(0, FINGERPRINT_LENGTH);
+    return createHash("sha256").update(canonicalJson(value)).digest("hex").slice(0, FINGERPRINT_LENGTH);
 }

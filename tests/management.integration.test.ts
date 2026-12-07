@@ -227,6 +227,45 @@ describe("own text, import and restore on the harness", (): void => {
     );
 
     devvitIt(
+        "keeps a thread an import leaves unchanged applied, though the import stores its keys in another order",
+        TEST_OPTIONS,
+        async (): Promise<void> => {
+            expect.assertions(3);
+
+            const { world } = await managedWorld([REGULAR_MT]);
+            const applied = rotationPorts(world.context).appliedThreadConfigs;
+            await applied.record(REGULAR_MT);
+            // regular-mt as the backup page writes it, sticky before slot, beside a new paused thread.
+            const yaml = [
+                "name: regular-mt",
+                "enabled: true",
+                "title: Weekly megathread",
+                "frequency: sundays",
+                'postTime: "16:00"',
+                "sticky: true",
+                "slot: 1",
+                "maxComments: 500",
+                "body: Body",
+                "---",
+                WC_12_YAML,
+            ].join("\n");
+            const { listFingerprint } = await configurationPorts(world.context).threadConfigStore.read();
+
+            await world.deliver("/internal/forms/import-summary", {
+                summaryOf: [summaryToken(listFingerprint, fingerprint(yaml), "paste")],
+                yaml,
+                next: ["replace"],
+            });
+
+            const imported = await stored(world.context, "regular-mt");
+
+            expect(Object.keys(imported ?? {})).not.toStrictEqual(Object.keys(REGULAR_MT));
+            await expect(stored(world.context, "wc-12")).resolves.toMatchObject({ enabled: false });
+            await expect(applied.matches(imported ?? REGULAR_MT)).resolves.toBe(true);
+        },
+    );
+
+    devvitIt(
         "restores the thread configs from the backup page at an install delivered twice, once",
         TEST_OPTIONS,
         async (): Promise<void> => {

@@ -1,8 +1,25 @@
 import { describe, expect, it } from "vitest";
-import { fingerprint } from "./fingerprint.js";
+import { canonicalJson, fingerprint } from "./fingerprint.js";
 
 // Unit tests run in milliseconds; a second is far beyond any legitimate run.
 const TEST_OPTIONS = { timeout: 1000 };
+
+describe(canonicalJson, (): void => {
+    it("writes every object's keys in order, nested ones too", TEST_OPTIONS, (): void => {
+        expect.assertions(1);
+
+        expect(canonicalJson({ b: "x", nested: { d: 2, c: 1 }, a: [{ f: 1, e: 2 }] })).toBe(
+            '{"a":[{"e":2,"f":1}],"b":"x","nested":{"c":1,"d":2}}',
+        );
+    });
+
+    it("writes undefined as undefined, apart from null", TEST_OPTIONS, (): void => {
+        expect.assertions(2);
+
+        expect(canonicalJson(undefined)).toBe("undefined");
+        expect(canonicalJson(null)).toBe("null");
+    });
+});
 
 describe(fingerprint, (): void => {
     it("is 16 hex characters, the same whatever order the keys were written in", TEST_OPTIONS, (): void => {

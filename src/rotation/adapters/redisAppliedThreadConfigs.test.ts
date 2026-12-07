@@ -22,6 +22,34 @@ describe(redisAppliedThreadConfigs, (): void => {
     });
 
     it(
+        "matches a thread config whatever order the recorded version's keys were written in",
+        TEST_OPTIONS,
+        async (): Promise<void> => {
+            expect.assertions(2);
+
+            // An import stores every thread config in the backup page's key order, while the version its last refresh
+            // applied keeps the order it was stored in then.
+            const { redis } = createFakeDevvitContext();
+            redis.hGet.mockResolvedValue(
+                '{"body":"Body","maxComments":100,"title":"Daily","enabled":true,"name":"daily-thread"}',
+            );
+            const applied = redisAppliedThreadConfigs(redis);
+
+            await expect(applied.matches(CONFIG)).resolves.toBe(true);
+            await expect(applied.matches({ ...CONFIG, maxComments: 200 })).resolves.toBe(false);
+        },
+    );
+
+    it("matches nothing against a recorded version that is not JSON", TEST_OPTIONS, async (): Promise<void> => {
+        expect.assertions(1);
+
+        const { redis } = createFakeDevvitContext();
+        redis.hGet.mockResolvedValue("not json");
+
+        await expect(redisAppliedThreadConfigs(redis).matches(CONFIG)).resolves.toBe(false);
+    });
+
+    it(
         "matches nothing before a refresh of the thread config recorded a version",
         TEST_OPTIONS,
         async (): Promise<void> => {
