@@ -96,7 +96,7 @@ describe(getThreadStatuses, (): void => {
                         attention: [{ kind: "check", finding: { kind: "unfinished handover" } }],
                     },
                 ],
-                hourlyCheckScheduled: true,
+                hourlyCheck: { scheduled: true, runs: undefined },
             });
             expect(writesMade(fakes.writes)).toStrictEqual([]);
         },
@@ -274,7 +274,7 @@ describe(getThreadStatuses, (): void => {
 
         await expect(getThreadStatuses([], fakes.ports)).resolves.toStrictEqual({
             threads: [],
-            hourlyCheckScheduled: false,
+            hourlyCheck: { scheduled: false, runs: undefined },
         });
     });
 });

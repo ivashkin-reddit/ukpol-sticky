@@ -214,6 +214,7 @@ To see whether Sticky Manager is working, open the subreddit's mod menu and choo
 It shows:
 
 - **Summary:** how many managed threads there are, how many need attention, and how many are paused.
+- **Hourly refresh check:** when it last ran, and any hourly run it missed in the last eight days; the next run does whatever a missed one would have. It also says if the check is not scheduled; the next refresh starts it again.
 - **Thread configs:** how many run and are paused, anything the thread configs break (such as more than 10 running, after the move), and the backup page: up to date, behind the latest change, or failing (the hourly check retries it). When the stored thread configs cannot be read, it says so, and points to Import.
 - **Latest changes:** the five most recent changes: thread changes, imports, restores, the move from the config page, own texts, and Pin to slot, with who and when.
 - One section per thread, those needing attention first and paused ones last:

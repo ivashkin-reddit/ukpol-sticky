@@ -1,9 +1,10 @@
+import { subDays } from "date-fns";
 import { getSchedule } from "../configuration/index.js";
 import type { ThreadConfig } from "../configuration/index.js";
-import { findCheckFinding } from "./domain/refreshRules.js";
+import { CHECK_RUNS_KEPT_DAYS, findCheckFinding, findMissedChecks } from "./domain/refreshRules.js";
 import type { CheckFinding } from "./domain/refreshRules.js";
 import { forgetRemovedThreadConfigs } from "./forgetThreadConfigs.js";
-import type { Handover, PendingRefresh } from "./ports.js";
+import type { Handover, PendingRefresh, RotationPorts } from "./ports.js";
 import { alertingOnRefreshFailure, describeFailure } from "./refreshFailures.js";
 import { describeThreadConfigs, requestThreadRefresh } from "./refreshSchedule.js";
 import type { RequestPorts } from "./refreshSchedule.js";
@@ -147,4 +148,34 @@ export async function checkRefreshes(ports: CheckPorts): Promise<void> {
         }
     });
     await ports.refreshFailureAlert.release();
+}
+
+/** The warning for the hourly runs missed since `previous`: how many, and when the first and the last were due. */
+function describeMissed(previous: Date, missed: Readonly<{ count: number; first: Date; last: Date }>): string {
+    const runs = missed.count === 1 ? "1 hourly run" : `${String(missed.count)} hourly runs`;
+    const dueAt =
+        missed.count === 1
+            ? missed.first.toISOString()
+            : `${missed.first.toISOString()} to ${missed.last.toISOString()}`;
+    return `The refresh check missed ${runs} since its previous run at ${previous.toISOString()}: due about ${dueAt}.`;
+}
+
+/**
+ * Records this run of the refresh check, before it does anything else, so stored state shows each run even when the log
+ * stream drops its lines, and warns of the hourly runs it missed since the run before. The record keeps the last eight
+ * days, enough for a 7-day soak.
+ */
+export async function recordRefreshCheckRun(ports: Pick<RotationPorts, "refreshCheckRuns">, now: Date): Promise<void> {
+    const previous = (await ports.refreshCheckRuns.list()).at(-1);
+    await ports.refreshCheckRuns.record(now, subDays(now, CHECK_RUNS_KEPT_DAYS));
+    if (previous === undefined) {
+        return;
+    }
+
+    const missed = findMissedChecks([previous, now]);
+    const [first] = missed;
+    const last = missed.at(-1);
+    if (first !== undefined && last !== undefined) {
+        console.warn(describeMissed(previous, { count: missed.length, first, last }));
+    }
 }

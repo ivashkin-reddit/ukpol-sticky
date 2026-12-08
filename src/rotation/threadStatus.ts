@@ -2,6 +2,7 @@ import { getPin, getSchedule } from "../configuration/index.js";
 import type { Pin, ThreadConfig } from "../configuration/index.js";
 import { slotOf } from "../highlights/index.js";
 import type { Highlight } from "../highlights/index.js";
+import { findMissedChecks } from "./domain/refreshRules.js";
 import { findAttentionReasons, putFirst } from "./domain/statusRules.js";
 import type { AttentionReason } from "./domain/statusRules.js";
 import type { Handover, OwnTextRecord, PendingRefresh, RefreshStatus, RotationPorts } from "./ports.js";
@@ -9,7 +10,7 @@ import { inRefreshOrder } from "./threadConfigOrder.js";
 
 export type StatusPorts = Pick<
     RotationPorts,
-    "appliedThreadConfigs" | "highlights" | "livePosts" | "posts" | "refreshJobs" | "refreshStatus"
+    "appliedThreadConfigs" | "highlights" | "livePosts" | "posts" | "refreshCheckRuns" | "refreshJobs" | "refreshStatus"
 >;
 
 /** A thread config's live post as the status shows it. */
@@ -50,11 +51,26 @@ export interface ReadableThreadStatus {
 /** A managed thread, as the status shows it: its status, or that its status could not be read. */
 export type ThreadStatus = ReadableThreadStatus | Readonly<{ kind: "unreadable"; configName: string }>;
 
-/** Every managed thread, as the status shows them. */
+/** What the hourly refresh check's record of its runs holds. */
+export interface CheckRunsRecord {
+    readonly first: Date;
+    readonly last: Date;
+    /** The hourly runs it missed between the runs recorded, oldest first. */
+    readonly missed: readonly Date[];
+}
+
+/** The hourly refresh check, as the status shows it. */
+export interface HourlyCheckStatus {
+    readonly scheduled: boolean;
+    /** Undefined before its first recorded run. */
+    readonly runs: CheckRunsRecord | undefined;
+}
+
+/** Every managed thread, and the hourly refresh check, as the status shows them. */
 export interface ThreadStatuses {
     /** Those needing attention first, then the other running ones in refresh order, then the paused ones. */
     readonly threads: readonly ThreadStatus[];
-    readonly hourlyCheckScheduled: boolean;
+    readonly hourlyCheck: HourlyCheckStatus;
 }
 
 /** The thread config's live post, for opening it. */
@@ -67,7 +83,7 @@ interface StatusSnapshot {
     readonly livePostIds: Readonly<Record<string, string>>;
     readonly handovers: Readonly<Record<string, Handover>>;
     readonly refreshStatuses: Readonly<Record<string, RefreshStatus>>;
-    readonly hourlyCheckScheduled: boolean;
+    readonly hourlyCheck: HourlyCheckStatus;
     /** The pinned posts' IDs, in display order. */
     readonly highlightOrder: readonly string[];
 }
@@ -89,17 +105,26 @@ function ownValue<Value>(record: Readonly<Record<string, Value>>, key: string): 
     return Object.hasOwn(record, key) ? record[key] : undefined;
 }
 
+/** The check's record of runs, oldest first, as the status shows it; undefined before its first recorded run. */
+function describeCheckRuns(runs: readonly Date[]): CheckRunsRecord | undefined {
+    const [first] = runs;
+    const last = runs.at(-1);
+    return first === undefined || last === undefined ? undefined : { first, last, missed: findMissedChecks(runs) };
+}
+
 async function takeSnapshot(configNames: readonly string[], ports: StatusPorts): Promise<StatusSnapshot> {
-    const [pending, livePostIds, handovers, refreshStatuses, hourlyCheckScheduled, highlights] = await Promise.all([
+    const [pending, livePostIds, handovers, refreshStatuses, scheduled, checkRuns, highlights] = await Promise.all([
         ports.refreshJobs.pending(),
         ports.livePosts.all(),
         ports.livePosts.handovers(),
         ports.refreshStatus.read(configNames),
         ports.refreshJobs.hasHourlyCheck(),
+        ports.refreshCheckRuns.list(),
         ports.highlights.list(),
     ]);
     const highlightOrder = highlights.map((entry: Highlight): string => entry.postId);
-    return { now: new Date(), pending, livePostIds, handovers, refreshStatuses, hourlyCheckScheduled, highlightOrder };
+    const hourlyCheck = { scheduled, runs: describeCheckRuns(checkRuns) };
+    return { now: new Date(), pending, livePostIds, handovers, refreshStatuses, hourlyCheck, highlightOrder };
 }
 
 /** The thread config's live post as Reddit shows it; one Reddit cannot give is shown as such, and logged. */
@@ -205,8 +230,9 @@ async function readThreadIsolated(
 
 /**
  * Each managed thread as the status shows it: those needing attention first, then the other running ones in refresh
- * order, then the paused ones in list order; and whether the hourly refresh check is scheduled. It takes the thread
- * configs the status read, so both halves of the status describe the same ones. It only reads.
+ * order, then the paused ones in list order; and the hourly refresh check, whether it is scheduled and what its record
+ * of runs holds. It takes the thread configs the status read, so both halves of the status describe the same ones. It
+ * only reads.
  */
 export async function getThreadStatuses(configs: readonly ThreadConfig[], ports: StatusPorts): Promise<ThreadStatuses> {
     const shown = [...inRefreshOrder(configs), ...configs.filter((config: ThreadConfig): boolean => !config.enabled)];
@@ -219,7 +245,7 @@ export async function getThreadStatuses(configs: readonly ThreadConfig[], ports:
             async (config: ThreadConfig): Promise<ThreadStatus> => await readThreadIsolated(config, snapshot, ports),
         ),
     );
-    return { threads: putFirst(threads, needsAttention), hourlyCheckScheduled: snapshot.hourlyCheckScheduled };
+    return { threads: putFirst(threads, needsAttention), hourlyCheck: snapshot.hourlyCheck };
 }
 
 /** The thread config's live post, for opening it: its ID and permalink; undefined when it has none. */

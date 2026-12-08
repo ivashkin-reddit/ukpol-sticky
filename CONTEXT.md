@@ -89,7 +89,7 @@ The version of a thread config that its last refresh applied. While the stored v
 _Avoid_: dirty flag, pending changes
 
 **Refresh check**:
-The hourly check that each running thread config has the refresh it needs pending and on time. It requests a thread config's refresh when its stored version is not applied, it has no live post or its handover is unfinished, and no refresh of it is due soon; or when it has a schedule and no refresh of it will run. It forgets deleted thread configs, catches the backup page up, and finishes an unfinished upgrade.
+The hourly check that each running thread config has the refresh it needs pending and on time. It requests a thread config's refresh when its stored version is not applied, it has no live post or its handover is unfinished, and no refresh of it is due soon; or when it has a schedule and no refresh of it will run. It forgets deleted thread configs, catches the backup page up, and finishes an unfinished upgrade. It records each of its runs, so the status can show when it last ran and any hourly run it missed.
 _Avoid_: safety net, heartbeat, cron job
 
 **Refresh status**:
@@ -97,7 +97,7 @@ Whether a thread config's refreshes are running: how its last refresh ended, whe
 _Avoid_: health, heartbeat
 
 **Status**:
-The moderators' read-only view of Sticky Manager: the thread configs and the backup page, then each managed thread's live post, where it is pinned and comments against its comment cap, its own text, when and why its next refresh runs, how its last refresh ended, any unfinished handover, and the latest changes.
+The moderators' read-only view of Sticky Manager: the refresh check's last run, the thread configs and the backup page, then each managed thread's live post, where it is pinned and comments against its comment cap, its own text, when and why its next refresh runs, how its last refresh ended, any unfinished handover, and the latest changes.
 _Avoid_: dashboard, health
 
 **Needs attention**:

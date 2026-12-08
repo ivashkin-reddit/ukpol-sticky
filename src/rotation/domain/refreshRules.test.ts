@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
     findCheckFinding,
+    findMissedChecks,
     findNextRefresh,
     isDueAtOnce,
     isDueWithinRetryDelay,
@@ -192,5 +193,53 @@ describe(findCheckFinding, (): void => {
         const retryPending = { ...ON_TRACK, hasLivePost: false, pendingRunTimes: [new Date("2026-04-21T10:12:00Z")] };
 
         expect(findCheckFinding(retryPending, NOW)).toBeUndefined();
+    });
+});
+
+describe(findMissedChecks, (): void => {
+    it("finds none between runs about an hour apart, a little late or delivered twice", TEST_OPTIONS, (): void => {
+        expect.assertions(1);
+
+        const runs = [
+            new Date("2026-12-07T14:43:14Z"),
+            new Date("2026-12-07T15:44:50Z"),
+            new Date("2026-12-07T16:43:13Z"),
+            new Date("2026-12-07T16:43:20Z"),
+            new Date("2026-12-07T17:43:14Z"),
+        ];
+
+        expect(findMissedChecks(runs)).toStrictEqual([]);
+    });
+
+    it("finds a run missed between two runs two hours apart, due an hour after the first", TEST_OPTIONS, (): void => {
+        expect.assertions(1);
+
+        const runs = [new Date("2026-12-07T14:43:14.256Z"), new Date("2026-12-07T16:43:13.100Z")];
+
+        expect(findMissedChecks(runs)).toStrictEqual([new Date("2026-12-07T15:43:14.256Z")]);
+    });
+
+    it("finds every run of a longer gap, and of each gap, oldest first", TEST_OPTIONS, (): void => {
+        expect.assertions(1);
+
+        const runs = [
+            new Date("2026-12-07T10:43:00Z"),
+            new Date("2026-12-07T13:43:00Z"),
+            new Date("2026-12-07T14:43:00Z"),
+            new Date("2026-12-07T16:43:00Z"),
+        ];
+
+        expect(findMissedChecks(runs)).toStrictEqual([
+            new Date("2026-12-07T11:43:00Z"),
+            new Date("2026-12-07T12:43:00Z"),
+            new Date("2026-12-07T15:43:00Z"),
+        ]);
+    });
+
+    it("finds none with no run recorded, or one", TEST_OPTIONS, (): void => {
+        expect.assertions(2);
+
+        expect(findMissedChecks([])).toStrictEqual([]);
+        expect(findMissedChecks([new Date("2026-12-07T14:43:00Z")])).toStrictEqual([]);
     });
 });

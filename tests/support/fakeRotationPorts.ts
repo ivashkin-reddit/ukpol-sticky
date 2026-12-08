@@ -9,6 +9,7 @@ import type {
     LoadThreadConfigs,
     PendingRefresh,
     Posts,
+    RefreshCheckRuns,
     RefreshJobs,
     RefreshStatusStore,
     RetiredRefreshRecords,
@@ -43,6 +44,10 @@ export interface FakeRotationPorts {
         get: Mock<Posts["get"]>;
         getComment: Mock<Posts["getComment"]>;
         publish: Mock<Posts["publish"]>;
+    }>;
+    readonly refreshCheckRuns: Readonly<{
+        record: Mock<RefreshCheckRuns["record"]>;
+        list: Mock<RefreshCheckRuns["list"]>;
     }>;
     readonly refreshFailureAlert: FakeAlertLatch;
     readonly refreshJobs: Readonly<{
@@ -92,6 +97,7 @@ type RotationWriteMethods = Readonly<{
     >;
     notifyModerators: CalledMock;
     posts: Readonly<Record<"publish", CalledMock>>;
+    refreshCheckRuns: Readonly<Record<"record", CalledMock>>;
     refreshFailureAlert: Readonly<Record<"claim", CalledMock>>;
     refreshJobs: Readonly<Record<"cancelFor" | "cancelUnassigned" | "replaceFor" | "startHourlyCheck", CalledMock>>;
     refreshStatus: Readonly<Record<"forget" | "recordFailure" | "recordNextRefresh" | "recordSuccess", CalledMock>>;
@@ -118,6 +124,7 @@ function listWrites(fakes: RotationWriteMethods): Writes {
         "livePosts.forgetOwnText": fakes.livePosts.forgetOwnText,
         "notifyModerators": fakes.notifyModerators,
         "posts.publish": fakes.posts.publish,
+        "refreshCheckRuns.record": fakes.refreshCheckRuns.record,
         "refreshFailureAlert.claim": fakes.refreshFailureAlert.claim,
         "refreshJobs.replaceFor": fakes.refreshJobs.replaceFor,
         "refreshJobs.cancelFor": fakes.refreshJobs.cancelFor,
@@ -186,6 +193,24 @@ function createFakeAppliedThreadConfigs(configs: readonly ThreadConfig[]): FakeR
     };
 }
 
+/** The refresh check's record of its runs, behaving like the stored one: `runs` recorded so far, oldest first. */
+function createFakeRefreshCheckRuns(runs: readonly Date[]): FakeRotationPorts["refreshCheckRuns"] {
+    let recorded = [...runs];
+    return {
+        record: vi
+            .fn<RefreshCheckRuns["record"]>()
+            .mockImplementation(async (at: Date, keepSince: Date): Promise<void> => {
+                recorded = [...recorded, at]
+                    .filter((run: Date): boolean => run.getTime() >= keepSince.getTime())
+                    .sort((first: Date, second: Date): number => first.getTime() - second.getTime());
+                await Promise.resolve();
+            }),
+        list: vi
+            .fn<RefreshCheckRuns["list"]>()
+            .mockImplementation(async (): Promise<readonly Date[]> => await Promise.resolve(recorded)),
+    };
+}
+
 /** Posts with no answers of their own: each test sets what it reads and publishes. */
 function createFakePosts(): FakeRotationPorts["posts"] {
     return {
@@ -230,6 +255,7 @@ export function createFakeRotationPorts(
         livePosts: createFakeLivePosts(livePosts),
         notifyModerators: vi.fn<NotifyModerators>().mockResolvedValue(undefined),
         posts: createFakePosts(),
+        refreshCheckRuns: createFakeRefreshCheckRuns([]),
         refreshFailureAlert: createFakeAlertLatch(),
         refreshJobs: createFakeRefreshJobs(configs),
         refreshStatus: createFakeRefreshStatus(),
@@ -252,6 +278,7 @@ export function createFakeRotationPorts(
             livePosts: fakes.livePosts,
             notifyModerators: fakes.notifyModerators,
             posts: fakes.posts,
+            refreshCheckRuns: fakes.refreshCheckRuns,
             refreshFailureAlert: fakes.refreshFailureAlert.latch,
             refreshJobs: fakes.refreshJobs,
             refreshStatus: fakes.refreshStatus,

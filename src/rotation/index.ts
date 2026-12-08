@@ -15,6 +15,7 @@ export type {
     OwnTextRecord,
     PendingRefresh,
     Posts,
+    RefreshCheckRuns,
     RefreshJobs,
     RefreshStatus,
     RefreshStatusStore,
@@ -23,7 +24,7 @@ export type {
     ScheduledRefresh,
     ThreadLocks,
 } from "./ports.js";
-export { checkRefreshes } from "./refreshCheck.js";
+export { checkRefreshes, recordRefreshCheckRun } from "./refreshCheck.js";
 export { migrateRefreshRecords } from "./refreshRecordsMigration.js";
 export {
     getRefreshStatus,
@@ -41,6 +42,8 @@ export { forgetDeletedPost, refreshThreadConfig, rotateIfCapReached } from "./ro
 export type { NewComment } from "./rotation.js";
 export { findLivePostLink, getThreadStatuses, needsAttention } from "./threadStatus.js";
 export type {
+    CheckRunsRecord,
+    HourlyCheckStatus,
     LivePostLink,
     LivePostStatus,
     ReadableThreadStatus,

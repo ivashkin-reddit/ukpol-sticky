@@ -32,6 +32,8 @@ import { redisAppliedThreadConfigs } from "./rotation/adapters/redisAppliedThrea
 import type { AppliedThreadConfigsRedis } from "./rotation/adapters/redisAppliedThreadConfigs.js";
 import { redisLivePosts } from "./rotation/adapters/redisLivePosts.js";
 import type { LivePostsRedis } from "./rotation/adapters/redisLivePosts.js";
+import { redisRefreshCheckRuns } from "./rotation/adapters/redisRefreshCheckRuns.js";
+import type { RefreshCheckRunsRedis } from "./rotation/adapters/redisRefreshCheckRuns.js";
 import { redisRefreshStatus } from "./rotation/adapters/redisRefreshStatus.js";
 import type { RefreshStatusRedis } from "./rotation/adapters/redisRefreshStatus.js";
 import { redisRetiredRefreshRecords } from "./rotation/adapters/redisRetiredRefreshRecords.js";
@@ -79,6 +81,7 @@ export type RotationContext = ChangesContext &
     Readonly<{
         redis: AppliedThreadConfigsRedis &
             LivePostsRedis &
+            RefreshCheckRunsRedis &
             RefreshStatusRedis &
             RetiredRefreshRecordsRedis &
             ThreadLocksRedis;
@@ -116,6 +119,7 @@ export function rotationPorts(context: RotationContext): RotationPorts {
         livePosts: redisLivePosts(context.redis),
         notifyModerators: configRead.notifyModerators,
         posts: redditPosts(context),
+        refreshCheckRuns: redisRefreshCheckRuns(context.redis),
         refreshFailureAlert: redisAlertLatch(context.redis, REFRESH_FAILURE_ALERT_KEY),
         refreshJobs: schedulerRefreshJobs(context.scheduler),
         refreshStatus: redisRefreshStatus(context.redis),

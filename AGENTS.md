@@ -59,7 +59,7 @@ These choices are deliberate. Revisit one only when the user asks:
 - The log stream is lossy: `devvit logs` can silently drop lines, as it did with a rotation's last two lines in November 2026. So:
     - **The reason travels with the event.** A line carries what an operator needs to read it alone: a rotation names why it happened, and a scheduled refresh names what it is for.
     - **Restate what monitoring relies on.** The hourly refresh check logs each thread config's next refresh, warns again while more than ten run, and retries a backup page that is behind, logging the write or its failure, so a lost line costs at most an hour.
-    - **A missing line proves nothing.** Confirm on Reddit, or in stored state, that a step happened or failed.
+    - **A missing line proves nothing.** Confirm on Reddit, or in stored state, that a step happened or failed. The hourly refresh check records each of its runs (`recordRefreshCheckRun`), and the next run warns of any it missed; the status shows its last run and the runs it missed, so a missing minute-43 line is checked there.
 - [src/server/app.ts](src/server/app.ts) runs every handler through `observed` ([src/observed.ts](src/observed.ts)), which logs each failure with the handler's name and duration; the route then answers HTTP 500 with no detail. A handler that fires for every comment or post in the subreddit is registered as "failures only"; its use cases log what they change.
 
 ## Live state
@@ -68,7 +68,7 @@ These hold state in every subreddit the app is installed on:
 
 - Redis key strings, in:
     - `configuration`'s adapters: [redisConfigStore.ts](src/configuration/adapters/redisConfigStore.ts), [redisBackupState.ts](src/configuration/adapters/redisBackupState.ts) and [redisMigrationLog.ts](src/configuration/adapters/redisMigrationLog.ts);
-    - `rotation`'s: [redisAppliedThreadConfigs.ts](src/rotation/adapters/redisAppliedThreadConfigs.ts), [redisLivePosts.ts](src/rotation/adapters/redisLivePosts.ts) (own text included), [redisRefreshStatus.ts](src/rotation/adapters/redisRefreshStatus.ts), [redisRetiredRefreshRecords.ts](src/rotation/adapters/redisRetiredRefreshRecords.ts) and [redisThreadLocks.ts](src/rotation/adapters/redisThreadLocks.ts);
+    - `rotation`'s: [redisAppliedThreadConfigs.ts](src/rotation/adapters/redisAppliedThreadConfigs.ts), [redisLivePosts.ts](src/rotation/adapters/redisLivePosts.ts) (own text included), [redisRefreshCheckRuns.ts](src/rotation/adapters/redisRefreshCheckRuns.ts), [redisRefreshStatus.ts](src/rotation/adapters/redisRefreshStatus.ts), [redisRetiredRefreshRecords.ts](src/rotation/adapters/redisRetiredRefreshRecords.ts) and [redisThreadLocks.ts](src/rotation/adapters/redisThreadLocks.ts);
     - `changes`': [redisChangeHistory.ts](src/changes/adapters/redisChangeHistory.ts);
     - [composition.ts](src/composition.ts), for the alert latches, one per thread config for failed refreshes.
 - Scheduler job names and each refresh job's `configName` data, in [schedulerRefreshJobs.ts](src/rotation/adapters/schedulerRefreshJobs.ts) and as task names in `devvit.json`.

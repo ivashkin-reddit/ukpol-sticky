@@ -11,6 +11,7 @@ import {
 import type { Migration } from "./configuration/index.js";
 import {
     checkRefreshes,
+    recordRefreshCheckRun,
     forgetDeletedPost,
     migrateRefreshRecords,
     refreshThreadConfig,
@@ -148,13 +149,19 @@ export async function onRefreshJob(event: RefreshJobEvent, context: RotationCont
 }
 
 /**
- * The hourly check: any unfinished migration, then each running thread config's refresh pending and on time, the
- * backup page caught up, and the count of running threads checked against the limit. One step failing does not stop
- * the others; the check then fails, so the failure is logged.
+ * The hourly check: its run recorded first, then any unfinished migration, each running thread config's refresh
+ * pending and on time, the backup page caught up, and the count of running threads checked against the limit. One step
+ * failing does not stop the others; the check then fails, so the failure is logged.
  */
 export async function onRefreshCheck(_event: unknown, context: ManagementContext): Promise<void> {
     const ports = configurationPorts(context);
     const failures = await runEach([
+        [
+            "record its run",
+            async (): Promise<void> => {
+                await recordRefreshCheckRun(rotationPorts(context), new Date());
+            },
+        ],
         ["finish the upgrade", async (): Promise<unknown> => await runMigrations(migrationsFor(context), ports)],
         [
             "check the refreshes",

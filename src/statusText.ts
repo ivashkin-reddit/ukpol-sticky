@@ -7,6 +7,7 @@ import type {
     AttentionReason,
     CheckFinding,
     Handover,
+    HourlyCheckStatus,
     LastRefresh,
     LivePostStatus,
     OwnTextRecord,
@@ -52,19 +53,33 @@ function isPaused(status: ThreadStatus): boolean {
     return status.kind === "readable" && !status.running;
 }
 
-/**
- * The summary: how many managed threads run well, how many need attention, how many are paused, and whether the check
- * is scheduled.
- */
+/** The summary: how many managed threads run well, how many need attention, and how many are paused. */
 export function describeSummary(statuses: ThreadStatuses): string {
     const total = statuses.threads.length;
     const needing = statuses.threads.filter(needsAttention).length;
     const paused = statuses.threads.filter(isPaused).length;
     const pausedCount = paused === 0 ? "" : `, ${String(paused)} paused`;
-    const counts = `${count(total, "managed thread", "managed threads")}: ${String(total - needing - paused)} running, ${needCount(needing)}${pausedCount}.`;
-    return statuses.hourlyCheckScheduled
-        ? counts
-        : `${counts} The hourly refresh check is not scheduled; the next refresh starts it again.`;
+    return `${count(total, "managed thread", "managed threads")}: ${String(total - needing - paused)} running, ${needCount(needing)}${pausedCount}.`;
+}
+
+/**
+ * The hourly refresh check: whether it is scheduled, when it last ran, and the hourly runs it missed since its record
+ * of runs began, read from stored state, since the log stream can drop its lines.
+ */
+export function describeHourlyCheck(check: HourlyCheckStatus, now: Date): string {
+    const notScheduled = check.scheduled ? [] : ["Not scheduled; the next refresh starts it again."];
+    const { runs } = check;
+    if (runs === undefined) {
+        return [...notScheduled, "No run recorded yet."].join(" ");
+    }
+
+    const since = formatUtc(runs.first);
+    const latestMissed = runs.missed.at(-1);
+    const missed =
+        latestMissed === undefined
+            ? `No hourly run missed since ${since}.`
+            : `${count(runs.missed.length, "hourly run", "hourly runs")} missed since ${since}, the latest due about ${formatUtc(latestMissed)}.`;
+    return [...notScheduled, `Last ran ${formatTime(runs.last, now)}.`, missed].join(" ");
 }
 
 /** How many threads run, against the limit, and how many are paused: "8 of 10 running, 3 paused." */

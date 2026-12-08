@@ -21,6 +21,7 @@ import type { ConfigurationPorts, Migration } from "./configuration/index.js";
 import {
     checkRefreshes,
     migrateRefreshRecords,
+    recordRefreshCheckRun,
     refreshThreadConfig,
     requestEveryThreadRefresh,
     scheduleEveryThreadRefresh,
@@ -48,6 +49,7 @@ vi.mock(import("./configuration/index.js"), (): Partial<typeof Configuration> =>
 vi.mock(import("./rotation/index.js"), (): Partial<typeof Rotation> => ({
     checkRefreshes: vi.fn<typeof checkRefreshes>(),
     migrateRefreshRecords: vi.fn<typeof migrateRefreshRecords>(),
+    recordRefreshCheckRun: vi.fn<typeof recordRefreshCheckRun>(),
     refreshThreadConfig: vi.fn<typeof refreshThreadConfig>(),
     requestEveryThreadRefresh: vi.fn<typeof requestEveryThreadRefresh>(),
     scheduleEveryThreadRefresh: vi.fn<typeof scheduleEveryThreadRefresh>(),
@@ -165,6 +167,21 @@ describe("refresh jobs and the refresh check", (): void => {
             expect(vi.mocked(refreshThreadConfig)).not.toHaveBeenCalled();
         },
     );
+
+    it("records its run first, at the time it runs", TEST_OPTIONS, async (): Promise<void> => {
+        expect.assertions(2);
+
+        freezeTime("2026-12-07T15:43:13Z");
+        const { devvit, rotation } = wired();
+        await onRefreshCheck({}, devvit.context);
+
+        expect(vi.mocked(recordRefreshCheckRun)).toHaveBeenCalledExactlyOnceWith(
+            rotation.ports,
+            new Date("2026-12-07T15:43:13Z"),
+        );
+        // Recorded first: stored state shows the run however its other steps go.
+        expect(vi.mocked(recordRefreshCheckRun)).toHaveBeenCalledBefore(vi.mocked(runMigrations));
+    });
 
     it(
         "finishes the upgrade, checks the refreshes, catches up the backup page and checks the running count, in order",

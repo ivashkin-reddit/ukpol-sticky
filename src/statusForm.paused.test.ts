@@ -48,7 +48,7 @@ describe("a paused thread in the status form", (): void => {
                 problems: [],
                 backup: { kind: "current", savedAt: undefined },
             },
-            threads: { threads: [PAUSED], hourlyCheckScheduled: true },
+            threads: { threads: [PAUSED], hourlyCheck: { scheduled: true, runs: undefined } },
             notice: undefined,
         });
 

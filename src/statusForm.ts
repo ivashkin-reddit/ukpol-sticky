@@ -9,6 +9,7 @@ import {
     describeAttention,
     describeComments,
     describeHandover,
+    describeHourlyCheck,
     describeLastRefresh,
     describeLastSuccess,
     describeNextRefresh,
@@ -120,8 +121,8 @@ function threadFields(threads: ThreadStatuses, now: Date): FormField[] {
 }
 
 /**
- * The status form: the summary and the thread configs, then each managed thread, those needing attention first and the
- * paused ones last, then the choice of a live post to open, directly above the Open button.
+ * The status form: the summary, the hourly refresh check and the thread configs, then each managed thread, those needing
+ * attention first and the paused ones last, then the choice of a live post to open, directly above the Open button.
  */
 export function layOutStatus(view: StatusView): Form {
     const { threads, now, notice } = view;
@@ -131,6 +132,9 @@ export function layOutStatus(view: StatusView): Form {
         description: notice === undefined ? asOf : `${notice} ${asOf}`,
         fields: [
             shown("summary", "Summary", threads === undefined ? UNREADABLE_SUMMARY : describeSummary(threads)),
+            ...(threads === undefined
+                ? []
+                : [shown("refresh-check", "Hourly refresh check", describeHourlyCheck(threads.hourlyCheck, now))]),
             shownParagraph("thread-configs", "Thread configs", describeThreadConfigs(view.threadConfigs, now)),
             shownParagraph("changes", "Latest changes", describeChanges(view.changes)),
             ...(threads === undefined ? [] : threadFields(threads, now)),

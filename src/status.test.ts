@@ -69,7 +69,7 @@ const CONFIG: ThreadConfigsStatus = {
     backup: { kind: "current", savedAt: undefined },
 };
 
-const THREADS: ThreadStatuses = { threads: [], hourlyCheckScheduled: true };
+const THREADS: ThreadStatuses = { threads: [], hourlyCheck: { scheduled: true, runs: undefined } };
 
 interface Wiring {
     readonly context: DevvitContext;

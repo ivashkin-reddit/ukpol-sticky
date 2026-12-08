@@ -4,6 +4,8 @@ import { rotationPorts } from "../src/composition.js";
 import type { ThreadConfig } from "../src/configuration/index.js";
 import {
     checkRefreshes,
+    getThreadStatuses,
+    recordRefreshCheckRun,
     refreshThreadConfig,
     requestEveryThreadRefresh,
     startRefreshCheck,
@@ -118,4 +120,37 @@ describe("the refresh check", (): void => {
 
         await expect(listRefreshCheckCrons()).resolves.toStrictEqual(["43 * * * *"]);
     });
+});
+
+describe("the refresh check's record of its runs", (): void => {
+    devvitIt(
+        "keeps eight days of runs, so the status shows each hourly run missed, and the next run warns of it",
+        TEST_OPTIONS,
+        async (): Promise<void> => {
+            expect.assertions(2);
+
+            const warnSpy = silenceConsole("warn");
+            const ports = rotationPorts(HARNESS_CONTEXT);
+            await recordRefreshCheckRun(ports, new Date("2026-11-28T13:43:13.000Z"));
+            await recordRefreshCheckRun(ports, new Date("2026-12-07T13:43:13.512Z"));
+            await recordRefreshCheckRun(ports, new Date("2026-12-07T14:43:14.256Z"));
+            await recordRefreshCheckRun(ports, new Date("2026-12-07T16:43:13.100Z"));
+
+            // The run of 2026-11-28 is more than eight days before the last, so it is forgotten.
+            await expect(getThreadStatuses([], ports)).resolves.toStrictEqual({
+                threads: [],
+                hourlyCheck: {
+                    scheduled: false,
+                    runs: {
+                        first: new Date("2026-12-07T13:43:13.512Z"),
+                        last: new Date("2026-12-07T16:43:13.100Z"),
+                        missed: [new Date("2026-12-07T15:43:14.256Z")],
+                    },
+                },
+            });
+            expect(warnSpy).toHaveBeenLastCalledWith(
+                "The refresh check missed 1 hourly run since its previous run at 2026-12-07T14:43:14.256Z: due about 2026-12-07T15:43:14.256Z.",
+            );
+        },
+    );
 });

@@ -181,6 +181,17 @@ export interface AppliedThreadConfigs {
 }
 
 /**
+ * The refresh check's record of its own runs. Its log lines are its only other trace, and the log stream can drop
+ * lines, so a missing line is checked against this.
+ */
+export interface RefreshCheckRuns {
+    /** Records a run at `at`, and forgets the runs before `keepSince`. */
+    readonly record: (at: Date, keepSince: Date) => Promise<void>;
+    /** The runs recorded, oldest first. */
+    readonly list: () => Promise<readonly Date[]>;
+}
+
+/**
  * What refreshes recorded for all thread configs at once, before they were per thread config. The upgrade migrates it,
  * then deletes it; nothing writes it any more.
  */
@@ -200,6 +211,7 @@ export interface RotationPorts {
     readonly livePosts: LivePosts;
     readonly notifyModerators: NotifyModerators;
     readonly posts: Posts;
+    readonly refreshCheckRuns: RefreshCheckRuns;
     /** Keeps the alert about failures that belong to no single thread config to one until a refresh check succeeds. */
     readonly refreshFailureAlert: AlertLatch;
     readonly refreshJobs: RefreshJobs;

@@ -223,15 +223,19 @@ describe(describeSummary, (): void => {
     it("counts managed threads running, needing attention and paused", TEST_OPTIONS, (): void => {
         expect.assertions(3);
 
-        const statuses: ThreadStatuses = { threads: [FAILING, HEALTHY], hourlyCheckScheduled: true };
+        const statuses: ThreadStatuses = {
+            threads: [FAILING, HEALTHY],
+            hourlyCheck: { scheduled: true, runs: undefined },
+        };
         const paused: ReadableThreadStatus = { ...HEALTHY, configName: "wc-01", running: false };
 
         expect(describeSummary(statuses)).toBe("2 managed threads: 1 running, 1 needs attention.");
         expect(describeSummary({ ...statuses, threads: [FAILING, HEALTHY, paused] })).toBe(
             "3 managed threads: 1 running, 1 needs attention, 1 paused.",
         );
-        expect(describeSummary({ threads: [HEALTHY], hourlyCheckScheduled: false })).toBe(
-            "1 managed thread: 1 running, 0 need attention. The hourly refresh check is not scheduled; the next refresh starts it again.",
+        // The hourly refresh check has a field of its own.
+        expect(describeSummary({ ...statuses, hourlyCheck: { scheduled: false, runs: undefined } })).toBe(
+            "2 managed threads: 1 running, 1 needs attention.",
         );
     });
 });
@@ -243,14 +247,14 @@ describe(describeShownStatus, (): void => {
         expect(
             describeShownStatus("mod_user", {
                 threads: [FAILING, { kind: "unreadable", configName: "weekly-thread" }, HEALTHY],
-                hourlyCheckScheduled: true,
+                hourlyCheck: { scheduled: true, runs: undefined },
             }),
         ).toBe(
             "Showed the status to u/mod_user: 3 thread configs, 2 need attention (loose-thread: its last refresh failed, it has no live post; weekly-thread: its status could not be read).",
         );
-        expect(describeShownStatus("mod_user", { threads: [HEALTHY], hourlyCheckScheduled: true })).toBe(
-            "Showed the status to u/mod_user: 1 thread config, 0 need attention.",
-        );
+        expect(
+            describeShownStatus("mod_user", { threads: [HEALTHY], hourlyCheck: { scheduled: true, runs: undefined } }),
+        ).toBe("Showed the status to u/mod_user: 1 thread config, 0 need attention.");
         expect(describeShownStatus("mod_user", undefined)).toBe(
             "Showed the status to u/mod_user: the stored thread configs cannot be read.",
         );

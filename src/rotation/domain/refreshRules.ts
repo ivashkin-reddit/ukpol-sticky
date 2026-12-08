@@ -1,4 +1,5 @@
-import { addMinutes, addSeconds, subMinutes } from "date-fns";
+import { addHours, addMinutes, addSeconds, subMinutes } from "date-fns";
+import { millisecondsInHour } from "date-fns/constants";
 
 // A refresh scheduled for a time runs a few seconds after it, so whatever is due is due by then.
 const REFRESH_JOB_DELAY_SECONDS = 5;
@@ -145,4 +146,26 @@ export function findCheckFinding(state: ThreadCheckState, now: Date): CheckFindi
     }
 
     return state.hasSchedule && state.pendingRunTimes.length === 0 ? { kind: "missing" } : undefined;
+}
+
+/** How long the refresh check keeps its record of its runs: a 7-day soak, and a day besides. */
+export const CHECK_RUNS_KEPT_DAYS = 8;
+
+/**
+ * The hourly runs the refresh check missed between its recorded runs, oldest first. Only its hourly cron runs it, so
+ * its runs come about an hour apart: each whole hour more between two runs is a run missed, due that many hours after
+ * the first of them. A run a little late, or delivered twice, misses none.
+ */
+export function findMissedChecks(runs: readonly Date[]): readonly Date[] {
+    return runs.flatMap((run: Date, index: number): Date[] => {
+        const previous = runs[index - 1];
+        if (previous === undefined) {
+            return [];
+        }
+
+        const missed = Math.round((run.getTime() - previous.getTime()) / millisecondsInHour) - 1;
+        return Array.from({ length: Math.max(0, missed) }, (_unused: unknown, hour: number): Date =>
+            addHours(previous, hour + 1),
+        );
+    });
 }
