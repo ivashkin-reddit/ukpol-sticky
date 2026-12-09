@@ -90,6 +90,16 @@ export function savedToast(entry: ThreadEntry, running: boolean): string {
     }
 }
 
+/**
+ * What a thread form's saved toast adds after a sunset is set on a thread with no final note, whose ending would then
+ * pin none: where to add one, as the final note is edited on the text form. Nothing otherwise.
+ */
+export function finalNoteHint(entry: ThreadEntry, finalNote: string | null | undefined): string {
+    return entry.action === "sunsetSet" && (finalNote ?? "") === ""
+        ? ' It has no final note; to add one, open it again and choose "Save, then edit the text".'
+        : "";
+}
+
 /** The toast after a saved text whose live post keeps its own text: the new body waits for the next rotation. */
 export function keptOwnTextToast(entry: ThreadEntry): string {
     return `Saved ${entry.configName}: ${changedFields(entry)}. Its live post keeps its own text until it rotates.`;

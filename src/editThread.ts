@@ -13,7 +13,7 @@ import type { FieldHelp, SettingsValues } from "./threadFields.js";
 import { mergeOver } from "./threadMerge.js";
 import { readSettings, submittedSettings } from "./threadSettings.js";
 import type { SettingsEvent } from "./threadSettings.js";
-import { NOT_OFFERED_NOTICE, NOTHING_TO_CHANGE, repeatedToast, savedToast } from "./threadText.js";
+import { finalNoteHint, NOT_OFFERED_NOTICE, NOTHING_TO_CHANGE, repeatedToast, savedToast } from "./threadText.js";
 import type { ThreadToken } from "./threadTokens.js";
 import type { Again } from "./threadViews.js";
 import {
@@ -46,6 +46,8 @@ interface SettingsSave {
     readonly opened: readonly string[];
     /** Whether the thread runs after the save. */
     readonly running: boolean;
+    /** The thread's final note, which a save of its settings keeps. */
+    readonly finalNote: string | null | undefined;
 }
 
 type Lifecycle = Pick<ThreadSettings, "enabled" | "ended" | "sunset">;
@@ -136,7 +138,7 @@ async function answer(outcome: ChangeOutcome, submitted: SettingsSave, context: 
             return await next(
                 submitted,
                 outcome.entry.kind === "thread"
-                    ? savedToast(outcome.entry, submitted.running)
+                    ? savedToast(outcome.entry, submitted.running) + finalNoteHint(outcome.entry, submitted.finalNote)
                     : repeatedToast(configName),
                 context,
             );
@@ -200,7 +202,8 @@ async function saveSettings(submission: ThreadSubmission, context: ThreadsContex
     }
 
     const settings = { ...read.settings, ...lifecycleAfter(then, submission.current) };
-    return await commitSettings({ token, settings }, { ...submitted, then, running: settings.enabled }, context);
+    const saved = { ...submitted, then, running: settings.enabled, finalNote: submission.current.finalNote };
+    return await commitSettings({ token, settings }, saved, context);
 }
 
 /** The thread form's submission, its thread found: what Then chose, opened without saving or saved first. */

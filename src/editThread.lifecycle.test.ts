@@ -51,7 +51,7 @@ describe("onThreadForm and the lifecycle", (): void => {
         expect(world.configuration.storedConfigs()?.[0]).toStrictEqual({ ...SUNSET_MT, title: "New title" });
     });
 
-    it("saves with a sunset", TEST_OPTIONS, async (): Promise<void> => {
+    it("saves with a sunset, saying where to add the final note it lacks", TEST_OPTIONS, async (): Promise<void> => {
         expect.assertions(2);
 
         silenceConsole("log");
@@ -59,9 +59,30 @@ describe("onThreadForm and the lifecycle", (): void => {
 
         await expect(
             onThreadForm(submittedFor(REGULAR_MT, { then: "save-sunset" }), world.context),
-        ).resolves.toStrictEqual({ showToast: "Saved regular-mt: it ends at its next rotation instead of rotating." });
+        ).resolves.toStrictEqual({
+            showToast:
+                'Saved regular-mt: it ends at its next rotation instead of rotating. It has no final note; to add one, open it again and choose "Save, then edit the text".',
+        });
         expect(world.configuration.storedConfigs()?.[0]).toStrictEqual({ ...REGULAR_MT, sunset: true });
     });
+
+    it(
+        "saves with a sunset on a thread with a final note, saying nothing of it",
+        TEST_OPTIONS,
+        async (): Promise<void> => {
+            expect.assertions(1);
+
+            silenceConsole("log");
+            const noted: ThreadConfig = { ...REGULAR_MT, finalNote: "Thanks, all." };
+            const world = threadsWorld({ configuration: { storedConfigs: [noted, WC_01] } });
+
+            await expect(
+                onThreadForm(submittedFor(noted, { then: "save-sunset" }), world.context),
+            ).resolves.toStrictEqual({
+                showToast: "Saved regular-mt: it ends at its next rotation instead of rotating.",
+            });
+        },
+    );
 
     it("saves with the sunset cancelled", TEST_OPTIONS, async (): Promise<void> => {
         expect.assertions(2);

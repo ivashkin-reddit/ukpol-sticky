@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Change, ThreadAction, ThreadEntry } from "./changes/index.js";
-import { describeConflict, savedToast } from "./threadText.js";
+import { describeConflict, finalNoteHint, savedToast } from "./threadText.js";
 
 // The threads forms' wording of the lifecycle: the toasts after a save, and a conflict with a lifecycle change.
 
@@ -27,6 +27,23 @@ describe("savedToast for the lifecycle", (): void => {
         expect.assertions(1);
 
         expect(savedToast(saved, true)).toBe(toast);
+    });
+});
+
+describe(finalNoteHint, (): void => {
+    it.for<readonly [string, ThreadEntry, string | undefined, string]>([
+        [
+            "a sunset on a thread with no final note, saying where to add one",
+            entry("sunsetSet"),
+            undefined,
+            ' It has no final note; to add one, open it again and choose "Save, then edit the text".',
+        ],
+        ["a sunset on a thread with a final note, saying nothing", entry("sunsetSet"), "Thanks, all.", ""],
+        ["any other save, saying nothing", entry("changed"), undefined, ""],
+    ])("words %s", TEST_OPTIONS, ([, saved, finalNote, hint]): void => {
+        expect.assertions(1);
+
+        expect(finalNoteHint(saved, finalNote)).toBe(hint);
     });
 });
 
