@@ -19,8 +19,85 @@ Sticky Manager publishes, pins and rotates recurring discussion threads for [r/u
 
 1. Install the app on your subreddit.
 2. In the subreddit's mod menu, choose **Sticky Manager threads**, then **Add a thread** (see [Managing threads](#managing-threads)), or **Import thread configs** to bring in several at once (see [The backup page and Import](#the-backup-page-and-import)).
+3. For help in the app, choose **Sticky Manager help** in the mod menu: short topics on each part of Sticky Manager, and a link back to this guide. Each field in the forms also says what it does.
 
 If the app was installed before and its backup page is still there, a new install restores the threads from it.
+
+## Common tasks
+
+### Add a weekly megathread
+
+1. In the subreddit's mod menu, choose **Sticky Manager threads**.
+2. Under **Open**, choose **Add a thread**, and press **Open**.
+3. Fill in:
+    - **Name**, fixed once created, such as `weekly-mt`;
+    - **Title**, such as `Weekly megathread {{date d MMMM yyyy}}`;
+    - **Frequency**, such as **Sundays**, and **Post time (UTC)**, such as `16:00`;
+    - **Comment cap**;
+    - **Pin**, such as **Slot 1 (old.reddit sticky)**;
+    - **Body**.
+4. Leave **Start** on **Running now** and press **Add**. The first live post appears in a few seconds.
+
+### Change only this week's live post text
+
+1. In **Sticky Manager threads**, choose the thread under **Open**, and press **Open**.
+2. Under **Then**, choose **Save, then open this live post's text form**, and press **Continue**.
+3. Edit the text and press **Save**. The next live post takes the thread's body again.
+
+### Change the body for every later post
+
+1. Open the thread as above.
+2. Under **Then**, choose **Save, then open the text form (body, end note, final note)**, and press **Continue**.
+3. Edit **Body** and press **Save**. The live post shows it within seconds. If the live post has its own text, the form asks whether the new body replaces it.
+
+### Change the title
+
+Open the thread, edit **Title**, leave **Then** on **Save**, and press **Continue**. Reddit can't change titles, so the new title shows from the next rotation.
+
+### Pause a thread over a break, then resume it
+
+1. Open the thread, choose **Save and pause** under **Then**, and press **Continue**. Its live post stays pinned and open, and nothing rotates.
+2. To resume, open it again, choose **Save and resume**, and press **Continue**. It rotates at once if its time has passed.
+
+### End a thread now
+
+1. Open the thread, choose **End now… (asks first)** under **Then**, and press **Continue**.
+2. Edit **Final note** if you like, choose **End** _name_ **now: lock and unpin its live post**, and press **Continue**. The live post gets the final note, is unpinned and locked, and the thread stays listed as ended.
+
+### Rotate a thread now
+
+1. Open the thread, choose **Rotate now… (asks first)** under **Then**, and press **Continue**.
+2. Choose **Rotate** _name_ **now: publish a new live post**, and press **Continue**. The next rotation counts from the new post.
+
+### Let a thread end at its next rotation
+
+1. Give it a final note: open the thread, choose **Save, then open the text form (body, end note, final note)**, fill in **Final note**, and press **Save**.
+2. Open it again, choose **Save and sunset**, and press **Continue**. At its next rotation time or comment cap it ends instead of rotating. **Save and cancel the sunset** takes it back.
+
+### Run a one-off thread
+
+Add a thread as above with **Frequency** set to **One-off: never replaced**, an **Age limit (hours)** such as `48`, a **Comment cap** (or 0 for none), and a **Final note**. It ends at its age limit or its comment cap, whichever comes first.
+
+### Start an ended thread again
+
+Open it, choose **Save and start again** under **Then**, and press **Continue**. Its new live post appears in a few seconds.
+
+### Put a different post in old.reddit's first sticky
+
+1. On the post, open its mod menu and choose **Pin to slot**.
+2. Choose **Slot** 1 (old.reddit sticky) and a **Label**, and press **Save**. If all six slots are taken, choose under **To make room** which post gives way.
+
+A managed thread pinned to slot 1 takes it back at its next rotation.
+
+### Undo a mistake
+
+1. In **Sticky Manager threads**, choose **Import thread configs** under **Open**, and press **Open**.
+2. Under **Source**, choose the backup revision from before the mistake: each is named after the change it followed. Press **Show what would change**.
+3. Check the list, choose **Replace all thread configs** under **Next**, and press **Continue**.
+
+### Answer a moderator alert
+
+Each modmail says what happened and what to do; [Moderator alerts](#moderator-alerts) lists them all. Most need nothing: the app retries.
 
 ## How it works
 
@@ -44,7 +121,7 @@ The app posts and comments as its own account, u/ukpol-megabot.
 
 In the subreddit's mod menu, choose **Sticky Manager threads**. Moderators with the Everything or Posts permission can use it; old.reddit shows no app menus.
 
-The threads form says how many threads run, are paused and have ended ("8 of 10 running, 3 paused, 2 ended."), then lists each thread: "regular-mt: running, Sundays 16:00 UTC, slot 1", "budget: running, one-off: ends 48 hours after its post or at 2000 comments, not pinned", "wc-01: paused" or "wc-02: ended", with ", sunset: ends at its next rotation" after a thread with a sunset. Choose a thread to open it, **Add a thread**, or **Import thread configs**.
+The threads form says how many threads run, are paused and have ended ("8 of 10 running, 3 paused, 2 ended."), then lists each thread: "regular-mt: running, Sundays 16:00 UTC, slot 1", "budget: running, one-off: ends 48 hours after its post or at 2000 comments, not pinned", "wc-01: paused" or "wc-02: ended", with ", sunset: ends at its next rotation" after a thread with a sunset. Choose a thread to open it, **Add a thread**, **Import thread configs**, or **Help**.
 
 ### A thread's settings
 
@@ -317,23 +394,7 @@ If a rotation interrupted by the failure published its replacement but could not
 
 ## Development
 
-Sticky Manager is a TypeScript [Devvit Web](https://developers.reddit.com/docs/capabilities/devvit-web/devvit_web_overview) app: a small Node server, served with Hono and bundled with Vite, that Devvit calls for each trigger, scheduled task, menu item and form. It is based on [fsvreddit/ukpol-sticky](https://github.com/fsvreddit/ukpol-sticky).
-
-```sh
-npm ci
-npm run typecheck
-npm test                   # unit tests
-npm run test:integration   # on Devvit's in-memory test harness
-npm run lint
-npm run format:check
-npm run build              # the server bundle Devvit runs
-npm run check:bundle
-```
-
-CI runs the same checks on every push. To try a change on Reddit, playtest it on a test subreddit you moderate: `npx devvit playtest <subreddit>`.
-
-- [AGENTS.md](AGENTS.md) describes the architecture and the project's conventions.
-- [CONTEXT.md](CONTEXT.md) defines the terms used in the code, logs and modmail.
+To build, test or change Sticky Manager, see [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## License
 

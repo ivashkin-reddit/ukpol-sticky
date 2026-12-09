@@ -41,6 +41,7 @@ A modular monolith with one bounded context, managed threads, built as ports and
     - A management route (Pin to slot and the threads menu's) checks the caller with `authoriseManager` ([moderators.ts](src/moderators.ts)), a moderator with the `all` or `posts` permission from the same listing entry; each words its own refusal.
     - "Pin to slot" ([pinToSlot.ts](src/pinToSlot.ts)), a post menu item and its form, then reads the post from Reddit as this subreddit's. Its menu calls `highlights`' `describeHighlights` and `rotation`'s `findManagingThread`; its form calls `highlights`' `pinToSlot`, which records each change in the change history. [pinForm.ts](src/pinForm.ts) lays out the form and [pinText.ts](src/pinText.ts) words its answers.
     - "Sticky Manager threads" ([threads.ts](src/threads.ts)), a subreddit menu item, and its ten forms each have a handler beside it (`editThread.ts`, `editTexts.ts`, `editLivePostText.ts`, `deleteThread.ts`, `endNow.ts`, `rotateNow.ts`, `addThread.ts`, `importThreads.ts`); End now, Rotate now and End it first call `rotation`'s lifecycle use cases ([lifecycle.ts](src/rotation/lifecycle.ts): `endThreadNow`, `rotateThreadNow`, `endThenDelete`), which act in the request under the thread's lock and are recorded as a refresh is; [threadViews.ts](src/threadViews.ts) opens each form from a fresh read, and [threadAnswers.ts](src/threadAnswers.ts) answers every change that was not saved. Devvit forms have no hidden fields, so a form carries what it was opened for (a thread and its fingerprint, a live post, an import summary) in a disabled one-option select ([threadTokens.ts](src/threadTokens.ts)), which its handler reads as untrusted and finds again in stored state. Reddit's client submits a number field left empty as 0, so a number field that may be left empty takes no 0: [requestBodies.ts](src/server/requestBodies.ts) reads 0 as left empty, and the harness's form bodies send 0 for one. The thread and text forms also carry a short fingerprint of each field as opened, so a form shown again after another moderator's change is merged ([threadMerge.ts](src/threadMerge.ts)): fields the moderator left as opened show the change, and fields they changed keep their values. The `*Forms.ts` and `*Form.ts` files lay the forms out; `threadText.ts`, `lifecycleText.ts` and `importText.ts` word them.
+    - "Sticky Manager help" ([help.ts](src/help.ts)), a subreddit menu item and its form, and the threads form's Help choice show short plain-text topics ([helpTopics.ts](src/helpTopics.ts)), laid out by [helpForm.ts](src/helpForm.ts). Any moderator may read them, identified as the status identifies them. Help reads nothing stored, writes nothing, and navigates only to the full guide's fixed URL, the README on the app's directory page.
     - **The change path.** Every change to the thread configs (a form's save, an import, a restore, the move off the config page, an ending) goes through `configuration`'s `changeThreadConfigs` ([changePath.ts](src/configuration/changePath.ts)): it watches the stored list, checks what the request expected (a thread's fingerprint, or the list's), plans the change with the pure `planChange`, and commits the list and its change history entry in one transaction, retrying a conflict. Its follow-ups (refreshes through `ThreadRefreshes`, the backup page, the over-ten alert) log a failure rather than throw it, and the hourly check catches them up.
 - Planned features already have places: Slack is a second adapter for `NotifyModerators`, chosen in `composition.ts`.
 
@@ -82,16 +83,23 @@ The security guarantees (least privilege, one surface, moderators only, untruste
 
 ## Config fields
 
-A thread config field lives in four places that change together:
+A thread config field lives in five places that change together:
 
 - the `ThreadConfig` interface and the ajv `threadConfigsSchema` in [src/configuration/domain/threadConfig.ts](src/configuration/domain/threadConfig.ts), with the one written form `withoutUnset` gives it in [threadChange.ts](src/configuration/domain/threadChange.ts);
 - the thread and add forms: their fields in [src/threadFields.ts](src/threadFields.ts) and [src/threadFieldLayouts.ts](src/threadFieldLayouts.ts), read back in [src/threadSettings.ts](src/threadSettings.ts);
+- its prompt in [src/fieldPrompts.ts](src/fieldPrompts.ts), and the help topic that covers it in [src/helpTopics.ts](src/helpTopics.ts);
 - the field order of the backup page in [backupFormat.ts](src/configuration/domain/backupFormat.ts);
 - the README's rules and reference table.
 
 A thread form's save rebuilds the thread config from its name, its texts and the settings it carries (`edit` in [threadChange.ts](src/configuration/domain/threadChange.ts)), so a field the thread form does not show is dropped unless `ThreadSettings` carries it (as the lifecycle marks `ended` and `sunset` are) or the `edit` keeps it from the stored config (as `endNote` and `finalNote` are).
 
 A key left empty in YAML parses as null, and ajv admits null for every optional property whose schema allows it, so a new optional field is typed `| null` unless its `enum` excludes null. Stored thread configs are re-validated on every read, so a schema change is bound by two guarantees in [INVARIANTS.md](INVARIANTS.md#stored-thread-configs): an unreadable list never reads as empty, and stored data stays readable across releases.
+
+## Form wording
+
+Every field and choice a moderator can change has standing help, from [src/fieldPrompts.ts](src/fieldPrompts.ts), written for a moderator new to Sticky Manager: what it does and what saving it changes, in CONTEXT.md's terms, in at most three short sentences. A choice that opens another form names it, and each form's description opens with what the form is for. [src/fieldPrompts.test.ts](src/fieldPrompts.test.ts) fails for a field with no help; a new form joins `EVERY_FORM` in [tests/support/formViews.ts](tests/support/formViews.ts).
+
+A change to what a form does changes three things together: its prompts in `fieldPrompts.ts`, its help topic in [src/helpTopics.ts](src/helpTopics.ts), and the README's common tasks and reference. Tests check that each topic stays short and that the README section it names exists, in the topics' order; only a review can check that the prose agrees.
 
 ## Strictness
 
