@@ -1,23 +1,18 @@
 import { formatDistanceStrict } from "date-fns";
 import { describeListProblem, MAX_RUNNING } from "./configuration/index.js";
-import type { BackupStatus, Pin, ThreadConfig, ThreadConfigsStatus } from "./configuration/index.js";
-import { OLD_REDDIT_SLOTS } from "./highlights/index.js";
+import type { BackupStatus, ThreadConfig, ThreadConfigsStatus } from "./configuration/index.js";
 import { needsAttention } from "./rotation/index.js";
 import type {
     AttentionReason,
     CheckFinding,
-    Handover,
     HourlyCheckStatus,
-    LastRefresh,
-    LivePostStatus,
-    OwnTextRecord,
-    ReadableThreadStatus,
     ThreadStatus,
     ThreadStatuses,
 } from "./rotation/index.js";
 
-// The status's wording, in CONTEXT.md's terms. Times are UTC, as postTime and the logs are, each with how long ago or
-// how soon.
+// The status's wording, in CONTEXT.md's terms: times, the summary, the hourly check and the thread configs; one thread's
+// status is worded in threadStatusText.ts. Times are UTC, as postTime and the logs are, each with how long ago or how
+// soon.
 
 // An ISO time to the minute, "2026-04-21T10:00", is its first 16 characters.
 const MINUTE_ISO_LENGTH = 16;
@@ -49,17 +44,26 @@ function needCount(amount: number): string {
     return `${String(amount)} ${amount === 1 ? "needs" : "need"} attention`;
 }
 
-function isPaused(status: ThreadStatus): boolean {
-    return status.kind === "readable" && !status.running;
+/** Whether the status is of a thread in `lifecycle` that needs no attention. */
+function isAtRest(status: ThreadStatus, lifecycle: "ended" | "paused"): boolean {
+    return status.kind === "readable" && status.lifecycle === lifecycle && !needsAttention(status);
 }
 
-/** The summary: how many managed threads run well, how many need attention, and how many are paused. */
+/**
+ * The summary: how many managed threads run well, how many need attention, and how many are paused and ended. An ended
+ * thread whose ending is unfinished counts among those needing attention.
+ */
 export function describeSummary(statuses: ThreadStatuses): string {
     const total = statuses.threads.length;
     const needing = statuses.threads.filter(needsAttention).length;
-    const paused = statuses.threads.filter(isPaused).length;
-    const pausedCount = paused === 0 ? "" : `, ${String(paused)} paused`;
-    return `${count(total, "managed thread", "managed threads")}: ${String(total - needing - paused)} running, ${needCount(needing)}${pausedCount}.`;
+    const paused = statuses.threads.filter((status: ThreadStatus): boolean => isAtRest(status, "paused")).length;
+    const ended = statuses.threads.filter((status: ThreadStatus): boolean => isAtRest(status, "ended")).length;
+    const rest = [
+        ...(paused === 0 ? [] : [`${String(paused)} paused`]),
+        ...(ended === 0 ? [] : [`${String(ended)} ended`]),
+    ];
+    const running = total - needing - paused - ended;
+    return `${count(total, "managed thread", "managed threads")}: ${[`${String(running)} running`, needCount(needing), ...rest].join(", ")}.`;
 }
 
 /**
@@ -82,17 +86,21 @@ export function describeHourlyCheck(check: HourlyCheckStatus, now: Date): string
     return [...notScheduled, `Last ran ${formatTime(runs.last, now)}.`, missed].join(" ");
 }
 
-/** How many threads run, against the limit, and how many are paused: "8 of 10 running, 3 paused." */
+/** How many threads run, against the limit, and how many are paused and ended: "8 of 10 running, 3 paused, 2 ended." */
 export function describeRunning(configs: readonly ThreadConfig[]): string {
     const running = configs.filter((config: ThreadConfig): boolean => config.enabled).length;
-    const paused = configs.length - running;
+    const ended = configs.filter((config: ThreadConfig): boolean => config.ended === true).length;
+    const paused = configs.length - running - ended;
     if (running > MAX_RUNNING) {
         return `${String(running)} running; at most ${String(MAX_RUNNING)} can run. Pause or delete ${String(running - MAX_RUNNING)}.`;
     }
 
-    return paused === 0
-        ? `${String(running)} of ${String(MAX_RUNNING)} running.`
-        : `${String(running)} of ${String(MAX_RUNNING)} running, ${String(paused)} paused.`;
+    const counts = [
+        `${String(running)} of ${String(MAX_RUNNING)} running`,
+        ...(paused === 0 ? [] : [`${String(paused)} paused`]),
+        ...(ended === 0 ? [] : [`${String(ended)} ended`]),
+    ];
+    return `${counts.join(", ")}.`;
 }
 
 function describeBackupPage(backup: BackupStatus, now: Date): string {
@@ -128,122 +136,6 @@ export function describeThreadConfigs(status: ThreadConfigsStatus, now: Date): s
                   ...status.problems.map(describeListProblem),
               ];
     return [...lines, describeBackupPage(status.backup, now)].join("\n");
-}
-
-/**
- * Where a live post sits in the highlights, and where its thread config puts it when that differs: moderators may move
- * it by hand, and it returns at its next rotation.
- */
-function describePin(slot: number | undefined, pin: Pin): string {
-    const where =
-        slot === undefined
-            ? "not pinned"
-            : `pinned in slot ${String(slot)}${slot <= OLD_REDDIT_SLOTS ? " (old.reddit sticky)" : ""}`;
-    if (pin.kind === "slot" && slot !== pin.slot) {
-        const returns = slot === undefined ? "it is pinned" : "it returns";
-        return `${where}; set to slot ${String(pin.slot)}, ${returns} at its next rotation`;
-    }
-
-    return pin.kind === "keepSlot" && slot === undefined ? `${where}; it is pinned again at its next rotation` : where;
-}
-
-export function describeLivePost(livePost: LivePostStatus, pin: Pin, now: Date): string {
-    switch (livePost.kind) {
-        case "none":
-            return "None: a refresh publishes one.";
-        case "unreadable":
-            return `Could not read ${livePost.postId} from Reddit.`;
-        case "readable":
-            return `${livePost.title} (${livePost.id}), ${describePin(livePost.slot, pin)}, posted ${formatTime(livePost.createdAt, now)}`;
-    }
-}
-
-/** A thread's live post: for a paused thread, saying it stays as it is, as nothing refreshes or rotates it. */
-export function describeThreadLivePost(status: ReadableThreadStatus, now: Date): string {
-    if (status.running) {
-        return describeLivePost(status.livePost, status.pin, now);
-    }
-
-    return status.livePost.kind === "none"
-        ? "None: one is published when the thread resumes."
-        : `${describeLivePost(status.livePost, { kind: "none" }, now)} (paused: it stays as it is until the thread resumes)`;
-}
-
-/** Who set a live post's own text, and when. */
-export function describeOwnTextSet(record: OwnTextRecord, now: Date): string {
-    return `Set by u/${record.moderator} ${formatTime(record.at, now)}; refreshes keep it until the post rotates.`;
-}
-
-/** Comments against the live post's comment cap, or the count alone when no cap is stored for it. */
-export function describeComments(livePost: Exclude<LivePostStatus, Readonly<{ kind: "none" }>>): string {
-    if (livePost.kind === "unreadable") {
-        return "Unknown";
-    }
-
-    return livePost.commentCap === undefined
-        ? String(livePost.comments)
-        : `${String(livePost.comments)} of ${String(livePost.commentCap)}`;
-}
-
-export function describeNextRefresh(status: ReadableThreadStatus, now: Date): string {
-    const { nextRefreshAt, nextRefreshReason } = status.refreshStatus;
-    if (!status.running) {
-        return "None: it is paused";
-    }
-
-    if (nextRefreshAt === undefined) {
-        return status.hasDueTime ? "None scheduled" : "None: only its comment cap rotates it";
-    }
-
-    const time = formatTime(nextRefreshAt, now);
-    return nextRefreshReason === undefined ? time : `${time}, ${nextRefreshReason}`;
-}
-
-export function describeLastRefresh(lastRefresh: LastRefresh | undefined, now: Date): string {
-    if (lastRefresh === undefined) {
-        return "None yet";
-    }
-
-    return lastRefresh.outcome === "failed"
-        ? `Failed ${formatTime(lastRefresh.at, now)}: ${lastRefresh.failure}`
-        : `Succeeded ${formatTime(lastRefresh.at, now)}`;
-}
-
-export function describeLastSuccess(lastSuccessAt: Date | undefined, now: Date): string {
-    return lastSuccessAt === undefined ? "Never" : formatTime(lastSuccessAt, now);
-}
-
-export function describeHandover(handover: Handover): string {
-    return `Unfinished: new post ${handover.newPostId} is published; the next refresh finishes the handover.`;
-}
-
-function describeFinding(finding: CheckFinding): string {
-    switch (finding.kind) {
-        case "stuck":
-            return `Its refresh due at ${formatUtc(finding.stuckAt)} has not run; the refresh check replaces it within the hour.`;
-        case "missing":
-            return "No refresh of it is pending; the refresh check requests one within the hour.";
-        case "unapplied":
-            return "Its saved thread config has not been applied; the refresh check requests a refresh within the hour.";
-        case "no live post":
-            return "It has no live post; the refresh check requests a refresh within the hour.";
-        case "unfinished handover":
-            return "Its handover is unfinished and no retry is pending; the refresh check requests a refresh within the hour.";
-        case "unfinished ending":
-            return "Its ending is unfinished and no retry is pending; the refresh check requests a refresh within the hour.";
-    }
-}
-
-/** One reason a thread config needs attention, saying what happens next. */
-export function describeAttention(reason: AttentionReason): string {
-    switch (reason.kind) {
-        case "failed":
-            return "Its last refresh failed; it is retried within 15 minutes.";
-        case "check":
-            return describeFinding(reason.finding);
-        case "postUnreadable":
-            return "Its live post could not be read from Reddit.";
-    }
 }
 
 function briefFinding(finding: CheckFinding): string {

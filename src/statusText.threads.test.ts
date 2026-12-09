@@ -1,13 +1,8 @@
 import { describe, expect, it } from "vitest";
 import type { BackupStatus, ThreadConfig, ThreadConfigsStatus } from "./configuration/index.js";
 import type { ReadableThreadStatus } from "./rotation/index.js";
-import {
-    describeNextRefresh,
-    describeOwnTextSet,
-    describeRunning,
-    describeThreadConfigs,
-    describeThreadLivePost,
-} from "./statusText.js";
+import { describeRunning, describeThreadConfigs } from "./statusText.js";
+import { describeNextRefresh, describeOwnTextSet, describeThreadLivePost } from "./threadStatusText.js";
 
 // The status's wording for the thread configs, paused threads and own text.
 
@@ -21,7 +16,9 @@ const PAUSED: ThreadConfig = { ...RUNNING, name: "b", enabled: false };
 const STATUS: ReadableThreadStatus = {
     kind: "readable",
     configName: "wc-01",
-    running: false,
+    lifecycle: "paused",
+    sunset: false,
+    oneOff: false,
     hasDueTime: true,
     pin: { kind: "slot", slot: 3 },
     livePost: {
@@ -129,7 +126,7 @@ describe("a paused thread in the status", (): void => {
     it("words a running thread's live post as before", TEST_OPTIONS, (): void => {
         expect.assertions(1);
 
-        expect(describeThreadLivePost({ ...STATUS, running: true }, NOW)).toBe(
+        expect(describeThreadLivePost({ ...STATUS, lifecycle: "running" }, NOW)).toBe(
             "World Cup (t3_wc), pinned in slot 3, posted 2026-11-14 10:00 UTC (1 day ago)",
         );
     });

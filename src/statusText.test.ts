@@ -1,17 +1,14 @@
 import { describe, expect, it } from "vitest";
 import type { Pin } from "./configuration/index.js";
 import type { AttentionReason, LivePostStatus, ReadableThreadStatus, ThreadStatuses } from "./rotation/index.js";
+import { cut, describeShownStatus, describeSummary, formatTime } from "./statusText.js";
 import {
-    cut,
     describeAttention,
     describeComments,
     describeLastRefresh,
     describeLivePost,
     describeNextRefresh,
-    describeShownStatus,
-    describeSummary,
-    formatTime,
-} from "./statusText.js";
+} from "./threadStatusText.js";
 
 // Unit tests run in milliseconds; a second is far beyond any legitimate run.
 const TEST_OPTIONS = { timeout: 1000 };
@@ -23,7 +20,9 @@ const SLOT_1: Pin = { kind: "slot", slot: 1 };
 const HEALTHY: ReadableThreadStatus = {
     kind: "readable",
     configName: "daily-thread",
-    running: true,
+    lifecycle: "running",
+    sunset: false,
+    oneOff: false,
     hasDueTime: true,
     pin: { kind: "slot", slot: 1 },
     livePost: {
@@ -229,7 +228,7 @@ describe(describeSummary, (): void => {
             threads: [FAILING, HEALTHY],
             hourlyCheck: { scheduled: true, runs: undefined },
         };
-        const paused: ReadableThreadStatus = { ...HEALTHY, configName: "wc-01", running: false };
+        const paused: ReadableThreadStatus = { ...HEALTHY, configName: "wc-01", lifecycle: "paused" };
 
         expect(describeSummary(statuses)).toBe("2 managed threads: 1 running, 1 needs attention.");
         expect(describeSummary({ ...statuses, threads: [FAILING, HEALTHY, paused] })).toBe(

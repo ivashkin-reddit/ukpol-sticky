@@ -18,7 +18,9 @@ const THREAD_CONFIGS: ThreadConfigsStatus = {
 const HEALTHY: ReadableThreadStatus = {
     kind: "readable",
     configName: "daily-thread",
-    running: true,
+    lifecycle: "running",
+    sunset: false,
+    oneOff: false,
     hasDueTime: true,
     pin: { kind: "slot", slot: 1 },
     livePost: {
@@ -44,7 +46,9 @@ const HEALTHY: ReadableThreadStatus = {
 const FAILING: ReadableThreadStatus = {
     kind: "readable",
     configName: "loose-thread",
-    running: true,
+    lifecycle: "running",
+    sunset: false,
+    oneOff: false,
     hasDueTime: false,
     pin: { kind: "none" },
     livePost: { kind: "unreadable", postId: "t3_loose" },

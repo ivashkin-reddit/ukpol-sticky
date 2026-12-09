@@ -1,6 +1,6 @@
 import { describeThreadAction } from "./changes/index.js";
 import type { Change, ReplaceEntry, ThreadEntry } from "./changes/index.js";
-import { describeFields, getPin } from "./configuration/index.js";
+import { describeFields, getPin, isOneOff } from "./configuration/index.js";
 import type { ThreadConfig } from "./configuration/index.js";
 import type { LivePostView, OwnTextRecord } from "./rotation/index.js";
 import { formatUtc } from "./statusText.js";
@@ -172,7 +172,16 @@ export function describeMergedConflict(lastChange: Change | undefined): string {
     );
 }
 
+/** What makes a running thread's live post due: its schedule, a one-off thread's limits, or its comment cap. */
 function describeSchedule(config: ThreadConfig): string {
+    if (isOneOff(config)) {
+        const limits = [
+            ...(config.ageLimit == null ? [] : [`${String(config.ageLimit)} hours after its post`]),
+            ...(config.maxComments == null ? [] : [`at ${String(config.maxComments)} comments`]),
+        ];
+        return `one-off: ends ${limits.join(" or ")}`;
+    }
+
     if (config.frequency === undefined) {
         return "at its comment cap";
     }
@@ -196,11 +205,21 @@ function describePin(config: ThreadConfig): string {
     }
 }
 
-/** One line of the threads form: "regular-mt: running, Sundays 16:00 UTC, slot 1" or "wc-01: paused". */
+const SUNSET_NOTE = "sunset: ends at its next rotation";
+
+/**
+ * One line of the threads form: "regular-mt: running, Sundays 16:00 UTC, slot 1", "wc-01: paused" or "budget: ended",
+ * with a sunset noted.
+ */
 export function describeThreadLine(config: ThreadConfig): string {
+    if (config.ended === true) {
+        return `${config.name}: ended`;
+    }
+
+    const sunset = config.sunset === true ? [SUNSET_NOTE] : [];
     return config.enabled
-        ? `${config.name}: running, ${describeSchedule(config)}, ${describePin(config)}`
-        : `${config.name}: paused`;
+        ? [`${config.name}: running`, describeSchedule(config), describePin(config), ...sunset].join(", ")
+        : [`${config.name}: paused`, ...sunset].join(", ");
 }
 
 /** Who set a live post's own text, and when. */

@@ -78,7 +78,9 @@ describe(getThreadStatuses, (): void => {
                     {
                         kind: "readable",
                         configName: "daily-thread",
-                        running: true,
+                        lifecycle: "running",
+                        sunset: false,
+                        oneOff: false,
                         hasDueTime: true,
                         pin: { kind: "none" },
                         livePost: {
@@ -263,7 +265,7 @@ describe(getThreadStatuses, (): void => {
 
         const [status] = (await getThreadStatuses([paused], fakes.ports)).threads;
 
-        expect(status).toMatchObject({ running: false, ownText: OWN_TEXT, attention: [] });
+        expect(status).toMatchObject({ lifecycle: "paused", ownText: OWN_TEXT, attention: [] });
     });
 
     it("says when the hourly refresh check is not scheduled", TEST_OPTIONS, async (): Promise<void> => {

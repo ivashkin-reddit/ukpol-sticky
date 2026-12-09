@@ -13,7 +13,9 @@ const NOW = new Date("2026-11-15T10:00:00Z");
 const PAUSED: ReadableThreadStatus = {
     kind: "readable",
     configName: "wc-01",
-    running: false,
+    lifecycle: "paused",
+    sunset: false,
+    oneOff: false,
     hasDueTime: false,
     pin: { kind: "slot", slot: 3 },
     livePost: {

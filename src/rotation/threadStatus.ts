@@ -1,4 +1,4 @@
-import { getPin } from "../configuration/index.js";
+import { getPin, isOneOff } from "../configuration/index.js";
 import type { Pin, ThreadConfig } from "../configuration/index.js";
 import { slotOf } from "../highlights/index.js";
 import type { Highlight } from "../highlights/index.js";
@@ -34,8 +34,15 @@ export type LivePostStatus =
 export interface ReadableThreadStatus {
     readonly kind: "readable";
     readonly configName: string;
-    /** Whether it runs; a paused thread keeps its live post but is neither refreshed nor rotated. */
-    readonly running: boolean;
+    /**
+     * Whether it runs; a paused thread keeps its live post but is neither refreshed nor rotated, and an ended one has
+     * had its live post ended.
+     */
+    readonly lifecycle: "ended" | "paused" | "running";
+    /** Whether it ends at its next rotation trigger instead of rotating. */
+    readonly sunset: boolean;
+    /** Whether it is a one-off thread, whose live post is never replaced. */
+    readonly oneOff: boolean;
     /** Whether its live post is due by time: a schedule, or a one-off thread's age limit. */
     readonly hasDueTime: boolean;
     /** Where its thread config pins its live posts. */
@@ -70,7 +77,7 @@ export interface HourlyCheckStatus {
 
 /** Every managed thread, and the hourly refresh check, as the status shows them. */
 export interface ThreadStatuses {
-    /** Those needing attention first, then the other running ones in refresh order, then the paused ones. */
+    /** Those needing attention first, then the other running ones in refresh order, then the paused, then the ended. */
     readonly threads: readonly ThreadStatus[];
     readonly hourlyCheck: HourlyCheckStatus;
 }
@@ -198,6 +205,14 @@ async function attentionOf(
     );
 }
 
+function lifecycleOf(config: ThreadConfig): ReadableThreadStatus["lifecycle"] {
+    if (config.ended === true) {
+        return "ended";
+    }
+
+    return config.enabled ? "running" : "paused";
+}
+
 async function readThread(config: ThreadConfig, snapshot: StatusSnapshot, ports: StatusPorts): Promise<ThreadStatus> {
     const postId = ownValue(snapshot.livePostIds, config.name);
     const [livePost, ownText] = await Promise.all([
@@ -214,7 +229,9 @@ async function readThread(config: ThreadConfig, snapshot: StatusSnapshot, ports:
     return {
         kind: "readable",
         configName: config.name,
-        running: config.enabled,
+        lifecycle: lifecycleOf(config),
+        sunset: config.sunset === true,
+        oneOff: isOneOff(config),
         hasDueTime: facts.hasDueTime,
         pin: getPin(config),
         livePost,
@@ -241,12 +258,16 @@ async function readThreadIsolated(
 
 /**
  * Each managed thread as the status shows it: those needing attention first, then the other running ones in refresh
- * order, then the paused ones in list order; and the hourly refresh check, whether it is scheduled and what its record
+ * order, then the paused ones and then the ended ones, each in list order; and the hourly refresh check, whether it is scheduled and what its record
  * of runs holds. It takes the thread configs the status read, so both halves of the status describe the same ones. It
  * only reads.
  */
 export async function getThreadStatuses(configs: readonly ThreadConfig[], ports: StatusPorts): Promise<ThreadStatuses> {
-    const shown = [...inRefreshOrder(configs), ...configs.filter((config: ThreadConfig): boolean => !config.enabled)];
+    const shown = [
+        ...inRefreshOrder(configs),
+        ...configs.filter((config: ThreadConfig): boolean => lifecycleOf(config) === "paused"),
+        ...configs.filter((config: ThreadConfig): boolean => lifecycleOf(config) === "ended"),
+    ];
     const snapshot = await takeSnapshot(
         shown.map((config: ThreadConfig): string => config.name),
         ports,

@@ -6,20 +6,22 @@ import { needsAttention } from "./rotation/index.js";
 import type { ReadableThreadStatus, ThreadStatus, ThreadStatuses } from "./rotation/index.js";
 import {
     cut,
+    describeHourlyCheck,
+    describeSummary,
+    describeThreadConfigs,
+    formatUtc,
+    UNREADABLE_SUMMARY,
+} from "./statusText.js";
+import {
     describeAttention,
     describeComments,
     describeHandover,
-    describeHourlyCheck,
     describeLastRefresh,
     describeLastSuccess,
     describeNextRefresh,
     describeOwnTextSet,
-    describeSummary,
-    describeThreadConfigs,
     describeThreadLivePost,
-    formatUtc,
-    UNREADABLE_SUMMARY,
-} from "./statusText.js";
+} from "./threadStatusText.js";
 
 // The status form: read-only fields, and one select for opening a live post. Field names come from each group's
 // position, never from a thread config's name, which may be any string.
@@ -70,13 +72,15 @@ function readableFields(status: ReadableThreadStatus, prefix: string, now: Date)
     ];
 }
 
-/** A thread's group's label: its name, and whether it needs attention or is paused. */
+/** A thread's group's label: its name, and whether it needs attention, is paused or has ended. */
 function describeGroup(status: ThreadStatus): string {
     if (needsAttention(status)) {
         return `${status.configName}: needs attention`;
     }
 
-    return status.kind === "readable" && !status.running ? `${status.configName}: paused` : status.configName;
+    return status.kind === "readable" && status.lifecycle !== "running"
+        ? `${status.configName}: ${status.lifecycle}`
+        : status.configName;
 }
 
 function threadGroup(status: ThreadStatus, index: number, now: Date): FormField {
