@@ -68,7 +68,7 @@ export const FREQUENCY_ONLY_CAP = "comment-cap";
 export const PIN = { none: "none", keep: "keep" } as const;
 export const START = { running: "running", paused: "paused" } as const;
 export const OWN_TEXT = { replace: "replace", keep: "keep" } as const;
-export const CONFIRM = { delete: "delete", keep: "keep" } as const;
+export const CONFIRM = { endThenDelete: "end-then-delete", delete: "delete", keep: "keep" } as const;
 export const END_NOW = { end: "end", keep: "keep" } as const;
 export const ROTATE_NOW = { rotate: "rotate", keep: "keep" } as const;
 /** The import form's Source choices: the pasted text, or a backup revision by its ID after the prefix. */

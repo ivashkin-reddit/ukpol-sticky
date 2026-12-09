@@ -1,5 +1,5 @@
 import type { Form, FormField } from "@devvit/web/shared";
-import { getPin, isOneOff } from "./configuration/index.js";
+import { isOneOff } from "./configuration/index.js";
 import type { ThreadConfig } from "./configuration/index.js";
 import type { LivePostView } from "./rotation/index.js";
 import { cut, describeRunning } from "./statusText.js";
@@ -12,16 +12,7 @@ import {
     settingsFields,
     textFields,
 } from "./threadFieldLayouts.js";
-import {
-    CONFIRM,
-    FREQUENCY_ONLY_CAP,
-    OPEN,
-    PIN,
-    settingsValuesOf,
-    START,
-    THEN,
-    THREAD_FIELDS,
-} from "./threadFields.js";
+import { FREQUENCY_ONLY_CAP, OPEN, PIN, settingsValuesOf, START, THEN, THREAD_FIELDS } from "./threadFields.js";
 import type { AddValues, FieldHelp, SettingsValues, SlotHolder } from "./threadFields.js";
 import { settingsFieldFingerprints } from "./threadMerge.js";
 import { describeLivePost, describeThreadLine, NO_THREADS, UNREADABLE_NOTICE } from "./threadText.js";
@@ -187,49 +178,6 @@ export function layOutThread(view: ThreadView): Form {
             threadField(config.name, view.fingerprint, settingsFieldFingerprints(config)),
             ...settingsFields(view.values ?? settingsValuesOf(config), view.holders, view.help),
             choiceField(then, view.help),
-        ],
-        acceptLabel: "Continue",
-        cancelLabel: "Cancel",
-    };
-}
-
-/** What the delete form shows. */
-export interface DeleteView {
-    readonly config: ThreadConfig;
-    readonly fingerprint: string;
-    readonly livePost: LivePostView | undefined;
-    /** Whether the thread form held changes it did not save. */
-    readonly unsavedEdits: boolean;
-}
-
-function describeKeptPost(view: DeleteView): string {
-    if (view.livePost === undefined) {
-        return "It has no live post.";
-    }
-
-    return getPin(view.config).kind === "none"
-        ? `Its live post "${view.livePost.title}" stays as it is, open.`
-        : `Its live post "${view.livePost.title}" stays as it is, pinned and open, and its slot is free for Pin to slot.`;
-}
-
-/** The delete form: what deleting forgets and keeps, and a required choice to delete or keep the thread. */
-export function layOutDelete(view: DeleteView): Form {
-    const { name } = view.config;
-    const options: Option[] = [
-        { label: `Delete ${name}: its live post stays pinned and open`, value: CONFIRM.delete },
-        { label: `Keep ${name}`, value: CONFIRM.keep },
-    ];
-    return {
-        title: `Delete ${name}?`,
-        description: describe([
-            `Deleting is final. Sticky Manager forgets ${name}.`,
-            describeKeptPost(view),
-            "A thread added later under the same name starts with a new post.",
-            view.unsavedEdits ? "Your changes in the thread form were not saved." : undefined,
-        ]),
-        fields: [
-            threadField(name, view.fingerprint),
-            choiceField({ name: THREAD_FIELDS.confirm, label: "Choice", options, chosen: undefined }, {}),
         ],
         acceptLabel: "Continue",
         cancelLabel: "Cancel",

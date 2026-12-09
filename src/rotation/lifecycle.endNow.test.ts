@@ -158,11 +158,12 @@ describe(endThenDelete, (): void => {
         silenceConsole("log");
         silenceConsole("error");
         const fakes = endWorld();
-        fakes.posts.get.mockRejectedValue(new Error("Reddit is down"));
+        const failure = new Error("Reddit is down");
+        fakes.posts.get.mockRejectedValue(failure);
 
         await expect(endThenDelete(REQUEST, fakes.ports)).resolves.toStrictEqual({
             kind: "notDeleted",
-            ending: "endingFailed",
+            ending: { kind: "endingFailed", error: failure },
         });
         // The last change asked for is the ending: no deletion followed it.
         expect(fakes.threadConfigChanges.mock.lastCall?.[0].change.kind).toBe("end");

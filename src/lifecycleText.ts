@@ -38,3 +38,13 @@ export function rotateFailedToast(configName: string): string {
 export function keptLivePostToast(configName: string): string {
     return `Kept ${configName}'s live post.`;
 }
+
+/** After End it first, once the thread was ended and deleted. */
+export function endedAndDeletedToast(configName: string): string {
+    return `Ended and deleted ${configName}.`;
+}
+
+/** After End it first, when the ending was not done, so the thread was kept, ended. */
+export function endedNotDeletedToast(configName: string): string {
+    return `Ended ${configName}, but did not delete it: delete it once its live post is finished.`;
+}

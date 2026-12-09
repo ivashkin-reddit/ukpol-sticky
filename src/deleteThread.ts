@@ -1,11 +1,15 @@
 import type { UiResponse } from "@devvit/web/shared";
-import { configurationPorts } from "./composition.js";
+import { configurationPorts, rotationPorts } from "./composition.js";
 import { changeThreadConfigs } from "./configuration/index.js";
 import type { ThreadConfig } from "./configuration/index.js";
+import { endedAndDeletedToast, endedNotDeletedToast } from "./lifecycleText.js";
 import type { Moderator } from "./moderators.js";
+import { endThenDelete } from "./rotation/index.js";
+import type { EndThenDeleteOutcome } from "./rotation/index.js";
 import { authorise } from "./threadAccess.js";
 import type { ThreadsContext } from "./threadAccess.js";
 import { answerUnsaved } from "./threadAnswers.js";
+import type { Unsaved } from "./threadAnswers.js";
 import { CONFIRM, THREAD_FORM_PLACES, THREAD_FORM_SETTINGS } from "./threadFields.js";
 import type { FieldHelp } from "./threadFields.js";
 import { deletedToast, keptToast } from "./threadText.js";
@@ -13,10 +17,30 @@ import type { ThreadToken } from "./threadTokens.js";
 import { readSubmittedThread, showDelete, showThread } from "./threadViews.js";
 
 // The delete form's submission: deletes a thread through the change path, or keeps it. Deleting forgets the thread;
-// its live post stays as it is, pinned and open.
+// its live post stays as it is, pinned and open. Or ends it first, through rotation's endThenDelete, deleting it only
+// once the ending is done.
 
 /** A delete form submission, each field as submitted, not yet checked. */
 export type DeleteFormEvent = Readonly<{ thread: string | undefined; confirm: string | undefined }>;
+
+/** A deletion, or an ending and deletion, that was not saved: the thread form as it stands now, with why. */
+async function answerDeleteUnsaved(
+    outcome: Unsaved,
+    unsaved: Readonly<{ what: string; configName: string; moderator: Moderator }>,
+    context: ThreadsContext,
+): Promise<UiResponse> {
+    const { configName } = unsaved;
+    const again = async (help: FieldHelp, notice: string | undefined): Promise<UiResponse> =>
+        await showThread(configName, { values: undefined, help, notice }, context);
+    const reshow = { moderator: unsaved.moderator.username, configName, what: unsaved.what };
+    // The delete form has no fields to merge: a conflict shows the thread form as it stands now.
+    const merge = (): undefined => undefined;
+    return await answerUnsaved(
+        outcome,
+        { ...reshow, places: THREAD_FORM_PLACES, shown: THREAD_FORM_SETTINGS, again, merge },
+        context,
+    );
+}
 
 async function commitDelete(token: ThreadToken, moderator: Moderator, context: ThreadsContext): Promise<UiResponse> {
     const { configName, fingerprint } = token;
@@ -38,19 +62,44 @@ async function commitDelete(token: ThreadToken, moderator: Moderator, context: T
         case "conflict":
         case "refused":
         case "stale":
-        case "unreadable": {
-            const again = async (help: FieldHelp, notice: string | undefined): Promise<UiResponse> =>
-                await showThread(configName, { values: undefined, help, notice }, context);
-            const reshow = { moderator: moderator.username, configName, what: "deletion" };
-            // The delete form has no fields to merge: a conflict shows the thread form as it stands now.
-            const merge = (): undefined => undefined;
-            return await answerUnsaved(
-                outcome,
-                { ...reshow, places: THREAD_FORM_PLACES, shown: THREAD_FORM_SETTINGS, again, merge },
-                context,
-            );
-        }
+        case "unreadable":
+            return await answerDeleteUnsaved(outcome, { what: "deletion", configName, moderator }, context);
     }
+}
+
+/** What End it first answers: the toast, or the thread form again when the ending was not saved. */
+async function answerEndFirst(
+    outcome: EndThenDeleteOutcome,
+    unsaved: Readonly<{ configName: string; moderator: Moderator }>,
+    context: ThreadsContext,
+): Promise<UiResponse> {
+    const { configName, moderator } = unsaved;
+    switch (outcome.kind) {
+        case "deleted":
+            return { showToast: endedAndDeletedToast(configName) };
+        case "notDeleted":
+            if (outcome.ending.kind === "endingFailed") {
+                console.error(
+                    `u/${moderator.username} ended thread config ${configName} to delete it, but ending its live post failed; it was not deleted:`,
+                    outcome.ending.error,
+                );
+            }
+
+            return { showToast: endedNotDeletedToast(configName) };
+        case "unsaved":
+            return await answerDeleteUnsaved(outcome.outcome, { what: "ending and deletion", ...unsaved }, context);
+    }
+}
+
+/** Ends the thread, then deletes it once the ending is done. */
+async function endFirst(token: ThreadToken, moderator: Moderator, context: ThreadsContext): Promise<UiResponse> {
+    const { configName, fingerprint } = token;
+    const request = { configName, fingerprint, moderator: moderator.username };
+    return await answerEndFirst(
+        await endThenDelete(request, rotationPorts(context)),
+        { configName, moderator },
+        context,
+    );
 }
 
 /** Deletes or keeps the thread, as chosen; a choice the form never offers shows it again. */
@@ -64,6 +113,10 @@ async function decide(
     context: ThreadsContext,
 ): Promise<UiResponse> {
     const { confirm, token, moderator } = submission;
+    if (confirm === CONFIRM.endThenDelete) {
+        return await endFirst(token, moderator, context);
+    }
+
     if (confirm === CONFIRM.delete) {
         return await commitDelete(token, moderator, context);
     }

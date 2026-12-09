@@ -1,0 +1,70 @@
+import { describe, expect, it } from "vitest";
+import { fieldNamed, optionLabels, optionValues } from "../tests/support/formFields.js";
+import type { ThreadConfig } from "./configuration/index.js";
+import { DELETE_CHOICE_HELP, layOutDelete } from "./deleteForm.js";
+import type { DeleteView } from "./deleteForm.js";
+import type { LivePostView } from "./rotation/index.js";
+
+// The delete form's choices: End it first, offered while the thread has a live post to end.
+
+// Unit tests run in milliseconds; a second is far beyond any legitimate run.
+const TEST_OPTIONS = { timeout: 1000 };
+
+const REGULAR_MT: ThreadConfig = {
+    name: "regular-mt",
+    enabled: true,
+    title: "Weekly megathread",
+    frequency: "sundays",
+    postTime: "16:00",
+    slot: 1,
+    sticky: true,
+    maxComments: 500,
+    body: "Body",
+};
+const LIVE_POST: LivePostView = {
+    postId: "t3_live",
+    title: "Weekly megathread 15 November",
+    body: "Body",
+    numberOfComments: 312,
+    ownText: undefined,
+};
+
+function deleteView(fields: Partial<DeleteView> = {}): DeleteView {
+    return { config: REGULAR_MT, fingerprint: "0123456789abcdef", livePost: LIVE_POST, unsavedEdits: false, ...fields };
+}
+
+describe("the delete form's End it first", (): void => {
+    it("offers to end the thread first while it has a live post", TEST_OPTIONS, (): void => {
+        expect.assertions(3);
+
+        const form = layOutDelete(deleteView());
+
+        expect(optionLabels(form.fields, "confirm")).toStrictEqual([
+            "End regular-mt, then delete it: its live post gets its final note, is unpinned and locked",
+            "Delete regular-mt: its live post stays pinned and open",
+            "Keep regular-mt",
+        ]);
+        expect(optionValues(form.fields, "confirm")).toStrictEqual(["end-then-delete", "delete", "keep"]);
+        expect(fieldNamed(form.fields, "confirm")?.helpText).toBe(DELETE_CHOICE_HELP);
+    });
+
+    it.for<readonly [string, Partial<DeleteView>]>([
+        ["a thread without a live post", { livePost: undefined }],
+        ["an ended thread", { config: { ...REGULAR_MT, enabled: false, ended: true } }],
+    ])("offers no ending first for %s", TEST_OPTIONS, ([, fields]): void => {
+        expect.assertions(1);
+
+        expect(optionLabels(layOutDelete(deleteView(fields)).fields, "confirm")).toStrictEqual([
+            "Delete regular-mt: its live post stays pinned and open",
+            "Keep regular-mt",
+        ]);
+    });
+
+    it("words the choice's help", TEST_OPTIONS, (): void => {
+        expect.assertions(1);
+
+        expect(DELETE_CHOICE_HELP).toBe(
+            "Continue does what you choose. Ending first gives the live post its final note, unpins and locks it. Keep changes nothing.",
+        );
+    });
+});

@@ -173,7 +173,11 @@ export type EndThenDeleteRequest = Omit<EndNowRequest, "finalNote">;
 
 export type EndThenDeleteOutcome =
     | Readonly<{ kind: "deleted" }>
-    | Readonly<{ kind: "notDeleted"; ending: "endingFailed" | "endingLater" }>
+    /** Not deleted: the ending was left to a refresh under way, or failed, as End now's outcome says. */
+    | Readonly<{
+          kind: "notDeleted";
+          ending: Extract<EndNowOutcome, Readonly<{ kind: "endingFailed" | "endingLater" }>>;
+      }>
     | Readonly<{ kind: "unsaved"; outcome: UnsavedChange }>;
 
 /** Deletes the thread, now ended, against its stored version. */
@@ -207,7 +211,7 @@ export async function endThenDelete(
             return await deleteEnded(request, ports);
         case "endingFailed":
         case "endingLater":
-            return { kind: "notDeleted", ending: ending.kind };
+            return { kind: "notDeleted", ending };
         case "unsaved":
             return ending;
     }

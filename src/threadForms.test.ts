@@ -1,10 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { fieldNamed, fieldNames, optionLabels, optionValues } from "../tests/support/formFields.js";
 import type { ThreadConfig } from "./configuration/index.js";
+import { DELETE_CHOICE_HELP, layOutDelete } from "./deleteForm.js";
+import type { DeleteView } from "./deleteForm.js";
 import type { LivePostView } from "./rotation/index.js";
 import { settingsValuesOf } from "./threadFields.js";
-import { layOutAdd, layOutDelete, layOutThread, layOutThreads } from "./threadForms.js";
-import type { DeleteView, ThreadView } from "./threadForms.js";
+import { layOutAdd, layOutThread, layOutThreads } from "./threadForms.js";
+import type { ThreadView } from "./threadForms.js";
 import { settingsFieldFingerprints } from "./threadMerge.js";
 import { threadToken } from "./threadTokens.js";
 
@@ -184,27 +186,35 @@ describe(layOutDelete, (): void => {
         return { config: REGULAR_MT, fingerprint: FP, livePost: LIVE_POST, unsavedEdits: false, ...fields };
     }
 
-    it("says what deleting forgets and keeps, and asks to delete or keep the thread", TEST_OPTIONS, (): void => {
-        expect.assertions(3);
+    it(
+        "says what deleting forgets and keeps, and asks to end it first, delete it or keep it",
+        TEST_OPTIONS,
+        (): void => {
+            expect.assertions(3);
 
-        const form = layOutDelete(deleteView());
+            const form = layOutDelete(deleteView());
 
-        expect(form.description).toBe(
-            'Deleting is final. Sticky Manager forgets regular-mt. Its live post "Weekly megathread 15 November" stays as it is, pinned and open, and its slot is free for Pin to slot. A thread added later under the same name starts with a new post.',
-        );
-        expect(fieldNamed(form.fields, "confirm")).toStrictEqual({
-            type: "select",
-            name: "confirm",
-            label: "Choice",
-            options: [
-                { label: "Delete regular-mt: its live post stays pinned and open", value: "delete" },
-                { label: "Keep regular-mt", value: "keep" },
-            ],
-            required: true,
-            helpText: undefined,
-        });
-        expect(optionValues(form.fields, "thread")).toStrictEqual([threadToken(FP, "regular-mt")]);
-    });
+            expect(form.description).toBe(
+                'Deleting is final. Sticky Manager forgets regular-mt. Its live post "Weekly megathread 15 November" stays as it is, pinned and open, and its slot is free for Pin to slot. A thread added later under the same name starts with a new post.',
+            );
+            expect(fieldNamed(form.fields, "confirm")).toStrictEqual({
+                type: "select",
+                name: "confirm",
+                label: "Choice",
+                options: [
+                    {
+                        label: "End regular-mt, then delete it: its live post gets its final note, is unpinned and locked",
+                        value: "end-then-delete",
+                    },
+                    { label: "Delete regular-mt: its live post stays pinned and open", value: "delete" },
+                    { label: "Keep regular-mt", value: "keep" },
+                ],
+                required: true,
+                helpText: DELETE_CHOICE_HELP,
+            });
+            expect(optionValues(form.fields, "thread")).toStrictEqual([threadToken(FP, "regular-mt")]);
+        },
+    );
 
     it.for<readonly [string, Partial<DeleteView>, string]>([
         ["no live post", { livePost: undefined }, "It has no live post."],
