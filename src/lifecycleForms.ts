@@ -54,8 +54,8 @@ export function layOutEndNow(view: EndNowView): Form {
     return {
         title: `End ${config.name}?`,
         description: describe([
-            view.notice,
             describeEnding(config, livePost),
+            view.notice,
             `${config.name} stays listed as ended until you delete it or start it again.`,
             view.unsavedEdits ? UNSAVED : undefined,
         ]),

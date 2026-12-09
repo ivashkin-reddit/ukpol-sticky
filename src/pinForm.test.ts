@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { fieldNamed } from "../tests/support/formFields.js";
 import type { HighlightEntry } from "./highlights/index.js";
 import { layOutPinForm } from "./pinForm.js";
 import type { PinView } from "./pinForm.js";
@@ -38,7 +39,7 @@ describe(layOutPinForm, (): void => {
 
         expect(layOutPinForm(view())).toStrictEqual({
             title: "Pin to slot",
-            description: "Slots 1 and 2 are old.reddit's two stickies.",
+            description: "Pin this post into one of the subreddit's six highlight slots, or unpin it.",
             fields: [
                 {
                     type: "select",
@@ -47,6 +48,7 @@ describe(layOutPinForm, (): void => {
                     options: [{ label: "AMA", value: "t3_ama" }],
                     defaultValue: ["t3_ama"],
                     required: true,
+                    helpText: "The post you opened Pin to slot on.",
                 },
                 {
                     type: "paragraph",
@@ -68,6 +70,7 @@ describe(layOutPinForm, (): void => {
                     ],
                     defaultValue: ["3"],
                     required: true,
+                    helpText: "Slots 1 and 2 are old.reddit's stickies. Not pinned unpins the post.",
                 },
                 {
                     type: "select",
@@ -81,6 +84,7 @@ describe(layOutPinForm, (): void => {
                     ],
                     defaultValue: ["none"],
                     required: true,
+                    helpText: "The label new Reddit and the apps show on the highlight.",
                 },
             ],
             acceptLabel: "Save",
@@ -132,10 +136,10 @@ describe(layOutPinForm, (): void => {
         const kept = layOutPinForm(view({ managedBy: { configName: "regular-mt", pin: { kind: "keepSlot" } } }));
 
         expect(slotted.description).toBe(
-            "Slots 1 and 2 are old.reddit's two stickies. This is thread config regular-mt's live post; it returns to slot 1 at its next rotation.",
+            "Pin this post into one of the subreddit's six highlight slots, or unpin it. This is thread config regular-mt's live post; it returns to slot 1 at its next rotation.",
         );
         expect(kept.description).toBe(
-            "Slots 1 and 2 are old.reddit's two stickies. This is thread config regular-mt's live post; each new live post takes its slot.",
+            "Pin this post into one of the subreddit's six highlight slots, or unpin it. This is thread config regular-mt's live post; each new live post takes its slot.",
         );
         expect(field(slotted.fields, "label")).toHaveProperty("defaultValue", ["megathread"]);
     });
@@ -144,7 +148,7 @@ describe(layOutPinForm, (): void => {
         expect.assertions(1);
 
         expect(layOutPinForm(view({ notice: "Look again." })).description).toBe(
-            "Look again. Slots 1 and 2 are old.reddit's two stickies.",
+            "Pin this post into one of the subreddit's six highlight slots, or unpin it. Look again.",
         );
     });
 
@@ -166,5 +170,25 @@ describe(layOutPinForm, (): void => {
             ],
             required: true,
         });
+    });
+});
+
+describe("pin to slot's prompts", (): void => {
+    it("says what the form is for, then a notice", TEST_OPTIONS, (): void => {
+        expect.assertions(1);
+
+        expect(layOutPinForm(view({ notice: "Shown again." })).description).toBe(
+            "Pin this post into one of the subreddit's six highlight slots, or unpin it. Shown again.",
+        );
+    });
+
+    it.for<readonly [string, string]>([
+        ["post", "The post you opened Pin to slot on."],
+        ["slot", "Slots 1 and 2 are old.reddit's stickies. Not pinned unpins the post."],
+        ["label", "The label new Reddit and the apps show on the highlight."],
+    ])("gives %s its help", TEST_OPTIONS, ([name, help]): void => {
+        expect.assertions(1);
+
+        expect(fieldNamed(layOutPinForm(view()).fields, name)?.helpText).toBe(help);
     });
 });

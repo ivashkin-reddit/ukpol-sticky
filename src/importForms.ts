@@ -1,5 +1,6 @@
 import type { Form, FormField } from "@devvit/web/shared";
 import type { BackupRevision } from "./configuration/index.js";
+import { THREAD_PROMPTS } from "./fieldPrompts.js";
 import { describeImportSummary } from "./importText.js";
 import type { SummarisedImport } from "./importText.js";
 import { cut } from "./statusText.js";
@@ -15,6 +16,11 @@ type Option = Readonly<{ label: string; value: string }>;
 
 /** How the import form's Source names the pasted text. */
 export const PASTE_LABEL = "The text pasted below";
+
+/** What each import form is for: its description's first sentences. */
+const IMPORT_PURPOSE =
+    "Replace every thread config with the text pasted below, or with an earlier backup. The next form shows what would change before anything does.";
+const SUMMARY_PURPOSE = "What importing this source would change.";
 
 /** What the import form shows. */
 export interface ImportView {
@@ -39,13 +45,19 @@ export function layOutImport(view: ImportView): Form {
     ];
     return {
         title: "Import thread configs",
-        description: describe([
-            view.notice,
-            "Replace every thread config with the text pasted below, or with an earlier backup. The next form shows what would change before anything does.",
-        ]),
+        description: describe([IMPORT_PURPOSE, view.notice]),
         fields: [
-            choiceField({ name: THREAD_FIELDS.source, label: "Source", options, chosen: view.source }, view.help),
-            yamlField(view.text, "YAML in the backup page's format. Ignored when a revision is chosen.", view.help),
+            choiceField(
+                {
+                    name: THREAD_FIELDS.source,
+                    label: "Source",
+                    options,
+                    chosen: view.source,
+                    standing: THREAD_PROMPTS.source,
+                },
+                view.help,
+            ),
+            yamlField(view.text, THREAD_PROMPTS.importYaml, view.help),
         ],
         acceptLabel: "Show what would change",
         cancelLabel: "Cancel",
@@ -70,7 +82,13 @@ function nextField(summary: SummarisedImport): FormField {
     const refused = summary.problems.length > 0;
     const options = refused ? [again] : [{ label: "Replace all thread configs", value: NEXT.replace }, again];
     return choiceField(
-        { name: THREAD_FIELDS.next, label: "Next", options, chosen: refused ? NEXT.again : undefined },
+        {
+            name: THREAD_FIELDS.next,
+            label: "Next",
+            options,
+            chosen: refused ? NEXT.again : undefined,
+            standing: THREAD_PROMPTS.next,
+        },
         {},
     );
 }
@@ -82,6 +100,7 @@ export function layOutImportSummary(view: ImportSummaryView): Form {
     return {
         title: "Import thread configs: what would change",
         description: describe([
+            SUMMARY_PURPOSE,
             view.notice,
             summary.problems.length === 0
                 ? "Nothing changes until you choose Replace all thread configs."
@@ -90,9 +109,7 @@ export function layOutImportSummary(view: ImportSummaryView): Form {
         fields: [
             identityField(THREAD_FIELDS.summaryOf, "Source", { label: view.sourceLabel, value: token }),
             listField(THREAD_FIELDS.changes, "What would change", cut(describeImportSummary(summary))),
-            ...(view.text === undefined
-                ? []
-                : [yamlField(view.text, "Edit it, then choose Show what would change again.", {})]),
+            ...(view.text === undefined ? [] : [yamlField(view.text, THREAD_PROMPTS.summaryYaml, {})]),
             nextField(summary),
         ],
         acceptLabel: "Continue",

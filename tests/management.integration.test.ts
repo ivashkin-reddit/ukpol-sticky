@@ -193,7 +193,7 @@ describe("own text, import and restore on the harness", (): void => {
             ]);
             expect(second.body).toHaveProperty(
                 ["showForm", "form", "description"],
-                "The threads changed since this summary: this is what it would do now. Nothing changes until you choose Replace all thread configs.",
+                "What importing this source would change. The threads changed since this summary: this is what it would do now. Nothing changes until you choose Replace all thread configs.",
             );
             await expect(readStoredThreadConfigs(world.context)).resolves.toMatchObject([{ name: "wc-12" }]);
             await expect(readChanges(world.context, "replace")).resolves.toHaveLength(1);

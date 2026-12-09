@@ -2,6 +2,7 @@ import type { Form, FormField } from "@devvit/web/shared";
 import { describeChanges } from "./changeText.js";
 import type { Change } from "./changes/index.js";
 import type { ThreadConfigsStatus } from "./configuration/index.js";
+import { STATUS_PROMPTS } from "./fieldPrompts.js";
 import { needsAttention } from "./rotation/index.js";
 import type { ReadableThreadStatus, ThreadStatus, ThreadStatuses } from "./rotation/index.js";
 import {
@@ -109,7 +110,7 @@ function livePostChoice(threads: readonly ThreadStatus[]): FormField[] {
                   type: "select",
                   name: STATUS_FORM_CHOICE,
                   label: "Open a live post",
-                  helpText: "Leave this empty to reload the status.",
+                  helpText: STATUS_PROMPTS.livePost,
                   options,
                   required: false,
               },

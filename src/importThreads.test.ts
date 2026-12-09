@@ -133,7 +133,7 @@ describe(onImportSummaryForm, (): void => {
                 await onImportSummaryForm({ summaryOf: token, yaml: `${PASTE}\n`, next: "replace" }, world.context),
             );
 
-            expect(form.description?.startsWith("The text changed: this is what it would do now.")).toBe(true);
+            expect(form.description).toContain("The text changed: this is what it would do now.");
             expect(world.configuration.threadConfigStore.begin).not.toHaveBeenCalled();
             expect(warnSpy).toHaveBeenCalledExactlyOnceWith(
                 "u/mod_user's import summary no longer matches its pasted text; showed a fresh one.",
@@ -155,9 +155,7 @@ describe(onImportSummaryForm, (): void => {
                 await onImportSummaryForm({ summaryOf: token, yaml: PASTE, next: "replace" }, world.context),
             );
 
-            expect(
-                form.description?.startsWith("The threads changed since this summary: this is what it would do now."),
-            ).toBe(true);
+            expect(form.description).toContain("The threads changed since this summary: this is what it would do now.");
             expect(storedNames(world.configuration.storedConfigs())).toStrictEqual(["regular-mt", "wc-01"]);
             expect(warnSpy).toHaveBeenCalledExactlyOnceWith(
                 "u/mod_user's import met a change to the thread configs since its summary; showed a fresh one.",
@@ -179,9 +177,7 @@ describe(onImportSummaryForm, (): void => {
                 await onImportSummaryForm({ summaryOf: token, yaml: PASTE, next: "again" }, world.context),
             );
 
-            expect(
-                form.description?.startsWith("The threads changed since this summary: this is what it would do now."),
-            ).toBe(true);
+            expect(form.description).toContain("The threads changed since this summary: this is what it would do now.");
             expect(world.configuration.threadConfigStore.begin).not.toHaveBeenCalled();
             expect(warnSpy).not.toHaveBeenCalled();
         },
@@ -226,6 +222,6 @@ describe(onImportSummaryForm, (): void => {
             await onImportSummaryForm({ summaryOf: "paste", yaml: PASTE, next: "replace" }, world.context),
         );
 
-        expect(form.description?.startsWith("Sticky Manager could not read that form.")).toBe(true);
+        expect(form.description).toContain("Sticky Manager could not read that form.");
     });
 });

@@ -72,11 +72,9 @@ describe(onTextForm, (): void => {
 
             const form = shown(await onTextForm(submitted(), world.context));
 
-            expect(
-                form.description?.startsWith(
-                    "This live post has its own text: choose below whether the new body replaces it.",
-                ),
-            ).toBe(true);
+            expect(form.description).toContain(
+                "This live post has its own text: choose below whether the new body replaces it.",
+            );
             expect(optionValues(form.fields, "ownText")).toStrictEqual(["replace", "keep"]);
             expect(world.configuration.threadConfigStore.commit).not.toHaveBeenCalled();
         },

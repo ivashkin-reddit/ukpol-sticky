@@ -130,7 +130,7 @@ describe("highlights on the harness", (): void => {
 
             expect(asked.body).toHaveProperty(
                 "showForm.form.description",
-                'Pinning this post unpins "F": choose below what to do. Slots 1 and 2 are old.reddit\'s two stickies.',
+                'Pin this post into one of the subreddit\'s six highlight slots, or unpin it. Pinning this post unpins "F": choose below what to do.',
             );
             expect(confirmed.body).toStrictEqual({ showToast: 'Pinned "AMA" to slot 1.' });
             await expect(highlightIds()).resolves.toStrictEqual([postId, ...others.slice(0, 5)]);

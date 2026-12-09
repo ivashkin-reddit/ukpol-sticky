@@ -1,5 +1,6 @@
 import type { Form, FormField } from "@devvit/web/shared";
 import type { ThreadConfig } from "./configuration/index.js";
+import { THREAD_PROMPTS } from "./fieldPrompts.js";
 import type { LivePostView, OwnTextRecord } from "./rotation/index.js";
 import { formatUtc } from "./statusText.js";
 import { choiceField, describe, identityField, livePostTextField, textFields } from "./threadFieldLayouts.js";
@@ -24,6 +25,11 @@ export interface TextView {
     readonly notice: string | undefined;
 }
 
+/** What each text form is for: its description's first sentences. */
+const TEXT_PURPOSE =
+    "The body applies to the live post now and to every later post. The end note is posted on each live post as it rotates; the final note when the thread ends.";
+const LIVE_POST_TEXT_PURPOSE = "This post only, until it rotates. Reddit can't change titles.";
+
 function ownTextField(ownText: OwnTextRecord | undefined, help: FieldHelp): FormField[] {
     if (ownText === undefined) {
         return [];
@@ -36,8 +42,14 @@ function ownTextField(ownText: OwnTextRecord | undefined, help: FieldHelp): Form
     ];
     return [
         choiceField(
-            { name: THREAD_FIELDS.ownText, label: "This live post's own text", options, chosen: undefined },
-            { [THREAD_FIELDS.ownText]: "Asked only when the body changes.", ...help },
+            {
+                name: THREAD_FIELDS.ownText,
+                label: "This live post's own text",
+                options,
+                chosen: undefined,
+                standing: THREAD_PROMPTS.ownText,
+            },
+            help,
         ),
     ];
 }
@@ -46,10 +58,7 @@ function ownTextField(ownText: OwnTextRecord | undefined, help: FieldHelp): Form
 export function layOutText(view: TextView): Form {
     return {
         title: `${view.config.name}: text`,
-        description: describe([
-            view.notice,
-            "The body applies to the live post now and to every later post. The end note is posted on each live post as it rotates; the final note when the thread ends.",
-        ]),
+        description: describe([TEXT_PURPOSE, view.notice]),
         fields: [
             threadField(view.config.name, view.fingerprint, textFieldFingerprints(view.config)),
             ...textFields(view.values ?? textValuesOf(view.config), view.help),
@@ -77,7 +86,7 @@ export function layOutLivePostText(view: LivePostTextView): Form {
     const { livePost } = view;
     return {
         title: `${view.configName}: this live post's text`,
-        description: describe([view.notice, "This post only, until it rotates. Reddit can't change titles."]),
+        description: describe([LIVE_POST_TEXT_PURPOSE, view.notice]),
         fields: [
             identityField(THREAD_FIELDS.livePost, "Live post", {
                 label: livePost.title,

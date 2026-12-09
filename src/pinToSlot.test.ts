@@ -240,7 +240,7 @@ describe(onPinForm, (): void => {
             const response = await onPinForm({ ...FORM, confirmUnpin }, world.context);
 
             expect(response.showForm?.form.description).toBe(
-                'Pinning this post unpins "Title of t3_f": choose below what to do. Slots 1 and 2 are old.reddit\'s two stickies.',
+                'Pin this post into one of the subreddit\'s six highlight slots, or unpin it. Pinning this post unpins "Title of t3_f": choose below what to do.',
             );
             expect(world.highlights.pin).not.toHaveBeenCalled();
             expect(logSpy).toHaveBeenCalledExactlyOnceWith(

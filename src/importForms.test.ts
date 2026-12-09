@@ -96,7 +96,9 @@ describe(layOutImportSummary, (): void => {
 
         expect(optionValues(form.fields, "next")).toStrictEqual(["again"]);
         expect(fieldNamed(form.fields, "next")?.defaultValue).toStrictEqual(["again"]);
-        expect(form.description).toBe("It cannot be imported until the problems listed are fixed.");
+        expect(form.description).toBe(
+            "What importing this source would change. It cannot be imported until the problems listed are fixed.",
+        );
     });
 
     it("shows no text to edit for a backup revision", TEST_OPTIONS, (): void => {
@@ -112,5 +114,38 @@ describe(layOutImportSummary, (): void => {
 
         expect(fieldNames(form.fields)).toStrictEqual(["summaryOf", "changes", "next"]);
         expect(optionLabels(form.fields, "summaryOf")).toStrictEqual(["2026-11-15 10:02 UTC, u/mod_user"]);
+    });
+});
+
+describe("the import forms' prompts", (): void => {
+    const importForm = layOutImport({ revisions: [], source: "paste", text: "", help: {}, notice: "Shown again." });
+
+    it("say what the import form is for, before a notice", TEST_OPTIONS, (): void => {
+        expect.assertions(1);
+
+        expect(importForm.description).toBe(
+            "Replace every thread config with the text pasted below, or with an earlier backup. The next form shows what would change before anything does. Shown again.",
+        );
+    });
+
+    it("say beside Source what a revision does", TEST_OPTIONS, (): void => {
+        expect.assertions(1);
+
+        expect(fieldNamed(importForm.fields, "source")?.helpText).toBe(
+            "The text pasted below, or one of the backup page's last 25 revisions, each named after the change it followed. Choosing a revision undoes every change after it.",
+        );
+    });
+
+    it("say what the summary is for, then a notice, then whether it can be imported", TEST_OPTIONS, (): void => {
+        expect.assertions(2);
+
+        const form = layOutImportSummary(summaryView({ notice: "Shown again." }));
+
+        expect(form.description).toBe(
+            "What importing this source would change. Shown again. Nothing changes until you choose Replace all thread configs.",
+        );
+        expect(fieldNamed(form.fields, "next")?.helpText).toBe(
+            "Replace all thread configs makes the list exactly as summarised. Show what would change again reads the source again, with your edits.",
+        );
     });
 });

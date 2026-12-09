@@ -100,7 +100,7 @@ describe(layOutText, (): void => {
             helpText: "Together the thread configs would fill too much.",
         });
         expect(fieldNamed(form.fields, "endNote")?.defaultValue).toBe("");
-        expect(form.description?.startsWith("A notice. The body applies")).toBe(true);
+        expect(form.description?.endsWith("the final note when the thread ends. A notice.")).toBe(true);
     });
 });
 
@@ -128,5 +128,30 @@ describe(layOutLivePostText, (): void => {
         });
         expect(fieldNamed(form.fields, "text")).toMatchObject({ defaultValue: "Own text", required: true });
         expect(form.description).toBe("This post only, until it rotates. Reddit can't change titles.");
+    });
+});
+
+describe("the text forms' descriptions", (): void => {
+    it("say what the text form is for, before a notice", TEST_OPTIONS, (): void => {
+        expect.assertions(1);
+
+        expect(layOutText(textView({ notice: "Shown again." })).description).toBe(
+            "The body applies to the live post now and to every later post. The end note is posted on each live post as it rotates; the final note when the thread ends. Shown again.",
+        );
+    });
+
+    it("say what the live post text form is for, before a notice", TEST_OPTIONS, (): void => {
+        expect.assertions(1);
+
+        const form = layOutLivePostText({
+            configName: "regular-mt",
+            livePost: LIVE_POST,
+            fingerprint: FP,
+            text: "Own text",
+            help: {},
+            notice: "Shown again.",
+        });
+
+        expect(form.description).toBe("This post only, until it rotates. Reddit can't change titles. Shown again.");
     });
 });

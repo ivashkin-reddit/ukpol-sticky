@@ -66,7 +66,7 @@ describe(layOutEndNow, (): void => {
         );
 
         expect(fieldNamed(form.fields, "finalNote")).toMatchObject({ defaultValue: "Mine", helpText: "Too long." });
-        expect(form.description?.startsWith("A notice. End regular-mt now")).toBe(true);
+        expect(form.description).toMatch(/^End regular-mt now: .+ A notice\. /v);
     });
 
     it("has no final note to offer for a thread without a live post", TEST_OPTIONS, (): void => {
@@ -110,6 +110,16 @@ describe(layOutRotateNow, (): void => {
 
         expect(form.description).toBe(
             'Rotate regular-mt now: a new live post replaces "Weekly megathread 15 November", which is retired as at a scheduled rotation. Its next rotation counts from the new post. Your changes in the thread form were not saved.',
+        );
+    });
+});
+
+describe("the End now form's description", (): void => {
+    it("opens with what ending does, before a notice", TEST_OPTIONS, (): void => {
+        expect.assertions(1);
+
+        expect(layOutEndNow(endNowView({ notice: "Shown again." })).description).toMatch(
+            /^End regular-mt now: its live post "Weekly megathread 15 November" gets the final note below, is unpinned and locked, and no new post replaces it\. Shown again\./v,
         );
     });
 });

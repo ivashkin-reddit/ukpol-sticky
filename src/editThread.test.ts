@@ -80,9 +80,7 @@ describe(onThreadForm, (): void => {
         const form = shown(await onThreadForm(submitted({ title: "New title", then: "save-text" }), world.context));
 
         expect(form.form).toBe("threadTextForm");
-        expect(form.description?.startsWith("Saved regular-mt: title. Its live post updates in a few seconds.")).toBe(
-            true,
-        );
+        expect(form.description).toContain("Saved regular-mt: title. Its live post updates in a few seconds.");
     });
 
     it("pauses the thread on Save and pause", TEST_OPTIONS, async (): Promise<void> => {

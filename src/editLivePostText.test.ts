@@ -57,7 +57,7 @@ describe(onLivePostTextForm, (): void => {
 
             const form = shown(await onLivePostTextForm({ livePost: OPENED, text: "Mine" }, world.context));
 
-            expect(form.description?.startsWith("regular-mt is rotating. Save again in a moment.")).toBe(true);
+            expect(form.description).toContain("regular-mt is rotating. Save again in a moment.");
             expect(fieldNamed(form.fields, "text")?.defaultValue).toBe("Mine");
         },
     );
@@ -74,9 +74,7 @@ describe(onLivePostTextForm, (): void => {
 
             const form = shown(await onLivePostTextForm({ livePost: stale, text: "Mine" }, world.context));
 
-            expect(form.description?.startsWith("regular-mt's live post rotated since you opened this form.")).toBe(
-                true,
-            );
+            expect(form.description).toContain("regular-mt's live post rotated since you opened this form.");
             expect(optionValues(form.fields, "livePost")).toStrictEqual([OPENED]);
             expect(fieldNamed(form.fields, "text")?.defaultValue).toBe("Mine");
         },
@@ -90,7 +88,7 @@ describe(onLivePostTextForm, (): void => {
 
         const form = shown(await onLivePostTextForm({ livePost: OPENED, text: "Mine" }, world.context));
 
-        expect(form.description?.startsWith("Another moderator changed this thread since you opened it.")).toBe(true);
+        expect(form.description).toContain("Another moderator changed this thread since you opened it.");
         expect(world.livePost.edit).not.toHaveBeenCalled();
     });
 
@@ -103,7 +101,7 @@ describe(onLivePostTextForm, (): void => {
 
         const form = shown(await onLivePostTextForm({ livePost: OPENED, text: "Mine" }, world.context));
 
-        expect(form.description?.startsWith("Reddit refused the edit. Try again.")).toBe(true);
+        expect(form.description).toContain("Reddit refused the edit. Try again.");
     });
 
     it.for<readonly [string, string | undefined, string]>([

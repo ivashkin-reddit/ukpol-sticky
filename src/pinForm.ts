@@ -1,5 +1,6 @@
 import type { Form, FormField } from "@devvit/web/shared";
 import type { PostRef } from "./changes/index.js";
+import { PIN_PROMPTS } from "./fieldPrompts.js";
 import { HIGHLIGHT_LABELS, labelName, MAX_HIGHLIGHTS, OLD_REDDIT_SLOTS } from "./highlights/index.js";
 import type { HighlightEntry, HighlightLabel, HighlightsView } from "./highlights/index.js";
 import type { ManagingThread } from "./rotation/index.js";
@@ -22,7 +23,8 @@ export const NO_LABEL = "none";
 /** The "To make room" choice that pins nothing, leaving the highlights as they are. */
 export const KEEP_PINNED = "keep";
 
-const SLOTS_NOTE = "Slots 1 and 2 are old.reddit's two stickies.";
+/** What the form is for: its description's first sentence. */
+const PIN_PURPOSE = "Pin this post into one of the subreddit's six highlight slots, or unpin it.";
 
 /** What the pin form shows. */
 export interface PinView {
@@ -80,6 +82,7 @@ function slotField(view: PinView): FormField {
         ],
         defaultValue: [String(current === 0 ? highest : current)],
         required: true,
+        helpText: PIN_PROMPTS.slot,
     };
 }
 
@@ -100,6 +103,7 @@ function labelField(view: PinView): FormField {
         ],
         defaultValue: [chosen ?? NO_LABEL],
         required: true,
+        helpText: PIN_PROMPTS.label,
     };
 }
 
@@ -127,7 +131,7 @@ function confirmField(wouldUnpin: PostRef | undefined): FormField[] {
 
 /** The pin form: the post, the highlights now, then the slot, the label and any confirmation, above Save. */
 export function layOutPinForm(view: PinView): Form {
-    const description = [view.notice, SLOTS_NOTE, managedNote(view.managedBy)]
+    const description = [PIN_PURPOSE, view.notice, managedNote(view.managedBy)]
         .filter((line: string | undefined): line is string => line !== undefined)
         .join(" ");
     return {
@@ -141,6 +145,7 @@ export function layOutPinForm(view: PinView): Form {
                 options: [{ label: view.post.title, value: view.post.id }],
                 defaultValue: [view.post.id],
                 required: true,
+                helpText: PIN_PROMPTS.post,
             },
             {
                 type: "paragraph",

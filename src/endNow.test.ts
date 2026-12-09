@@ -136,7 +136,7 @@ describe(onEndNowForm, (): void => {
 
         const form = shown(await onEndNowForm(submitted({ confirm: "explode" }), world.context));
 
-        expect(form.description?.startsWith("Some choices were not ones this form offers.")).toBe(true);
+        expect(form.description).toContain("Some choices were not ones this form offers.");
         expect(warnSpy).toHaveBeenCalledExactlyOnceWith(
             "u/mod_user's End now form for thread config regular-mt held no choice it offers.",
         );
