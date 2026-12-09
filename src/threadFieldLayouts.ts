@@ -1,12 +1,6 @@
 import type { FormField } from "@devvit/web/shared";
-import {
-    AGE_LIMIT_HOURS,
-    MAX_PASTE_LENGTH,
-    MAX_SLOT,
-    ONE_OFF,
-    SCHEDULE_FREQUENCIES,
-    THREAD_LIMITS,
-} from "./configuration/index.js";
+import { MAX_PASTE_LENGTH, MAX_SLOT, ONE_OFF, SCHEDULE_FREQUENCIES } from "./configuration/index.js";
+import { THREAD_PROMPTS } from "./fieldPrompts.js";
 import { OLD_REDDIT_SLOTS } from "./highlights/index.js";
 import { FREQUENCY_ONLY_CAP, PIN, THREAD_FIELDS } from "./threadFields.js";
 import type { FieldHelp, SettingsValues, SlotHolder, TextValues } from "./threadFields.js";
@@ -20,18 +14,6 @@ type Option = Readonly<{ label: string; value: string }>;
 /** A paragraph field's height, in lines, for a body or a pasted list, and for an end note. */
 const TALL = 12;
 const SHORT = 4;
-
-/** Frequency's standing help. */
-export const FREQUENCY_HELP =
-    "When the live post rotates by time, at the post time. Every recurring thread also rotates at its comment cap. A one-off thread's live post is never replaced: it ends at its age limit or comment cap.";
-// Reddit shows a number field left empty as 0, and submits it so: the help names 0, which moderators see, as none.
-/** The comment cap's standing help. */
-export const CAP_HELP_ONE_OFF =
-    "The live post rotates when it has this many comments. A one-off thread ends at it instead, and may leave it at 0, for none, if it has an age limit.";
-/** The age limit's standing help. */
-export const AGE_LIMIT_HELP = `One-off threads only: the thread ends this many hours after its live post appears, ${String(AGE_LIMIT_HOURS.min)} to ${String(AGE_LIMIT_HOURS.max)}. Leave it at 0, for none, to end only at the comment cap. Ignored for other frequencies.`;
-/** The final note's standing help. */
-export const FINAL_NOTE_HELP = `The comment pinned on the live post when the thread ends: by End now, a sunset, or a one-off's limit. Leave it empty for none; ending still unpins and locks the post. Up to ${THREAD_LIMITS.finalNote.toLocaleString("en")} characters.`;
 
 /** The help shown beside a field: what was given for it, else its standing help. */
 function helpFor(help: FieldHelp, name: string, standing?: string): string | undefined {
@@ -118,11 +100,7 @@ function titleField(title: string, help: FieldHelp): FormField {
         label: "Title",
         defaultValue: title,
         required: true,
-        helpText: helpFor(
-            help,
-            THREAD_FIELDS.title,
-            `Up to ${String(THREAD_LIMITS.title)} characters. {{date …}} becomes the date, e.g. {{date d MMMM yyyy}}.`,
-        ),
+        helpText: helpFor(help, THREAD_FIELDS.title, THREAD_PROMPTS.title),
     };
 }
 
@@ -136,7 +114,7 @@ function scheduleFields(values: SettingsValues, help: FieldHelp): FormField[] {
             { label: "One-off: never replaced", value: ONE_OFF },
         ],
         chosen: values.frequency,
-        standing: FREQUENCY_HELP,
+        standing: THREAD_PROMPTS.frequency,
     };
     return [
         choiceField(frequency, help),
@@ -145,11 +123,7 @@ function scheduleFields(values: SettingsValues, help: FieldHelp): FormField[] {
             name: THREAD_FIELDS.postTime,
             label: "Post time (UTC)",
             defaultValue: values.postTime,
-            helpText: helpFor(
-                help,
-                THREAD_FIELDS.postTime,
-                "HH:mm, 24-hour. Ignored for Only at the comment cap and One-off.",
-            ),
+            helpText: helpFor(help, THREAD_FIELDS.postTime, THREAD_PROMPTS.postTime),
         },
     ];
 }
@@ -164,7 +138,7 @@ function capField(maxComments: number | undefined, help: FieldHelp): FormField {
         name: THREAD_FIELDS.maxComments,
         label: "Comment cap",
         defaultValue: maxComments,
-        helpText: helpFor(help, THREAD_FIELDS.maxComments, CAP_HELP_ONE_OFF),
+        helpText: helpFor(help, THREAD_FIELDS.maxComments, THREAD_PROMPTS.maxComments),
     };
 }
 
@@ -174,13 +148,19 @@ function ageLimitField(ageLimit: number | undefined, help: FieldHelp): FormField
         name: THREAD_FIELDS.ageLimit,
         label: "Age limit (hours)",
         defaultValue: ageLimit,
-        helpText: helpFor(help, THREAD_FIELDS.ageLimit, AGE_LIMIT_HELP),
+        helpText: helpFor(help, THREAD_FIELDS.ageLimit, THREAD_PROMPTS.ageLimit),
     };
 }
 
 /** A thread's settings, in the form's order: title, frequency, post time, comment cap, age limit, pin and lock. */
 export function settingsFields(values: SettingsValues, holders: readonly SlotHolder[], help: FieldHelp): FormField[] {
-    const pin = { name: THREAD_FIELDS.pin, label: "Pin", options: pinOptions(holders), chosen: values.pin };
+    const pin = {
+        name: THREAD_FIELDS.pin,
+        label: "Pin",
+        options: pinOptions(holders),
+        chosen: values.pin,
+        standing: THREAD_PROMPTS.pin,
+    };
     return [
         titleField(values.title, help),
         ...scheduleFields(values, help),
@@ -192,6 +172,7 @@ export function settingsFields(values: SettingsValues, holders: readonly SlotHol
             name: THREAD_FIELDS.lockOnRefresh,
             label: "Lock the old post when it rotates",
             defaultValue: values.lockOnRefresh,
+            helpText: helpFor(help, THREAD_FIELDS.lockOnRefresh, THREAD_PROMPTS.lockOnRefresh),
         },
     ];
 }
@@ -204,7 +185,7 @@ export function finalNoteField(finalNote: string, help: FieldHelp): FormField {
         label: "Final note",
         defaultValue: finalNote,
         lineHeight: SHORT,
-        helpText: helpFor(help, THREAD_FIELDS.finalNote, FINAL_NOTE_HELP),
+        helpText: helpFor(help, THREAD_FIELDS.finalNote, THREAD_PROMPTS.finalNote),
     };
 }
 
@@ -218,7 +199,7 @@ export function textFields(values: TextValues, help: FieldHelp): FormField[] {
             defaultValue: values.body,
             lineHeight: TALL,
             required: true,
-            helpText: helpFor(help, THREAD_FIELDS.body, `Up to ${THREAD_LIMITS.body.toLocaleString("en")} characters.`),
+            helpText: helpFor(help, THREAD_FIELDS.body, THREAD_PROMPTS.body),
         },
         {
             type: "paragraph",
@@ -226,11 +207,7 @@ export function textFields(values: TextValues, help: FieldHelp): FormField[] {
             label: "End note",
             defaultValue: values.endNote,
             lineHeight: SHORT,
-            helpText: helpFor(
-                help,
-                THREAD_FIELDS.endNote,
-                `Up to ${THREAD_LIMITS.endNote.toLocaleString("en")} characters, posted on each live post as it rotates. {{new post}} becomes a link to the new live post.`,
-            ),
+            helpText: helpFor(help, THREAD_FIELDS.endNote, THREAD_PROMPTS.endNote),
         },
         finalNoteField(values.finalNote, help),
     ];
@@ -244,11 +221,7 @@ export function nameField(name: string, help: FieldHelp): FormField {
         label: "Name",
         defaultValue: name,
         required: true,
-        helpText: helpFor(
-            help,
-            THREAD_FIELDS.name,
-            `Up to ${String(THREAD_LIMITS.name)} characters. Fixed once created.`,
-        ),
+        helpText: helpFor(help, THREAD_FIELDS.name, THREAD_PROMPTS.name),
     };
 }
 
@@ -261,11 +234,7 @@ export function livePostTextField(text: string, help: FieldHelp): FormField {
         defaultValue: text,
         lineHeight: TALL,
         required: true,
-        helpText: helpFor(
-            help,
-            THREAD_FIELDS.text,
-            `Up to ${THREAD_LIMITS.body.toLocaleString("en")} characters, saved as written: {{date …}} is not filled in.`,
-        ),
+        helpText: helpFor(help, THREAD_FIELDS.text, THREAD_PROMPTS.text),
     };
 }
 

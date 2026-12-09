@@ -1,5 +1,6 @@
 import type { Form, FormField } from "@devvit/web/shared";
 import type { ThreadConfig } from "./configuration/index.js";
+import { THREAD_PROMPTS } from "./fieldPrompts.js";
 import type { LivePostView } from "./rotation/index.js";
 import { choiceField, describe, finalNoteField, identityField } from "./threadFieldLayouts.js";
 import { END_NOW, ROTATE_NOW, THREAD_FIELDS } from "./threadFields.js";
@@ -12,8 +13,6 @@ import { livePostToken } from "./threadTokens.js";
 // consequence.
 
 const UNSAVED = "Your changes in the thread form were not saved.";
-/** The help beside each form's choice. */
-export const CHOICE_HELP = "Continue does what you choose. Keep changes nothing.";
 
 /** The live post a lifecycle form names. */
 export type NamedPost = Pick<LivePostView, "postId" | "title">;
@@ -44,7 +43,7 @@ function endChoice(config: ThreadConfig, help: FieldHelp): FormField {
         { label: `Keep ${config.name} as it is`, value: END_NOW.keep },
     ];
     return choiceField(
-        { name: THREAD_FIELDS.confirm, label: "Choice", options, chosen: undefined, standing: CHOICE_HELP },
+        { name: THREAD_FIELDS.confirm, label: "Choice", options, chosen: undefined, standing: THREAD_PROMPTS.confirm },
         help,
     );
 }
@@ -101,7 +100,13 @@ export function layOutRotateNow(view: RotateNowView): Form {
                 value: livePostToken(view.fingerprint, livePost.postId, config.name),
             }),
             choiceField(
-                { name: THREAD_FIELDS.confirm, label: "Choice", options, chosen: undefined, standing: CHOICE_HELP },
+                {
+                    name: THREAD_FIELDS.confirm,
+                    label: "Choice",
+                    options,
+                    chosen: undefined,
+                    standing: THREAD_PROMPTS.confirm,
+                },
                 {},
             ),
         ],

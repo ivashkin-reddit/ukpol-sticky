@@ -60,7 +60,7 @@ describe(layOutText, (): void => {
         expect(fieldNamed(form.fields, "body")).toMatchObject({
             defaultValue: "Body",
             required: true,
-            helpText: "Up to 40,000 characters.",
+            helpText: "The text of the live post now and of every later post. Up to 40,000 characters.",
         });
         expect(fieldNamed(form.fields, "endNote")).toMatchObject({
             defaultValue: "Continued in {{new post}}.",

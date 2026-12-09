@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { fieldNamed, optionLabels, optionValues } from "../tests/support/formFields.js";
 import type { ThreadConfig } from "./configuration/index.js";
-import { DELETE_CHOICE_HELP, layOutDelete } from "./deleteForm.js";
+import { layOutDelete } from "./deleteForm.js";
 import type { DeleteView } from "./deleteForm.js";
+import { THREAD_PROMPTS } from "./fieldPrompts.js";
 import type { LivePostView } from "./rotation/index.js";
 
 // The delete form's choices: End it first, offered while the thread has a live post to end.
@@ -45,7 +46,7 @@ describe("the delete form's End it first", (): void => {
             "Keep regular-mt",
         ]);
         expect(optionValues(form.fields, "confirm")).toStrictEqual(["end-then-delete", "delete", "keep"]);
-        expect(fieldNamed(form.fields, "confirm")?.helpText).toBe(DELETE_CHOICE_HELP);
+        expect(fieldNamed(form.fields, "confirm")?.helpText).toBe(THREAD_PROMPTS.deleteConfirm);
     });
 
     it.for<readonly [string, Partial<DeleteView>]>([
@@ -63,7 +64,7 @@ describe("the delete form's End it first", (): void => {
     it("words the choice's help", TEST_OPTIONS, (): void => {
         expect.assertions(1);
 
-        expect(DELETE_CHOICE_HELP).toBe(
+        expect(THREAD_PROMPTS.deleteConfirm).toBe(
             "Continue does what you choose. Ending first gives the live post its final note, unpins and locks it. Keep changes nothing.",
         );
     });

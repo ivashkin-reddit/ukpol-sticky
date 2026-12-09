@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { fieldNamed, optionLabels, optionValues } from "../tests/support/formFields.js";
 import type { ThreadConfig } from "./configuration/index.js";
+import { THREAD_PROMPTS } from "./fieldPrompts.js";
 import type { LivePostView } from "./rotation/index.js";
-import { layOutThread, THEN_HELP } from "./threadForms.js";
+import { layOutThread } from "./threadForms.js";
 import type { ThreadView } from "./threadForms.js";
 
 // The thread form's Then: the choices a thread's state offers, the lifecycle among them.
@@ -150,8 +151,10 @@ describe("the thread form's Then by state", (): void => {
     it("says which choices save first", TEST_OPTIONS, (): void => {
         expect.assertions(2);
 
-        expect(fieldNamed(layOutThread(viewOf(REGULAR_MT, LIVE_POST)).fields, "then")?.helpText).toBe(THEN_HELP);
-        expect(THEN_HELP).toBe(
+        expect(fieldNamed(layOutThread(viewOf(REGULAR_MT, LIVE_POST)).fields, "then")?.helpText).toBe(
+            THREAD_PROMPTS.then,
+        );
+        expect(THREAD_PROMPTS.then).toBe(
             "Choices that ask first open a form to confirm and save nothing here. Every other choice saves your changes first; the text choices then open the next form.",
         );
     });

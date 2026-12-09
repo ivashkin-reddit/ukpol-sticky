@@ -21,7 +21,8 @@ export type BackupOutcome = "busy" | "current" | "failed" | "unreadable" | "writ
 const APP_NAME = "Sticky Manager";
 // A holder writes again when the list changed during its write, up to this many writes in all.
 const MAX_WRITES = 3;
-const LISTED_REVISIONS = 25;
+/** How many of the backup page's revisions Import lists. */
+export const LISTED_REVISIONS = 25;
 
 type ListChange = Extract<Change, Readonly<{ kind: "move" | "replace" | "thread" }>>;
 

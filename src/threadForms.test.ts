@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { fieldNamed, fieldNames, optionLabels, optionValues } from "../tests/support/formFields.js";
 import type { ThreadConfig } from "./configuration/index.js";
-import { DELETE_CHOICE_HELP, layOutDelete } from "./deleteForm.js";
+import { layOutDelete } from "./deleteForm.js";
 import type { DeleteView } from "./deleteForm.js";
+import { THREAD_PROMPTS } from "./fieldPrompts.js";
 import type { LivePostView } from "./rotation/index.js";
 import { settingsValuesOf } from "./threadFields.js";
 import { layOutAdd, layOutThread, layOutThreads } from "./threadForms.js";
@@ -173,7 +174,7 @@ describe(layOutThread, (): void => {
                 helpText: "u/other_mod changed this at 2026-11-15 10:02 UTC; it is now Theirs.",
             });
             expect(fieldNamed(form.fields, "postTime")?.helpText).toBe(
-                "HH:mm, 24-hour. Ignored for Only at the comment cap and One-off.",
+                "HH:mm, 24-hour, in UTC: 16:00 is 4pm in winter and 5pm in British Summer Time. Ignored for Only at the comment cap and One-off.",
             );
             expect(fieldNamed(form.fields, "then")?.defaultValue).toStrictEqual(["save"]);
             expect(form.description?.startsWith("A notice. Running.")).toBe(true);
@@ -210,7 +211,7 @@ describe(layOutDelete, (): void => {
                     { label: "Keep regular-mt", value: "keep" },
                 ],
                 required: true,
-                helpText: DELETE_CHOICE_HELP,
+                helpText: THREAD_PROMPTS.deleteConfirm,
             });
             expect(optionValues(form.fields, "thread")).toStrictEqual([threadToken(FP, "regular-mt")]);
         },

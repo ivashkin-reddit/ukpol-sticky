@@ -1,6 +1,7 @@
 import type { Form, FormField } from "@devvit/web/shared";
 import { isOneOff } from "./configuration/index.js";
 import type { ThreadConfig } from "./configuration/index.js";
+import { THREAD_PROMPTS } from "./fieldPrompts.js";
 import type { LivePostView } from "./rotation/index.js";
 import { cut, describeRunning } from "./statusText.js";
 import {
@@ -112,10 +113,6 @@ export interface ThreadView {
     readonly notice: string | undefined;
 }
 
-/** Then's standing help. */
-export const THEN_HELP =
-    "Choices that ask first open a form to confirm and save nothing here. Every other choice saves your changes first; the text choices then open the next form.";
-
 /** Set a sunset, or cancel the one the thread has. */
 function sunsetOption(config: ThreadConfig): Option {
     return config.sunset === true
@@ -169,7 +166,7 @@ export function layOutThread(view: ThreadView): Form {
         label: "Then",
         options: thenOptions(view),
         chosen: THEN.save,
-        standing: THEN_HELP,
+        standing: THREAD_PROMPTS.then,
     };
     return {
         title: config.name,

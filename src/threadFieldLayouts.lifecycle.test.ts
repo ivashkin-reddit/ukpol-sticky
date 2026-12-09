@@ -1,13 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { fieldNamed, fieldNames, optionLabels } from "../tests/support/formFields.js";
-import {
-    AGE_LIMIT_HELP,
-    CAP_HELP_ONE_OFF,
-    FINAL_NOTE_HELP,
-    FREQUENCY_HELP,
-    settingsFields,
-    textFields,
-} from "./threadFieldLayouts.js";
+import { THREAD_PROMPTS } from "./fieldPrompts.js";
+import { settingsFields, textFields } from "./threadFieldLayouts.js";
 import type { SettingsValues, TextValues } from "./threadFields.js";
 
 // The threads forms' lifecycle fields: a one-off frequency, an age limit, and a final note.
@@ -33,7 +27,7 @@ describe("the lifecycle fields' layout", (): void => {
         const fields = settingsFields(VALUES, [], {});
 
         expect(optionLabels(fields, "frequency").at(-1)).toBe("One-off: never replaced");
-        expect(fieldNamed(fields, "frequency")?.helpText).toBe(FREQUENCY_HELP);
+        expect(fieldNamed(fields, "frequency")?.helpText).toBe(THREAD_PROMPTS.frequency);
     });
 
     it("puts an optional age limit after the comment cap, which is optional too", TEST_OPTIONS, (): void => {
@@ -55,9 +49,9 @@ describe("the lifecycle fields' layout", (): void => {
             name: "ageLimit",
             label: "Age limit (hours)",
             defaultValue: 48,
-            helpText: AGE_LIMIT_HELP,
+            helpText: THREAD_PROMPTS.ageLimit,
         });
-        expect(fieldNamed(fields, "maxComments")?.helpText).toBe(CAP_HELP_ONE_OFF);
+        expect(fieldNamed(fields, "maxComments")?.helpText).toBe(THREAD_PROMPTS.maxComments);
         expect(fieldNamed(fields, "maxComments")?.required).toBeUndefined();
     });
 
@@ -73,7 +67,7 @@ describe("the lifecycle fields' layout", (): void => {
             label: "Final note",
             defaultValue: "Thanks.",
             lineHeight: 4,
-            helpText: FINAL_NOTE_HELP,
+            helpText: THREAD_PROMPTS.finalNote,
         });
     });
 
@@ -90,16 +84,16 @@ describe("the lifecycle fields' prompts", (): void => {
     it("say what each field does, in at most three short sentences", TEST_OPTIONS, (): void => {
         expect.assertions(4);
 
-        expect(FREQUENCY_HELP).toBe(
+        expect(THREAD_PROMPTS.frequency).toBe(
             "When the live post rotates by time, at the post time. Every recurring thread also rotates at its comment cap. A one-off thread's live post is never replaced: it ends at its age limit or comment cap.",
         );
-        expect(CAP_HELP_ONE_OFF).toBe(
+        expect(THREAD_PROMPTS.maxComments).toBe(
             "The live post rotates when it has this many comments. A one-off thread ends at it instead, and may leave it at 0, for none, if it has an age limit.",
         );
-        expect(AGE_LIMIT_HELP).toBe(
+        expect(THREAD_PROMPTS.ageLimit).toBe(
             "One-off threads only: the thread ends this many hours after its live post appears, 1 to 720. Leave it at 0, for none, to end only at the comment cap. Ignored for other frequencies.",
         );
-        expect(FINAL_NOTE_HELP).toBe(
+        expect(THREAD_PROMPTS.finalNote).toBe(
             "The comment pinned on the live post when the thread ends: by End now, a sunset, or a one-off's limit. Leave it empty for none; ending still unpins and locks the post. Up to 10,000 characters.",
         );
     });

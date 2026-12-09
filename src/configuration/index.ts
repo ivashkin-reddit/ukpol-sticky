@@ -3,7 +3,7 @@
 // and the 2.0.0 upgrade that retired the config page. Its use cases take the ports in ports.ts; src/composition.ts
 // wires the adapters.
 
-export { catchUpBackup, listBackupRevisions, writeBackup } from "./backup.js";
+export { catchUpBackup, LISTED_REVISIONS, listBackupRevisions, writeBackup } from "./backup.js";
 export type { BackupOutcome } from "./backup.js";
 export { changeThreadConfigs } from "./changePath.js";
 export type { ChangeOutcome, ChangeRequest, Expectation } from "./changePath.js";

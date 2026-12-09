@@ -1,6 +1,7 @@
 import type { Form } from "@devvit/web/shared";
 import { getPin } from "./configuration/index.js";
 import type { ThreadConfig } from "./configuration/index.js";
+import { THREAD_PROMPTS } from "./fieldPrompts.js";
 import type { LivePostView } from "./rotation/index.js";
 import { choiceField, describe } from "./threadFieldLayouts.js";
 import { CONFIRM, THREAD_FIELDS } from "./threadFields.js";
@@ -29,10 +30,6 @@ function describeKeptPost(view: DeleteView): string {
         ? `Its live post "${view.livePost.title}" stays as it is, open.`
         : `Its live post "${view.livePost.title}" stays as it is, pinned and open, and its slot is free for Pin to slot.`;
 }
-
-/** The delete form's Choice's standing help. */
-export const DELETE_CHOICE_HELP =
-    "Continue does what you choose. Ending first gives the live post its final note, unpins and locks it. Keep changes nothing.";
 
 /** End it first, offered while the thread has a live post to end: an ended thread's ending is already under way. */
 function endFirstOptions(view: DeleteView): Option[] {
@@ -74,7 +71,7 @@ export function layOutDelete(view: DeleteView): Form {
                     label: "Choice",
                     options,
                     chosen: undefined,
-                    standing: DELETE_CHOICE_HELP,
+                    standing: THREAD_PROMPTS.deleteConfirm,
                 },
                 {},
             ),

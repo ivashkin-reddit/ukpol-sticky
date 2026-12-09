@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { fieldNamed, fieldNames, optionLabels, optionValues } from "../tests/support/formFields.js";
 import { REGULAR_MT } from "../tests/support/threadsWorld.js";
-import { CHOICE_HELP, layOutEndNow, layOutRotateNow } from "./lifecycleForms.js";
+import { THREAD_PROMPTS } from "./fieldPrompts.js";
+import { layOutEndNow, layOutRotateNow } from "./lifecycleForms.js";
 import type { EndNowView } from "./lifecycleForms.js";
-import { FINAL_NOTE_HELP } from "./threadFieldLayouts.js";
 import { livePostToken, threadToken } from "./threadTokens.js";
 
 // The forms that ask before a lifecycle action.
@@ -40,7 +40,7 @@ describe(layOutEndNow, (): void => {
         expect(fieldNames(form.fields)).toStrictEqual(["thread", "finalNote", "confirm"]);
         expect(fieldNamed(form.fields, "finalNote")).toMatchObject({
             defaultValue: "Thanks, all.",
-            helpText: FINAL_NOTE_HELP,
+            helpText: THREAD_PROMPTS.finalNote,
         });
         expect(optionLabels(form.fields, "confirm")).toStrictEqual([
             "End regular-mt now: lock and unpin its live post",
@@ -55,7 +55,7 @@ describe(layOutEndNow, (): void => {
 
         expect(optionValues(form.fields, "thread")).toStrictEqual([threadToken(FP, "regular-mt")]);
         expect(optionValues(form.fields, "confirm")).toStrictEqual(["end", "keep"]);
-        expect(fieldNamed(form.fields, "confirm")).toMatchObject({ required: true, helpText: CHOICE_HELP });
+        expect(fieldNamed(form.fields, "confirm")).toMatchObject({ required: true, helpText: THREAD_PROMPTS.confirm });
     });
 
     it("shows the moderator's final note again, with a problem beside it, and a notice", TEST_OPTIONS, (): void => {
