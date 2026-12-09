@@ -7,6 +7,8 @@ Sticky Manager publishes, pins and rotates recurring discussion threads for [r/u
 - **Clean handovers:** the outgoing post can get a pinned end note pointing readers on, and be locked.
 - **Live edits:** a change to a thread's body is applied to its current post in place.
 - **Pause and resume:** a paused thread keeps its live post, pinned and open, until it resumes.
+- **Endings:** end a thread now, at its next rotation (a sunset), or when a one-off thread reaches its age limit or comment cap; its live post gets a pinned final note, is unpinned and locked, and nothing replaces it.
+- **Rotate now:** replace a running thread's live post straight away.
 - **Backups:** every change is saved to a mod-only wiki page, which can be imported back, or restored after a reinstall.
 - **Moderator alerts:** problems and failures are reported by modmail, once per problem.
 - **Slots:** each thread can keep a highlight slot through every rotation, so the weekly megathread stays in old.reddit's first sticky.
@@ -24,7 +26,8 @@ If the app was installed before and its backup page is still there, a new instal
 
 Each managed thread is described by a _thread config_. The post currently serving it is its _live post_.
 
-- **Rotation:** a live post is replaced when its scheduled time arrives or it reaches its comment cap, whichever comes first. A thread with no schedule ("Only at the comment cap") is replaced only at its comment cap.
+- **Rotation:** a live post is replaced when its scheduled time arrives or it reaches its comment cap, whichever comes first. A thread with no schedule ("Only at the comment cap") is replaced only at its comment cap. A moderator can also rotate a running thread now.
+- **Ending:** a thread with a sunset ends at its next rotation time or comment cap instead of rotating, and a one-off thread ends at its age limit or comment cap; a moderator can end any thread now. Its live post gets its final note, pinned, is unpinned and locked, and no new post replaces it. The thread stays listed as ended until a moderator deletes it or starts it again.
 - **The six-hour rule:** a daily post created less than six hours before its next scheduled time stays up until the scheduled time after that. This happens when a comment-cap rotation lands shortly before a scheduled one.
 - **Handover:** in order:
     1. the old post is unpinned;
@@ -41,26 +44,27 @@ The app posts and comments as its own account, u/ukpol-megabot.
 
 In the subreddit's mod menu, choose **Sticky Manager threads**. Moderators with the Everything or Posts permission can use it; old.reddit shows no app menus.
 
-The threads form says how many threads run and how many are paused ("8 of 10 running, 3 paused."), then lists each thread: "regular-mt: running, Sundays 16:00 UTC, slot 1" or "wc-01: paused". Choose a thread to open it, **Add a thread**, or **Import thread configs**.
+The threads form says how many threads run, are paused and have ended ("8 of 10 running, 3 paused, 2 ended."), then lists each thread: "regular-mt: running, Sundays 16:00 UTC, slot 1", "budget: running, one-off: ends 48 hours after its post or at 2000 comments, not pinned", "wc-01: paused" or "wc-02: ended", with ", sunset: ends at its next rotation" after a thread with a sunset. Choose a thread to open it, **Add a thread**, or **Import thread configs**.
 
 ### A thread's settings
 
 The thread form shows the thread's state and its live post, then its settings:
 
 - **Title:** up to 300 characters, with an optional [date token](#date-tokens).
-- **Frequency:** Daily, Mondays to Sundays, or **Only at the comment cap** for a thread replaced only when it fills.
-- **Post time (UTC):** `HH:mm`, 24-hour. Ignored for Only at the comment cap.
-- **Comment cap:** a whole number, 1 or more.
+- **Frequency:** Daily, Mondays to Sundays, **Only at the comment cap** for a thread replaced only when it fills, or **One-off: never replaced** for a thread that ends instead (see [Ending threads](#ending-threads-sunsets-and-one-off-threads)).
+- **Post time (UTC):** `HH:mm`, 24-hour. Ignored for Only at the comment cap and One-off.
+- **Comment cap:** a whole number, 1 or more. A one-off thread ends at it instead, and may leave it empty if it has an age limit.
+- **Age limit (hours):** one-off threads only: the thread ends this many hours after its live post appears, 1 to 720. Ignored for other frequencies.
 - **Pin:** **Not pinned**, **Same slot as the last live post**, or Slot 1 to 6. Slots 1 and 2 are old.reddit's two stickies; a slot another thread holds names it ("Slot 3: wc-01's").
 - **Lock the old post when it rotates.**
 
-**Then** says what follows the save: **Save**; **Save, then edit the text**; **Save, then edit this live post's text** (when the thread has a live post); **Save and pause** or **Save and resume**; or **Delete…**, which opens the delete form without saving.
+**Then** says what follows. These save first: **Save**; **Save, then edit the text**; **Save, then edit this live post's text** (when the thread has a live post); **Save and pause** or **Save and resume**; **Save and sunset** or **Save and cancel the sunset** (recurring threads); and, for an ended thread, **Save and start again**. These ask first, on a form of their own, and save nothing: **Rotate now… (asks first)** (a running recurring thread with a live post), **End now… (asks first)**, and **Delete…**. An ended thread offers only Save, Save, then edit the text, Save and start again, and Delete.
 
 If another moderator changed the thread after you opened the form, the form comes back showing their change, with your own changes kept, and says who changed it and when. Beside each field they changed it notes what it is now; where you both changed the same field, yours is kept, and the note says so. Save again to apply the form as shown. A problem with a value, such as a schedule with no post time, is shown beside the field.
 
 ### A thread's text
 
-The text form holds the thread's **Body** (up to 40,000 characters), used for the live post now and every later post, and its **End note** (up to 10,000 characters), posted on each live post as it rotates; `{{new post}}` in it becomes a link to the new live post.
+The text form holds the thread's **Body** (up to 40,000 characters), used for the live post now and every later post; its **End note** (up to 10,000 characters), posted on each live post as it rotates, where `{{new post}}` becomes a link to the new live post; and its **Final note** (up to 10,000 characters), pinned on the live post when the thread ends. Leave the final note empty for none: ending still unpins and locks the post.
 
 If the live post has its own text (below) and the body changes, the form asks whether the new body replaces the live post's own text, or the own text stays until the post rotates.
 
@@ -72,15 +76,31 @@ If the live post has its own text (below) and the body changes, the form asks wh
 
 The delete form says what deleting does and asks to confirm. Deleting is final: Sticky Manager forgets the thread. Its live post stays as it is, pinned and open, and its slot is free for Pin to slot. A thread added later under the same name starts with a new post.
 
+While the thread has a live post, the form also offers **End _name_, then delete it**: the live post gets its final note, is unpinned and locked, and the thread is deleted once that is done. If the ending cannot finish, the thread is kept, ended, and the toast says to delete it once its live post is finished.
+
 ### Adding a thread
 
 The add form has a **Name** (up to 64 characters, fixed once created, and not one another thread has), every setting and text above, and **Start**: **Running now**, which publishes its first live post in a few seconds, or **Paused**.
 
-### Running, paused and deleted
+### Running, paused, ended and deleted
 
 - **Running:** the app refreshes and rotates the thread. At most 10 managed threads can run at once: a form that would start an eleventh is refused.
 - **Paused:** the app keeps the thread but neither refreshes nor rotates it. Its live post stays as it is, pinned and open, and the thread keeps its slot. Resuming refreshes it at once, which rotates it if its time has passed.
+- **Ended:** the thread's live post was ended (see below). The thread stays listed, keeping its settings and texts, and does not count toward the 10 running. **Save and start again** publishes a new live post, counted against the 10.
 - **Deleted:** the app forgets the thread and leaves its live post as it is.
+
+### Ending threads, sunsets and one-off threads
+
+Ending a thread retires its live post with no replacement: the post gets the thread's final note as a pinned, distinguished comment (if it has one), is unpinned wherever it sits, and is locked. The thread is then ended. A thread ends:
+
+- **End now:** Then's **End now… (asks first)** opens the End now form: what ending does, the **Final note** to end with (the thread's own, editable there and saved with the ending), and a choice to end it or keep it. The ending happens straight away.
+- **At a sunset:** **Save and sunset** gives a recurring thread a sunset: at its next rotation time or comment cap it ends instead of rotating. **Save and cancel the sunset** takes it back; it rotates as before.
+- **One-off threads:** a thread with Frequency **One-off: never replaced** has one live post, which ends at the thread's **Age limit (hours)** after it appears, or at its comment cap, whichever comes first. It needs one or both.
+- **End it first**, on the delete form (see [Deleting a thread](#deleting-a-thread)).
+
+An ending Sticky Manager makes on its own (a sunset, a one-off's limit) is recorded in the change history as Sticky Manager's change, with its reason. An ending that fails part-way is finished by the next refresh, without repeating a step already done.
+
+**Rotate now** (Then's **Rotate now… (asks first)**, a running recurring thread with a live post) replaces the live post straight away, as a scheduled rotation would; the next rotation counts from the new post. A sunset carries over to the new post.
 
 ### Limits
 
@@ -89,7 +109,8 @@ The add form has a **Name** (up to 64 characters, fixed once created, and not on
 | Name                   | 64 characters                                                |
 | Title                  | 300 characters, with the date token and once it is filled in |
 | Body, a live post text | 40,000 characters                                            |
-| End note               | 10,000 characters                                            |
+| End note, final note   | 10,000 characters each                                       |
+| Age limit              | 1 to 720 hours (30 days)                                     |
 | Running threads        | 10                                                           |
 | Pinned threads         | 6, each in its own slot                                      |
 | Every thread together  | 500,000 characters on the backup page                        |
@@ -125,34 +146,42 @@ The backup page and Import use YAML. Each thread is a separate document, and doc
 
 ### Rules
 
-- `name`, `enabled`, `title`, `maxComments` and `body` are required. Unknown keys are rejected.
+- `name`, `enabled`, `title` and `body` are required, and `maxComments` for every thread but a one-off one. Unknown keys are rejected.
 - `name` must be unique, 1 to 64 characters long, and not a reserved word such as `toString` or `__proto__`.
 - `maxComments` must be a whole number, 1 or more.
-- `frequency` and `postTime` must both be set, or both be omitted.
+- `frequency` and `postTime` must both be set, or both be omitted; a one-off thread (`frequency: one-off`) has no `postTime`.
+- A one-off thread needs `ageLimit`, `maxComments` or both. `ageLimit` is a whole number of hours from 1 to 720, and only a one-off thread has one.
+- `sunset: true` belongs to a running or paused recurring thread, never a one-off or ended one.
+- `ended: true` needs `enabled: false`: an ended thread does not run.
+- `finalNote` must not contain `{{new post}}`: an ending has no new post.
 - `postTime` uses the 24-hour `HH:mm` format and is always UTC.
-- `frequency` is one of `daily`, `mondays`, `tuesdays`, `wednesdays`, `thursdays`, `fridays`, `saturdays` or `sundays`.
+- `frequency` is one of `daily`, `mondays`, `tuesdays`, `wednesdays`, `thursdays`, `fridays`, `saturdays`, `sundays` or `one-off`.
 - `title` may contain one [date token](#date-tokens).
-- Reddit's limits apply: `title` must not be empty and must be at most 300 characters, `body` at most 40,000, and `endNote` at most 10,000.
+- Reddit's limits apply: `title` must not be empty and must be at most 300 characters, `body` at most 40,000, and `endNote` and `finalNote` at most 10,000 each.
 - `slot` is a whole number from 1 to 6. Paused threads keep their slots, so no two threads can share a slot, and at most six can be pinned (with `slot` or `sticky: true`), since Reddit holds six highlights. `slot` beside `sticky: false` is rejected.
 - At most 10 threads can have `enabled: true`.
 
 ### Reference
 
-| Option          | Required | Type    | Form field                     | Description                                                                                                                                                           |
-| --------------- | -------- | ------- | ------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `name`          | Yes      | string  | Name                           | Identifies the thread, and is fixed once it is created: a new name is a different thread.                                                                             |
-| `enabled`       | Yes      | boolean | Start, Save and pause / resume | Whether the thread runs. When `false`, the thread is paused: its live post stays as it is, pinned and open.                                                           |
-| `title`         | Yes      | string  | Title                          | Title for each new post. May contain one date token. A change takes effect at the next rotation.                                                                      |
-| `frequency`     | No       | string  | Frequency                      | `daily`, or a weekday such as `wednesdays` for one post a week. Omit it together with `postTime` for a thread replaced only at its comment cap.                       |
-| `postTime`      | No       | string  | Post time (UTC)                | Scheduled rotation time, `HH:mm` in UTC. Only valid with `frequency`.                                                                                                 |
-| `sticky`        | No       | boolean | Pin                            | When `true`, each new post is pinned in the highlight slot its predecessor held; the first goes last. Defaults to `false`.                                            |
-| `slot`          | No       | integer | Pin                            | 1 to 6: the highlight slot each new post is pinned in, which implies `sticky`. Slots 1 and 2 are old.reddit's two stickies. A change moves the live post at once.     |
-| `maxComments`   | Yes      | integer | Comment cap                    | The comment cap: when the live post reaches this many comments, it is replaced.                                                                                       |
-| `body`          | Yes      | string  | Body                           | Text of each post. A change is applied to the live post in place.                                                                                                     |
-| `endNote`       | No       | string  | End note                       | A distinguished comment, pinned to the outgoing post once its replacement is published. `{{new post}}` in it becomes a link to the new thread, titled with its title. |
-| `lockOnRefresh` | No       | boolean | Lock the old post              | When `true`, the outgoing post is locked after its end note is added.                                                                                                 |
+| Option          | Required                      | Type    | Form field                          | Description                                                                                                                                                           |
+| --------------- | ----------------------------- | ------- | ----------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `name`          | Yes                           | string  | Name                                | Identifies the thread, and is fixed once it is created: a new name is a different thread.                                                                             |
+| `enabled`       | Yes                           | boolean | Start, Save and pause / resume      | Whether the thread runs. When `false`, the thread is paused: its live post stays as it is, pinned and open.                                                           |
+| `ended`         | No                            | boolean | End now, Save and start again       | `true` once the thread has ended: its live post was ended, and it stays listed until deleted or started again. Only with `enabled: false`.                            |
+| `sunset`        | No                            | boolean | Save and sunset / cancel the sunset | When `true`, a recurring thread ends at its next rotation time or comment cap instead of rotating.                                                                    |
+| `title`         | Yes                           | string  | Title                               | Title for each new post. May contain one date token. A change takes effect at the next rotation.                                                                      |
+| `frequency`     | No                            | string  | Frequency                           | `daily`, or a weekday such as `wednesdays` for one post a week. Omit it together with `postTime` for a thread replaced only at its comment cap.                       |
+| `ageLimit`      | No                            | integer | Age limit (hours)                   | One-off threads only: the thread ends this many hours after its live post appears, 1 to 720.                                                                          |
+| `postTime`      | No                            | string  | Post time (UTC)                     | Scheduled rotation time, `HH:mm` in UTC. Only valid with `frequency`.                                                                                                 |
+| `sticky`        | No                            | boolean | Pin                                 | When `true`, each new post is pinned in the highlight slot its predecessor held; the first goes last. Defaults to `false`.                                            |
+| `slot`          | No                            | integer | Pin                                 | 1 to 6: the highlight slot each new post is pinned in, which implies `sticky`. Slots 1 and 2 are old.reddit's two stickies. A change moves the live post at once.     |
+| `maxComments`   | Yes, but for a one-off thread | integer | Comment cap                         | The comment cap: when the live post reaches this many comments, it is replaced, or a one-off or sunset thread ends.                                                   |
+| `body`          | Yes                           | string  | Body                                | Text of each post. A change is applied to the live post in place.                                                                                                     |
+| `endNote`       | No                            | string  | End note                            | A distinguished comment, pinned to the outgoing post once its replacement is published. `{{new post}}` in it becomes a link to the new thread, titled with its title. |
+| `lockOnRefresh` | No                            | boolean | Lock the old post                   | When `true`, the outgoing post is locked after its end note is added.                                                                                                 |
+| `finalNote`     | No                            | string  | Final note                          | A distinguished comment, pinned to the live post when the thread ends. An ending always unpins and locks the post, final note or not.                                 |
 
-Use YAML block scalars such as `|` for `body` and `endNote` to keep paragraphs and line breaks.
+Use YAML block scalars such as `|` for `body`, `endNote` and `finalNote` to keep paragraphs and line breaks.
 
 ### Date tokens
 
@@ -166,7 +195,7 @@ A title may contain one `{{date ...}}` token, which is replaced with the date th
 
 ### Examples for Import
 
-A daily sticky megathread, a weekly thread on a set day, and a live event thread replaced only when full:
+A daily sticky megathread, a weekly thread on a set day, a live event thread replaced only when full, and a one-off thread that ends two days after it appears:
 
 ```yaml
 name: daily
@@ -205,6 +234,17 @@ body: |
 endNote: |
     This live thread is full. Please continue in the newest megathread.
 lockOnRefresh: true
+---
+name: budget
+enabled: true
+title: Budget day megathread
+frequency: one-off
+ageLimit: 48
+maxComments: 5000
+body: |
+    Discuss the Budget here.
+finalNote: |
+    This thread has ended. Thanks for taking part.
 ```
 
 ## Status
@@ -213,18 +253,18 @@ To see whether Sticky Manager is working, open the subreddit's mod menu and choo
 
 It shows:
 
-- **Summary:** how many managed threads there are, how many need attention, and how many are paused.
+- **Summary:** how many managed threads there are, how many need attention, and how many are paused and ended.
 - **Hourly refresh check:** when it last ran, and any hourly run it missed in the last eight days; the next run does whatever a missed one would have. It also says if the check is not scheduled; the next refresh starts it again.
-- **Thread configs:** how many run and are paused, anything the thread configs break (such as more than 10 running, after the move), and the backup page: up to date, behind the latest change, or failing (the hourly check retries it). When the stored thread configs cannot be read, it says so, and points to Import.
-- **Latest changes:** the five most recent changes: thread changes, imports, restores, the move from the config page, own texts, and Pin to slot, with who and when.
-- One section per thread, those needing attention first and paused ones last:
-    - **Live post:** its title and ID, the slot it is pinned in (and its thread config's slot when that differs), and when it was posted. A paused thread's live post stays as it is until the thread resumes.
+- **Thread configs:** how many run, are paused and have ended, anything the thread configs break (such as more than 10 running, after the move), and the backup page: up to date, behind the latest change, or failing (the hourly check retries it). When the stored thread configs cannot be read, it says so, and points to Import.
+- **Latest changes:** the five most recent changes: thread changes (endings, with Sticky Manager's reason for one it made on its own, sunsets set and cancelled, and threads started again among them), Rotate now, imports, restores, the move from the config page, own texts, and Pin to slot, with who and when.
+- One section per thread, those needing attention first, then running ones, then paused ones, and ended ones last:
+    - **Live post:** its title and ID, the slot it is pinned in (and its thread config's slot when that differs), and when it was posted. A paused thread's live post stays as it is until the thread resumes. An ended thread has none ("None: it has ended.") once its ending is finished.
     - **Comments:** its comment count against its comment cap.
     - **Own text:** who set the live post's own text, and when.
-    - **Next refresh:** when the app next looks at the thread, in UTC, and why. A paused thread has none.
+    - **Next refresh:** when the app next looks at the thread, in UTC, and why ("to end it" for a sunset or one-off thread's ending). A paused thread has none, nor does an ended one ("None: it has ended").
     - **Last refresh:** whether the app's last look at the thread succeeded, and the error if not. **Last success** follows a failure.
     - **Handover:** a rotation that was interrupted part-way; the next refresh finishes it.
-    - **Needs attention:** what is wrong, and what the app does next. A paused thread never needs attention.
+    - **Needs attention:** what is wrong, and what the app does next. A paused thread never needs attention; an ended one only while its ending is unfinished.
 
 To open a thread's live post, choose it under **Open a live post** and press **Open**. Leave it empty and press **Open** to reload the status.
 
@@ -232,7 +272,7 @@ To open a thread's live post, choose it under **Open a live post** and press **O
 | ---------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
 | Its last refresh failed                                                            | Nothing, usually: the app retries within 15 minutes. If it keeps failing, check the thread on Reddit.                      |
 | Its refresh has not run, no refresh is pending, or its saved config is not applied | Nothing: the hourly refresh check repairs it within the hour. If it is still there after an hour, ask the app's developer. |
-| It has no live post, or its handover is unfinished                                 | Nothing: the hourly refresh check requests a refresh within the hour.                                                      |
+| It has no live post, or its handover or ending is unfinished                       | Nothing: the hourly refresh check requests a refresh within the hour.                                                      |
 | Its live post could not be read from Reddit                                        | Check the post on Reddit. If it was removed, the app publishes a new one within the hour.                                  |
 | Could not read its status                                                          | Try again shortly. If it persists, ask the app's developer.                                                                |
 
