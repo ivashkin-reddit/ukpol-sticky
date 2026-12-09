@@ -77,6 +77,23 @@ export function findNextRefresh(state: ThreadRefreshState, now: Date): NextRefre
         : { at: runTime(state.dueTime.at, now), reason: state.dueTime.ends ? "to end it" : "to rotate it" };
 }
 
+/**
+ * When an ended thread config's next refresh is due: at once while its ending is left to finish (a live post, or an
+ * unfinished ending), after the retry delay when its refresh has just failed; undefined when nothing is left.
+ */
+export function findEndedRefresh(
+    state: Readonly<{ failed: boolean; endingLeft: boolean }>,
+    now: Date,
+): NextRefresh | undefined {
+    if (!state.endingLeft) {
+        return undefined;
+    }
+
+    return state.failed
+        ? { at: runTime(addMinutes(now, RETRY_DELAY_MINUTES), now), reason: "to retry it after a failure" }
+        : { at: runTime(now, now), reason: "to finish its ending" };
+}
+
 /** Whether a refresh due at `runAt` can still be expected to run as of `now`: it is not long past its time. */
 export function isOnTime(runAt: Date, now: Date): boolean {
     return runAt.getTime() > subMinutes(now, STUCK_AFTER_MINUTES).getTime();

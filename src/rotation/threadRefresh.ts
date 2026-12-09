@@ -4,11 +4,12 @@ import { unpinPost } from "../highlights/index.js";
 import { rotationSlot } from "./domain/pinRules.js";
 import { findRotationReason } from "./domain/rotationRules.js";
 import type { RotationReason } from "./domain/rotationRules.js";
+import { endLivePost } from "./ending.js";
 import { applyPinChange, placeLivePost } from "./livePostPins.js";
 import type { Handover, ManagedComment, ManagedPost, RotationPorts } from "./ports.js";
 
 /** What a refresh did for one thread config. */
-export type ThreadOutcome = "published" | "resumed" | "rotated" | "skipped" | "unchanged" | "updated";
+export type ThreadOutcome = "ended" | "published" | "resumed" | "rotated" | "skipped" | "unchanged" | "updated";
 
 type PublishPorts = Pick<
     RotationPorts,
@@ -195,8 +196,21 @@ async function resumeHandover(config: ThreadConfig, ports: PublishPorts): Promis
     return true;
 }
 
+/** An ended thread's refresh: its live post ended, after any handover a rotation left unfinished. */
+async function refreshEnded(config: ThreadConfig, resumed: boolean, ports: PublishPorts): Promise<ThreadOutcome> {
+    if ((await endLivePost(config, "because its thread config has ended", ports)) === "ended") {
+        return "ended";
+    }
+
+    return resumed ? "resumed" : "unchanged";
+}
+
 async function refreshUnlocked(config: ThreadConfig, ports: PublishPorts): Promise<ThreadOutcome> {
     const resumed = await resumeHandover(config, ports);
+    if (config.ended === true) {
+        return await refreshEnded(config, resumed, ports);
+    }
+
     const postId = await ports.livePosts.get(config.name);
     if (postId === undefined) {
         await rotateLivePost(undefined, config, ports);

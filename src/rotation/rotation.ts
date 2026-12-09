@@ -83,7 +83,8 @@ async function refreshAndRecord(config: ThreadConfig, ports: RotationPorts): Pro
  * One thread config's refresh: its live post published, rotated or brought up to date, the thread config recorded as
  * applied, its next refresh scheduled (a retry soon if this one failed), and the outcome recorded in its refresh
  * status. A failure alerts moderators about this thread config; a success lets its next failure alert them again. A
- * paused thread config's refreshes stop instead; a deleted one is forgotten.
+ * paused thread config's refreshes stop instead; an ended one's live post is ended, then its refreshes stop; a deleted
+ * one is forgotten.
  */
 export async function refreshThreadConfig(configName: string, ports: RotationPorts): Promise<void> {
     await keepRefreshCheckRunning(ports.refreshJobs);
@@ -94,7 +95,7 @@ export async function refreshThreadConfig(configName: string, ports: RotationPor
         return;
     }
 
-    if (!config.enabled) {
+    if (!config.enabled && config.ended !== true) {
         await stopRefreshing(configName, ports);
         return;
     }

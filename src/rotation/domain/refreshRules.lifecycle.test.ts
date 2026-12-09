@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { findEndedCheckFinding, findNextRefresh } from "./refreshRules.js";
+import { findEndedCheckFinding, findEndedRefresh, findNextRefresh } from "./refreshRules.js";
 
 // Unit tests run in milliseconds; a second is far beyond any legitimate run.
 const TEST_OPTIONS = { timeout: 1000 };
@@ -67,4 +67,24 @@ describe(findEndedCheckFinding, (): void => {
 
         expect(findEndedCheckFinding(stuck, NOW)).toStrictEqual({ kind: "unfinished ending" });
     });
+});
+
+describe(findEndedRefresh, (): void => {
+    it(
+        "finishes an ending at once, retries one that failed, and has none to schedule after it",
+        TEST_OPTIONS,
+        (): void => {
+            expect.assertions(3);
+
+            expect(findEndedRefresh({ failed: false, endingLeft: true }, NOW)).toStrictEqual({
+                at: new Date("2026-12-08T10:00:05Z"),
+                reason: "to finish its ending",
+            });
+            expect(findEndedRefresh({ failed: true, endingLeft: true }, NOW)).toStrictEqual({
+                at: new Date("2026-12-08T10:15:05Z"),
+                reason: "to retry it after a failure",
+            });
+            expect(findEndedRefresh({ failed: false, endingLeft: false }, NOW)).toBeUndefined();
+        },
+    );
 });
