@@ -40,6 +40,10 @@ export type ThreadChange =
     | Readonly<{ kind: "delete"; configName: string }>
     | Readonly<{ kind: "edit"; configName: string; settings: ThreadSettings }>
     | Readonly<{ kind: "editText"; configName: string; texts: ThreadTexts }>
+    /**
+     * Made only by what then ends the live post itself, holding the thread's lock: End now's request, or the refresh
+     * that found the thread due.
+     */
     | Readonly<{
           kind: "end";
           configName: string;
@@ -245,13 +249,28 @@ function subjectOf(change: ThreadChange): EntrySubject {
     }
 }
 
+/**
+ * What must follow the change. An end change's maker ends the live post itself, holding the thread's lock, so it asks
+ * for no refresh of the thread: one requested would race that ending for the lock, and End now's request, losing,
+ * would leave the ending to it.
+ */
+function effectsOf(change: ThreadChange, lists: ListChange): ChangeEffects {
+    const effects = describeEffects(lists);
+    return change.kind === "end"
+        ? {
+              ...effects,
+              refresh: effects.refresh.filter((configName: string): boolean => configName !== change.configName),
+          }
+        : effects;
+}
+
 /** A change that passed its checks: the list to store, its entry, what follows it, and the warnings it keeps. */
 function planned(change: ThreadChange, lists: ListChange, context: PlanContext): ChangePlan {
     return {
         kind: "planned",
         configs: lists.after,
         entry: describeEntry(subjectOf(change), lists, context),
-        effects: describeEffects(lists),
+        effects: effectsOf(change, lists),
         warnings: listProblems(lists.after),
     };
 }

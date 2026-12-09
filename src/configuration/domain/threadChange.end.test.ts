@@ -20,7 +20,7 @@ function actionOf(stored: ThreadConfig, settings: Partial<ThreadConfig>): string
 
 describe("the end change", (): void => {
     it(
-        "ends the thread, clears its sunset, saves its final note, and asks for the refresh that ends its live post",
+        "ends the thread, clears its sunset, saves its final note, and asks for no refresh: its maker ends the live post",
         TEST_OPTIONS,
         (): void => {
             expect.assertions(1);
@@ -36,7 +36,9 @@ describe("the end change", (): void => {
                     configName: "a",
                     fields: [{ field: "finalNote", before: undefined, after: "7 characters" }],
                 },
-                effects: { refresh: ["a"], stop: [], forget: [] },
+                // End now's request, or the refresh that found the thread due, ends the live post holding the thread's
+                // lock: a refresh requested here would race it for the lock.
+                effects: { refresh: [], stop: [], forget: [] },
                 warnings: [],
             });
         },
