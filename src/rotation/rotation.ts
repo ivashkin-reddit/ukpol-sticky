@@ -1,7 +1,7 @@
 import type { ThreadConfig } from "../configuration/index.js";
 import { isClearlyBelowCommentCap } from "./domain/rotationRules.js";
 import { forgetThreadConfigs } from "./forgetThreadConfigs.js";
-import type { Handover, LivePosts, RotationPorts } from "./ports.js";
+import type { Ending, Handover, LivePosts, RotationPorts } from "./ports.js";
 import { alertingOnThreadFailure, describeFailure } from "./refreshFailures.js";
 import {
     findRunningThreadConfig,
@@ -181,9 +181,25 @@ async function releaseDeletedPostFromHandovers(postId: string, livePosts: LivePo
     );
 }
 
+/** A deleted post needs no ending: an ending of it is forgotten. */
+async function releaseDeletedPostFromEndings(postId: string, livePosts: LivePosts): Promise<void> {
+    await Promise.all(
+        Object.entries(await livePosts.endings()).map(
+            async ([configName, ending]: readonly [string, Ending]): Promise<void> => {
+                if (ending.postId === postId) {
+                    console.log(
+                        `Post ${postId} was deleted, so the ending of thread config ${configName} is forgotten.`,
+                    );
+                    await livePosts.forgetEnding(configName);
+                }
+            },
+        ),
+    );
+}
+
 /**
  * A deleted or removed post that was a live post stops being recorded, and its comment cap is forgotten; no
- * unfinished handover acts on it any more. The next refresh check publishes the replacement.
+ * unfinished handover acts on it any more, and no unfinished ending. The next refresh check publishes the replacement.
  */
 export async function forgetDeletedPost(postId: string, livePosts: LivePosts): Promise<void> {
     const configName = findConfigNameOfLivePost(await livePosts.all(), postId);
@@ -195,4 +211,5 @@ export async function forgetDeletedPost(postId: string, livePosts: LivePosts): P
     }
 
     await releaseDeletedPostFromHandovers(postId, livePosts);
+    await releaseDeletedPostFromEndings(postId, livePosts);
 }

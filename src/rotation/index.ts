@@ -6,6 +6,7 @@ export type { CheckFinding, NextRefreshReason } from "./domain/refreshRules.js";
 export type { AttentionReason } from "./domain/statusRules.js";
 export type {
     AppliedThreadConfigs,
+    Ending,
     Handover,
     LastRefresh,
     LivePosts,

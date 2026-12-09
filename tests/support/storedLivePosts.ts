@@ -1,13 +1,14 @@
 import type { ThreadConfig } from "../../src/configuration/index.js";
 import type { Highlight } from "../../src/highlights/index.js";
-import type { Handover, LivePosts } from "../../src/rotation/index.js";
+import type { Ending, Handover, LivePosts } from "../../src/rotation/index.js";
 import { createFakeRotationPorts } from "./fakeRotationPorts.js";
 import type { FakeRotationPorts } from "./fakeRotationPorts.js";
 
-/** The live posts and handovers an in-memory store holds, for tests to inspect. */
+/** The live posts, handovers and endings an in-memory store holds, for tests to inspect. */
 export interface LivePostStore {
     readonly livePostIds: Map<string, string>;
     readonly handovers: Map<string, Handover>;
+    readonly endings: Map<string, Ending>;
 }
 
 type StoredLivePosts = Omit<
@@ -15,11 +16,15 @@ type StoredLivePosts = Omit<
     "forgetCommentCap" | "forgetOwnText" | "getCommentCap" | "getOwnText" | "setOwnText" | "storeCommentCap"
 >;
 
-/** Live post records and handovers kept in maps, as Redis keeps them: what is written is read back. */
+/** Live post records, handovers and endings kept in maps, as Redis keeps them: what is written is read back. */
 function createInMemoryLivePosts(
     livePostIds: Readonly<Record<string, string>>,
 ): Readonly<{ store: LivePostStore; livePosts: StoredLivePosts }> {
-    const store: LivePostStore = { livePostIds: new Map(Object.entries(livePostIds)), handovers: new Map() };
+    const store: LivePostStore = {
+        livePostIds: new Map(Object.entries(livePostIds)),
+        handovers: new Map(),
+        endings: new Map(),
+    };
     const read = async <Value>(value: Value): Promise<Value> => await Promise.resolve(value);
     return {
         store,
@@ -28,7 +33,9 @@ function createInMemoryLivePosts(
             get: async (configName: string): Promise<string | undefined> =>
                 await read(store.livePostIds.get(configName)),
             configNames: async (): Promise<string[]> =>
-                await read([...new Set([...store.livePostIds.keys(), ...store.handovers.keys()])]),
+                await read([
+                    ...new Set([...store.livePostIds.keys(), ...store.handovers.keys(), ...store.endings.keys()]),
+                ]),
             set: async (configName: string, postId: string): Promise<void> => {
                 await read(store.livePostIds.set(configName, postId));
             },
@@ -36,6 +43,7 @@ function createInMemoryLivePosts(
                 for (const configName of configNames) {
                     store.livePostIds.delete(configName);
                     store.handovers.delete(configName);
+                    store.endings.delete(configName);
                 }
 
                 await read(undefined);
@@ -47,12 +55,19 @@ function createInMemoryLivePosts(
             forgetHandover: async (configName: string): Promise<void> => {
                 await read(store.handovers.delete(configName));
             },
+            endings: async (): Promise<Record<string, Ending>> => await read(Object.fromEntries(store.endings)),
+            saveEnding: async (configName: string, ending: Ending): Promise<void> => {
+                await read(store.endings.set(configName, ending));
+            },
+            forgetEnding: async (configName: string): Promise<void> => {
+                await read(store.endings.delete(configName));
+            },
         },
     };
 }
 
 /**
- * Rotation ports over `configs` whose live posts and handovers are kept in memory, starting from `livePostIds`, with
+ * Rotation ports over `configs` whose live posts, handovers and endings are kept in memory, starting from `livePostIds`, with
  * `highlights` as the subreddit's highlights. Their methods are still mocks, so a test can fail one step; comment caps
  * stay plain mocks, and own text the fake rotation ports' own.
  */

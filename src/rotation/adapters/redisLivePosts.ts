@@ -1,12 +1,13 @@
 import { addDays } from "date-fns";
 import type { RedisPort } from "../../platform/index.js";
-import type { Handover, LivePosts, OwnTextRecord } from "../ports.js";
+import type { Ending, Handover, LivePosts, OwnTextRecord } from "../ports.js";
 
 // Live state in every installed subreddit, so these keys stay stable: thread config name -> ID of its live post,
-// thread config name -> its unfinished handover (as JSON), each live post's comment cap, and post ID -> its own text
-// record (as JSON).
+// thread config name -> its unfinished handover (as JSON), thread config name -> its unfinished ending (as JSON), each
+// live post's comment cap, and post ID -> its own text record (as JSON).
 const STICKY_POST_STORE = "StickyPostStore";
 const PENDING_HANDOVERS = "PendingHandovers";
+const PENDING_ENDINGS = "PendingEndings";
 const OWN_TEXT = "OwnText";
 const COMMENT_CAP_TTL_DAYS = 28;
 
@@ -60,12 +61,39 @@ function parseHandover(configName: string, stored: string): Handover {
     return handover;
 }
 
-async function readHandovers(redis: LivePostsRedis): Promise<Readonly<Record<string, Handover>>> {
-    const stored = await redis.hGetAll(PENDING_HANDOVERS);
+/** An ending as stored. */
+function isEnding(value: unknown): value is Ending {
+    return (
+        typeof value === "object" &&
+        value !== null &&
+        "postId" in value &&
+        typeof value.postId === "string" &&
+        "finalNote" in value &&
+        typeof value.finalNote === "string" &&
+        isOptionalString("finalNoteId" in value ? value.finalNoteId : undefined)
+    );
+}
+
+function parseEnding(configName: string, stored: string): Ending {
+    const ending: unknown = JSON.parse(stored);
+    if (!isEnding(ending)) {
+        throw new TypeError(`The stored ending of thread config ${configName} is not an ending: ${stored}`);
+    }
+
+    return ending;
+}
+
+/** A hash of thread config name -> a JSON record, each read by `parse`, which throws for one it cannot read. */
+async function readRecords<Value>(
+    redis: LivePostsRedis,
+    key: string,
+    parse: (configName: string, stored: string) => Value,
+): Promise<Readonly<Record<string, Value>>> {
+    const records = await redis.hGetAll(key);
     return Object.fromEntries(
-        Object.entries(stored).map(([configName, value]: readonly [string, string]): [string, Handover] => [
+        Object.entries(records).map(([configName, value]: readonly [string, string]): [string, Value] => [
             configName,
-            parseHandover(configName, value),
+            parse(configName, value),
         ]),
     );
 }
@@ -107,11 +135,12 @@ function readOwnTextRecord(postId: string, stored: string | undefined): OwnTextR
 }
 
 async function readConfigNames(redis: LivePostsRedis): Promise<readonly string[]> {
-    const [withLivePost, withHandover] = await Promise.all([
+    const [withLivePost, withHandover, withEnding] = await Promise.all([
         redis.hKeys(STICKY_POST_STORE),
         redis.hKeys(PENDING_HANDOVERS),
+        redis.hKeys(PENDING_ENDINGS),
     ]);
-    return [...new Set([...withLivePost, ...withHandover])];
+    return [...new Set([...withLivePost, ...withHandover, ...withEnding])];
 }
 
 async function forget(
@@ -121,6 +150,7 @@ async function forget(
 ): Promise<void> {
     await redis.hDel(STICKY_POST_STORE, [...configNames]);
     await redis.hDel(PENDING_HANDOVERS, [...configNames]);
+    await redis.hDel(PENDING_ENDINGS, [...configNames]);
     if (postIds.length > 0) {
         await redis.hDel(OWN_TEXT, [...postIds]);
         await redis.del(...postIds.map((postId): string => getCommentCapKey(postId)));
@@ -128,8 +158,8 @@ async function forget(
 }
 
 /**
- * Live posts in the subreddit's Redis: one hash of live post IDs, one of unfinished handovers, one of own text
- * records, and an expiring key per comment cap.
+ * Live posts in the subreddit's Redis: one hash of live post IDs, one of unfinished handovers, one of unfinished
+ * endings, one of own text records, and an expiring key per comment cap.
  */
 export function redisLivePosts(redis: LivePostsRedis): LivePosts {
     return {
@@ -142,12 +172,21 @@ export function redisLivePosts(redis: LivePostsRedis): LivePosts {
         forget: async (configNames: readonly string[], postIds: readonly string[]): Promise<void> => {
             await forget(redis, configNames, postIds);
         },
-        handovers: async (): Promise<Readonly<Record<string, Handover>>> => await readHandovers(redis),
+        handovers: async (): Promise<Readonly<Record<string, Handover>>> =>
+            await readRecords(redis, PENDING_HANDOVERS, parseHandover),
         saveHandover: async (configName: string, handover: Handover): Promise<void> => {
             await redis.hSet(PENDING_HANDOVERS, { [configName]: JSON.stringify(handover) });
         },
         forgetHandover: async (configName: string): Promise<void> => {
             await redis.hDel(PENDING_HANDOVERS, [configName]);
+        },
+        endings: async (): Promise<Readonly<Record<string, Ending>>> =>
+            await readRecords(redis, PENDING_ENDINGS, parseEnding),
+        saveEnding: async (configName: string, ending: Ending): Promise<void> => {
+            await redis.hSet(PENDING_ENDINGS, { [configName]: JSON.stringify(ending) });
+        },
+        forgetEnding: async (configName: string): Promise<void> => {
+            await redis.hDel(PENDING_ENDINGS, [configName]);
         },
         getCommentCap: async (postId: string): Promise<number | undefined> => await getCommentCap(redis, postId),
         storeCommentCap: async (postId: string, commentCap: number): Promise<void> => {

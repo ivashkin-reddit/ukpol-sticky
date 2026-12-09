@@ -53,6 +53,18 @@ export interface Handover {
     readonly slot?: number | undefined;
 }
 
+/**
+ * An ending not yet finished: the live post it ends, and its final note as it was when the ending began, recorded
+ * before any of it starts, so a refresh after a failure finishes it even if the thread config changed meanwhile.
+ */
+export interface Ending {
+    readonly postId: string;
+    /** The final note to add; empty for none. */
+    readonly finalNote: string;
+    /** The final note's comment, once added: finishing again distinguishes it rather than adding another. */
+    readonly finalNoteId?: string | undefined;
+}
+
 /** A live post's own text: who set it, when, and for which thread config. Refreshes keep it until the post rotates. */
 export interface OwnTextRecord {
     readonly configName: string;
@@ -61,25 +73,29 @@ export interface OwnTextRecord {
 }
 
 /**
- * Which post is live for each thread config, each live post's comment cap and own text, and handovers not yet
- * finished.
+ * Which post is live for each thread config, each live post's comment cap and own text, and handovers and endings not
+ * yet finished.
  */
 export interface LivePosts {
     /** Thread config name -> ID of its live post. */
     readonly all: () => Promise<Readonly<Record<string, string>>>;
     readonly get: (configName: string) => Promise<string | undefined>;
-    /** The names of the thread configs that have a live post or an unfinished handover. */
+    /** The names of the thread configs that have a live post, an unfinished handover or an unfinished ending. */
     readonly configNames: () => Promise<readonly string[]>;
     readonly set: (configName: string, postId: string) => Promise<void>;
     /**
-     * Stops recording the named thread configs' live posts and unfinished handovers, and forgets the comment caps and
-     * own text of the given posts.
+     * Stops recording the named thread configs' live posts, unfinished handovers and unfinished endings, and forgets the
+     * comment caps and own text of the given posts.
      */
     readonly forget: (configNames: readonly string[], postIds: readonly string[]) => Promise<void>;
     /** Thread config name -> its unfinished handover. */
     readonly handovers: () => Promise<Readonly<Record<string, Handover>>>;
     readonly saveHandover: (configName: string, handover: Handover) => Promise<void>;
     readonly forgetHandover: (configName: string) => Promise<void>;
+    /** Thread config name -> its unfinished ending. */
+    readonly endings: () => Promise<Readonly<Record<string, Ending>>>;
+    readonly saveEnding: (configName: string, ending: Ending) => Promise<void>;
+    readonly forgetEnding: (configName: string) => Promise<void>;
     /** The post's comment cap, or undefined when none is stored for it. */
     readonly getCommentCap: (postId: string) => Promise<number | undefined>;
     readonly storeCommentCap: (postId: string, commentCap: number) => Promise<void>;

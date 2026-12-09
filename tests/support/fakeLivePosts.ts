@@ -16,6 +16,9 @@ export interface FakeLivePosts {
     readonly handovers: Mock<LivePosts["handovers"]>;
     readonly saveHandover: Mock<LivePosts["saveHandover"]>;
     readonly forgetHandover: Mock<LivePosts["forgetHandover"]>;
+    readonly endings: Mock<LivePosts["endings"]>;
+    readonly saveEnding: Mock<LivePosts["saveEnding"]>;
+    readonly forgetEnding: Mock<LivePosts["forgetEnding"]>;
     readonly getOwnText: Mock<LivePosts["getOwnText"]>;
     readonly setOwnText: Mock<LivePosts["setOwnText"]>;
     readonly forgetOwnText: Mock<LivePosts["forgetOwnText"]>;
@@ -44,6 +47,9 @@ export function createFakeLivePosts(stored: Partial<LivePosts>): FakeLivePosts {
         handovers: vi.fn<LivePosts["handovers"]>(stored.handovers ?? resolving({})),
         saveHandover: vi.fn<LivePosts["saveHandover"]>(stored.saveHandover ?? resolving(undefined)),
         forgetHandover: vi.fn<LivePosts["forgetHandover"]>(stored.forgetHandover ?? resolving(undefined)),
+        endings: vi.fn<LivePosts["endings"]>(stored.endings ?? resolving({})),
+        saveEnding: vi.fn<LivePosts["saveEnding"]>(stored.saveEnding ?? resolving(undefined)),
+        forgetEnding: vi.fn<LivePosts["forgetEnding"]>(stored.forgetEnding ?? resolving(undefined)),
         getOwnText: vi.fn<LivePosts["getOwnText"]>(
             async (postId: string): Promise<OwnTextRecord | undefined> => await Promise.resolve(ownText.get(postId)),
         ),

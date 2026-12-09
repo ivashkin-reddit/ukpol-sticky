@@ -86,8 +86,10 @@ type RotationWriteMethods = Readonly<{
         Record<
             | "forget"
             | "forgetCommentCap"
+            | "forgetEnding"
             | "forgetHandover"
             | "forgetOwnText"
+            | "saveEnding"
             | "saveHandover"
             | "set"
             | "setOwnText"
@@ -118,6 +120,8 @@ function listWrites(fakes: RotationWriteMethods): Writes {
         "livePosts.forget": fakes.livePosts.forget,
         "livePosts.saveHandover": fakes.livePosts.saveHandover,
         "livePosts.forgetHandover": fakes.livePosts.forgetHandover,
+        "livePosts.saveEnding": fakes.livePosts.saveEnding,
+        "livePosts.forgetEnding": fakes.livePosts.forgetEnding,
         "livePosts.storeCommentCap": fakes.livePosts.storeCommentCap,
         "livePosts.forgetCommentCap": fakes.livePosts.forgetCommentCap,
         "livePosts.setOwnText": fakes.livePosts.setOwnText,
