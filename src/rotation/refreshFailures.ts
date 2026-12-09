@@ -53,14 +53,17 @@ async function alertModerators(
     }
 }
 
-/** Runs `step`; if it fails, `alert` goes to moderators (once until its latch is released) and the failure is passed on. */
-async function alertingOnFailure(
+/**
+ * Runs `step` and returns what it gives; if it fails, `alert` goes to moderators (once until its latch is released) and
+ * the failure is passed on.
+ */
+async function alertingOnFailure<Result>(
     notifyModerators: RotationPorts["notifyModerators"],
     alert: FailureAlert,
-    step: () => Promise<void>,
-): Promise<void> {
+    step: () => Promise<Result>,
+): Promise<Result> {
     try {
-        await step();
+        return await step();
     } catch (error: unknown) {
         await alertModerators(notifyModerators, alert, error);
         throw error;
@@ -68,15 +71,15 @@ async function alertingOnFailure(
 }
 
 /**
- * Runs a refresh of the named thread config; if it fails, moderators are alerted about that thread config (once until
- * it refreshes successfully again) and the failure is passed on.
+ * Runs a refresh of the named thread config and returns what it gives; if it fails, moderators are alerted about that
+ * thread config (once until it refreshes successfully again) and the failure is passed on.
  */
-export async function alertingOnThreadFailure(
+export async function alertingOnThreadFailure<Result>(
     ports: ThreadFailureAlertPorts,
     configName: string,
-    step: () => Promise<void>,
-): Promise<void> {
-    await alertingOnFailure(
+    step: () => Promise<Result>,
+): Promise<Result> {
+    return await alertingOnFailure(
         ports.notifyModerators,
         {
             latch: ports.threadFailureAlert(configName),

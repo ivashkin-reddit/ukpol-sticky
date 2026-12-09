@@ -40,6 +40,8 @@ export { findManagingThread, holdLivePostLock } from "./managedPosts.js";
 export { readLivePost, setOwnText } from "./ownText.js";
 export type { LivePostView, OwnTextOutcome, OwnTextRequest } from "./ownText.js";
 export type { ManagingThread } from "./managedPosts.js";
+export { rotateThreadNow } from "./lifecycle.js";
+export type { RotateNowOutcome, RotateNowRequest } from "./lifecycle.js";
 export { forgetDeletedPost, refreshThreadConfig, rotateIfCapReached } from "./rotation.js";
 export type { NewComment } from "./rotation.js";
 export { findLivePostLink, getThreadStatuses, needsAttention } from "./threadStatus.js";

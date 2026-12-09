@@ -192,7 +192,7 @@ async function refreshLivePost(post: ManagedPost, config: ThreadConfig, ports: P
 }
 
 /** Finishes the thread config's handover if a rotation left one unfinished; true when there was one. */
-async function resumeHandover(config: ThreadConfig, ports: PublishPorts): Promise<boolean> {
+export async function resumeHandover(config: ThreadConfig, ports: PublishPorts): Promise<boolean> {
     const handover = (await ports.livePosts.handovers())[config.name];
     if (handover === undefined) {
         return false;
@@ -212,7 +212,8 @@ async function refreshEnded(config: ThreadConfig, resumed: boolean, ports: Publi
     return resumed ? "resumed" : "unchanged";
 }
 
-async function refreshUnlocked(config: ThreadConfig, ports: PublishPorts): Promise<ThreadOutcome> {
+/** A refresh, holding the thread config's lock: any handover finished, then its live post published, rotated or updated. */
+export async function refreshUnlocked(config: ThreadConfig, ports: PublishPorts): Promise<ThreadOutcome> {
     const resumed = await resumeHandover(config, ports);
     if (config.ended === true) {
         return await refreshEnded(config, resumed, ports);
@@ -228,17 +229,24 @@ async function refreshUnlocked(config: ThreadConfig, ports: PublishPorts): Promi
     return resumed && outcome === "unchanged" ? "resumed" : outcome;
 }
 
+/** A refresh of one thread config, run holding its lock. */
+export type ThreadRefresher = (config: ThreadConfig, ports: PublishPorts) => Promise<ThreadOutcome>;
+
+/** The ports a refresh holding the thread config's lock uses. */
+export type LockedRefreshPorts = PublishPorts & Pick<RotationPorts, "threadLocks">;
+
 /**
- * Refreshes a thread config whose lock this invocation holds, releasing the lock if the refresh fails. A failure to
+ * Runs `refresh` of a thread config whose lock this invocation holds, releasing the lock if it fails. A failure to
  * release it then is logged rather than thrown, so the refresh's own failure is the one reported; the lock expires on
  * its own.
  */
-async function refreshHoldingLock(
+async function runHoldingLock(
     config: ThreadConfig,
-    ports: PublishPorts & Pick<RotationPorts, "threadLocks">,
+    ports: LockedRefreshPorts,
+    refresh: ThreadRefresher,
 ): Promise<ThreadOutcome> {
     try {
-        return await refreshUnlocked(config, ports);
+        return await refresh(config, ports);
     } catch (error: unknown) {
         await ports.threadLocks.unlock(config.name).catch((unlockError: unknown): void => {
             console.error(
@@ -251,21 +259,30 @@ async function refreshHoldingLock(
 }
 
 /**
- * Publishes, rotates or updates one thread config's live post, holding the thread config's lock so no other
- * invocation does the same at once. Reads the live post only once it holds the lock, so it acts on the state the last
- * holder left, and first finishes any handover a failed rotation left unfinished. Skips the thread config while
- * another invocation holds its lock.
+ * Runs `refresh` holding the thread config's lock, so no other invocation refreshes it at once, and acts on the state
+ * the last holder left; "skipped" while another invocation holds the lock.
  */
-export async function refreshThread(
+export async function withThreadLock(
     config: ThreadConfig,
-    ports: PublishPorts & Pick<RotationPorts, "threadLocks">,
+    ports: LockedRefreshPorts,
+    refresh: ThreadRefresher,
 ): Promise<ThreadOutcome> {
     if (!(await ports.threadLocks.tryLock(config.name))) {
         console.log(`Skipping thread config ${config.name}: another refresh of it is under way.`);
         return "skipped";
     }
 
-    const outcome = await refreshHoldingLock(config, ports);
+    const outcome = await runHoldingLock(config, ports, refresh);
     await ports.threadLocks.unlock(config.name);
     return outcome;
+}
+
+/**
+ * Publishes, rotates or updates one thread config's live post, holding the thread config's lock so no other
+ * invocation does the same at once. Reads the live post only once it holds the lock, so it acts on the state the last
+ * holder left, and first finishes any handover a failed rotation left unfinished. Skips the thread config while
+ * another invocation holds its lock.
+ */
+export async function refreshThread(config: ThreadConfig, ports: LockedRefreshPorts): Promise<ThreadOutcome> {
+    return await withThreadLock(config, ports, refreshUnlocked);
 }

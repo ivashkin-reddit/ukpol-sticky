@@ -11,7 +11,8 @@ import {
     scheduleRetry,
     stopRefreshing,
 } from "./refreshSchedule.js";
-import { refreshThread } from "./threadRefresh.js";
+import { refreshUnlocked, withThreadLock } from "./threadRefresh.js";
+import type { ThreadOutcome, ThreadRefresher } from "./threadRefresh.js";
 
 function findConfigNameOfLivePost(livePostIds: Readonly<Record<string, string>>, postId: string): string | undefined {
     return Object.entries(livePostIds).find(
@@ -64,19 +65,45 @@ async function recordSucceededRefresh(config: ThreadConfig, startedAt: Date, por
     await ports.threadFailureAlert(config.name).release();
 }
 
-/** Refreshes the thread config, then records how it went; a skipped refresh leaves that to the one refreshing it. */
-async function refreshAndRecord(config: ThreadConfig, ports: RotationPorts): Promise<void> {
+/**
+ * Runs `refresh` of the thread config holding its lock, then records how it went; a skipped refresh leaves that to the
+ * one refreshing it.
+ */
+async function refreshAndRecord(
+    config: ThreadConfig,
+    ports: RotationPorts,
+    refresh: ThreadRefresher,
+): Promise<ThreadOutcome> {
     const startedAt = new Date();
     try {
-        const outcome = await refreshThread(config, ports);
+        const outcome = await withThreadLock(config, ports, refresh);
         if (outcome !== "skipped") {
             await recordSucceededRefresh(config, startedAt, ports);
             console.log(`Refresh of thread config ${config.name} finished: ${outcome}.`);
         }
+
+        return outcome;
     } catch (error: unknown) {
         await recordFailedRefresh(config, { at: startedAt, error }, ports);
         throw error;
     }
+}
+
+/**
+ * Runs `refresh` of the thread config holding its lock, then records how it went, as every refresh is (its applied
+ * version, its next refresh, its refresh status, and the alert latch; a retry after a failure), alerting moderators on
+ * a failure, which it passes on. A skipped refresh leaves the recording to the one under way.
+ */
+export async function recordedRefresh(
+    config: ThreadConfig,
+    ports: RotationPorts,
+    refresh: ThreadRefresher,
+): Promise<ThreadOutcome> {
+    return await alertingOnThreadFailure(
+        ports,
+        config.name,
+        async (): Promise<ThreadOutcome> => await refreshAndRecord(config, ports, refresh),
+    );
 }
 
 /**
@@ -100,9 +127,7 @@ export async function refreshThreadConfig(configName: string, ports: RotationPor
         return;
     }
 
-    await alertingOnThreadFailure(ports, configName, async (): Promise<void> => {
-        await refreshAndRecord(config, ports);
-    });
+    await recordedRefresh(config, ports, refreshUnlocked);
 }
 
 /**
