@@ -61,7 +61,7 @@ function lastChangeHelp(lastChange: Change | undefined, shown: readonly string[]
         return {};
     }
 
-    const who = `u/${lastChange.moderator} changed this at ${formatUtc(lastChange.at)}`;
+    const who = `${lastChange.moderator === undefined ? "Sticky Manager" : `u/${lastChange.moderator}`} changed this at ${formatUtc(lastChange.at)}`;
     return Object.fromEntries(
         lastChange.fields
             .map((change: FieldChange): readonly [string, FieldChange] => [formFieldOf(change.field), change])

@@ -55,6 +55,16 @@ describe(writeBackup, (): void => {
         ],
         ["the move", MOVE_ENTRY, "Sticky Manager: moved the thread configs from stickymgr/config"],
         ["a pause", { ...THREAD_ENTRY, action: "paused", fields: [] }, "u/mod_user: paused regular-mt"],
+        [
+            "a start again",
+            { ...THREAD_ENTRY, action: "startedAgain", fields: [] },
+            "u/mod_user: started regular-mt again",
+        ],
+        [
+            "an ending Sticky Manager made",
+            { ...THREAD_ENTRY, action: "ended", moderator: undefined, fields: [] },
+            "Sticky Manager: ended regular-mt",
+        ],
         ["no change kept", undefined, "Sticky Manager: saved the thread configs"],
     ])("describes %s in its reason", TEST_OPTIONS, async ([, change, reason]): Promise<void> => {
         expect.assertions(1);

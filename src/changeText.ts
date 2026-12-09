@@ -1,4 +1,4 @@
-import { describeReplaceGroups } from "./changes/index.js";
+import { describeEndingReason, describeReplaceGroups, describeThreadAction } from "./changes/index.js";
 import type { Change, FieldChange, PinChange, ReplaceEntry, ThreadEntry } from "./changes/index.js";
 import { describeFields } from "./configuration/index.js";
 import { formatUtc } from "./statusText.js";
@@ -36,7 +36,8 @@ function describePinChange(change: PinChange): string {
 }
 
 function describeThreadEntry(change: ThreadEntry): string {
-    const thread = `${change.action} thread config ${change.configName}`;
+    const reason = change.endedBecause === undefined ? "" : `: ${describeEndingReason(change.endedBecause)}`;
+    const thread = `${describeThreadAction(change.action, `thread config ${change.configName}`)}${reason}`;
     const settings = describeFields(
         change.fields
             .filter((field: FieldChange): boolean => field.field !== "enabled")
@@ -45,8 +46,12 @@ function describeThreadEntry(change: ThreadEntry): string {
     switch (change.action) {
         case "changed":
             return settings === "" ? thread : `${thread}: ${settings}`;
+        case "ended":
         case "paused":
         case "resumed":
+        case "startedAgain":
+        case "sunsetCancelled":
+        case "sunsetSet":
             return settings === "" ? thread : `${thread}, and changed its ${settings}`;
         case "added":
         case "deleted":
@@ -73,7 +78,9 @@ function describeWhat(change: Change): string {
         case "pin":
             return describePinChange(change);
         case "thread":
-            return `u/${change.moderator} ${describeThreadEntry(change)}`;
+            return `${change.moderator === undefined ? APP_NAME : `u/${change.moderator}`} ${describeThreadEntry(change)}`;
+        case "rotation":
+            return `u/${change.moderator} rotated thread config ${change.configName} now: ${quoted(change.published.title)} replaced ${quoted(change.retired.title)}`;
         case "replace":
             return describeReplaceEntry(change);
         case "move":

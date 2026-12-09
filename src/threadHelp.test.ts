@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { OWN_TEXT_ENTRY, THREAD_ENTRY } from "../tests/support/changeFixtures.js";
+import type { ThreadEntry } from "./changes/index.js";
 import { ADD_FORM_PLACES, THREAD_FORM_PLACES, THREAD_FORM_SETTINGS } from "./threadFields.js";
 import { conflictHelp, placeProblems } from "./threadHelp.js";
 
@@ -73,6 +74,21 @@ describe(conflictHelp, (): void => {
             pin: "u/other_mod changed this at 2026-11-15 10:02 UTC.",
             lockOnRefresh: "u/other_mod changed this at 2026-11-15 10:02 UTC.",
             postTime: "u/other_mod changed this at 2026-11-15 10:02 UTC.",
+        });
+    });
+
+    it("names Sticky Manager beside a field its own change touched", TEST_OPTIONS, (): void => {
+        expect.assertions(1);
+
+        const ended: ThreadEntry = {
+            ...THREAD_ENTRY,
+            action: "ended",
+            moderator: undefined,
+            fields: [{ field: "title", before: "Old", after: "New" }],
+        };
+
+        expect(conflictHelp(ended, THREAD_FORM_SETTINGS)).toStrictEqual({
+            title: "Sticky Manager changed this at 2026-11-15 10:02 UTC; it is now New.",
         });
     });
 

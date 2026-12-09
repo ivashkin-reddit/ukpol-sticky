@@ -1,3 +1,4 @@
+import { describeThreadAction } from "./changes/index.js";
 import type { Change, ReplaceEntry, ThreadEntry } from "./changes/index.js";
 import { describeFields, getPin } from "./configuration/index.js";
 import type { ThreadConfig } from "./configuration/index.js";
@@ -51,9 +52,23 @@ function changedFields(entry: ThreadEntry): string {
     return describeFields(entry.fields.map((field): string => field.field));
 }
 
+/** " Also saved its title." when a lifecycle change saved other fields too; empty when it saved none. */
+function alsoSaved(entry: ThreadEntry): string {
+    return entry.fields.length === 0 ? "" : ` Also saved its ${changedFields(entry)}.`;
+}
+
 /** The toast after a saved thread change; `running` says whether the thread runs after it. */
 export function savedToast(entry: ThreadEntry, running: boolean): string {
     switch (entry.action) {
+        // End now has its own toasts; a thread form save never ends a thread.
+        case "ended":
+            return `Ended ${entry.configName}.`;
+        case "startedAgain":
+            return `Started ${entry.configName} again: its new live post appears in a few seconds.`;
+        case "sunsetSet":
+            return `Saved ${entry.configName}: it ends at its next rotation instead of rotating.${alsoSaved(entry)}`;
+        case "sunsetCancelled":
+            return `Cancelled ${entry.configName}'s sunset: it rotates as before.${alsoSaved(entry)}`;
         case "added":
             return running
                 ? `Added ${entry.configName}; its first live post appears in a few seconds.`
@@ -119,7 +134,9 @@ function describeReplacement(entry: ReplaceEntry): string {
 function describeChangeTo(change: Change): string {
     switch (change.kind) {
         case "thread":
-            return `${change.action} ${change.configName}`;
+            return describeThreadAction(change.action, change.configName);
+        case "rotation":
+            return "rotated this thread now";
         case "ownText":
             return `set the text of ${change.configName}'s live post`;
         case "replace":

@@ -32,7 +32,14 @@ export interface PinChange {
     readonly unpinned: PostRef | undefined;
 }
 
-export type ThreadAction = "added" | "changed" | "deleted" | "paused" | "resumed";
+export type ThreadAction =
+    "added" | "changed" | "deleted" | "ended" | "paused" | "resumed" | "startedAgain" | "sunsetCancelled" | "sunsetSet";
+
+/** Why Sticky Manager ended a thread on its own: a one-off thread's limit, or a sunset at its rotation trigger. */
+export type EndingReason =
+    | Readonly<{ kind: "ageLimit"; hours: number }>
+    | Readonly<{ kind: "commentCap"; commentCap: number; sunset: boolean }>
+    | Readonly<{ kind: "rotationTime" }>;
 
 /** One setting of a thread config before and after a change, shortened for the history; undefined when unset. */
 export interface FieldChange {
@@ -42,14 +49,17 @@ export interface FieldChange {
     readonly after: string | undefined;
 }
 
-/** A moderator's change to one thread config from the threads forms. */
+/** A change to one thread config from the threads forms, or an ending Sticky Manager made on its own. */
 export interface ThreadEntry {
     readonly kind: "thread";
     readonly at: Date;
-    readonly moderator: string;
+    /** Undefined when Sticky Manager made it, as it does when a thread ends on its own. */
+    readonly moderator: string | undefined;
     readonly action: ThreadAction;
     readonly configName: string;
     readonly fields: readonly FieldChange[];
+    /** Why Sticky Manager ended the thread, for an ending it made on its own. */
+    readonly endedBecause?: EndingReason;
 }
 
 /** Where a replacement of the whole list came from. */
@@ -90,8 +100,54 @@ export interface OwnTextEntry {
     readonly lengthAfter: number;
 }
 
-/** A change made through the app. Sub-project 6 adds kinds. */
-export type Change = MoveEntry | OwnTextEntry | PinChange | ReplaceEntry | ThreadEntry;
+/** A moderator's Rotate now: the live post it retired and the one it published. */
+export interface RotationEntry {
+    readonly kind: "rotation";
+    readonly at: Date;
+    readonly moderator: string;
+    readonly configName: string;
+    readonly retired: PostRef;
+    readonly published: PostRef;
+}
+
+/** A change made through the app. */
+export type Change = MoveEntry | OwnTextEntry | PinChange | ReplaceEntry | RotationEntry | ThreadEntry;
+
+/** Why Sticky Manager ended a thread, as the change history and the log word it. */
+export function describeEndingReason(reason: EndingReason): string {
+    switch (reason.kind) {
+        case "ageLimit":
+            return `its age limit of ${String(reason.hours)} ${reason.hours === 1 ? "hour" : "hours"} passed`;
+        case "commentCap":
+            return reason.sunset
+                ? `its sunset came at its comment cap of ${String(reason.commentCap)}`
+                : `it reached its comment cap of ${String(reason.commentCap)}`;
+        case "rotationTime":
+            return "its sunset came at its rotation time";
+    }
+}
+
+/**
+ * What a thread entry did to `thread`, as the change history, the logs and the forms word it: "paused thread config
+ * a", "started it again".
+ */
+export function describeThreadAction(action: ThreadAction, thread: string): string {
+    switch (action) {
+        case "startedAgain":
+            return `started ${thread} again`;
+        case "sunsetSet":
+            return `set a sunset on ${thread}`;
+        case "sunsetCancelled":
+            return `cancelled the sunset of ${thread}`;
+        case "added":
+        case "changed":
+        case "deleted":
+        case "ended":
+        case "paused":
+        case "resumed":
+            return `${action} ${thread}`;
+    }
+}
 
 /** The earliest time a kept change can have, as of `now`. */
 export function oldestKept(now: Date): Date {
@@ -117,8 +173,10 @@ function namesThreadConfig(change: Change, configName: string): boolean {
             return [change.added, change.changed, change.deleted, change.paused, change.resumed].some(
                 (names: readonly string[]): boolean => names.includes(configName),
             );
+        // A Rotate now changes no thread config, so it never explains a conflict.
         case "move":
         case "pin":
+        case "rotation":
             return false;
     }
 }

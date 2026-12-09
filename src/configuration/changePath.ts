@@ -63,6 +63,7 @@ function changedThread(change: ThreadChange): string | undefined {
         case "delete":
         case "edit":
         case "editText":
+        case "end":
             return change.configName;
     }
 }

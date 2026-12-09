@@ -2,9 +2,18 @@
 // Other modules record into it through ChangeHistoryStore; src/composition.ts wires the adapter.
 
 export { readLatestChanges } from "./changeHistory.js";
-export { describeReplaceGroups, KEPT_CHANGES, KEPT_DAYS, keptTitle, lastChangeOf } from "./domain/changeRules.js";
+export {
+    describeEndingReason,
+    describeReplaceGroups,
+    describeThreadAction,
+    KEPT_CHANGES,
+    KEPT_DAYS,
+    keptTitle,
+    lastChangeOf,
+} from "./domain/changeRules.js";
 export type {
     Change,
+    EndingReason,
     FieldChange,
     MoveEntry,
     OwnTextEntry,
@@ -13,6 +22,7 @@ export type {
     PostRef,
     ReplaceEntry,
     ReplaceSource,
+    RotationEntry,
     ThreadAction,
     ThreadEntry,
 } from "./domain/changeRules.js";

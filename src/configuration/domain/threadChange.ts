@@ -1,5 +1,5 @@
 import { isEqual } from "lodash";
-import type { Change, ReplaceSource } from "../../changes/index.js";
+import type { Change, EndingReason, ReplaceSource } from "../../changes/index.js";
 import { describeEffects, describeEntry } from "./changeEntry.js";
 import type { ChangeEffects, EntrySubject, ListChange, PlanContext } from "./changeEntry.js";
 import { blockingProblems, listProblems } from "./listProblems.js";
@@ -7,6 +7,7 @@ import type { ListProblem } from "./listProblems.js";
 import { checkThreadConfigSchema } from "./threadConfig.js";
 import type { ThreadConfig } from "./threadConfig.js";
 import { checkThreadConfigs, firstThreadProblem } from "./threadConfigChecks.js";
+import { withoutUnset } from "./withoutUnset.js";
 
 // One change to the stored thread configs, planned: applied to the list, checked, and described for the change history
 // and for what must follow it. Pure: the change path (changePath.ts) reads, commits and follows up.
@@ -40,6 +41,14 @@ export type ThreadChange =
     | Readonly<{ kind: "edit"; configName: string; settings: ThreadSettings }>
     | Readonly<{ kind: "editText"; configName: string; texts: ThreadTexts }>
     | Readonly<{
+          kind: "end";
+          configName: string;
+          /** The final note to save with the ending; empty for none. */
+          finalNote: string;
+          /** Why Sticky Manager ended it on its own; undefined for a moderator's End now. */
+          endedBecause: EndingReason | undefined;
+      }>
+    | Readonly<{
           kind: "replace";
           configs: readonly ThreadConfig[];
           source: ReplaceSource;
@@ -68,41 +77,6 @@ type Applied =
           startsRunning: readonly string[];
       }>
     | Readonly<{ kind: "refused"; problem: ListProblem }>;
-
-/**
- * The pin in one form: a slot with sticky on, unless sticky is turned off beside it (a contradiction the checks
- * refuse); sticky on alone to keep the last live post's slot; neither when not pinned.
- */
-function pinFields(sticky: boolean | null | undefined, slot: number | null | undefined): Partial<ThreadConfig> {
-    if (slot != null) {
-        return { slot, sticky: sticky !== false };
-    }
-
-    return sticky === true ? { sticky } : {};
-}
-
-/**
- * The thread config in one form, as the forms save it, so equal lists compare equal: unset fields are left out (a key
- * left empty in YAML reads as null, and an empty text is no text), a lock, sunset or ending left off is none, and the
- * pin is written one way.
- */
-export function withoutUnset(config: ThreadConfig): ThreadConfig {
-    const { frequency, postTime, ageLimit, sticky, slot, maxComments, endNote, finalNote, ...marked } = config;
-    const { lockOnRefresh, sunset, ended, ...required } = marked;
-    return {
-        ...required,
-        ...(ended === true ? { ended } : {}),
-        ...(sunset === true ? { sunset } : {}),
-        ...(frequency === undefined ? {} : { frequency }),
-        ...(postTime == null ? {} : { postTime }),
-        ...(ageLimit == null ? {} : { ageLimit }),
-        ...pinFields(sticky, slot),
-        ...(maxComments == null ? {} : { maxComments }),
-        ...(endNote == null || endNote === "" ? {} : { endNote }),
-        ...(finalNote == null || finalNote === "" ? {} : { finalNote }),
-        ...(lockOnRefresh === true ? { lockOnRefresh } : {}),
-    };
-}
 
 function named(configs: readonly ThreadConfig[], configName: string): ThreadConfig | undefined {
     return configs.find((config: ThreadConfig): boolean => config.name === configName);
@@ -191,6 +165,14 @@ function apply(configs: readonly ThreadConfig[], change: ThreadChange): Applied 
                 endNote: change.texts.endNote ?? null,
                 finalNote: change.texts.finalNote ?? null,
             }));
+        case "end":
+            return applyToThread(configs, change.configName, (config: ThreadConfig): ThreadConfig => ({
+                ...config,
+                enabled: false,
+                ended: true,
+                sunset: null,
+                finalNote: change.finalNote,
+            }));
         case "add":
             return applyAdd(configs, change.config);
         case "delete":
@@ -253,11 +235,13 @@ function subjectOf(change: ThreadChange): EntrySubject {
         case "replace":
             return { kind: "replace", source: change.source, revisionId: change.revisionId };
         case "add":
-            return { kind: "thread", configName: change.config.name };
+            return { kind: "thread", configName: change.config.name, endedBecause: undefined };
+        case "end":
+            return { kind: "thread", configName: change.configName, endedBecause: change.endedBecause };
         case "delete":
         case "edit":
         case "editText":
-            return { kind: "thread", configName: change.configName };
+            return { kind: "thread", configName: change.configName, endedBecause: undefined };
     }
 }
 

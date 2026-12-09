@@ -1,32 +1,41 @@
 import { isEqual, uniq } from "lodash";
-import type { Change, FieldChange, ReplaceEntry, ReplaceSource, ThreadAction } from "../../changes/index.js";
+import type {
+    Change,
+    EndingReason,
+    FieldChange,
+    ReplaceEntry,
+    ReplaceSource,
+    ThreadAction,
+} from "../../changes/index.js";
 import type { ThreadConfig } from "./threadConfig.js";
 
 // What a planned change to the thread configs did, for its change history entry, and what must follow it.
 
-/** Who the change history names for a change no moderator made. */
-const APP_NAME = "Sticky Manager";
 /** The most of a setting's value an entry keeps; texts are kept as their lengths. */
 const SHORT_VALUE = 80;
-// A thread's settings and texts, in the config page's order; enabled is told by the entry's action instead.
+// A thread's settings and texts, in the backup page's order; enabled and the lifecycle marks are told by the entry's
+// action instead.
 const COMPARED_FIELDS = [
     "title",
     "frequency",
     "postTime",
+    "ageLimit",
     "sticky",
     "slot",
     "maxComments",
     "lockOnRefresh",
     "endNote",
+    "finalNote",
     "body",
 ] as const satisfies readonly (keyof ThreadConfig)[];
-
-type ComparedField = (typeof COMPARED_FIELDS)[number];
+// What an import summary and the backup's lists compare besides: the lifecycle marks a thread entry tells by its action.
+const LISTED_FIELDS = [...COMPARED_FIELDS, "sunset", "ended"] as const satisfies readonly (keyof ThreadConfig)[];
+const TEXT_FIELDS: readonly (keyof ThreadConfig)[] = ["body", "endNote", "finalNote"];
 
 /** What a change's entry is about: one thread, or the whole list replaced from a source. */
 export type EntrySubject =
     | Readonly<{ kind: "replace"; source: ReplaceSource; revisionId: string | undefined }>
-    | Readonly<{ kind: "thread"; configName: string }>;
+    | Readonly<{ kind: "thread"; configName: string; endedBecause: EndingReason | undefined }>;
 
 /** When the change was made, and by which moderator. */
 export interface PlanContext {
@@ -37,7 +46,7 @@ export interface PlanContext {
 
 /** What must follow a change once it is stored. */
 export interface ChangeEffects {
-    /** Running threads added, changed or resumed: each needs a refresh. */
+    /** Running threads added, changed or resumed, and threads ended: each needs a refresh. */
     readonly refresh: readonly string[];
     /** Threads paused by the change: their pending refreshes stop. */
     readonly stop: readonly string[];
@@ -55,27 +64,51 @@ export interface ListChange {
 }
 
 /** A setting's value as an entry keeps it: texts as their lengths, others cut to 80 characters; undefined when unset. */
-function shortValue(field: ComparedField, config: ThreadConfig | undefined): string | undefined {
+function shortValue(field: keyof ThreadConfig, config: ThreadConfig | undefined): string | undefined {
     const value = config?.[field];
     if (value === undefined || value === null) {
         return undefined;
     }
 
     const text = String(value);
-    if (field === "body" || field === "endNote") {
+    if (TEXT_FIELDS.includes(field)) {
         return `${text.length.toLocaleString("en")} characters`;
     }
 
     return text.length > SHORT_VALUE ? `${text.slice(0, SHORT_VALUE - 1)}…` : text;
 }
 
-/** The settings and texts that differ between two versions of a thread; an unset value and a null one are the same. */
-function fieldChanges(before: ThreadConfig | undefined, after: ThreadConfig | undefined): readonly FieldChange[] {
-    return COMPARED_FIELDS.flatMap((field: ComparedField): FieldChange[] =>
+/**
+ * The `fields` that differ between two versions of a thread, the settings and texts unless given; an unset value and a
+ * null one are the same.
+ */
+function fieldChanges(
+    before: ThreadConfig | undefined,
+    after: ThreadConfig | undefined,
+    fields: readonly (keyof ThreadConfig)[] = COMPARED_FIELDS,
+): readonly FieldChange[] {
+    return fields.flatMap((field: keyof ThreadConfig): FieldChange[] =>
         isEqual(before?.[field] ?? undefined, after?.[field] ?? undefined)
             ? []
             : [{ field, before: shortValue(field, before), after: shortValue(field, after) }],
     );
+}
+
+/** The lifecycle change between two versions of a thread, if any: an ending, a start again, or a sunset set or cancelled. */
+function lifecycleAction(before: ThreadConfig, after: ThreadConfig): ThreadAction | undefined {
+    if (before.ended !== true && after.ended === true) {
+        return "ended";
+    }
+
+    if (before.ended === true && after.ended !== true) {
+        return "startedAgain";
+    }
+
+    if (before.sunset !== true && after.sunset === true) {
+        return "sunsetSet";
+    }
+
+    return before.sunset === true && after.sunset !== true ? "sunsetCancelled" : undefined;
 }
 
 function threadAction(before: ThreadConfig | undefined, after: ThreadConfig | undefined): ThreadAction {
@@ -85,6 +118,11 @@ function threadAction(before: ThreadConfig | undefined, after: ThreadConfig | un
 
     if (after === undefined) {
         return "deleted";
+    }
+
+    const lifecycle = lifecycleAction(before, after);
+    if (lifecycle !== undefined) {
+        return lifecycle;
     }
 
     if (before.enabled === after.enabled) {
@@ -109,14 +147,17 @@ export function changedThreads(before: readonly ThreadConfig[], after: readonly 
     const old = new Map(before.map((config: ThreadConfig): [string, ThreadConfig] => [config.name, config]));
     return after.flatMap((config: ThreadConfig): ChangedThread[] => {
         const previous = old.get(config.name);
-        const fields = previous === undefined ? [] : fieldChanges(previous, config);
+        const fields = previous === undefined ? [] : fieldChanges(previous, config, LISTED_FIELDS);
         return fields.length === 0
             ? []
             : [{ configName: config.name, fields: fields.map((change: FieldChange): string => change.field) }];
     });
 }
 
-/** Which threads a replacement added, changed, deleted, paused and resumed, by name. */
+/**
+ * Which threads a replacement added, changed, deleted, paused and resumed, by name. A thread it ended is changed, not
+ * paused: its refresh ends its live post.
+ */
 export function diffLists(before: readonly ThreadConfig[], after: readonly ThreadConfig[]): ListDiff {
     const old = new Map(before.map((config: ThreadConfig): [string, ThreadConfig] => [config.name, config]));
     const next = new Set(namesOf(after));
@@ -126,7 +167,12 @@ export function diffLists(before: readonly ThreadConfig[], after: readonly Threa
         added: namesOf(after.filter((config: ThreadConfig): boolean => !old.has(config.name))),
         changed: changedThreads(before, after).map((thread: ChangedThread): string => thread.configName),
         deleted: namesOf(before.filter((config: ThreadConfig): boolean => !next.has(config.name))),
-        paused: namesOf(kept.filter((config: ThreadConfig): boolean => wasRunning(config) === true && !config.enabled)),
+        paused: namesOf(
+            kept.filter(
+                (config: ThreadConfig): boolean =>
+                    wasRunning(config) === true && !config.enabled && config.ended !== true,
+            ),
+        ),
         resumed: namesOf(
             kept.filter((config: ThreadConfig): boolean => wasRunning(config) === false && config.enabled),
         ),
@@ -151,22 +197,31 @@ export function describeEntry(subject: EntrySubject, lists: ListChange, context:
     return {
         kind: "thread",
         at: context.at,
-        moderator: context.moderator ?? APP_NAME,
+        moderator: context.moderator,
         action: threadAction(before, after),
         configName: subject.configName,
         fields: fieldChanges(before, after),
+        ...(subject.endedBecause === undefined ? {} : { endedBecause: subject.endedBecause }),
     };
 }
 
-/** What must follow a change: refreshes for running threads it added, changed or resumed, and the rest. */
+/** The threads `lists.after` holds ended that `lists.before` did not. */
+function newlyEnded(lists: ListChange): string[] {
+    const wasEnded = new Set(namesOf(lists.before.filter((config: ThreadConfig): boolean => config.ended === true)));
+    return namesOf(
+        lists.after.filter((config: ThreadConfig): boolean => config.ended === true && !wasEnded.has(config.name)),
+    );
+}
+
+/**
+ * What must follow a change: refreshes for running threads it added, changed or resumed, and for those it ended (the
+ * refresh ends the live post); stopped refreshes for those it paused; and what it deleted forgotten.
+ */
 export function describeEffects(lists: ListChange): ChangeEffects {
     const diff = diffLists(lists.before, lists.after);
     const running = new Set(namesOf(lists.after.filter((config: ThreadConfig): boolean => config.enabled)));
-    return {
-        refresh: uniq([...diff.added, ...diff.changed, ...diff.resumed]).filter((configName: string): boolean =>
-            running.has(configName),
-        ),
-        stop: diff.paused,
-        forget: diff.deleted,
-    };
+    const runningChanged = uniq([...diff.added, ...diff.changed, ...diff.resumed]).filter(
+        (configName: string): boolean => running.has(configName),
+    );
+    return { refresh: uniq([...runningChanged, ...newlyEnded(lists)]), stop: diff.paused, forget: diff.deleted };
 }

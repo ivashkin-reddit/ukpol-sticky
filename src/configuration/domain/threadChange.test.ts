@@ -286,12 +286,4 @@ describe("planChange for one thread", (): void => {
             ],
         });
     });
-
-    it("names the app as the moderator of a change no moderator made", TEST_OPTIONS, (): void => {
-        expect.assertions(1);
-
-        const plan = planChange([], { kind: "add", config: thread("a") }, { at: PLANNED_AT, moderator: undefined });
-
-        expect(entryOf(plan)).toMatchObject({ moderator: "Sticky Manager" });
-    });
 });

@@ -1,4 +1,4 @@
-import { describeReplaceGroups } from "../changes/index.js";
+import { describeEndingReason, describeReplaceGroups, describeThreadAction } from "../changes/index.js";
 import type { Change, ReplaceEntry, ThreadEntry } from "../changes/index.js";
 import type { ChangeEffects } from "./domain/changeEntry.js";
 import type { ChangePlan } from "./domain/threadChange.js";
@@ -27,11 +27,22 @@ function describeReplaceReason(entry: ReplaceEntry): string {
     }
 }
 
+/**
+ * Who changed `thread` and how, and why Sticky Manager ended it when it ended it on its own: "u/mod_user paused it",
+ * "Sticky Manager ended thread config a: its age limit of 48 hours passed".
+ */
+function describeThreadChange(entry: ThreadEntry, thread: string): string {
+    const reason = entry.endedBecause === undefined ? "" : `: ${describeEndingReason(entry.endedBecause)}`;
+    return `${nameOf(entry.moderator)} ${describeThreadAction(entry.action, thread)}${reason}`;
+}
+
 /** Who or what asked for the refreshes a saved change requests, as its history entry records the change. */
 export function describeRefreshReason(entry: Change): string {
     switch (entry.kind) {
         case "thread":
-            return `u/${entry.moderator} ${entry.action} it`;
+            return describeThreadChange(entry, "it");
+        case "rotation":
+            return `u/${entry.moderator} rotated it now`;
         case "replace":
             return describeReplaceReason(entry);
         case "move":
@@ -66,8 +77,12 @@ function describeSettings(entry: ThreadEntry): string {
     switch (entry.action) {
         case "changed":
             return `: ${fields}`;
+        case "ended":
         case "paused":
         case "resumed":
+        case "startedAgain":
+        case "sunsetCancelled":
+        case "sunsetSet":
             return `, and changed its ${fields}`;
         case "added":
         case "deleted":
@@ -76,7 +91,7 @@ function describeSettings(entry: ThreadEntry): string {
 }
 
 function describeThreadSaved(entry: ThreadEntry, effects: ChangeEffects): string {
-    const what = `u/${entry.moderator} ${entry.action} thread config ${entry.configName}`;
+    const what = describeThreadChange(entry, `thread config ${entry.configName}`);
     return `${what}${describeSettings(entry)}; ${describeFollowing(entry.configName, effects)}.`;
 }
 
@@ -104,6 +119,7 @@ export function describeSaved(plan: Planned): string {
         case "move":
         case "ownText":
         case "pin":
+        case "rotation":
             return `Saved a ${plan.entry.kind} change.`;
     }
 }

@@ -1,3 +1,4 @@
+import { describeThreadAction } from "../changes/index.js";
 import type { Change, ReplaceEntry, ThreadEntry } from "../changes/index.js";
 import { BACKUP_PAGE, backupReason, formatSavedAt, writeBackupPage } from "./domain/backupFormat.js";
 import type { BackupHeader } from "./domain/backupFormat.js";
@@ -32,7 +33,7 @@ function describeThreadEntry(change: ThreadEntry): string {
     const fields = describeFields(change.fields.map((field): string => field.field));
     return change.action === "changed" && fields !== ""
         ? `changed ${change.configName} (${fields})`
-        : `${change.action} ${change.configName}`;
+        : describeThreadAction(change.action, change.configName);
 }
 
 function describeReplaceEntry(change: ReplaceEntry): string {
