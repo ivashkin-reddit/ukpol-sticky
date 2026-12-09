@@ -90,13 +90,16 @@ export function savedToast(entry: ThreadEntry, running: boolean): string {
     }
 }
 
+/** Then's choice that opens the text form, which the sunset toast's hint quotes too. */
+export const TEXT_FORM_CHOICE = "Save, then open the text form (body, end note, final note)";
+
 /**
  * What a thread form's saved toast adds after a sunset is set on a thread with no final note, whose ending would then
  * pin none: where to add one, as the final note is edited on the text form. Nothing otherwise.
  */
 export function finalNoteHint(entry: ThreadEntry, finalNote: string | null | undefined): string {
     return entry.action === "sunsetSet" && (finalNote ?? "") === ""
-        ? ' It has no final note; to add one, open it again and choose "Save, then edit the text".'
+        ? ` It has no final note; to add one, open it again and choose "${TEXT_FORM_CHOICE}".`
         : "";
 }
 

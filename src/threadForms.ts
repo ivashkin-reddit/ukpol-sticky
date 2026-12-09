@@ -16,7 +16,7 @@ import {
 import { FREQUENCY_ONLY_CAP, OPEN, PIN, settingsValuesOf, START, THEN, THREAD_FIELDS } from "./threadFields.js";
 import type { AddValues, FieldHelp, SettingsValues, SlotHolder } from "./threadFields.js";
 import { settingsFieldFingerprints } from "./threadMerge.js";
-import { describeLivePost, describeThreadLine, NO_THREADS, UNREADABLE_NOTICE } from "./threadText.js";
+import { describeLivePost, describeThreadLine, NO_THREADS, TEXT_FORM_CHOICE, UNREADABLE_NOTICE } from "./threadText.js";
 import { threadToken } from "./threadTokens.js";
 
 // The threads forms that manage threads: the list, a thread's settings, deleting it, and adding one. A form that edits
@@ -39,6 +39,14 @@ const NEW_THREAD: AddValues = {
     finalNote: "",
     start: START.running,
 };
+
+/** What the add form is for: its description's first sentence. */
+const ADD_PURPOSE = "A new managed thread: its settings, its text, and whether it starts now.";
+
+/** What the thread form is for: its description's first sentence. */
+function threadPurpose(configName: string): string {
+    return `Change ${configName}'s settings, then choose what Continue does.`;
+}
 
 /**
  * The thread a form edits, carried as its name, its fingerprint as opened, and the fingerprints of the fields the form
@@ -141,20 +149,20 @@ function thenOptions(view: ThreadView): Option[] {
     if (view.config.ended === true) {
         return [
             { label: "Save", value: THEN.save },
-            { label: "Save, then edit the text", value: THEN.saveThenText },
+            { label: TEXT_FORM_CHOICE, value: THEN.saveThenText },
             { label: "Save and start again", value: THEN.saveAndStartAgain },
-            { label: "Delete…", value: THEN.delete },
+            { label: "Delete… (asks first)", value: THEN.delete },
         ];
     }
 
     return [
         { label: "Save", value: THEN.save },
-        { label: "Save, then edit the text", value: THEN.saveThenText },
+        { label: TEXT_FORM_CHOICE, value: THEN.saveThenText },
         ...(view.livePost === undefined
             ? []
-            : [{ label: "Save, then edit this live post's text", value: THEN.saveThenLivePostText }]),
+            : [{ label: "Save, then open this live post's text form", value: THEN.saveThenLivePostText }]),
         ...lifecycleOptions(view),
-        { label: "Delete…", value: THEN.delete },
+        { label: "Delete… (asks first)", value: THEN.delete },
     ];
 }
 
@@ -170,7 +178,7 @@ export function layOutThread(view: ThreadView): Form {
     };
     return {
         title: config.name,
-        description: describe([view.notice, describeLivePost(view.livePost, config)]),
+        description: describe([threadPurpose(config.name), view.notice, describeLivePost(view.livePost, config)]),
         fields: [
             threadField(config.name, view.fingerprint, settingsFieldFingerprints(config)),
             ...settingsFields(view.values ?? settingsValuesOf(config), view.holders, view.help),
@@ -201,10 +209,11 @@ export function layOutAdd(view: AddView): Form {
             { label: "Paused", value: START.paused },
         ],
         chosen: values.start,
+        standing: THREAD_PROMPTS.start,
     };
     return {
         title: "Add a thread",
-        description: describe([view.notice, "A new managed thread."]),
+        description: describe([ADD_PURPOSE, view.notice]),
         fields: [
             nameField(values.name, view.help),
             ...settingsFields(values, view.holders, view.help),

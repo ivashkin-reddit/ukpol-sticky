@@ -241,7 +241,7 @@ async function actOn(submission: ThreadSubmission, context: ThreadsContext): Pro
 }
 
 /**
- * The thread form's submission. Its thread is read from the form as untrusted and found in the stored list; "Delete…",
+ * The thread form's submission. Its thread is read from the form as untrusted and found in the stored list; "Delete… (asks first)",
  * End now and Rotate now open their forms, saying whether the form held unsaved changes; anything else saves first.
  */
 export async function onThreadForm(event: ThreadFormEvent, context: ThreadsContext): Promise<UiResponse> {

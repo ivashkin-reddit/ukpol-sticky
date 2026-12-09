@@ -61,7 +61,7 @@ describe("onThreadForm and the lifecycle", (): void => {
             onThreadForm(submittedFor(REGULAR_MT, { then: "save-sunset" }), world.context),
         ).resolves.toStrictEqual({
             showToast:
-                'Saved regular-mt: it ends at its next rotation instead of rotating. It has no final note; to add one, open it again and choose "Save, then edit the text".',
+                'Saved regular-mt: it ends at its next rotation instead of rotating. It has no final note; to add one, open it again and choose "Save, then open the text form (body, end note, final note)".',
         });
         expect(world.configuration.storedConfigs()?.[0]).toStrictEqual({ ...REGULAR_MT, sunset: true });
     });

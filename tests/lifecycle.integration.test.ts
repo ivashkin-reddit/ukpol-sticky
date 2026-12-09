@@ -161,7 +161,7 @@ describe("the thread form's lifecycle saves on the harness", (): void => {
         expect([first.body, second.body]).toStrictEqual([
             {
                 showToast:
-                    'Saved regular-mt: it ends at its next rotation instead of rotating. It has no final note; to add one, open it again and choose "Save, then edit the text".',
+                    'Saved regular-mt: it ends at its next rotation instead of rotating. It has no final note; to add one, open it again and choose "Save, then open the text form (body, end note, final note)".',
             },
             { showToast: "Saved regular-mt." },
         ]);

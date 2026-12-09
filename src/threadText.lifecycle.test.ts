@@ -36,7 +36,7 @@ describe(finalNoteHint, (): void => {
             "a sunset on a thread with no final note, saying where to add one",
             entry("sunsetSet"),
             undefined,
-            ' It has no final note; to add one, open it again and choose "Save, then edit the text".',
+            ' It has no final note; to add one, open it again and choose "Save, then open the text form (body, end note, final note)".',
         ],
         ["a sunset on a thread with a final note, saying nothing", entry("sunsetSet"), "Thanks, all.", ""],
         ["any other save, saying nothing", entry("changed"), undefined, ""],

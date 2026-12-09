@@ -20,6 +20,9 @@ vi.mock(import("./composition.js"), (): Partial<typeof Composition> => ({
 // Unit tests run in milliseconds; a second is far beyond any legitimate run.
 const TEST_OPTIONS = { timeout: 1000 };
 
+/** The thread form's purpose, which opens its description before any notice. */
+const PURPOSE = "Change regular-mt's settings, then choose what Continue does. ";
+
 /** regular-mt with the title another moderator saved after the form opened. */
 const THEIRS: ThreadConfig = { ...REGULAR_MT, title: "Theirs" };
 const THEIR_ENTRY: ThreadEntry = {
@@ -134,7 +137,9 @@ describe(onThreadForm, (): void => {
 
             expect(
                 form.description?.startsWith(
-                    "u/other_mod changed regular-mt at 2026-11-15 09:58 UTC since you opened it. The form shows that change, with your own changes kept; save again to apply them.",
+                    `${
+                        PURPOSE
+                    }u/other_mod changed regular-mt at 2026-11-15 09:58 UTC since you opened it. The form shows that change, with your own changes kept; save again to apply them.`,
                 ),
             ).toBe(true);
             expect(fieldNamed(form.fields, "title")).toMatchObject({
@@ -186,7 +191,9 @@ describe(onThreadForm, (): void => {
 
             expect(
                 form.description?.startsWith(
-                    "u/other_mod changed regular-mt at 2026-11-15 09:58 UTC since you opened it. Your values are below; save again to apply them.",
+                    `${
+                        PURPOSE
+                    }u/other_mod changed regular-mt at 2026-11-15 09:58 UTC since you opened it. Your values are below; save again to apply them.`,
                 ),
             ).toBe(true);
             expect(fieldNamed(form.fields, "title")).toMatchObject({ defaultValue: REGULAR_MT.title });
@@ -264,7 +271,7 @@ describe(onThreadForm, (): void => {
 
             expect(
                 where === "notice"
-                    ? form.description?.startsWith(text ?? "")
+                    ? form.description?.startsWith(`${PURPOSE}${text ?? ""}`)
                     : fieldNamed(form.fields, where)?.helpText === text,
             ).toBe(true);
             expect(world.configuration.threadConfigStore.begin).not.toHaveBeenCalled();

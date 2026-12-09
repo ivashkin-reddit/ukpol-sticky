@@ -224,7 +224,9 @@ describe(onThreadsForm, (): void => {
             expect(optionValues(form.fields, "thread")).toStrictEqual([
                 threadToken(fingerprint(REGULAR_MT), "regular-mt", settingsFieldFingerprints(REGULAR_MT)),
             ]);
-            expect(form.description).toBe('Running. Live post: "Weekly megathread 15 November", 312 of 500 comments.');
+            expect(form.description).toBe(
+                'Change regular-mt\'s settings, then choose what Continue does. Running. Live post: "Weekly megathread 15 November", 312 of 500 comments.',
+            );
         },
     );
 

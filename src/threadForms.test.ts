@@ -121,7 +121,9 @@ describe(layOutThread, (): void => {
             "lockOnRefresh",
             "then",
         ]);
-        expect(form.description).toBe('Running. Live post: "Weekly megathread 15 November", 312 of 500 comments.');
+        expect(form.description).toBe(
+            'Change regular-mt\'s settings, then choose what Continue does. Running. Live post: "Weekly megathread 15 November", 312 of 500 comments.',
+        );
     });
 
     it("shows the stored settings, naming each slot another thread holds", TEST_OPTIONS, (): void => {
@@ -177,7 +179,11 @@ describe(layOutThread, (): void => {
                 "HH:mm, 24-hour, in UTC: 16:00 is 4pm in winter and 5pm in British Summer Time. Ignored for Only at the comment cap and One-off.",
             );
             expect(fieldNamed(form.fields, "then")?.defaultValue).toStrictEqual(["save"]);
-            expect(form.description?.startsWith("A notice. Running.")).toBe(true);
+            expect(
+                form.description?.startsWith(
+                    "Change regular-mt's settings, then choose what Continue does. A notice. Running.",
+                ),
+            ).toBe(true);
         },
     );
 });
@@ -284,6 +290,8 @@ describe(layOutAdd, (): void => {
             helpText: "A thread named regular-mt already exists.",
         });
         expect(fieldNamed(form.fields, "start")?.defaultValue).toStrictEqual(["paused"]);
-        expect(form.description).toBe("A notice. A new managed thread.");
+        expect(form.description).toBe(
+            "A new managed thread: its settings, its text, and whether it starts now. A notice.",
+        );
     });
 });

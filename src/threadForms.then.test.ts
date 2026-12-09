@@ -30,50 +30,55 @@ const LIVE_POST: LivePostView = {
 
 const RUNNING_RECURRING = [
     "Save",
-    "Save, then edit the text",
-    "Save, then edit this live post's text",
+    "Save, then open the text form (body, end note, final note)",
+    "Save, then open this live post's text form",
     "Save and pause",
     "Save and sunset",
     "Rotate now… (asks first)",
     "End now… (asks first)",
-    "Delete…",
+    "Delete… (asks first)",
 ];
 const RUNNING_SUNSET = [
     "Save",
-    "Save, then edit the text",
-    "Save, then edit this live post's text",
+    "Save, then open the text form (body, end note, final note)",
+    "Save, then open this live post's text form",
     "Save and pause",
     "Save and cancel the sunset",
     "Rotate now… (asks first)",
     "End now… (asks first)",
-    "Delete…",
+    "Delete… (asks first)",
 ];
 const RUNNING_ONE_OFF = [
     "Save",
-    "Save, then edit the text",
-    "Save, then edit this live post's text",
+    "Save, then open the text form (body, end note, final note)",
+    "Save, then open this live post's text form",
     "Save and pause",
     "End now… (asks first)",
-    "Delete…",
+    "Delete… (asks first)",
 ];
 const PAUSED_RECURRING = [
     "Save",
-    "Save, then edit the text",
-    "Save, then edit this live post's text",
+    "Save, then open the text form (body, end note, final note)",
+    "Save, then open this live post's text form",
     "Save and resume",
     "Save and sunset",
     "End now… (asks first)",
-    "Delete…",
+    "Delete… (asks first)",
 ];
 const RUNNING_NO_LIVE_POST = [
     "Save",
-    "Save, then edit the text",
+    "Save, then open the text form (body, end note, final note)",
     "Save and pause",
     "Save and sunset",
     "End now… (asks first)",
-    "Delete…",
+    "Delete… (asks first)",
 ];
-const ENDED = ["Save", "Save, then edit the text", "Save and start again", "Delete…"];
+const ENDED = [
+    "Save",
+    "Save, then open the text form (body, end note, final note)",
+    "Save and start again",
+    "Delete… (asks first)",
+];
 
 function viewOf(config: ThreadConfig, livePost: LivePostView | undefined): ThreadView {
     return {

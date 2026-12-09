@@ -58,7 +58,7 @@ The thread form shows the thread's state and its live post, then its settings:
 - **Pin:** **Not pinned**, **Same slot as the last live post**, or Slot 1 to 6. Slots 1 and 2 are old.reddit's two stickies; a slot another thread holds names it ("Slot 3: wc-01's").
 - **Lock the old post when it rotates.**
 
-**Then** says what follows. These save first: **Save**; **Save, then edit the text**; **Save, then edit this live post's text** (when the thread has a live post); **Save and pause** or **Save and resume**; **Save and sunset** or **Save and cancel the sunset** (recurring threads); and, for an ended thread, **Save and start again**. These ask first, on a form of their own, and save nothing: **Rotate now… (asks first)** (a running recurring thread with a live post), **End now… (asks first)**, and **Delete…**. An ended thread offers only Save, Save, then edit the text, Save and start again, and Delete.
+**Then** says what **Continue** does. These save first: **Save**; **Save, then open the text form (body, end note, final note)**; **Save, then open this live post's text form** (when the thread has a live post); **Save and pause** or **Save and resume**; **Save and sunset** or **Save and cancel the sunset** (recurring threads); and, for an ended thread, **Save and start again**. These ask first, on a form of their own, and save nothing: **Rotate now… (asks first)** (a running recurring thread with a live post), **End now… (asks first)**, and **Delete… (asks first)**. An ended thread offers only Save, the text form, Save and start again, and Delete.
 
 If another moderator changed the thread after you opened the form, the form comes back showing their change, with your own changes kept, and says who changed it and when. Beside each field they changed it notes what it is now; where you both changed the same field, yours is kept, and the note says so. Save again to apply the form as shown. A problem with a value, such as a schedule with no post time, is shown beside the field.
 
@@ -70,7 +70,7 @@ If the live post has its own text (below) and the body changes, the form asks wh
 
 ### One live post's text
 
-**Save, then edit this live post's text** opens the live post text form: the post's text exactly as Reddit holds it, for this post only. Refreshes keep it until the post rotates; the next post takes the thread's body. Reddit can't change titles, and `{{date …}}` is not filled in.
+**Save, then open this live post's text form** opens the live post text form: the post's text exactly as Reddit holds it, for this post only. Refreshes keep it until the post rotates; the next post takes the thread's body. Reddit can't change titles, and `{{date …}}` is not filled in.
 
 ### Deleting a thread
 
@@ -94,7 +94,7 @@ The add form has a **Name** (up to 64 characters, fixed once created, and not on
 Ending a thread retires its live post with no replacement: the post gets the thread's final note as a pinned, distinguished comment (if it has one), is unpinned wherever it sits, and is locked. The thread is then ended. A thread ends:
 
 - **End now:** Then's **End now… (asks first)** opens the End now form: what ending does, the **Final note** to end with (the thread's own, editable there and saved with the ending), and a choice to end it or keep it. The ending happens straight away.
-- **At a sunset:** **Save and sunset** gives a recurring thread a sunset: at its next rotation time or comment cap it ends instead of rotating. Its final note is set in the text form (**Save, then edit the text**); when it has none, the save says so. **Save and cancel the sunset** takes it back; it rotates as before.
+- **At a sunset:** **Save and sunset** gives a recurring thread a sunset: at its next rotation time or comment cap it ends instead of rotating. Its final note is set in the text form (**Save, then open the text form (body, end note, final note)**); when it has none, the save says so. **Save and cancel the sunset** takes it back; it rotates as before.
 - **One-off threads:** a thread with Frequency **One-off: never replaced** has one live post, which ends at the thread's **Age limit (hours)** after it appears, or at its comment cap, whichever comes first. It needs one or both.
 - **End it first**, on the delete form (see [Deleting a thread](#deleting-a-thread)).
 
