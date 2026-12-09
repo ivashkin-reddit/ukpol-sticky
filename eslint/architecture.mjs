@@ -123,6 +123,23 @@ export const architecture = defineConfig(
         },
     },
     {
+        // Only the change path writes the stored thread configs (INVARIANTS.md, "The change path writes every
+        // change"): a transaction on the list begins nowhere else. The store's adapter and tests define and drive it.
+        files: ["src/**/*.ts"],
+        ignores: ["src/configuration/changePath.ts", "**/*.test.ts"],
+        rules: {
+            "no-restricted-syntax": [
+                "error",
+                {
+                    selector:
+                        "MemberExpression[property.name='begin']:matches([object.name='threadConfigStore'], [object.property.name='threadConfigStore'])",
+                    message:
+                        "Only the change path (src/configuration/changePath.ts) begins a transaction on the thread configs; see INVARIANTS.md.",
+                },
+            ],
+        },
+    },
+    {
         files: ARCHITECTURE_FILES,
         // eslint-plugin-boundaries resolves imports through eslint-module-utils, which reads this legacy setting.
         settings: { "import/resolver": { typescript: true } },

@@ -2,7 +2,7 @@
 
 The guarantees Sticky Manager keeps in every subreddit it is installed on. A change that breaks one is wrong, whatever else it fixes; changing a guarantee itself is the user's decision.
 
-Each guarantee names what breaks without it, the code that keeps it, and the tests that fail when it is broken. **No test yet** marks a gap to close. [tests/invariants.test.ts](tests/invariants.test.ts) fails when a file linked here is gone or a quoted test title is no longer in it, so a commit that moves or renames what a citation names updates the citation too.
+Each guarantee names what breaks without it, the code that keeps it, and the tests that fail when it is broken. A guarantee added without a test says **No test yet**, a gap to close. [tests/invariants.test.ts](tests/invariants.test.ts) fails when a file linked here is gone or a quoted test title is no longer in it, so a commit that moves or renames what a citation names updates the citation too.
 
 ## Stored thread configs
 
@@ -11,11 +11,11 @@ Each guarantee names what breaks without it, the code that keeps it, and the tes
 Every change to the stored thread configs (a form's save, an import, a restore, the move off the config page, an ending) goes through `changeThreadConfigs`, which commits the list and its change history entry in one transaction and retries a conflict. Nothing else writes the list.
 
 - **Breaks:** a change with no history entry, backup or refresh; one of two saves at once lost.
-- **Kept by:** [changePath.ts](src/configuration/changePath.ts), the only caller of `ThreadConfigStore.begin`. `rotation` reaches it through its `ThreadConfigChanges` port.
+- **Kept by:** [changePath.ts](src/configuration/changePath.ts), the only caller of `ThreadConfigStore.begin`, which a `no-restricted-syntax` rule in [eslint/architecture.mjs](eslint/architecture.mjs) keeps so. `rotation` reaches it through its `ThreadConfigChanges` port.
 - **Checked by:**
     - [redisThreadConfigStore.test.ts](src/configuration/adapters/redisThreadConfigStore.test.ts): "reads the list under a watch, then queues the list and its entry in one transaction"
     - [changePath.test.ts](src/configuration/changePath.test.ts): "starts again after a transaction conflict, and answers busy after three"
-    - **No test yet** fails when other code begins a transaction on the list.
+    - [architecture.test.ts](tests/architecture.test.ts): "reports a transaction on the thread configs begun outside the change path"
 
 ### An unreadable list never reads as empty
 
@@ -36,7 +36,9 @@ A schema change that rejects thread configs an earlier release stored ships with
 - **Kept by:** the migrations in [triggers.ts](src/triggers.ts), which the upgrade and the hourly check run; [backupFormat.ts](src/configuration/domain/backupFormat.ts).
 - **Checked by:**
     - [migrations.test.ts](src/configuration/migrations.test.ts): "runs each pending migration once, in order, and records it"
-    - **No test yet** reads a list, or a backup page, an earlier release stored.
+    - [earlierReleases.integration.test.ts](tests/earlierReleases.integration.test.ts): "reads the thread configs 1.0.3 stored, for configuration and rotation alike"
+    - [earlierReleases.integration.test.ts](tests/earlierReleases.integration.test.ts): "reads a backup page as 2.0.0 writes it, as Import does"
+    - A release that changes what it stores adds a frozen fixture of its own there, and keeps the earlier ones.
 
 ### A save changes only what it says
 
@@ -248,11 +250,10 @@ Dependencies install from the lockfile with install scripts blocked. CI fails on
 
 ### Live state keeps its names
 
-The Redis keys, scheduler job names, refresh jobs' `configName` data and the wiki page `stickymgr/backup` that [AGENTS.md](AGENTS.md)'s Live state section lists keep their spelling. A rename ships with the migration that moves its data.
+The Redis keys, the refresh status's stored reason codes, scheduler job names, refresh jobs' `configName` data and the wiki page `stickymgr/backup` that [AGENTS.md](AGENTS.md)'s Live state section lists keep their spelling. A rename ships with the migration that moves its data.
 
 - **Breaks:** the upgrade orphans that data in every subreddit the app is installed on: live posts forgotten, history lost, the backup unread.
 - **Kept by:** the adapters AGENTS.md lists.
 - **Checked by:**
-    - Each adapter's tests use its names literally, as [redisLivePosts.test.ts](src/rotation/adapters/redisLivePosts.test.ts): "saves a handover as JSON in the PendingHandovers hash"
-    - [schedulerRefreshJobs.test.ts](src/rotation/adapters/schedulerRefreshJobs.test.ts): "replaces the hourly refresh check with one at minute 43 of every hour, leaving other jobs alone"
-    - **No test yet** fails on a rename made in both an adapter and its test.
+    - [liveState.test.ts](tests/liveState.test.ts): "are kept: %s names %s", for every name, from a list that changes only with a migration.
+    - Each adapter's tests use its names literally too, as [redisLivePosts.test.ts](src/rotation/adapters/redisLivePosts.test.ts): "saves a handover as JSON in the PendingHandovers hash"

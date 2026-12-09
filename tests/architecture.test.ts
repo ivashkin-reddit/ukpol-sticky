@@ -2,8 +2,9 @@ import { ESLint } from "eslint";
 import { describe, expect, it } from "vitest";
 
 // Lints imports that break the architecture, and imports it must keep allowing, through the project's own ESLint
-// config. A dependency upgrade or config change that stops a boundary rule from firing fails here rather than
-// passing lint silently. Only the architecture rules run, without type information.
+// config; and code that writes the thread configs outside the change path. A dependency upgrade or config change that
+// stops a rule from firing fails here rather than passing lint silently. Only the architecture rules run, without type
+// information.
 
 // Loading the full ESLint config (every plugin) takes seconds on a cold start; each case after that takes milliseconds.
 const TEST_OPTIONS = { timeout: 30_000 };
@@ -14,6 +15,7 @@ const ARCHITECTURE_RULES = new Set([
     "boundaries/no-unknown-dependencies",
     "boundaries/no-unknown-files",
     "import-x/no-cycle",
+    "no-restricted-syntax",
 ]);
 
 const eslint = new ESLint({
@@ -214,5 +216,39 @@ describe("architecture rules", (): void => {
         expect.assertions(1);
 
         await expect(architectureFindings(importCase)).resolves.toStrictEqual([]);
+    });
+});
+
+/** A transaction begun on the stored thread configs, as code holding configuration's ports would begin one. */
+const BEGIN_TRANSACTION = [
+    'import type { ConfigurationPorts } from "./configuration/index.js";',
+    "export async function write(ports: ConfigurationPorts): Promise<unknown> {",
+    "    return await ports.threadConfigStore.begin();",
+    "}",
+].join("\n");
+
+describe("the change path rule", (): void => {
+    it(
+        "reports a transaction on the thread configs begun outside the change path",
+        TEST_OPTIONS,
+        async (): Promise<void> => {
+            expect.assertions(1);
+
+            await expect(
+                architectureFindings({ rule: "", file: "src/threads.ts", source: BEGIN_TRANSACTION }),
+            ).resolves.toStrictEqual(["no-restricted-syntax"]);
+        },
+    );
+
+    it("allows the change path to begin one", TEST_OPTIONS, async (): Promise<void> => {
+        expect.assertions(1);
+
+        await expect(
+            architectureFindings({
+                rule: "",
+                file: "src/configuration/changePath.ts",
+                source: BEGIN_TRANSACTION.replace("./configuration/index.js", "./ports.js"),
+            }),
+        ).resolves.toStrictEqual([]);
     });
 });
