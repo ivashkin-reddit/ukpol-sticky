@@ -129,11 +129,20 @@ export function readPinFormEvent(body: JsonObject): PinFormEvent {
 }
 
 // The threads forms. Each reader keeps a field only with the type its form submits: a select as exactly one string,
-// a string or paragraph field as a string, the comment cap as a number and the lock as a boolean. A read-only list a
-// form shows, and anything else a submission carries, is not read.
+// a string or paragraph field as a string, the comment cap and age limit as numbers and the lock as a boolean. A
+// read-only list a form shows, and anything else a submission carries, is not read.
 
 export function readThreadsFormEvent(body: JsonObject): ThreadsFormEvent {
     return { open: onlyString(body[THREAD_FIELDS.open]) };
+}
+
+/**
+ * A number field's entry, or undefined when it was left empty: Reddit's client submits an empty number field as 0,
+ * which neither the comment cap nor the age limit takes, so 0 reads as left empty.
+ */
+function enteredNumber(body: JsonObject, key: string): number | undefined {
+    const value = numberField(body, key);
+    return value === 0 ? undefined : value;
 }
 
 /** The settings the thread and add forms submit. */
@@ -142,8 +151,8 @@ function readSettingsEvent(body: JsonObject): SettingsEvent {
         title: stringField(body, THREAD_FIELDS.title),
         frequency: onlyString(body[THREAD_FIELDS.frequency]),
         postTime: stringField(body, THREAD_FIELDS.postTime),
-        maxComments: numberField(body, THREAD_FIELDS.maxComments),
-        ageLimit: numberField(body, THREAD_FIELDS.ageLimit),
+        maxComments: enteredNumber(body, THREAD_FIELDS.maxComments),
+        ageLimit: enteredNumber(body, THREAD_FIELDS.ageLimit),
         pin: onlyString(body[THREAD_FIELDS.pin]),
         lockOnRefresh: booleanField(body, THREAD_FIELDS.lockOnRefresh),
     };

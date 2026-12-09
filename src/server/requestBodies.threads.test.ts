@@ -74,6 +74,16 @@ describe("the threads forms' readers", (): void => {
         },
     );
 
+    it("read a number field left empty, which Reddit's client submits as 0, as absent", TEST_OPTIONS, (): void => {
+        expect.assertions(2);
+
+        const thread = readThreadFormEvent({ maxComments: 0, ageLimit: 0 });
+        const add = readAddFormEvent({ maxComments: 0, ageLimit: 0 });
+
+        expect([thread.maxComments, thread.ageLimit]).toStrictEqual([undefined, undefined]);
+        expect([add.maxComments, add.ageLimit]).toStrictEqual([undefined, undefined]);
+    });
+
     it("read an absent paragraph as absent", TEST_OPTIONS, (): void => {
         expect.assertions(2);
 

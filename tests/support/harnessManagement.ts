@@ -82,7 +82,9 @@ export function threadFormBody(
         [THREAD_FIELDS.title]: values.title,
         [THREAD_FIELDS.frequency]: [values.frequency],
         [THREAD_FIELDS.postTime]: values.postTime,
-        [THREAD_FIELDS.maxComments]: values.maxComments,
+        // Reddit's client submits a number field left empty as 0.
+        [THREAD_FIELDS.maxComments]: values.maxComments ?? 0,
+        [THREAD_FIELDS.ageLimit]: values.ageLimit ?? 0,
         [THREAD_FIELDS.pin]: [values.pin],
         [THREAD_FIELDS.lockOnRefresh]: values.lockOnRefresh,
         [THREAD_FIELDS.then]: ["save"],
