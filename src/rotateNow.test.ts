@@ -118,7 +118,7 @@ describe(onRotateNowForm, (): void => {
 
         const form = shown(await onRotateNowForm(submitted({ livePost: "t3_live" }), world.context));
 
-        expect(form.description?.startsWith("Sticky Manager could not read that form.")).toBe(true);
+        expect(form.description).toContain("Sticky Manager could not read that form.");
         expect(warnSpy).toHaveBeenCalledExactlyOnceWith(
             "u/mod_user submitted a Rotate now form that names no live post.",
         );

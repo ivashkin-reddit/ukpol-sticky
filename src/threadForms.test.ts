@@ -1,9 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { fieldNamed, fieldNames, optionLabels, optionValues } from "../tests/support/formFields.js";
 import type { ThreadConfig } from "./configuration/index.js";
-import { layOutDelete } from "./deleteForm.js";
-import type { DeleteView } from "./deleteForm.js";
-import { THREAD_PROMPTS } from "./fieldPrompts.js";
 import type { LivePostView } from "./rotation/index.js";
 import { settingsValuesOf } from "./threadFields.js";
 import { layOutAdd, layOutThread, layOutThreads } from "./threadForms.js";
@@ -27,7 +24,6 @@ const UNSCHEDULED: ThreadConfig = {
 };
 const REGULAR_MT: ThreadConfig = { ...UNSCHEDULED, frequency: "sundays", postTime: "16:00" };
 const WC_01: ThreadConfig = { ...UNSCHEDULED, name: "wc-01", enabled: false, slot: 3 };
-const UNPINNED: ThreadConfig = { ...REGULAR_MT, slot: null, sticky: false };
 const LIVE_POST: LivePostView = {
     postId: "t3_live",
     title: "Weekly megathread 15 November",
@@ -55,7 +51,9 @@ describe(layOutThreads, (): void => {
 
         const form = layOutThreads({ configs: [REGULAR_MT, WC_01], problems: ["A problem."], notice: "A notice." });
 
-        expect(form.description).toBe("A notice. 1 of 10 running, 1 paused. A problem.");
+        expect(form.description).toBe(
+            "Choose a thread to change it, or Add a thread, Import thread configs or Help. A notice. 1 of 10 running, 1 paused. A problem.",
+        );
         expect(fieldNamed(form.fields, "threads")).toStrictEqual({
             type: "paragraph",
             name: "threads",
@@ -68,6 +66,7 @@ describe(layOutThreads, (): void => {
             "thread:wc-01",
             "action:add",
             "action:import",
+            "action:help",
         ]);
         expect(fieldNamed(form.fields, "open")).toMatchObject({ required: true, label: "Open" });
     });
@@ -77,9 +76,11 @@ describe(layOutThreads, (): void => {
 
         const form = layOutThreads({ configs: [], problems: [], notice: undefined });
 
-        expect(form.description).toBe("0 of 10 running. No managed threads yet.");
+        expect(form.description).toBe(
+            "Choose a thread to change it, or Add a thread, Import thread configs or Help. 0 of 10 running. No managed threads yet.",
+        );
         expect(fieldNames(form.fields)).toStrictEqual(["open"]);
-        expect(optionLabels(form.fields, "open")).toStrictEqual(["Add a thread", "Import thread configs"]);
+        expect(optionLabels(form.fields, "open")).toStrictEqual(["Add a thread", "Import thread configs", "Help"]);
     });
 
     it("offers only Import when the stored thread configs cannot be read", TEST_OPTIONS, (): void => {
@@ -90,7 +91,7 @@ describe(layOutThreads, (): void => {
         expect(form.description).toBe(
             "Sticky Manager can't read its stored thread configs. Restore the latest backup with Import.",
         );
-        expect(optionValues(form.fields, "open")).toStrictEqual(["action:import"]);
+        expect(optionValues(form.fields, "open")).toStrictEqual(["action:import", "action:help"]);
     });
 });
 
@@ -186,56 +187,6 @@ describe(layOutThread, (): void => {
             ).toBe(true);
         },
     );
-});
-
-describe(layOutDelete, (): void => {
-    function deleteView(fields: Partial<DeleteView> = {}): DeleteView {
-        return { config: REGULAR_MT, fingerprint: FP, livePost: LIVE_POST, unsavedEdits: false, ...fields };
-    }
-
-    it(
-        "says what deleting forgets and keeps, and asks to end it first, delete it or keep it",
-        TEST_OPTIONS,
-        (): void => {
-            expect.assertions(3);
-
-            const form = layOutDelete(deleteView());
-
-            expect(form.description).toBe(
-                'Deleting is final. Sticky Manager forgets regular-mt. Its live post "Weekly megathread 15 November" stays as it is, pinned and open, and its slot is free for Pin to slot. A thread added later under the same name starts with a new post.',
-            );
-            expect(fieldNamed(form.fields, "confirm")).toStrictEqual({
-                type: "select",
-                name: "confirm",
-                label: "Choice",
-                options: [
-                    {
-                        label: "End regular-mt, then delete it: its live post gets its final note, is unpinned and locked",
-                        value: "end-then-delete",
-                    },
-                    { label: "Delete regular-mt: its live post stays pinned and open", value: "delete" },
-                    { label: "Keep regular-mt", value: "keep" },
-                ],
-                required: true,
-                helpText: THREAD_PROMPTS.deleteConfirm,
-            });
-            expect(optionValues(form.fields, "thread")).toStrictEqual([threadToken(FP, "regular-mt")]);
-        },
-    );
-
-    it.for<readonly [string, Partial<DeleteView>, string]>([
-        ["no live post", { livePost: undefined }, "It has no live post."],
-        [
-            "an unpinned thread's live post",
-            { config: UNPINNED },
-            'Its live post "Weekly megathread 15 November" stays as it is, open.',
-        ],
-        ["unsaved edits", { unsavedEdits: true }, "Your changes in the thread form were not saved."],
-    ])("words %s", TEST_OPTIONS, ([, fields, sentence]): void => {
-        expect.assertions(1);
-
-        expect(layOutDelete(deleteView(fields)).description).toContain(sentence);
-    });
 });
 
 describe(layOutAdd, (): void => {

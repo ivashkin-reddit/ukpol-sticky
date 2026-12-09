@@ -5,6 +5,7 @@ import { layOutDelete } from "./deleteForm.js";
 import type { DeleteView } from "./deleteForm.js";
 import { THREAD_PROMPTS } from "./fieldPrompts.js";
 import type { LivePostView } from "./rotation/index.js";
+import { threadToken } from "./threadTokens.js";
 
 // The delete form's choices: End it first, offered while the thread has a live post to end.
 
@@ -30,8 +31,11 @@ const LIVE_POST: LivePostView = {
     ownText: undefined,
 };
 
+const FP = "0123456789abcdef";
+const UNPINNED: ThreadConfig = { ...REGULAR_MT, slot: null, sticky: false };
+
 function deleteView(fields: Partial<DeleteView> = {}): DeleteView {
-    return { config: REGULAR_MT, fingerprint: "0123456789abcdef", livePost: LIVE_POST, unsavedEdits: false, ...fields };
+    return { config: REGULAR_MT, fingerprint: FP, livePost: LIVE_POST, unsavedEdits: false, ...fields };
 }
 
 describe("the delete form's End it first", (): void => {
@@ -67,5 +71,51 @@ describe("the delete form's End it first", (): void => {
         expect(THREAD_PROMPTS.deleteConfirm).toBe(
             "Continue does what you choose. Ending first gives the live post its final note, unpins and locks it. Keep changes nothing.",
         );
+    });
+});
+
+describe(layOutDelete, (): void => {
+    it(
+        "says what deleting forgets and keeps, and asks to end it first, delete it or keep it",
+        TEST_OPTIONS,
+        (): void => {
+            expect.assertions(3);
+
+            const form = layOutDelete(deleteView());
+
+            expect(form.description).toBe(
+                'Deleting is final. Sticky Manager forgets regular-mt. Its live post "Weekly megathread 15 November" stays as it is, pinned and open, and its slot is free for Pin to slot. A thread added later under the same name starts with a new post.',
+            );
+            expect(fieldNamed(form.fields, "confirm")).toStrictEqual({
+                type: "select",
+                name: "confirm",
+                label: "Choice",
+                options: [
+                    {
+                        label: "End regular-mt, then delete it: its live post gets its final note, is unpinned and locked",
+                        value: "end-then-delete",
+                    },
+                    { label: "Delete regular-mt: its live post stays pinned and open", value: "delete" },
+                    { label: "Keep regular-mt", value: "keep" },
+                ],
+                required: true,
+                helpText: THREAD_PROMPTS.deleteConfirm,
+            });
+            expect(optionValues(form.fields, "thread")).toStrictEqual([threadToken(FP, "regular-mt")]);
+        },
+    );
+
+    it.for<readonly [string, Partial<DeleteView>, string]>([
+        ["no live post", { livePost: undefined }, "It has no live post."],
+        [
+            "an unpinned thread's live post",
+            { config: UNPINNED },
+            'Its live post "Weekly megathread 15 November" stays as it is, open.',
+        ],
+        ["unsaved edits", { unsavedEdits: true }, "Your changes in the thread form were not saved."],
+    ])("words %s", TEST_OPTIONS, ([, fields, sentence]): void => {
+        expect.assertions(1);
+
+        expect(layOutDelete(deleteView(fields)).description).toContain(sentence);
     });
 });

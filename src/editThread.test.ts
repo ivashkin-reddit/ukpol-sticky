@@ -284,9 +284,7 @@ describe(onThreadForm, (): void => {
 
         const form = shown(await onThreadForm(submitted({ thread: "regular-mt" }), world.context));
 
-        expect(form.description?.startsWith("Sticky Manager could not read that form. Open it again from here.")).toBe(
-            true,
-        );
+        expect(form.description).toContain("Sticky Manager could not read that form. Open it again from here.");
         expect(warnSpy).toHaveBeenCalledExactlyOnceWith("u/mod_user submitted a threads form that names no thread.");
     });
 });

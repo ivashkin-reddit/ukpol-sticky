@@ -68,10 +68,14 @@ export interface ThreadsView {
     readonly notice: string | undefined;
 }
 
+/** What the threads form is for, when the list can be read; when it cannot, the notice saying so says what to do. */
+const THREADS_PURPOSE = "Choose a thread to change it, or Add a thread, Import thread configs or Help.";
+
 function openOptions(configs: readonly ThreadConfig[] | "unreadable"): Option[] {
     const importOption = { label: "Import thread configs", value: OPEN.import };
+    const helpOption = { label: "Help", value: OPEN.help };
     return configs === "unreadable"
-        ? [importOption]
+        ? [importOption, helpOption]
         : [
               ...configs.map((config: ThreadConfig): Option => ({
                   label: config.name,
@@ -79,6 +83,7 @@ function openOptions(configs: readonly ThreadConfig[] | "unreadable"): Option[] 
               })),
               { label: "Add a thread", value: OPEN.add },
               importOption,
+              helpOption,
           ];
 }
 
@@ -102,7 +107,12 @@ export function layOutThreads(view: ThreadsView): Form {
     };
     return {
         title: "Sticky Manager threads",
-        description: describe([view.notice, describeList(view.configs), ...view.problems]),
+        description: describe([
+            view.configs === "unreadable" ? undefined : THREADS_PURPOSE,
+            view.notice,
+            describeList(view.configs),
+            ...view.problems,
+        ]),
         fields: [
             ...(readable.length === 0
                 ? []

@@ -1,4 +1,6 @@
 import type { UiResponse } from "@devvit/web/shared";
+import { showHelp } from "./help.js";
+import { MANAGING_THREADS } from "./helpTopics.js";
 import { authorise } from "./threadAccess.js";
 import type { ThreadsContext } from "./threadAccess.js";
 import { OPEN } from "./threadFields.js";
@@ -6,7 +8,7 @@ import { CHOOSE_NOTICE } from "./threadText.js";
 import { FRESH, showAdd, showImport, showThread, showThreads } from "./threadViews.js";
 
 // "Sticky Manager threads": a subreddit menu item that answers with the threads form, which opens a thread's form, the
-// add form or the import form. Each checks the caller and the Everything or Posts permission before it reads anything
+// add form, the import form or help. Each checks the caller and the Everything or Posts permission before it reads anything
 // else. The forms' own submissions are served by editThread.ts, editTexts.ts, deleteThread.ts, addThread.ts and
 // importThreads.ts.
 
@@ -19,7 +21,22 @@ export async function onThreadsMenu(_event: unknown, context: ThreadsContext): P
     return access.kind === "refused" ? access.response : await showThreads(context, undefined);
 }
 
-/** The threads form's submission: the chosen thread's form, the add form or the import form. */
+/** What one of Open's actions opens: the add form, the import form or help; undefined for any other choice. */
+async function openAction(open: string | undefined, context: ThreadsContext): Promise<UiResponse | undefined> {
+    switch (open) {
+        case OPEN.add:
+            return await showAdd(FRESH, context);
+        case OPEN.import:
+            return await showImport(FRESH, context);
+        case OPEN.help:
+            return showHelp(MANAGING_THREADS, undefined);
+        case undefined:
+        default:
+            return undefined;
+    }
+}
+
+/** The threads form's submission: the chosen thread's form, the add form, the import form or help. */
 export async function onThreadsForm(event: ThreadsFormEvent, context: ThreadsContext): Promise<UiResponse> {
     const access = await authorise(context, "the threads form");
     if (access.kind === "refused") {
@@ -27,12 +44,9 @@ export async function onThreadsForm(event: ThreadsFormEvent, context: ThreadsCon
     }
 
     const { open } = event;
-    if (open === OPEN.add) {
-        return await showAdd(FRESH, context);
-    }
-
-    if (open === OPEN.import) {
-        return await showImport(FRESH, context);
+    const action = await openAction(open, context);
+    if (action !== undefined) {
+        return action;
     }
 
     return open?.startsWith(OPEN.thread) === true

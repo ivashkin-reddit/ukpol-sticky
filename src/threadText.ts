@@ -14,7 +14,7 @@ export const NOTHING_TO_CHANGE = "Nothing to change.";
 export const NO_THREADS = "No managed threads yet.";
 export const UNREADABLE_NOTICE =
     "Sticky Manager can't read its stored thread configs. Restore the latest backup with Import.";
-export const CHOOSE_NOTICE = "Choose a thread, Add a thread or Import thread configs.";
+export const CHOOSE_NOTICE = "Choose a thread, Add a thread, Import thread configs or Help.";
 /** A form whose identity does not read: no form Sticky Manager shows sends one. */
 export const FORM_UNREADABLE_NOTICE = "Sticky Manager could not read that form. Open it again from here.";
 /** A choice no form offers: only a changed client sends one. */

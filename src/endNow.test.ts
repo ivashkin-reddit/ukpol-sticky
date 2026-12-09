@@ -150,7 +150,7 @@ describe(onEndNowForm, (): void => {
 
         const form = shown(await onEndNowForm(submitted({ thread: "nonsense" }), world.context));
 
-        expect(form.description?.startsWith("Sticky Manager could not read that form.")).toBe(true);
+        expect(form.description).toContain("Sticky Manager could not read that form.");
         expect(warnSpy).toHaveBeenCalledExactlyOnceWith("u/mod_user submitted a threads form that names no thread.");
     });
 });

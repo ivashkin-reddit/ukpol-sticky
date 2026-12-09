@@ -47,7 +47,7 @@ export const THREAD_FIELDS = {
 } as const;
 
 /** The threads form's Open choices: a thread, by name after the prefix, or an action. */
-export const OPEN = { thread: "thread:", add: "action:add", import: "action:import" } as const;
+export const OPEN = { thread: "thread:", add: "action:add", import: "action:import", help: "action:help" } as const;
 /** The thread form's Then choices: every one but those that ask first (Rotate now, End now, Delete) saves first. */
 export const THEN = {
     save: "save",

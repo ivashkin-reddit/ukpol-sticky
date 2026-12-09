@@ -191,6 +191,7 @@ describe(onThreadsMenu, (): void => {
                 "thread:wc-01",
                 "action:add",
                 "action:import",
+                "action:help",
             ]);
         },
     );
@@ -205,7 +206,7 @@ describe(onThreadsMenu, (): void => {
         expect(form.description).toBe(
             "Sticky Manager can't read its stored thread configs. Restore the latest backup with Import.",
         );
-        expect(optionValues(form.fields, "open")).toStrictEqual(["action:import"]);
+        expect(optionValues(form.fields, "open")).toStrictEqual(["action:import", "action:help"]);
     });
 });
 
@@ -233,6 +234,7 @@ describe(onThreadsForm, (): void => {
     it.for<readonly [string, string, string]>([
         ["Add a thread", "action:add", "addThreadForm"],
         ["Import thread configs", "action:import", "importForm"],
+        ["Help", "action:help", "helpForm"],
     ])("opens %s's form", TEST_OPTIONS, async ([, open, formName]): Promise<void> => {
         expect.assertions(1);
 
@@ -243,8 +245,8 @@ describe(onThreadsForm, (): void => {
 
     it.for<readonly [string, string | undefined, string]>([
         ["a thread deleted since", "thread:gone", "gone was deleted since this form was opened."],
-        ["no choice", undefined, "Choose a thread, Add a thread or Import thread configs."],
-        ["a choice no form offers", "other", "Choose a thread, Add a thread or Import thread configs."],
+        ["no choice", undefined, "Choose a thread, Add a thread, Import thread configs or Help."],
+        ["a choice no form offers", "other", "Choose a thread, Add a thread, Import thread configs or Help."],
     ])("shows the threads form again after %s", TEST_OPTIONS, async ([, open, notice]): Promise<void> => {
         expect.assertions(2);
 
@@ -253,7 +255,8 @@ describe(onThreadsForm, (): void => {
         const form = shown(await onThreadsForm({ open }, world.context));
 
         expect(form.form).toBe("threadsForm");
-        expect(form.description?.startsWith(notice)).toBe(true);
+        // The notice follows the form's purpose.
+        expect(form.description).toContain(notice);
     });
 
     it("names the slots other threads hold in the thread form's Pin choice", TEST_OPTIONS, async (): Promise<void> => {
