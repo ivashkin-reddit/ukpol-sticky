@@ -1,12 +1,13 @@
-import { getPin, getSchedule } from "../configuration/index.js";
+import { getPin } from "../configuration/index.js";
 import type { Pin, ThreadConfig } from "../configuration/index.js";
 import { slotOf } from "../highlights/index.js";
 import type { Highlight } from "../highlights/index.js";
 import { findMissedChecks } from "./domain/refreshRules.js";
 import { findAttentionReasons, putFirst } from "./domain/statusRules.js";
 import type { AttentionReason } from "./domain/statusRules.js";
-import type { Handover, OwnTextRecord, PendingRefresh, RefreshStatus, RotationPorts } from "./ports.js";
+import type { Ending, Handover, OwnTextRecord, PendingRefresh, RefreshStatus, RotationPorts } from "./ports.js";
 import { inRefreshOrder } from "./threadConfigOrder.js";
+import { hasDueTime } from "./triggers.js";
 
 export type StatusPorts = Pick<
     RotationPorts,
@@ -35,7 +36,8 @@ export interface ReadableThreadStatus {
     readonly configName: string;
     /** Whether it runs; a paused thread keeps its live post but is neither refreshed nor rotated. */
     readonly running: boolean;
-    readonly hasSchedule: boolean;
+    /** Whether its live post is due by time: a schedule, or a one-off thread's age limit. */
+    readonly hasDueTime: boolean;
     /** Where its thread config pins its live posts. */
     readonly pin: Pin;
     readonly livePost: LivePostStatus;
@@ -82,6 +84,7 @@ interface StatusSnapshot {
     readonly pending: readonly PendingRefresh[];
     readonly livePostIds: Readonly<Record<string, string>>;
     readonly handovers: Readonly<Record<string, Handover>>;
+    readonly endings: Readonly<Record<string, Ending>>;
     readonly refreshStatuses: Readonly<Record<string, RefreshStatus>>;
     readonly hourlyCheck: HourlyCheckStatus;
     /** The pinned posts' IDs, in display order. */
@@ -113,18 +116,20 @@ function describeCheckRuns(runs: readonly Date[]): CheckRunsRecord | undefined {
 }
 
 async function takeSnapshot(configNames: readonly string[], ports: StatusPorts): Promise<StatusSnapshot> {
-    const [pending, livePostIds, handovers, refreshStatuses, scheduled, checkRuns, highlights] = await Promise.all([
-        ports.refreshJobs.pending(),
-        ports.livePosts.all(),
-        ports.livePosts.handovers(),
-        ports.refreshStatus.read(configNames),
-        ports.refreshJobs.hasHourlyCheck(),
-        ports.refreshCheckRuns.list(),
-        ports.highlights.list(),
-    ]);
+    const [pending, livePostIds, handovers, endings, refreshStatuses, scheduled, checkRuns, highlights] =
+        await Promise.all([
+            ports.refreshJobs.pending(),
+            ports.livePosts.all(),
+            ports.livePosts.handovers(),
+            ports.livePosts.endings(),
+            ports.refreshStatus.read(configNames),
+            ports.refreshJobs.hasHourlyCheck(),
+            ports.refreshCheckRuns.list(),
+            ports.highlights.list(),
+        ]);
     const highlightOrder = highlights.map((entry: Highlight): string => entry.postId);
     const hourlyCheck = { scheduled, runs: describeCheckRuns(checkRuns) };
-    return { now: new Date(), pending, livePostIds, handovers, refreshStatuses, hourlyCheck, highlightOrder };
+    return { now: new Date(), pending, livePostIds, handovers, endings, refreshStatuses, hourlyCheck, highlightOrder };
 }
 
 /** The thread config's live post as Reddit shows it; one Reddit cannot give is shown as such, and logged. */
@@ -157,16 +162,20 @@ async function readLivePost(
 }
 
 /** What the status read of one thread config, before deciding whether it needs attention. */
-type ThreadFacts = Pick<ReadableThreadStatus, "handover" | "hasSchedule" | "livePost" | "refreshStatus"> &
+type ThreadFacts = Pick<ReadableThreadStatus, "handover" | "hasDueTime" | "livePost" | "refreshStatus"> &
     Readonly<{ postId: string | undefined }>;
 
-/** Why a running thread config needs attention; a paused one never does, as nothing refreshes it. */
+/**
+ * Why a running thread config needs attention; a paused one never does, as nothing refreshes it, and an ended one only
+ * while its ending is unfinished.
+ */
 async function attentionOf(
     config: ThreadConfig,
     facts: ThreadFacts,
     context: Readonly<{ snapshot: StatusSnapshot; ports: StatusPorts }>,
 ): Promise<readonly AttentionReason[]> {
-    if (!config.enabled) {
+    const ended = config.ended === true;
+    if (!config.enabled && !ended) {
         return [];
     }
 
@@ -174,9 +183,11 @@ async function attentionOf(
     return findAttentionReasons(
         {
             applied: await context.ports.appliedThreadConfigs.matches(config),
+            ended,
             hasLivePost: facts.postId !== undefined,
             hasUnfinishedHandover: facts.handover !== undefined,
-            hasSchedule: facts.hasSchedule,
+            hasUnfinishedEnding: Object.hasOwn(snapshot.endings, config.name),
+            hasDueTime: facts.hasDueTime,
             pendingRunTimes: snapshot.pending
                 .filter((refresh: PendingRefresh): boolean => refresh.configName === config.name)
                 .map((refresh: PendingRefresh): Date => refresh.runAt),
@@ -198,13 +209,13 @@ async function readThread(config: ThreadConfig, snapshot: StatusSnapshot, ports:
         livePost,
         refreshStatus: ownValue(snapshot.refreshStatuses, config.name) ?? NO_REFRESH_STATUS,
         handover: ownValue(snapshot.handovers, config.name),
-        hasSchedule: getSchedule(config) !== undefined,
+        hasDueTime: hasDueTime(config),
     };
     return {
         kind: "readable",
         configName: config.name,
         running: config.enabled,
-        hasSchedule: facts.hasSchedule,
+        hasDueTime: facts.hasDueTime,
         pin: getPin(config),
         livePost,
         ownText,

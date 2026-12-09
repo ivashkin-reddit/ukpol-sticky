@@ -1,15 +1,15 @@
 import { addSeconds } from "date-fns";
-import { getSchedule } from "../configuration/index.js";
 import type { ThreadConfig } from "../configuration/index.js";
 import { findNextRefresh, isDueAtOnce, isRetryToCome } from "./domain/refreshRules.js";
 import type { NextRefresh, ThreadRefreshState } from "./domain/refreshRules.js";
-import { getRotationTime } from "./domain/rotationRules.js";
+import { findDueTime } from "./domain/rotationRules.js";
 import { forgetRemovedThreadConfigs, forgetThreadConfigs } from "./forgetThreadConfigs.js";
 import type { ForgetPorts } from "./forgetThreadConfigs.js";
 import type { PendingRefresh, RefreshJobs, RefreshStatus, RefreshStatusStore, RotationPorts } from "./ports.js";
 import { alertingOnRefreshFailure } from "./refreshFailures.js";
 import type { RefreshFailureAlertPorts } from "./refreshFailures.js";
 import { inRefreshOrder } from "./threadConfigOrder.js";
+import { hasDueTime, triggersOf } from "./triggers.js";
 
 // A refresh requested now, as after a config page save, runs a second later.
 const REQUESTED_REFRESH_DELAY_SECONDS = 1;
@@ -46,23 +46,25 @@ export function describeThreadConfigs(configNames: readonly string[]): string {
     return `${configNames.length === 1 ? "thread config" : "thread configs"} ${configNames.join(", ")}`;
 }
 
-/** What findNextRefresh reads of `config`; its live post is read from Reddit only for its rotation time. */
+/**
+ * What findNextRefresh reads of `config`; its live post is read from Reddit only for when it is due by time, a
+ * schedule or a one-off thread's age limit.
+ */
 async function readRefreshState(
     config: ThreadConfig,
     failed: boolean,
     ports: SchedulePorts,
 ): Promise<ThreadRefreshState> {
     const postId = await ports.livePosts.get(config.name);
-    const schedule = getSchedule(config);
     return {
         applied: await ports.appliedThreadConfigs.matches(config),
         failed,
         hasLivePost: postId !== undefined,
         hasUnfinishedHandover: Object.hasOwn(await ports.livePosts.handovers(), config.name),
-        rotationTime:
-            postId === undefined || schedule === undefined
+        dueTime:
+            postId === undefined || !hasDueTime(config)
                 ? undefined
-                : getRotationTime((await ports.posts.get(postId)).createdAt, schedule),
+                : findDueTime((await ports.posts.get(postId)).createdAt, triggersOf(config)),
     };
 }
 

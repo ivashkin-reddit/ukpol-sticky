@@ -19,7 +19,7 @@ const HEALTHY: ReadableThreadStatus = {
     kind: "readable",
     configName: "daily-thread",
     running: true,
-    hasSchedule: true,
+    hasDueTime: true,
     pin: { kind: "slot", slot: 1 },
     livePost: {
         kind: "readable",
@@ -45,7 +45,7 @@ const FAILING: ReadableThreadStatus = {
     kind: "readable",
     configName: "loose-thread",
     running: true,
-    hasSchedule: false,
+    hasDueTime: false,
     pin: { kind: "none" },
     livePost: { kind: "unreadable", postId: "t3_loose" },
     ownText: undefined,

@@ -192,7 +192,7 @@ export function describeNextRefresh(status: ReadableThreadStatus, now: Date): st
     }
 
     if (nextRefreshAt === undefined) {
-        return status.hasSchedule ? "None scheduled" : "None: only its comment cap rotates it";
+        return status.hasDueTime ? "None scheduled" : "None: only its comment cap rotates it";
     }
 
     const time = formatTime(nextRefreshAt, now);
@@ -229,6 +229,8 @@ function describeFinding(finding: CheckFinding): string {
             return "It has no live post; the refresh check requests a refresh within the hour.";
         case "unfinished handover":
             return "Its handover is unfinished and no retry is pending; the refresh check requests a refresh within the hour.";
+        case "unfinished ending":
+            return "Its ending is unfinished and no retry is pending; the refresh check requests a refresh within the hour.";
     }
 }
 
@@ -256,6 +258,8 @@ function briefFinding(finding: CheckFinding): string {
             return "it has no live post";
         case "unfinished handover":
             return "its handover is unfinished";
+        case "unfinished ending":
+            return "its ending is unfinished";
     }
 }
 

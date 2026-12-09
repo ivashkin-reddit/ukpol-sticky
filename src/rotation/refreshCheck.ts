@@ -1,14 +1,14 @@
 import { subDays } from "date-fns";
-import { getSchedule } from "../configuration/index.js";
 import type { ThreadConfig } from "../configuration/index.js";
 import { CHECK_RUNS_KEPT_DAYS, findCheckFinding, findMissedChecks } from "./domain/refreshRules.js";
 import type { CheckFinding } from "./domain/refreshRules.js";
 import { forgetRemovedThreadConfigs } from "./forgetThreadConfigs.js";
-import type { Handover, PendingRefresh, RotationPorts } from "./ports.js";
+import type { Ending, Handover, PendingRefresh, RotationPorts } from "./ports.js";
 import { alertingOnRefreshFailure, describeFailure } from "./refreshFailures.js";
 import { describeThreadConfigs, requestThreadRefresh } from "./refreshSchedule.js";
 import type { RequestPorts } from "./refreshSchedule.js";
 import { inRefreshOrder } from "./threadConfigOrder.js";
+import { hasDueTime } from "./triggers.js";
 
 export type CheckPorts = RequestPorts;
 
@@ -18,6 +18,7 @@ interface CheckSnapshot {
     readonly pending: readonly PendingRefresh[];
     readonly livePostIds: Readonly<Record<string, string>>;
     readonly handovers: Readonly<Record<string, Handover>>;
+    readonly endings: Readonly<Record<string, Ending>>;
 }
 
 type ThreadCheckFailure = Readonly<{ configName: string; error: unknown }>;
@@ -28,6 +29,7 @@ async function takeSnapshot(ports: CheckPorts): Promise<CheckSnapshot> {
         pending: await ports.refreshJobs.pending(),
         livePostIds: await ports.livePosts.all(),
         handovers: await ports.livePosts.handovers(),
+        endings: await ports.livePosts.endings(),
     };
 }
 
@@ -49,6 +51,8 @@ function describeFinding(configName: string, finding: CheckFinding): Readonly<{ 
             };
         case "unfinished handover":
             return { line: `${requested}: its handover is unfinished, and no retry of it was pending.`, anomaly: true };
+        case "unfinished ending":
+            return { line: `${requested}: its ending is unfinished, and no retry of it was pending.`, anomaly: true };
         case "no live post":
             return { line: `${requested}: it has no live post.`, anomaly: false };
     }
@@ -60,7 +64,8 @@ async function checkThread(config: ThreadConfig, snapshot: CheckSnapshot, ports:
             applied: await ports.appliedThreadConfigs.matches(config),
             hasLivePost: Object.hasOwn(snapshot.livePostIds, config.name),
             hasUnfinishedHandover: Object.hasOwn(snapshot.handovers, config.name),
-            hasSchedule: getSchedule(config) !== undefined,
+            hasUnfinishedEnding: Object.hasOwn(snapshot.endings, config.name),
+            hasDueTime: hasDueTime(config),
             pendingRunTimes: snapshot.pending
                 .filter((refresh: PendingRefresh): boolean => refresh.configName === config.name)
                 .map((refresh: PendingRefresh): Date => refresh.runAt),

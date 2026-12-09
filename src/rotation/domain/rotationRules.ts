@@ -1,4 +1,5 @@
 import { addHours } from "date-fns";
+import type { EndingReason } from "../../changes/index.js";
 import type { Schedule, ThreadConfig } from "../../configuration/index.js";
 
 // A daily live post runs until the first post time at least this many hours after it was created, so one created
@@ -45,6 +46,12 @@ export interface RotationTriggers {
     readonly commentCap: number | undefined;
 }
 
+/** When a live post is next due by time, and whether it then ends rather than rotates. */
+export interface DueTime {
+    readonly at: Date;
+    readonly ends: boolean;
+}
+
 /** Why a live post is due for rotation. */
 export type RotationReason =
     Readonly<{ kind: "comment cap"; commentCap: number }> | Readonly<{ kind: "rotation time"; rotationTime: Date }>;
@@ -68,6 +75,67 @@ export function findRotationReason(
     return commentCap !== undefined && post.numberOfComments >= commentCap
         ? { kind: "comment cap", commentCap }
         : undefined;
+}
+
+/** When a one-off thread's live post, created at `postDate`, reaches its age limit of `hours`. */
+export function getAgeLimitTime(postDate: Date, hours: number): Date {
+    return addHours(postDate, hours);
+}
+
+/**
+ * What makes a thread config's live post due, and what is done then: a recurring thread rotates; a sunset thread ends
+ * at its rotation trigger instead; a one-off thread ends at its age limit or comment cap.
+ */
+export interface DueTriggers extends RotationTriggers {
+    /** A one-off thread's age limit, in hours. */
+    readonly ageLimit: number | undefined;
+    readonly onDue: "end" | "rotate" | "sunset";
+}
+
+/** What a live post's due trigger makes the refresh do. */
+export type DueAction =
+    Readonly<{ kind: "end"; reason: EndingReason }> | Readonly<{ kind: "rotate"; reason: RotationReason }>;
+
+/** When a one-off thread's live post ends: at its age limit, or else at its comment cap; undefined while neither. */
+function findOneOffEnding(post: LivePostState, triggers: DueTriggers, now: number): DueAction | undefined {
+    const { ageLimit, commentCap } = triggers;
+    if (ageLimit !== undefined && getAgeLimitTime(post.createdAt, ageLimit).getTime() <= now) {
+        return { kind: "end", reason: { kind: "ageLimit", hours: ageLimit } };
+    }
+
+    return commentCap !== undefined && post.numberOfComments >= commentCap
+        ? { kind: "end", reason: { kind: "commentCap", commentCap, sunset: false } }
+        : undefined;
+}
+
+/**
+ * What a live post is due for at `now`: a one-off thread ends at its age limit or comment cap; a recurring thread
+ * rotates at its rotation time or comment cap, or, with a sunset, ends there instead. Undefined while nothing is due.
+ */
+export function findDueAction(post: LivePostState, triggers: DueTriggers, now: number): DueAction | undefined {
+    if (triggers.onDue === "end") {
+        return findOneOffEnding(post, triggers, now);
+    }
+
+    const reason = findRotationReason(post, triggers, now);
+    if (reason === undefined || triggers.onDue === "rotate") {
+        return reason === undefined ? undefined : { kind: "rotate", reason };
+    }
+
+    return reason.kind === "comment cap"
+        ? { kind: "end", reason: { kind: "commentCap", commentCap: reason.commentCap, sunset: true } }
+        : { kind: "end", reason: { kind: "rotationTime" } };
+}
+
+/** When a live post created at `createdAt` is next due by time; undefined when only its comment cap makes it due. */
+export function findDueTime(createdAt: Date, triggers: DueTriggers): DueTime | undefined {
+    if (triggers.ageLimit !== undefined) {
+        return { at: getAgeLimitTime(createdAt, triggers.ageLimit), ends: true };
+    }
+
+    return triggers.schedule === undefined
+        ? undefined
+        : { at: getRotationTime(createdAt, triggers.schedule), ends: triggers.onDue !== "rotate" };
 }
 
 /**

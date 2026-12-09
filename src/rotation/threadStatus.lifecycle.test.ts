@@ -1,0 +1,61 @@
+import { describe, expect, it } from "vitest";
+import { freezeTime } from "../../tests/support/fakeClock.js";
+import { findingPostsById } from "../../tests/support/fakePosts.js";
+import { createFakeRotationPorts } from "../../tests/support/fakeRotationPorts.js";
+import { DAILY_CONFIG, dailyPost } from "../../tests/support/rotationFixtures.js";
+import type { ThreadConfig } from "../configuration/index.js";
+import type { ThreadStatus } from "./threadStatus.js";
+import { getThreadStatuses } from "./threadStatus.js";
+
+// The status of ended and one-off threads: an ended thread needs attention only while its ending is unfinished.
+
+// Unit tests run in milliseconds; a second is far beyond any legitimate run.
+const TEST_OPTIONS = { timeout: 1000 };
+
+const ENDED: ThreadConfig = { ...DAILY_CONFIG, enabled: false, ended: true };
+
+async function statusOf(config: ThreadConfig, livePostIds: Readonly<Record<string, string>>): Promise<ThreadStatus> {
+    freezeTime("2026-04-21T10:00:00Z");
+    const fakes = createFakeRotationPorts([config]);
+    fakes.livePosts.all.mockResolvedValue(livePostIds);
+    fakes.posts.get.mockImplementation(findingPostsById([dailyPost("t3_daily").post]));
+    const [status] = (await getThreadStatuses([config], fakes.ports)).threads;
+    if (status === undefined) {
+        throw new Error("No status was read.");
+    }
+
+    return status;
+}
+
+describe("getThreadStatuses and the lifecycle", (): void => {
+    it(
+        "finds an ended thread that still has a live post and no refresh coming",
+        TEST_OPTIONS,
+        async (): Promise<void> => {
+            expect.assertions(1);
+
+            const status = await statusOf(ENDED, { "daily-thread": "t3_daily" });
+
+            expect(status.kind === "readable" ? status.attention : undefined).toStrictEqual([
+                { kind: "check", finding: { kind: "unfinished ending" } },
+            ]);
+        },
+    );
+
+    it("finds nothing wrong with an ended thread whose ending finished", TEST_OPTIONS, async (): Promise<void> => {
+        expect.assertions(1);
+
+        const status = await statusOf(ENDED, {});
+
+        expect(status.kind === "readable" ? status.attention : undefined).toStrictEqual([]);
+    });
+
+    it("counts a one-off thread's age limit as due by time", TEST_OPTIONS, async (): Promise<void> => {
+        expect.assertions(1);
+
+        const oneOff: ThreadConfig = { ...DAILY_CONFIG, frequency: "one-off", postTime: null, ageLimit: 48 };
+        const status = await statusOf(oneOff, { "daily-thread": "t3_daily" });
+
+        expect(status.kind === "readable" ? status.hasDueTime : undefined).toBe(true);
+    });
+});

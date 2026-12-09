@@ -1,5 +1,6 @@
 import { addHours, addMinutes, addSeconds, subMinutes } from "date-fns";
 import { millisecondsInHour } from "date-fns/constants";
+import type { DueTime } from "./rotationRules.js";
 
 // A refresh scheduled for a time runs a few seconds after it, so whatever is due is due by then.
 const REFRESH_JOB_DELAY_SECONDS = 5;
@@ -11,6 +12,8 @@ const STUCK_AFTER_MINUTES = 10;
 /** Why a thread config's next refresh is scheduled, as its log line ends. */
 export type RefreshReason =
     | "to apply its stored thread config"
+    | "to end it"
+    | "to finish its ending"
     | "to finish its handover"
     | "to publish its live post"
     | "to retry it after a failure"
@@ -27,8 +30,11 @@ export interface ThreadRefreshState {
     readonly failed: boolean;
     readonly hasLivePost: boolean;
     readonly hasUnfinishedHandover: boolean;
-    /** When its live post is due for rotation; undefined when it has no live post or its thread config no schedule. */
-    readonly rotationTime: Date | undefined;
+    /**
+     * When its live post is next due by time, and whether it then ends; undefined when it has no live post, or only its
+     * comment cap makes it due.
+     */
+    readonly dueTime: DueTime | undefined;
 }
 
 /** When a thread config's next refresh runs, and why. */
@@ -66,9 +72,9 @@ export function findNextRefresh(state: ThreadRefreshState, now: Date): NextRefre
         return { at: runTime(now, now), reason: "to finish its handover" };
     }
 
-    return state.rotationTime === undefined
+    return state.dueTime === undefined
         ? undefined
-        : { at: runTime(state.rotationTime, now), reason: "to rotate it" };
+        : { at: runTime(state.dueTime.at, now), reason: state.dueTime.ends ? "to end it" : "to rotate it" };
 }
 
 /** Whether a refresh due at `runAt` can still be expected to run as of `now`: it is not long past its time. */
@@ -100,11 +106,16 @@ export interface ThreadCheckState {
     readonly applied: boolean;
     readonly hasLivePost: boolean;
     readonly hasUnfinishedHandover: boolean;
-    /** Whether its thread config has a schedule. */
-    readonly hasSchedule: boolean;
+    /** Whether an ending of it is recorded and not finished. */
+    readonly hasUnfinishedEnding: boolean;
+    /** Whether its live post is due by time: a schedule, or a one-off thread's age limit. */
+    readonly hasDueTime: boolean;
     /** When each of its pending refreshes is due. */
     readonly pendingRunTimes: readonly Date[];
 }
+
+/** What the refresh check reads of an ended thread config. */
+export type EndedCheckState = Pick<ThreadCheckState, "hasLivePost" | "hasUnfinishedEnding" | "pendingRunTimes">;
 
 /** Why the refresh check requests a thread config's refresh. */
 export type CheckFinding =
@@ -112,6 +123,7 @@ export type CheckFinding =
     | Readonly<{ kind: "no live post" }>
     | Readonly<{ kind: "stuck"; stuckAt: Date }>
     | Readonly<{ kind: "unapplied" }>
+    | Readonly<{ kind: "unfinished ending" }>
     | Readonly<{ kind: "unfinished handover" }>;
 
 /** What makes a thread config need a refresh now, if anything does. */
@@ -145,7 +157,20 @@ export function findCheckFinding(state: ThreadCheckState, now: Date): CheckFindi
         return retryPending ? undefined : needNow;
     }
 
-    return state.hasSchedule && state.pendingRunTimes.length === 0 ? { kind: "missing" } : undefined;
+    return state.hasDueTime && state.pendingRunTimes.length === 0 ? { kind: "missing" } : undefined;
+}
+
+/**
+ * Whether the refresh check must request an ended thread config's refresh: when it still has a live post, or an
+ * unfinished ending, and no refresh of it is due within the retry delay.
+ */
+export function findEndedCheckFinding(state: EndedCheckState, now: Date): CheckFinding | undefined {
+    if (!state.hasLivePost && !state.hasUnfinishedEnding) {
+        return undefined;
+    }
+
+    const retryPending = state.pendingRunTimes.some((runAt: Date): boolean => isDueWithinRetryDelay(runAt, now));
+    return retryPending ? undefined : { kind: "unfinished ending" };
 }
 
 /** How long the refresh check keeps its record of its runs: a 7-day soak, and a day besides. */

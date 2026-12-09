@@ -68,6 +68,8 @@ describe(redisRefreshStatus, (): void => {
         ["to publish its live post", "publish"],
         ["to finish its handover", "handover"],
         ["to rotate it", "rotate"],
+        ["to end it", "end"],
+        ["to finish its ending", "ending"],
         ["requested", "requested"],
     ])(
         "stores the reason %s as the stable code %s, and reads it back",

@@ -25,6 +25,10 @@ function encodeReason(reason: NextRefreshReason): string {
             return "handover";
         case "to rotate it":
             return "rotate";
+        case "to end it":
+            return "end";
+        case "to finish its ending":
+            return "ending";
         case "requested":
             return "requested";
     }
@@ -43,6 +47,10 @@ function decodeReason(code: string | undefined): NextRefreshReason | undefined {
             return "to finish its handover";
         case "rotate":
             return "to rotate it";
+        case "end":
+            return "to end it";
+        case "ending":
+            return "to finish its ending";
         case "requested":
             return "requested";
         case undefined:

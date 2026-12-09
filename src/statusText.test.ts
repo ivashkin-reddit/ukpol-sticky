@@ -24,7 +24,7 @@ const HEALTHY: ReadableThreadStatus = {
     kind: "readable",
     configName: "daily-thread",
     running: true,
-    hasSchedule: true,
+    hasDueTime: true,
     pin: { kind: "slot", slot: 1 },
     livePost: {
         kind: "readable",
@@ -100,7 +100,7 @@ describe(describeNextRefresh, (): void => {
     it("says a thread config with no schedule rotates only at its comment cap", TEST_OPTIONS, (): void => {
         expect.assertions(1);
 
-        expect(describeNextRefresh({ ...HEALTHY, hasSchedule: false, refreshStatus: NO_NEXT_REFRESH }, NOW)).toBe(
+        expect(describeNextRefresh({ ...HEALTHY, hasDueTime: false, refreshStatus: NO_NEXT_REFRESH }, NOW)).toBe(
             "None: only its comment cap rotates it",
         );
     });
@@ -204,6 +204,7 @@ describe(describeAttention, (): void => {
             { kind: "check", finding: { kind: "unapplied" } },
             { kind: "check", finding: { kind: "no live post" } },
             { kind: "check", finding: { kind: "unfinished handover" } },
+            { kind: "check", finding: { kind: "unfinished ending" } },
             { kind: "postUnreadable" },
         ];
 
@@ -214,6 +215,7 @@ describe(describeAttention, (): void => {
             "Its saved thread config has not been applied; the refresh check requests a refresh within the hour.",
             "It has no live post; the refresh check requests a refresh within the hour.",
             "Its handover is unfinished and no retry is pending; the refresh check requests a refresh within the hour.",
+            "Its ending is unfinished and no retry is pending; the refresh check requests a refresh within the hour.",
             "Its live post could not be read from Reddit.",
         ]);
     });
@@ -257,6 +259,21 @@ describe(describeShownStatus, (): void => {
         ).toBe("Showed the status to u/mod_user: 1 thread config, 0 need attention.");
         expect(describeShownStatus("mod_user", undefined)).toBe(
             "Showed the status to u/mod_user: the stored thread configs cannot be read.",
+        );
+    });
+
+    it("names an unfinished ending as the reason for attention", TEST_OPTIONS, (): void => {
+        expect.assertions(1);
+
+        const ending: ReadableThreadStatus = {
+            ...FAILING,
+            attention: [{ kind: "check", finding: { kind: "unfinished ending" } }],
+        };
+
+        expect(
+            describeShownStatus("mod_user", { threads: [ending], hourlyCheck: { scheduled: true, runs: undefined } }),
+        ).toBe(
+            "Showed the status to u/mod_user: 1 thread config, 1 needs attention (loose-thread: its ending is unfinished).",
         );
     });
 });

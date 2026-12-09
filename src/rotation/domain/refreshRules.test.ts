@@ -21,7 +21,7 @@ const SETTLED: ThreadRefreshState = {
     failed: false,
     hasLivePost: true,
     hasUnfinishedHandover: false,
-    rotationTime: new Date("2026-04-21T12:30:00Z"),
+    dueTime: { at: new Date("2026-04-21T12:30:00Z"), ends: false },
 };
 
 describe(findNextRefresh, (): void => {
@@ -37,7 +37,9 @@ describe(findNextRefresh, (): void => {
     it("schedules an overdue rotation five seconds from now, never in the past", TEST_OPTIONS, (): void => {
         expect.assertions(1);
 
-        expect(findNextRefresh({ ...SETTLED, rotationTime: new Date("2026-04-21T04:00:00Z") }, NOW)).toStrictEqual({
+        expect(
+            findNextRefresh({ ...SETTLED, dueTime: { at: new Date("2026-04-21T04:00:00Z"), ends: false } }, NOW),
+        ).toStrictEqual({
             at: new Date("2026-04-21T10:00:05Z"),
             reason: "to rotate it",
         });
@@ -46,12 +48,12 @@ describe(findNextRefresh, (): void => {
     it("needs no refresh for a thread config with a live post and no schedule", TEST_OPTIONS, (): void => {
         expect.assertions(1);
 
-        expect(findNextRefresh({ ...SETTLED, rotationTime: undefined }, NOW)).toBeUndefined();
+        expect(findNextRefresh({ ...SETTLED, dueTime: undefined }, NOW)).toBeUndefined();
     });
 
     it.for<readonly [Partial<ThreadRefreshState>, string]>([
         [{ applied: false }, "to apply its stored thread config"],
-        [{ hasLivePost: false, rotationTime: undefined }, "to publish its live post"],
+        [{ hasLivePost: false, dueTime: undefined }, "to publish its live post"],
         [{ hasUnfinishedHandover: true }, "to finish its handover"],
     ])("schedules a refresh at once when %j", TEST_OPTIONS, ([change, reason]): void => {
         expect.assertions(1);
@@ -65,7 +67,11 @@ describe(findNextRefresh, (): void => {
     it("retries a failure fifteen minutes on, leaving an overdue rotation time out", TEST_OPTIONS, (): void => {
         expect.assertions(1);
 
-        const failedWhileOverdue = { ...SETTLED, failed: true, rotationTime: new Date("2026-04-21T09:30:00Z") };
+        const failedWhileOverdue = {
+            ...SETTLED,
+            failed: true,
+            dueTime: { at: new Date("2026-04-21T09:30:00Z"), ends: false },
+        };
 
         expect(findNextRefresh(failedWhileOverdue, NOW)).toStrictEqual({
             at: new Date("2026-04-21T10:15:05Z"),
@@ -143,7 +149,8 @@ const ON_TRACK: ThreadCheckState = {
     applied: true,
     hasLivePost: true,
     hasUnfinishedHandover: false,
-    hasSchedule: true,
+    hasUnfinishedEnding: false,
+    hasDueTime: true,
     pendingRunTimes: [new Date("2026-04-21T12:30:05Z")],
 };
 
@@ -163,7 +170,7 @@ describe(findCheckFinding, (): void => {
     it("needs nothing pending for a thread config with a live post and no schedule", TEST_OPTIONS, (): void => {
         expect.assertions(1);
 
-        expect(findCheckFinding({ ...ON_TRACK, hasSchedule: false, pendingRunTimes: [] }, NOW)).toBeUndefined();
+        expect(findCheckFinding({ ...ON_TRACK, hasDueTime: false, pendingRunTimes: [] }, NOW)).toBeUndefined();
     });
 
     it("finds a refresh more than ten minutes past its time stuck, before anything else", TEST_OPTIONS, (): void => {

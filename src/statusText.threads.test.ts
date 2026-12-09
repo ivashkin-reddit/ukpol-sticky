@@ -22,7 +22,7 @@ const STATUS: ReadableThreadStatus = {
     kind: "readable",
     configName: "wc-01",
     running: false,
-    hasSchedule: true,
+    hasDueTime: true,
     pin: { kind: "slot", slot: 3 },
     livePost: {
         kind: "readable",

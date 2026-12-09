@@ -1,4 +1,4 @@
-import { findCheckFinding } from "./refreshRules.js";
+import { findCheckFinding, findEndedCheckFinding } from "./refreshRules.js";
 import type { CheckFinding, ThreadCheckState } from "./refreshRules.js";
 
 /** Why the status shows a thread config as needing attention. */
@@ -9,6 +9,8 @@ export type AttentionReason =
 
 /** What the status reads of a thread config in force: what the refresh check reads, and two facts of its own. */
 export interface AttentionState extends ThreadCheckState {
+    /** Whether the thread config has ended: the check then asks only that its ending is finished. */
+    readonly ended: boolean;
     readonly lastRefreshFailed: boolean;
     /** False when its live post could not be read from Reddit. */
     readonly postReadable: boolean;
@@ -27,7 +29,7 @@ function checkReason(finding: CheckFinding): AttentionReason {
  * disagree; a refresh due within the retry delay, or one running, is no reason.
  */
 export function findAttentionReasons(state: AttentionState, now: Date): readonly AttentionReason[] {
-    const finding = findCheckFinding(state, now);
+    const finding = state.ended ? findEndedCheckFinding(state, now) : findCheckFinding(state, now);
     return [
         ...(state.lastRefreshFailed ? [FAILED] : []),
         ...(finding === undefined ? [] : [checkReason(finding)]),

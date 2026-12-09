@@ -14,7 +14,7 @@ const PAUSED: ReadableThreadStatus = {
     kind: "readable",
     configName: "wc-01",
     running: false,
-    hasSchedule: false,
+    hasDueTime: false,
     pin: { kind: "slot", slot: 3 },
     livePost: {
         kind: "readable",

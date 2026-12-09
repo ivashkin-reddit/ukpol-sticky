@@ -79,7 +79,7 @@ describe(getThreadStatuses, (): void => {
                         kind: "readable",
                         configName: "daily-thread",
                         running: true,
-                        hasSchedule: true,
+                        hasDueTime: true,
                         pin: { kind: "none" },
                         livePost: {
                             kind: "readable",
