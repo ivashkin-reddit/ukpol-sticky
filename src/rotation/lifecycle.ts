@@ -1,9 +1,10 @@
 import { keptTitle } from "../changes/index.js";
 import type { PostRef } from "../changes/index.js";
-import { isOneOff } from "../configuration/index.js";
-import type { ThreadConfig } from "../configuration/index.js";
+import { fingerprint, isOneOff } from "../configuration/index.js";
+import type { ChangeOutcome, ThreadConfig } from "../configuration/index.js";
+import { endLivePost } from "./ending.js";
 import type { RotationPorts } from "./ports.js";
-import { findRunningThreadConfig } from "./refreshSchedule.js";
+import { findRunningThreadConfig, findThreadConfig } from "./refreshSchedule.js";
 import { recordedRefresh } from "./rotation.js";
 import { resumeHandover, rotateLivePost } from "./threadRefresh.js";
 import type { ThreadOutcome, ThreadRefresher } from "./threadRefresh.js";
@@ -100,5 +101,108 @@ export async function rotateThreadNow(request: RotateNowRequest, ports: Rotation
         return await runRotateNow(config, request, ports);
     } catch (error: unknown) {
         return { kind: "failed", error };
+    }
+}
+
+/** A moderator's End now: the thread as the form opened it, and the final note to end it with. */
+export interface EndNowRequest {
+    readonly configName: string;
+    readonly fingerprint: string;
+    readonly finalNote: string;
+    readonly moderator: string;
+}
+
+export type EndNowOutcome =
+    | Readonly<{ kind: "ended" }>
+    | Readonly<{ kind: "endingFailed"; error: unknown }>
+    | Readonly<{ kind: "endingLater" }>
+    | Readonly<{ kind: "unsaved"; outcome: ChangeOutcome }>;
+
+/** End now, holding the lock: finishes any unfinished handover, then ends the live post, naming who asked. */
+function endNowUnlocked(moderator: string): ThreadRefresher {
+    return async (config: ThreadConfig, ports): Promise<ThreadOutcome> => {
+        await resumeHandover(config, ports);
+        const ended = await endLivePost(config, `because u/${moderator} ended it now`, ports);
+        return ended === "ended" ? "ended" : "unchanged";
+    };
+}
+
+/** Whether the change path stored the change, or found it already stored. */
+function isStored(outcome: ChangeOutcome): boolean {
+    return outcome.kind === "saved" || outcome.kind === "repeated" || outcome.kind === "unchanged";
+}
+
+/** Ends the stored ended thread config's live post in this request, under its lock. */
+async function endInRequest(request: EndNowRequest, ports: RotationPorts): Promise<EndNowOutcome> {
+    const config = findThreadConfig(await ports.threadConfigs(), request.configName);
+    if (config === undefined) {
+        return { kind: "ended" };
+    }
+
+    try {
+        const outcome = await recordedRefresh(config, ports, endNowUnlocked(request.moderator));
+        return outcome === "skipped" ? { kind: "endingLater" } : { kind: "ended" };
+    } catch (error: unknown) {
+        return { kind: "endingFailed", error };
+    }
+}
+
+/**
+ * End now: the thread stored as ended, with its final note, through the change path, as the moderator's change; then
+ * its live post ended in this request. A change not saved ends nothing. An ending that fails, or that another refresh
+ * under way takes on, is finished by that refresh or the retry.
+ */
+export async function endThreadNow(request: EndNowRequest, ports: RotationPorts): Promise<EndNowOutcome> {
+    const outcome = await ports.threadConfigChanges({
+        change: { kind: "end", configName: request.configName, finalNote: request.finalNote, endedBecause: undefined },
+        expected: { kind: "thread", configName: request.configName, fingerprint: request.fingerprint },
+        moderator: request.moderator,
+        dropOwnText: false,
+    });
+    return isStored(outcome) ? await endInRequest(request, ports) : { kind: "unsaved", outcome };
+}
+
+/** A moderator's End it first: the thread as the delete form opened it. */
+export type EndThenDeleteRequest = Omit<EndNowRequest, "finalNote">;
+
+export type EndThenDeleteOutcome =
+    | Readonly<{ kind: "deleted" }>
+    | Readonly<{ kind: "notDeleted"; ending: "endingFailed" | "endingLater" }>
+    | Readonly<{ kind: "unsaved"; outcome: ChangeOutcome }>;
+
+/** Deletes the thread, now ended, against its stored version. */
+async function deleteEnded(request: EndThenDeleteRequest, ports: RotationPorts): Promise<EndThenDeleteOutcome> {
+    const ended = findThreadConfig(await ports.threadConfigs(), request.configName);
+    if (ended === undefined) {
+        return { kind: "deleted" };
+    }
+
+    const outcome = await ports.threadConfigChanges({
+        change: { kind: "delete", configName: request.configName },
+        expected: { kind: "thread", configName: request.configName, fingerprint: fingerprint(ended) },
+        moderator: request.moderator,
+        dropOwnText: false,
+    });
+    return isStored(outcome) ? { kind: "deleted" } : { kind: "unsaved", outcome };
+}
+
+/**
+ * End it first, then delete: End now with the thread's stored final note, then the deletion, only once the ending is
+ * done, so a thread is never deleted with its live post half ended.
+ */
+export async function endThenDelete(
+    request: EndThenDeleteRequest,
+    ports: RotationPorts,
+): Promise<EndThenDeleteOutcome> {
+    const stored = findThreadConfig(await ports.threadConfigs(), request.configName);
+    const ending = await endThreadNow({ ...request, finalNote: stored?.finalNote ?? "" }, ports);
+    switch (ending.kind) {
+        case "ended":
+            return await deleteEnded(request, ports);
+        case "endingFailed":
+        case "endingLater":
+            return { kind: "notDeleted", ending: ending.kind };
+        case "unsaved":
+            return ending;
     }
 }
