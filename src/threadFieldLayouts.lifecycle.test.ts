@@ -94,10 +94,10 @@ describe("the lifecycle fields' prompts", (): void => {
             "When the live post rotates by time, at the post time. Every recurring thread also rotates at its comment cap. A one-off thread's live post is never replaced: it ends at its age limit or comment cap.",
         );
         expect(CAP_HELP_ONE_OFF).toBe(
-            "The live post rotates when it has this many comments. A one-off thread ends at it instead, and may leave it empty if it has an age limit.",
+            "The live post rotates when it has this many comments. A one-off thread ends at it instead, and may leave it at 0, for none, if it has an age limit.",
         );
         expect(AGE_LIMIT_HELP).toBe(
-            "One-off threads only: the thread ends this many hours after its live post appears, 1 to 720. Leave it empty to end only at the comment cap. Ignored for other frequencies.",
+            "One-off threads only: the thread ends this many hours after its live post appears, 1 to 720. Leave it at 0, for none, to end only at the comment cap. Ignored for other frequencies.",
         );
         expect(FINAL_NOTE_HELP).toBe(
             "The comment pinned on the live post when the thread ends: by End now, a sunset, or a one-off's limit. Leave it empty for none; ending still unpins and locks the post. Up to 10,000 characters.",

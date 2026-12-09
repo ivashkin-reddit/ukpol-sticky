@@ -53,8 +53,8 @@ The thread form shows the thread's state and its live post, then its settings:
 - **Title:** up to 300 characters, with an optional [date token](#date-tokens).
 - **Frequency:** Daily, Mondays to Sundays, **Only at the comment cap** for a thread replaced only when it fills, or **One-off: never replaced** for a thread that ends instead (see [Ending threads](#ending-threads-sunsets-and-one-off-threads)).
 - **Post time (UTC):** `HH:mm`, 24-hour. Ignored for Only at the comment cap and One-off.
-- **Comment cap:** a whole number, 1 or more. A one-off thread ends at it instead, and may leave it empty if it has an age limit.
-- **Age limit (hours):** one-off threads only: the thread ends this many hours after its live post appears, 1 to 720. Ignored for other frequencies.
+- **Comment cap:** a whole number, 1 or more. A one-off thread ends at it instead, and may leave it at 0, for none, if it has an age limit.
+- **Age limit (hours):** one-off threads only: the thread ends this many hours after its live post appears, 1 to 720. Leave it at 0, for none, to end only at the comment cap. Ignored for other frequencies.
 - **Pin:** **Not pinned**, **Same slot as the last live post**, or Slot 1 to 6. Slots 1 and 2 are old.reddit's two stickies; a slot another thread holds names it ("Slot 3: wc-01's").
 - **Lock the old post when it rotates.**
 

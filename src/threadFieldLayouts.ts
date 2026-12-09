@@ -24,11 +24,12 @@ const SHORT = 4;
 /** Frequency's standing help. */
 export const FREQUENCY_HELP =
     "When the live post rotates by time, at the post time. Every recurring thread also rotates at its comment cap. A one-off thread's live post is never replaced: it ends at its age limit or comment cap.";
+// Reddit shows a number field left empty as 0, and submits it so: the help names 0, which moderators see, as none.
 /** The comment cap's standing help. */
 export const CAP_HELP_ONE_OFF =
-    "The live post rotates when it has this many comments. A one-off thread ends at it instead, and may leave it empty if it has an age limit.";
+    "The live post rotates when it has this many comments. A one-off thread ends at it instead, and may leave it at 0, for none, if it has an age limit.";
 /** The age limit's standing help. */
-export const AGE_LIMIT_HELP = `One-off threads only: the thread ends this many hours after its live post appears, ${String(AGE_LIMIT_HOURS.min)} to ${String(AGE_LIMIT_HOURS.max)}. Leave it empty to end only at the comment cap. Ignored for other frequencies.`;
+export const AGE_LIMIT_HELP = `One-off threads only: the thread ends this many hours after its live post appears, ${String(AGE_LIMIT_HOURS.min)} to ${String(AGE_LIMIT_HOURS.max)}. Leave it at 0, for none, to end only at the comment cap. Ignored for other frequencies.`;
 /** The final note's standing help. */
 export const FINAL_NOTE_HELP = `The comment pinned on the live post when the thread ends: by End now, a sunset, or a one-off's limit. Leave it empty for none; ending still unpins and locks the post. Up to ${THREAD_LIMITS.finalNote.toLocaleString("en")} characters.`;
 
@@ -154,8 +155,8 @@ function scheduleFields(values: SettingsValues, help: FieldHelp): FormField[] {
 }
 
 /**
- * The comment cap. Not required by the form, as a one-off thread may leave it empty; reading the form asks a recurring
- * thread for one.
+ * The comment cap. Not required by the form, as a one-off thread may leave it at 0, for none; reading the form asks a
+ * recurring thread for one.
  */
 function capField(maxComments: number | undefined, help: FieldHelp): FormField {
     return {
