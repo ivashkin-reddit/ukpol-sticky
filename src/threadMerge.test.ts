@@ -38,9 +38,10 @@ describe("the fields' fingerprints a thread's forms carry", (): void => {
         const opened = settingsFieldFingerprints(REGULAR_MT);
         const retitled = settingsFieldFingerprints({ ...REGULAR_MT, title: "New" });
 
-        expect(opened).toHaveLength(6);
+        expect(opened).toHaveLength(7);
         expect(retitled.map((value: string, index: number): boolean => value === opened[index])).toStrictEqual([
             false,
+            true,
             true,
             true,
             true,
@@ -49,12 +50,12 @@ describe("the fields' fingerprints a thread's forms carry", (): void => {
         ]);
     });
 
-    it("are one per text the text form shows: the body, then the end note", TEST_OPTIONS, (): void => {
+    it("are one per text the text form shows: the body, the end note, then the final note", TEST_OPTIONS, (): void => {
         expect.assertions(2);
 
         const opened = textFieldFingerprints(REGULAR_MT);
 
-        expect(opened).toHaveLength(2);
+        expect(opened).toHaveLength(3);
         expect(textFieldFingerprints({ ...REGULAR_MT, endNote: "Bye" })[0]).toBe(opened[0]);
     });
 });

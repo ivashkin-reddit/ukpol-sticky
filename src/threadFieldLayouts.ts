@@ -1,5 +1,12 @@
 import type { FormField } from "@devvit/web/shared";
-import { MAX_PASTE_LENGTH, MAX_SLOT, SCHEDULE_FREQUENCIES, THREAD_LIMITS } from "./configuration/index.js";
+import {
+    AGE_LIMIT_HOURS,
+    MAX_PASTE_LENGTH,
+    MAX_SLOT,
+    ONE_OFF,
+    SCHEDULE_FREQUENCIES,
+    THREAD_LIMITS,
+} from "./configuration/index.js";
 import { OLD_REDDIT_SLOTS } from "./highlights/index.js";
 import { FREQUENCY_ONLY_CAP, PIN, THREAD_FIELDS } from "./threadFields.js";
 import type { FieldHelp, SettingsValues, SlotHolder, TextValues } from "./threadFields.js";
@@ -13,6 +20,17 @@ type Option = Readonly<{ label: string; value: string }>;
 /** A paragraph field's height, in lines, for a body or a pasted list, and for an end note. */
 const TALL = 12;
 const SHORT = 4;
+
+/** Frequency's standing help. */
+export const FREQUENCY_HELP =
+    "When the live post rotates by time, at the post time. Every recurring thread also rotates at its comment cap. A one-off thread's live post is never replaced: it ends at its age limit or comment cap.";
+/** The comment cap's standing help. */
+export const CAP_HELP_ONE_OFF =
+    "The live post rotates when it has this many comments. A one-off thread ends at it instead, and may leave it empty if it has an age limit.";
+/** The age limit's standing help. */
+export const AGE_LIMIT_HELP = `One-off threads only: the thread ends this many hours after its live post appears, ${String(AGE_LIMIT_HOURS.min)} to ${String(AGE_LIMIT_HOURS.max)}. Leave it empty to end only at the comment cap. Ignored for other frequencies.`;
+/** The final note's standing help. */
+export const FINAL_NOTE_HELP = `The comment pinned on the live post when the thread ends: by End now, a sunset, or a one-off's limit. Leave it empty for none; ending still unpins and locks the post. Up to ${THREAD_LIMITS.finalNote.toLocaleString("en")} characters.`;
 
 /** The help shown beside a field: what was given for it, else its standing help. */
 function helpFor(help: FieldHelp, name: string, standing?: string): string | undefined {
@@ -42,9 +60,15 @@ export function listField(name: string, label: string, text: string): FormField 
     return { type: "paragraph", name, label, defaultValue: text, disabled: true };
 }
 
-/** A required select, with the help given for it. */
+/** A required select, with the help given for it, else its standing help. */
 export function choiceField(
-    field: Readonly<{ name: string; label: string; options: readonly Option[]; chosen: string | undefined }>,
+    field: Readonly<{
+        name: string;
+        label: string;
+        options: readonly Option[];
+        chosen: string | undefined;
+        standing?: string | undefined;
+    }>,
     help: FieldHelp,
 ): FormField {
     return {
@@ -54,7 +78,7 @@ export function choiceField(
         options: [...field.options],
         ...(field.chosen === undefined ? {} : { defaultValue: [field.chosen] }),
         required: true,
-        helpText: helpFor(help, field.name),
+        helpText: helpFor(help, field.name, field.standing),
     };
 }
 
@@ -105,8 +129,13 @@ function scheduleFields(values: SettingsValues, help: FieldHelp): FormField[] {
     const frequency = {
         name: THREAD_FIELDS.frequency,
         label: "Frequency",
-        options: [...frequencyOptions(), { label: "Only at the comment cap", value: FREQUENCY_ONLY_CAP }],
+        options: [
+            ...frequencyOptions(),
+            { label: "Only at the comment cap", value: FREQUENCY_ONLY_CAP },
+            { label: "One-off: never replaced", value: ONE_OFF },
+        ],
         chosen: values.frequency,
+        standing: FREQUENCY_HELP,
     };
     return [
         choiceField(frequency, help),
@@ -115,29 +144,47 @@ function scheduleFields(values: SettingsValues, help: FieldHelp): FormField[] {
             name: THREAD_FIELDS.postTime,
             label: "Post time (UTC)",
             defaultValue: values.postTime,
-            helpText: helpFor(help, THREAD_FIELDS.postTime, "HH:mm, 24-hour. Ignored for Only at the comment cap."),
+            helpText: helpFor(
+                help,
+                THREAD_FIELDS.postTime,
+                "HH:mm, 24-hour. Ignored for Only at the comment cap and One-off.",
+            ),
         },
     ];
 }
 
+/**
+ * The comment cap. Not required by the form, as a one-off thread may leave it empty; reading the form asks a recurring
+ * thread for one.
+ */
 function capField(maxComments: number | undefined, help: FieldHelp): FormField {
     return {
         type: "number",
         name: THREAD_FIELDS.maxComments,
         label: "Comment cap",
         defaultValue: maxComments,
-        required: true,
-        helpText: helpFor(help, THREAD_FIELDS.maxComments, "The live post rotates when it has this many comments."),
+        helpText: helpFor(help, THREAD_FIELDS.maxComments, CAP_HELP_ONE_OFF),
     };
 }
 
-/** A thread's settings, in the form's order: title, frequency, post time, comment cap, pin and lock. */
+function ageLimitField(ageLimit: number | undefined, help: FieldHelp): FormField {
+    return {
+        type: "number",
+        name: THREAD_FIELDS.ageLimit,
+        label: "Age limit (hours)",
+        defaultValue: ageLimit,
+        helpText: helpFor(help, THREAD_FIELDS.ageLimit, AGE_LIMIT_HELP),
+    };
+}
+
+/** A thread's settings, in the form's order: title, frequency, post time, comment cap, age limit, pin and lock. */
 export function settingsFields(values: SettingsValues, holders: readonly SlotHolder[], help: FieldHelp): FormField[] {
     const pin = { name: THREAD_FIELDS.pin, label: "Pin", options: pinOptions(holders), chosen: values.pin };
     return [
         titleField(values.title, help),
         ...scheduleFields(values, help),
         capField(values.maxComments, help),
+        ageLimitField(values.ageLimit, help),
         choiceField(pin, help),
         {
             type: "boolean",
@@ -148,7 +195,7 @@ export function settingsFields(values: SettingsValues, holders: readonly SlotHol
     ];
 }
 
-/** A thread's texts: the body, required, and the end note. */
+/** A thread's texts: the body, required, the end note and the final note. */
 export function textFields(values: TextValues, help: FieldHelp): FormField[] {
     return [
         {
@@ -171,6 +218,14 @@ export function textFields(values: TextValues, help: FieldHelp): FormField[] {
                 THREAD_FIELDS.endNote,
                 `Up to ${THREAD_LIMITS.endNote.toLocaleString("en")} characters, posted on each live post as it rotates. {{new post}} becomes a link to the new live post.`,
             ),
+        },
+        {
+            type: "paragraph",
+            name: THREAD_FIELDS.finalNote,
+            label: "Final note",
+            defaultValue: values.finalNote,
+            lineHeight: SHORT,
+            helpText: helpFor(help, THREAD_FIELDS.finalNote, FINAL_NOTE_HELP),
         },
     ];
 }

@@ -10,6 +10,7 @@ const EVENT: SettingsEvent = {
     frequency: "sundays",
     postTime: "16:00",
     maxComments: 500,
+    ageLimit: undefined,
     pin: "none",
     lockOnRefresh: false,
 };
@@ -105,6 +106,7 @@ describe(submittedSettings, (): void => {
                 frequency: undefined,
                 postTime: undefined,
                 maxComments: undefined,
+                ageLimit: undefined,
                 pin: undefined,
                 lockOnRefresh: undefined,
             }),
@@ -113,6 +115,7 @@ describe(submittedSettings, (): void => {
             frequency: "comment-cap",
             postTime: "",
             maxComments: undefined,
+            ageLimit: undefined,
             pin: "none",
             lockOnRefresh: false,
         });

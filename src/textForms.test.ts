@@ -45,12 +45,15 @@ function textView(fields: Partial<TextView> = {}): TextView {
 }
 
 describe(layOutText, (): void => {
-    it("carries the thread, then shows its body and end note", TEST_OPTIONS, (): void => {
-        expect.assertions(4);
+    it("carries the thread, then shows its body, end note and final note", TEST_OPTIONS, (): void => {
+        expect.assertions(5);
 
         const form = layOutText(textView());
 
-        expect(fieldNames(form.fields)).toStrictEqual(["thread", "body", "endNote"]);
+        expect(fieldNames(form.fields)).toStrictEqual(["thread", "body", "endNote", "finalNote"]);
+        expect(form.description).toBe(
+            "The body applies to the live post now and to every later post. The end note is posted on each live post as it rotates; the final note when the thread ends.",
+        );
         expect(optionValues(form.fields, "thread")).toStrictEqual([
             threadToken(FP, "regular-mt", textFieldFingerprints(REGULAR_MT)),
         ]);
@@ -86,7 +89,7 @@ describe(layOutText, (): void => {
 
         const form = layOutText(
             textView({
-                values: { body: "Mine", endNote: "" },
+                values: { body: "Mine", endNote: "", finalNote: "" },
                 help: { body: "Together the thread configs would fill too much." },
                 notice: "A notice.",
             }),

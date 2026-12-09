@@ -66,6 +66,7 @@ describe("the threads forms' readers", (): void => {
                 frequency: "sundays",
                 postTime: "16:00",
                 maxComments: 500,
+                ageLimit: undefined,
                 pin: "keep",
                 lockOnRefresh: false,
                 then: "save-pause",
@@ -80,6 +81,7 @@ describe("the threads forms' readers", (): void => {
             thread: TOKEN,
             body: "Body",
             endNote: undefined,
+            finalNote: undefined,
             ownText: undefined,
         });
         expect(readImportSummaryFormEvent({ summaryOf: ["token"], next: ["again"] })).toStrictEqual({

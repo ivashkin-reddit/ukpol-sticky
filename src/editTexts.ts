@@ -32,6 +32,7 @@ export type TextFormEvent = Readonly<{
     thread: string | undefined;
     body: string | undefined;
     endNote: string | undefined;
+    finalNote: string | undefined;
     ownText: string | undefined;
 }>;
 
@@ -169,7 +170,11 @@ async function saveWithBody(
 /** Saves the submitted texts; an empty body shows the form again. */
 async function saveTexts(submission: TextSubmission, context: ThreadsContext): Promise<UiResponse> {
     const { event, token } = submission;
-    const values: TextValues = { body: event.body ?? "", endNote: event.endNote ?? "" };
+    const values: TextValues = {
+        body: event.body ?? "",
+        endNote: event.endNote ?? "",
+        finalNote: event.finalNote ?? "",
+    };
     return values.body === ""
         ? await showText(
               token.configName,

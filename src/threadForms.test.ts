@@ -113,6 +113,7 @@ describe(layOutThread, (): void => {
             "frequency",
             "postTime",
             "maxComments",
+            "ageLimit",
             "pin",
             "lockOnRefresh",
             "then",
@@ -136,6 +137,7 @@ describe(layOutThread, (): void => {
             "Saturdays",
             "Sundays",
             "Only at the comment cap",
+            "One-off: never replaced",
         ]);
         expect(fieldNamed(form.fields, "pin")?.defaultValue).toStrictEqual(["1"]);
         expect(optionLabels(form.fields, "pin")).toStrictEqual([
@@ -189,7 +191,7 @@ describe(layOutThread, (): void => {
                 helpText: "u/other_mod changed this at 2026-11-15 10:02 UTC; it is now Theirs.",
             });
             expect(fieldNamed(form.fields, "postTime")?.helpText).toBe(
-                "HH:mm, 24-hour. Ignored for Only at the comment cap.",
+                "HH:mm, 24-hour. Ignored for Only at the comment cap and One-off.",
             );
             expect(fieldNamed(form.fields, "then")?.defaultValue).toStrictEqual(["save"]);
             expect(form.description?.startsWith("A notice. Running.")).toBe(true);
@@ -251,10 +253,12 @@ describe(layOutAdd, (): void => {
             "frequency",
             "postTime",
             "maxComments",
+            "ageLimit",
             "pin",
             "lockOnRefresh",
             "body",
             "endNote",
+            "finalNote",
             "start",
         ]);
         expect(fieldNamed(form.fields, "start")).toMatchObject({
@@ -276,6 +280,7 @@ describe(layOutAdd, (): void => {
                 name: "regular-mt",
                 body: "Body",
                 endNote: "",
+                finalNote: "",
                 start: "paused",
             },
             holders: [],

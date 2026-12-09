@@ -141,6 +141,7 @@ function readSettingsEvent(body: JsonObject): SettingsEvent {
         frequency: onlyString(body[THREAD_FIELDS.frequency]),
         postTime: stringField(body, THREAD_FIELDS.postTime),
         maxComments: numberField(body, THREAD_FIELDS.maxComments),
+        ageLimit: numberField(body, THREAD_FIELDS.ageLimit),
         pin: onlyString(body[THREAD_FIELDS.pin]),
         lockOnRefresh: booleanField(body, THREAD_FIELDS.lockOnRefresh),
     };
@@ -159,6 +160,7 @@ export function readTextFormEvent(body: JsonObject): TextFormEvent {
         thread: onlyString(body[THREAD_FIELDS.thread]),
         body: stringField(body, THREAD_FIELDS.body),
         endNote: stringField(body, THREAD_FIELDS.endNote),
+        finalNote: stringField(body, THREAD_FIELDS.finalNote),
         ownText: onlyString(body[THREAD_FIELDS.ownText]),
     };
 }
@@ -177,6 +179,7 @@ export function readAddFormEvent(body: JsonObject): AddFormEvent {
         ...readSettingsEvent(body),
         body: stringField(body, THREAD_FIELDS.body),
         endNote: stringField(body, THREAD_FIELDS.endNote),
+        finalNote: stringField(body, THREAD_FIELDS.finalNote),
         start: onlyString(body[THREAD_FIELDS.start]),
     };
 }

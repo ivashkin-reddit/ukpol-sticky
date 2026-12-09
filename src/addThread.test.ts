@@ -24,10 +24,12 @@ function submitted(fields: Partial<AddFormEvent> = {}): AddFormEvent {
         frequency: "comment-cap",
         postTime: undefined,
         maxComments: 2000,
+        ageLimit: undefined,
         pin: "none",
         lockOnRefresh: false,
         body: "Match body",
         endNote: undefined,
+        finalNote: undefined,
         start: "running",
         ...fields,
     };

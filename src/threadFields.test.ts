@@ -22,6 +22,7 @@ const SETTINGS: SettingsValues = {
     frequency: "sundays",
     postTime: "16:00",
     maxComments: 500,
+    ageLimit: undefined,
     pin: "1",
     lockOnRefresh: false,
 };
@@ -47,13 +48,14 @@ describe(settingsValuesOf, (): void => {
 });
 
 describe(textValuesOf, (): void => {
-    it("holds no end note as an empty one", TEST_OPTIONS, (): void => {
+    it("holds no end note or final note as an empty one", TEST_OPTIONS, (): void => {
         expect.assertions(2);
 
-        expect(textValuesOf(REGULAR_MT)).toStrictEqual({ body: "Body", endNote: "" });
-        expect(textValuesOf({ ...REGULAR_MT, endNote: "Continued." })).toStrictEqual({
+        expect(textValuesOf(REGULAR_MT)).toStrictEqual({ body: "Body", endNote: "", finalNote: "" });
+        expect(textValuesOf({ ...REGULAR_MT, endNote: "Continued.", finalNote: "Ended." })).toStrictEqual({
             body: "Body",
             endNote: "Continued.",
+            finalNote: "Ended.",
         });
     });
 });

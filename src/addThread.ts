@@ -23,6 +23,7 @@ export type AddFormEvent = SettingsEvent &
         name: string | undefined;
         body: string | undefined;
         endNote: string | undefined;
+        finalNote: string | undefined;
         start: string | undefined;
     }>;
 
@@ -37,6 +38,7 @@ function submittedAdd(event: AddFormEvent): AddValues {
         name: event.name ?? "",
         body: event.body ?? "",
         endNote: event.endNote ?? "",
+        finalNote: event.finalNote ?? "",
         start: event.start ?? START.running,
     };
 }
@@ -61,6 +63,7 @@ function readAdd(event: AddFormEvent, values: AddValues): AddRead {
             enabled: start === START.running,
             body: values.body,
             ...(values.endNote === "" ? {} : { endNote: values.endNote }),
+            ...(values.finalNote === "" ? {} : { finalNote: values.finalNote }),
         },
     };
 }

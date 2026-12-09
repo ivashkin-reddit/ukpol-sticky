@@ -9,7 +9,7 @@ import { threadField } from "./threadForms.js";
 import { textFieldFingerprints } from "./threadMerge.js";
 import { livePostToken } from "./threadTokens.js";
 
-// The threads forms for a thread's texts: its body and end note, which every later post takes, and one live post's own
+// The threads forms for a thread's texts: its body, end note and final note, which every later post takes, and one live post's own
 // text, which refreshes keep until that post rotates.
 
 /** What the text form shows. */
@@ -42,13 +42,13 @@ function ownTextField(ownText: OwnTextRecord | undefined, help: FieldHelp): Form
     ];
 }
 
-/** The text form: the thread's body and end note, and what happens to its live post's own text. */
+/** The text form: the thread's body, end note and final note, and what happens to its live post's own text. */
 export function layOutText(view: TextView): Form {
     return {
         title: `${view.config.name}: text`,
         description: describe([
             view.notice,
-            "The body applies to the live post now and to every later post. The end note is posted on each live post as it rotates.",
+            "The body applies to the live post now and to every later post. The end note is posted on each live post as it rotates; the final note when the thread ends.",
         ]),
         fields: [
             threadField(view.config.name, view.fingerprint, textFieldFingerprints(view.config)),

@@ -1,4 +1,4 @@
-import { MAX_SLOT, SCHEDULE_FREQUENCIES } from "./configuration/index.js";
+import { MAX_SLOT, ONE_OFF, SCHEDULE_FREQUENCIES } from "./configuration/index.js";
 import type { ThreadSettings } from "./configuration/index.js";
 import { FREQUENCY_ONLY_CAP, PIN, THREAD_FIELDS } from "./threadFields.js";
 import type { FieldHelp, SettingsValues } from "./threadFields.js";
@@ -14,6 +14,7 @@ export type SettingsEvent = Readonly<{
     frequency: string | undefined;
     postTime: string | undefined;
     maxComments: number | undefined;
+    ageLimit: number | undefined;
     pin: string | undefined;
     lockOnRefresh: boolean | undefined;
 }>;
@@ -24,6 +25,7 @@ export type SettingsRead =
     | Readonly<{ kind: "read"; settings: Omit<ThreadSettings, "enabled" | "ended" | "sunset"> }>;
 
 type Schedule = Pick<ThreadSettings, "frequency" | "postTime">;
+type Limits = Pick<ThreadSettings, "ageLimit" | "maxComments">;
 type PinSettings = Pick<ThreadSettings, "slot" | "sticky">;
 
 /** The settings as submitted, so a form shown again carries them; a missing choice shows as the form's first. */
@@ -33,15 +35,23 @@ export function submittedSettings(event: SettingsEvent): SettingsValues {
         frequency: event.frequency ?? FREQUENCY_ONLY_CAP,
         postTime: event.postTime ?? "",
         maxComments: event.maxComments,
+        ageLimit: event.ageLimit,
         pin: event.pin ?? PIN.none,
         lockOnRefresh: event.lockOnRefresh === true,
     };
 }
 
-/** The schedule chosen, a post time left empty left out; undefined for a frequency the form never offers. */
+/**
+ * The schedule chosen, a post time left empty left out; undefined for a frequency the form never offers. Only at the
+ * comment cap and One-off have no post time, so one given is dropped.
+ */
 function readSchedule(frequency: string | undefined, postTime: string | undefined): Schedule | undefined {
     if (frequency === FREQUENCY_ONLY_CAP) {
         return {};
+    }
+
+    if (frequency === ONE_OFF) {
+        return { frequency: ONE_OFF };
     }
 
     const scheduled = SCHEDULE_FREQUENCIES.find((candidate: string): boolean => candidate === frequency);
@@ -72,6 +82,20 @@ function isCap(maxComments: number | undefined): maxComments is number {
     return maxComments !== undefined && Number.isInteger(maxComments) && maxComments >= 1;
 }
 
+/**
+ * The limits the form can use: a comment cap, a whole number from 1, which a one-off thread may leave empty; and an age
+ * limit, kept only for a one-off thread (the checks word one out of range). Undefined when a comment cap is needed.
+ */
+function readLimits(event: SettingsEvent): Limits | undefined {
+    const oneOff = event.frequency === ONE_OFF;
+    const ageLimit = oneOff && event.ageLimit !== undefined ? { ageLimit: event.ageLimit } : {};
+    if (event.maxComments === undefined && oneOff) {
+        return ageLimit;
+    }
+
+    return isCap(event.maxComments) ? { maxComments: event.maxComments, ...ageLimit } : undefined;
+}
+
 /** The settings submitted, or why the form must be shown again: a choice it never offers, or no usable comment cap. */
 export function readSettings(event: SettingsEvent): SettingsRead {
     const schedule = readSchedule(event.frequency, event.postTime);
@@ -80,7 +104,8 @@ export function readSettings(event: SettingsEvent): SettingsRead {
         return { kind: "invalid", help: {}, notice: NOT_OFFERED_NOTICE };
     }
 
-    if (!isCap(event.maxComments)) {
+    const limits = readLimits(event);
+    if (limits === undefined) {
         return { kind: "invalid", help: { [THREAD_FIELDS.maxComments]: CAP_HELP }, notice: undefined };
     }
 
@@ -88,7 +113,7 @@ export function readSettings(event: SettingsEvent): SettingsRead {
         kind: "read",
         settings: {
             title: event.title ?? "",
-            maxComments: event.maxComments,
+            ...limits,
             ...schedule,
             ...pin,
             ...(event.lockOnRefresh === true ? { lockOnRefresh: true } : {}),

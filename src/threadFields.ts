@@ -25,12 +25,14 @@ export const THREAD_FIELDS = {
     frequency: "frequency",
     postTime: "postTime",
     maxComments: "maxComments",
+    ageLimit: "ageLimit",
     pin: "pin",
     lockOnRefresh: "lockOnRefresh",
     then: "then",
     start: "start",
     body: "body",
     endNote: "endNote",
+    finalNote: "finalNote",
     ownText: "ownText",
     livePost: "livePost",
     text: "text",
@@ -68,14 +70,24 @@ export const NEXT = { replace: "replace", again: "again" } as const;
 /** Where a form shows a problem with a thread config field: the form field beside it, by the field the problem names. */
 export type ProblemPlaces = Readonly<Partial<Record<ThreadField | "then", string>>>;
 
-/** The thread form shows a problem beside the setting it names, and too many running beside Then. */
+/**
+ * The thread form shows a problem beside the setting it names, and too many running, or a lifecycle the thread cannot
+ * have, beside Then.
+ */
 export const THREAD_FORM_PLACES: ProblemPlaces = {
     title: THREAD_FIELDS.title,
     postTime: THREAD_FIELDS.postTime,
+    maxComments: THREAD_FIELDS.maxComments,
+    ageLimit: THREAD_FIELDS.ageLimit,
     pin: THREAD_FIELDS.pin,
+    lifecycle: THREAD_FIELDS.then,
     then: THREAD_FIELDS.then,
 };
-export const TEXT_FORM_PLACES: ProblemPlaces = { body: THREAD_FIELDS.body, endNote: THREAD_FIELDS.endNote };
+export const TEXT_FORM_PLACES: ProblemPlaces = {
+    body: THREAD_FIELDS.body,
+    endNote: THREAD_FIELDS.endNote,
+    finalNote: THREAD_FIELDS.finalNote,
+};
 /** The add form shows too many running beside Start. */
 export const ADD_FORM_PLACES: ProblemPlaces = {
     ...THREAD_FORM_PLACES,
@@ -93,10 +105,15 @@ export const THREAD_FORM_SETTINGS: readonly (keyof SettingsValues)[] = [
     THREAD_FIELDS.frequency,
     THREAD_FIELDS.postTime,
     THREAD_FIELDS.maxComments,
+    THREAD_FIELDS.ageLimit,
     THREAD_FIELDS.pin,
     THREAD_FIELDS.lockOnRefresh,
 ];
-export const TEXT_FORM_TEXTS: readonly (keyof TextValues)[] = [THREAD_FIELDS.body, THREAD_FIELDS.endNote];
+export const TEXT_FORM_TEXTS: readonly (keyof TextValues)[] = [
+    THREAD_FIELDS.body,
+    THREAD_FIELDS.endNote,
+    THREAD_FIELDS.finalNote,
+];
 
 /** The thread form's settings as a form holds them, so a form shown again carries the moderator's input. */
 export interface SettingsValues {
@@ -105,14 +122,17 @@ export interface SettingsValues {
     readonly postTime: string;
     /** Undefined when the field was left empty. */
     readonly maxComments: number | undefined;
+    /** A one-off thread's age limit, in hours; undefined when the field was left empty. */
+    readonly ageLimit: number | undefined;
     readonly pin: string;
     readonly lockOnRefresh: boolean;
 }
 
-/** The text form's texts as a form holds them; an empty end note is none. */
+/** The text form's texts as a form holds them; an empty end note or final note is none. */
 export interface TextValues {
     readonly body: string;
     readonly endNote: string;
+    readonly finalNote: string;
 }
 
 /** The add form's values. */
@@ -145,11 +165,12 @@ export function settingsValuesOf(config: ThreadConfig): SettingsValues {
         frequency: config.frequency ?? FREQUENCY_ONLY_CAP,
         postTime: config.postTime ?? "",
         maxComments: config.maxComments ?? undefined,
+        ageLimit: config.ageLimit ?? undefined,
         pin: pinValueOf(config),
         lockOnRefresh: config.lockOnRefresh === true,
     };
 }
 
 export function textValuesOf(config: ThreadConfig): TextValues {
-    return { body: config.body, endNote: config.endNote ?? "" };
+    return { body: config.body, endNote: config.endNote ?? "", finalNote: config.finalNote ?? "" };
 }

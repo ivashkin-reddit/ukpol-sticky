@@ -30,6 +30,7 @@ function submittedFor(config: ThreadConfig, fields: Partial<ThreadFormEvent>): T
         frequency: "sundays",
         postTime: "16:00",
         maxComments: 500,
+        ageLimit: undefined,
         pin: "1",
         lockOnRefresh: false,
         then: "save",

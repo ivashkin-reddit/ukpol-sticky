@@ -26,6 +26,7 @@ function submitted(fields: Partial<TextFormEvent> = {}): TextFormEvent {
         thread: threadToken(fingerprint(REGULAR_MT), "regular-mt", textFieldFingerprints(REGULAR_MT)),
         body: "New body",
         endNote: undefined,
+        finalNote: undefined,
         ownText: undefined,
         ...fields,
     };

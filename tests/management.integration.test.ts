@@ -130,7 +130,8 @@ describe("the delete and add forms on the harness", (): void => {
             await world.deliverTwice("/internal/forms/add-thread", { ...add, start: ["paused"] });
 
             expect(refused.body).toHaveProperty(
-                ["showForm", "form", "fields", 9, "helpText"],
+                // Start, the add form's last field, after the age limit and the final note.
+                ["showForm", "form", "fields", 11, "helpText"],
                 "11 managed threads would run. At most 10 managed threads can run at once.",
             );
             await expect(stored(world.context, "wc-12")).resolves.toMatchObject({ enabled: false });

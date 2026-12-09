@@ -39,10 +39,12 @@ const NEW_THREAD: AddValues = {
     frequency: FREQUENCY_ONLY_CAP,
     postTime: "",
     maxComments: undefined,
+    ageLimit: undefined,
     pin: PIN.none,
     lockOnRefresh: false,
     body: "",
     endNote: "",
+    finalNote: "",
     start: START.running,
 };
 
