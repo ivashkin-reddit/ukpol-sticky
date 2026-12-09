@@ -4,6 +4,7 @@ import { it as devvitIt } from "./support/devvitTest.js";
 import {
     managedWorld,
     MANAGED_REGULAR_MT as REGULAR_MT,
+    refreshJobsFor,
     storedThread as stored,
     threadFormBody,
 } from "./support/harnessManagement.js";
@@ -55,6 +56,33 @@ describe("one-off threads through the forms on the harness", (): void => {
                 ...ADDED,
                 maxComments: 2,
             });
+        },
+    );
+
+    devvitIt(
+        "adds a one-off thread with both limits, and its first refresh schedules its ending at its age limit",
+        TEST_OPTIONS,
+        async (): Promise<void> => {
+            expect.assertions(3);
+
+            const { world } = await managedWorld([REGULAR_MT]);
+
+            await world.deliver("/internal/forms/add-thread", addOneOffBody("both", { maxComments: 2, ageLimit: 1 }));
+            await world.deliver("/internal/jobs/refresh", { name: "RefreshStickyPosts", data: { configName: "both" } });
+            const [refresh, ...others] = await refreshJobsFor("both");
+
+            await expect(stored(world.context, "both")).resolves.toStrictEqual({
+                name: "both",
+                ...ADDED,
+                maxComments: 2,
+                ageLimit: 1,
+            });
+            expect(others).toStrictEqual([]);
+            // The live post was published at the frozen 10:00, so its age limit of an hour passes at 11:00; a refresh
+            // runs five seconds after the time it is for.
+            expect(refresh !== undefined && "runAt" in refresh ? refresh.runAt : undefined).toStrictEqual(
+                new Date("2026-11-15T11:00:05Z"),
+            );
         },
     );
 
