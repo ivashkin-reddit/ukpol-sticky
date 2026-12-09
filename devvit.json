@@ -31,6 +31,13 @@
         "endpoint": "/internal/menu/threads"
       },
       {
+        "label": "Sticky Manager help",
+        "description": "How Sticky Manager works, topic by topic",
+        "forUserType": "moderator",
+        "location": "subreddit",
+        "endpoint": "/internal/menu/help"
+      },
+      {
         "label": "Pin to slot",
         "description": "Pin this post into a chosen highlight slot",
         "forUserType": "moderator",
@@ -42,6 +49,7 @@
   "forms": {
     "statusForm": "/internal/forms/status",
     "pinForm": "/internal/forms/pin",
+    "helpForm": "/internal/forms/help",
     "threadsForm": "/internal/forms/threads",
     "threadForm": "/internal/forms/thread",
     "threadTextForm": "/internal/forms/thread-text",

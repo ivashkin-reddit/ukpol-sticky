@@ -3,13 +3,20 @@ import { freezeDate } from "../../tests/support/fakeClock.js";
 import { createFakeDevvitContext } from "../../tests/support/fakeDevvitContext.js";
 import { silenceConsole } from "../../tests/support/silenceConsole.js";
 import type { DevvitContext } from "../composition.js";
+import { onHelpForm, onHelpMenu } from "../help.js";
+import type * as Help from "../help.js";
 import { onPinForm, onPinMenu } from "../pinToSlot.js";
 import type * as PinToSlot from "../pinToSlot.js";
 import { onStatusForm, onStatusMenu } from "../status.js";
 import type * as Status from "../status.js";
 import { createApp } from "./app.js";
 
-// The routes for moderators' actions in Reddit's UI: the status's and Pin to slot's menu items and forms.
+// The routes for moderators' actions in Reddit's UI: the status's, help's and Pin to slot's menu items and forms.
+
+vi.mock(import("../help.js"), (): Partial<typeof Help> => ({
+    onHelpForm: vi.fn<typeof onHelpForm>(),
+    onHelpMenu: vi.fn<typeof onHelpMenu>(),
+}));
 
 vi.mock(import("../pinToSlot.js"), (): Partial<typeof PinToSlot> => ({
     onPinForm: vi.fn<typeof onPinForm>(),
@@ -78,6 +85,34 @@ const UI_ROUTE_CASES: readonly UiRouteCase[] = [
         },
         failureToast: "Sticky Manager could not show its status. Try again shortly.",
         handlerCalls: (): readonly unknown[] => vi.mocked(onStatusForm).mock.calls,
+    },
+    {
+        path: "/internal/menu/help",
+        name: "Help menu",
+        body: { location: "subreddit", targetId: "t5_testsub" },
+        event: { location: "subreddit", targetId: "t5_testsub" },
+        answer: (text: string): void => {
+            vi.mocked(onHelpMenu).mockResolvedValue({ showToast: text });
+        },
+        fail: (failure: Readonly<Error>): void => {
+            vi.mocked(onHelpMenu).mockRejectedValue(failure);
+        },
+        failureToast: "Sticky Manager could not show its help. Try again shortly.",
+        handlerCalls: (): readonly unknown[] => vi.mocked(onHelpMenu).mock.calls,
+    },
+    {
+        path: "/internal/forms/help",
+        name: "Help form",
+        body: { topic: ["pins"], topicText: "anything a client sends" },
+        event: { topic: "pins" },
+        answer: (text: string): void => {
+            vi.mocked(onHelpForm).mockResolvedValue({ showToast: text });
+        },
+        fail: (failure: Readonly<Error>): void => {
+            vi.mocked(onHelpForm).mockRejectedValue(failure);
+        },
+        failureToast: "Sticky Manager could not show its help. Try again shortly.",
+        handlerCalls: (): readonly unknown[] => vi.mocked(onHelpForm).mock.calls,
     },
     {
         path: "/internal/menu/pin",

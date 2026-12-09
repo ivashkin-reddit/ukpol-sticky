@@ -4,6 +4,8 @@ import type { LivePostTextFormEvent } from "../editLivePostText.js";
 import type { TextFormEvent } from "../editTexts.js";
 import type { ThreadFormEvent } from "../editThread.js";
 import type { EndNowFormEvent } from "../endNow.js";
+import type { HelpFormEvent } from "../help.js";
+import { HELP_FIELDS } from "../helpForm.js";
 import type { ImportFormEvent, ImportSummaryFormEvent } from "../importThreads.js";
 import { PIN_FIELDS } from "../pinForm.js";
 import type { PinFormEvent, PinMenuEvent } from "../pinToSlot.js";
@@ -105,6 +107,11 @@ function onlyString(value: unknown): string | undefined {
  */
 export function readStatusFormEvent(body: JsonObject): StatusFormEvent {
     return { configName: onlyString(body[STATUS_FORM_CHOICE]) };
+}
+
+/** The topic a help form submission chose: exactly one string, or none. The read-only topic text is not read. */
+export function readHelpFormEvent(body: JsonObject): HelpFormEvent {
+    return { topic: onlyString(body[HELP_FIELDS.topic]) };
 }
 
 const POST_ID_PREFIX = "t3_";

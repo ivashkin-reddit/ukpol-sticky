@@ -6,6 +6,7 @@ import { onLivePostTextForm } from "../editLivePostText.js";
 import { onTextForm } from "../editTexts.js";
 import { onThreadForm } from "../editThread.js";
 import { onEndNowForm } from "../endNow.js";
+import { onHelpForm, onHelpMenu } from "../help.js";
 import { onImportForm, onImportSummaryForm } from "../importThreads.js";
 import { onPinForm, onPinMenu } from "../pinToSlot.js";
 import { onRotateNowForm } from "../rotateNow.js";
@@ -15,6 +16,7 @@ import {
     readAddFormEvent,
     readDeleteFormEvent,
     readEndNowFormEvent,
+    readHelpFormEvent,
     readImportFormEvent,
     readImportSummaryFormEvent,
     readLivePostTextFormEvent,
@@ -42,6 +44,7 @@ export interface UiRoute {
 }
 
 const STATUS_FAILURE = "Sticky Manager could not show its status. Try again shortly.";
+const HELP_FAILURE = "Sticky Manager could not show its help. Try again shortly.";
 const PIN_MENU_FAILURE = "Sticky Manager could not open Pin to slot. Try again shortly.";
 const PIN_FORM_FAILURE = "Sticky Manager could not pin that post. Try again shortly.";
 const THREADS_FAILURE = "Sticky Manager could not open its threads. Try again shortly.";
@@ -70,6 +73,15 @@ const STATUS_ROUTES: readonly UiRoute[] = [
         { path: "/internal/forms/status", name: "Status form", failureToast: STATUS_FAILURE },
         readStatusFormEvent,
         onStatusForm,
+    ),
+];
+
+const HELP_ROUTES: readonly UiRoute[] = [
+    { path: "/internal/menu/help", name: "Help menu", failureToast: HELP_FAILURE, handle: onHelpMenu },
+    formRoute(
+        { path: "/internal/forms/help", name: "Help form", failureToast: HELP_FAILURE },
+        readHelpFormEvent,
+        onHelpForm,
     ),
 ];
 
@@ -140,4 +152,4 @@ const THREADS_ROUTES: readonly UiRoute[] = [
     ),
 ];
 
-export const UI_ROUTES: readonly UiRoute[] = [...STATUS_ROUTES, ...PIN_ROUTES, ...THREADS_ROUTES];
+export const UI_ROUTES: readonly UiRoute[] = [...STATUS_ROUTES, ...HELP_ROUTES, ...PIN_ROUTES, ...THREADS_ROUTES];

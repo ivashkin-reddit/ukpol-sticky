@@ -11,6 +11,9 @@ import type { onTextForm } from "../src/editTexts.js";
 import type * as EditTexts from "../src/editTexts.js";
 import type { onThreadForm } from "../src/editThread.js";
 import type * as EditThread from "../src/editThread.js";
+import type { onHelpForm, onHelpMenu } from "../src/help.js";
+import type * as Help from "../src/help.js";
+import { HELP_FORM_NAME } from "../src/helpForm.js";
 import type { onImportForm, onImportSummaryForm } from "../src/importThreads.js";
 import type * as ImportThreads from "../src/importThreads.js";
 import { PIN_FORM_NAME } from "../src/pinForm.js";
@@ -47,6 +50,11 @@ vi.mock(import("../src/triggers.js"), (): Partial<typeof Triggers> => ({
 vi.mock(import("../src/pinToSlot.js"), (): Partial<typeof PinToSlot> => ({
     onPinForm: vi.fn<typeof onPinForm>().mockResolvedValue({}),
     onPinMenu: vi.fn<typeof onPinMenu>().mockResolvedValue({}),
+}));
+
+vi.mock(import("../src/help.js"), (): Partial<typeof Help> => ({
+    onHelpForm: vi.fn<typeof onHelpForm>().mockResolvedValue({}),
+    onHelpMenu: vi.fn<typeof onHelpMenu>().mockResolvedValue({}),
 }));
 
 vi.mock(import("../src/status.js"), (): Partial<typeof Status> => ({
@@ -124,6 +132,13 @@ const EXPECTED_CONFIG = {
                 endpoint: "/internal/menu/threads",
             },
             {
+                label: "Sticky Manager help",
+                description: "How Sticky Manager works, topic by topic",
+                forUserType: "moderator",
+                location: "subreddit",
+                endpoint: "/internal/menu/help",
+            },
+            {
                 label: "Pin to slot",
                 description: "Pin this post into a chosen highlight slot",
                 forUserType: "moderator",
@@ -136,6 +151,7 @@ const EXPECTED_CONFIG = {
     forms: {
         [STATUS_FORM_NAME]: "/internal/forms/status",
         [PIN_FORM_NAME]: "/internal/forms/pin",
+        [HELP_FORM_NAME]: "/internal/forms/help",
         [THREAD_FORM_NAMES.threads]: "/internal/forms/threads",
         [THREAD_FORM_NAMES.thread]: "/internal/forms/thread",
         [THREAD_FORM_NAMES.text]: "/internal/forms/thread-text",
