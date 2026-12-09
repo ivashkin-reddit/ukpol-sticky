@@ -91,14 +91,32 @@ describe(rotateThreadNow, (): void => {
     );
 
     it(
-        "rotates nothing when the live post is no longer the one the form showed",
+        "rotates nothing, and reads no post, when the live post is no longer the one the form showed",
+        TEST_OPTIONS,
+        async (): Promise<void> => {
+            expect.assertions(3);
+
+            silenceConsole("log");
+            const { fakes, store } = rotateWorld();
+            store.livePostIds.set("daily-thread", "t3_newer");
+
+            await expect(rotateThreadNow(REQUEST, fakes.ports)).resolves.toStrictEqual({ kind: "changed" });
+            expect(fakes.posts.publish).not.toHaveBeenCalled();
+            // The form's post is read from Reddit only once it is the thread's live post.
+            expect(fakes.posts.get).not.toHaveBeenCalled();
+        },
+    );
+
+    it(
+        "rotates nothing more when the handover it finishes first retires the post the form named",
         TEST_OPTIONS,
         async (): Promise<void> => {
             expect.assertions(2);
 
             silenceConsole("log");
             const { fakes, store } = rotateWorld();
-            store.livePostIds.set("daily-thread", "t3_newer");
+            // A rotation published t3_new, then failed before recording it as live.
+            store.handovers.set("daily-thread", { newPostId: "t3_new", oldPostId: "t3_old" });
 
             await expect(rotateThreadNow(REQUEST, fakes.ports)).resolves.toStrictEqual({ kind: "changed" });
             expect(fakes.posts.publish).not.toHaveBeenCalled();

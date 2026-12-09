@@ -70,6 +70,11 @@ async function runRotateNow(
     request: RotateNowRequest,
     ports: RotationPorts,
 ): Promise<RotateNowOutcome> {
+    // The post the form names is read only once it is the thread's live post; the check under the lock decides.
+    if ((await ports.livePosts.get(config.name)) !== request.livePostId) {
+        return { kind: "changed" };
+    }
+
     const retired = await postRef(request.livePostId, ports);
     const outcome = await recordedRefresh(config, ports, rotateNowUnlocked(request.livePostId, request.moderator));
     switch (outcome) {
