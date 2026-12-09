@@ -94,7 +94,7 @@ The add form has a **Name** (up to 64 characters, fixed once created, and not on
 Ending a thread retires its live post with no replacement: the post gets the thread's final note as a pinned, distinguished comment (if it has one), is unpinned wherever it sits, and is locked. The thread is then ended. A thread ends:
 
 - **End now:** Then's **End now… (asks first)** opens the End now form: what ending does, the **Final note** to end with (the thread's own, editable there and saved with the ending), and a choice to end it or keep it. The ending happens straight away.
-- **At a sunset:** **Save and sunset** gives a recurring thread a sunset: at its next rotation time or comment cap it ends instead of rotating. **Save and cancel the sunset** takes it back; it rotates as before.
+- **At a sunset:** **Save and sunset** gives a recurring thread a sunset: at its next rotation time or comment cap it ends instead of rotating. Its final note is set in the text form (**Save, then edit the text**); when it has none, the save says so. **Save and cancel the sunset** takes it back; it rotates as before.
 - **One-off threads:** a thread with Frequency **One-off: never replaced** has one live post, which ends at the thread's **Age limit (hours)** after it appears, or at its comment cap, whichever comes first. It needs one or both.
 - **End it first**, on the delete form (see [Deleting a thread](#deleting-a-thread)).
 
