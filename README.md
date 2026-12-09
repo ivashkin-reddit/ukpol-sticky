@@ -136,7 +136,7 @@ Before version 2.0.0, moderators configured the app on the wiki page `stickymgr/
 1. If the page's latest revision was saved after the app last read it, the app applies it, as it always did. If it breaks a rule, its author is told by modmail, and the thread configs stay as last applied.
 2. The thread configs move into the app, where the threads menu manages them. The change history records the move.
 3. The app writes the backup page, mod-only.
-4. The config page is replaced with a notice: "Sticky Manager stopped reading this page on _date_ (version 2.0.0). Manage threads from the subreddit's mod menu: Sticky Manager threads. The thread configs as they stood are on stickymgr/backup and in this page's history."
+4. The config page is replaced with a notice: "Sticky Manager stopped reading this page on _date_ (version 2.0.0). Manage threads from the subreddit's mod menu: Sticky Manager threads, with Sticky Manager help beside it. The thread configs as they stood are on stickymgr/backup and in this page's history."
 
 Edits to `stickymgr/config` after the move do nothing; an edit made around the move is reported to its author by modmail. If more than 10 threads were enabled on the page, all keep running, and moderators get the over-ten alert until enough are paused or deleted.
 

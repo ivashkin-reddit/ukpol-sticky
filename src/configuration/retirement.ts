@@ -23,7 +23,7 @@ export type RetirementPorts = ChangePathPorts & Pick<ConfigurationPorts, "page" 
 
 /** The notice the config page holds once retired; the date is in UTC, as every time the app shows. */
 export function configPageNotice(now: Date): string {
-    return `${CONFIG_PAGE_NOTICE_START} on ${now.toISOString().slice(0, DATE_LENGTH)} (version 2.0.0). Manage threads from the subreddit's mod menu: Sticky Manager threads. The thread configs as they stood are on stickymgr/backup and in this page's history.`;
+    return `${CONFIG_PAGE_NOTICE_START} on ${now.toISOString().slice(0, DATE_LENGTH)} (version 2.0.0). Manage threads from the subreddit's mod menu: Sticky Manager threads, with Sticky Manager help beside it. The thread configs as they stood are on stickymgr/backup and in this page's history.`;
 }
 
 function isNotice(content: string): boolean {

@@ -218,7 +218,7 @@ describe(configPageNotice, (): void => {
         expect.assertions(1);
 
         expect(configPageNotice(NOW)).toBe(
-            "Sticky Manager stopped reading this page on 2026-11-20 (version 2.0.0). Manage threads from the subreddit's mod menu: Sticky Manager threads. The thread configs as they stood are on stickymgr/backup and in this page's history.",
+            "Sticky Manager stopped reading this page on 2026-11-20 (version 2.0.0). Manage threads from the subreddit's mod menu: Sticky Manager threads, with Sticky Manager help beside it. The thread configs as they stood are on stickymgr/backup and in this page's history.",
         );
     });
 });
