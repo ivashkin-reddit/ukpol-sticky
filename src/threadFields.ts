@@ -46,13 +46,18 @@ export const THREAD_FIELDS = {
 
 /** The threads form's Open choices: a thread, by name after the prefix, or an action. */
 export const OPEN = { thread: "thread:", add: "action:add", import: "action:import" } as const;
-/** The thread form's Then choices: every one but Delete saves first. */
+/** The thread form's Then choices: every one but those that ask first (Rotate now, End now, Delete) saves first. */
 export const THEN = {
     save: "save",
     saveThenText: "save-text",
     saveThenLivePostText: "save-live-post-text",
     saveAndPause: "save-pause",
     saveAndResume: "save-resume",
+    saveAndSunset: "save-sunset",
+    saveAndCancelSunset: "save-cancel-sunset",
+    saveAndStartAgain: "save-start-again",
+    rotateNow: "rotate-now",
+    endNow: "end-now",
     delete: "delete",
 } as const;
 /** The Frequency choice for no schedule: the thread rotates only at its comment cap. */

@@ -152,26 +152,6 @@ describe(layOutThread, (): void => {
         ]);
     });
 
-    it("offers this live post's text only with a live post, and Pause for a running thread", TEST_OPTIONS, (): void => {
-        expect.assertions(1);
-
-        expect(optionValues(layOutThread(threadView()).fields, "then")).toStrictEqual([
-            "save",
-            "save-text",
-            "save-live-post-text",
-            "save-pause",
-            "delete",
-        ]);
-    });
-
-    it("offers Resume for a paused thread, and no live post text without a live post", TEST_OPTIONS, (): void => {
-        expect.assertions(1);
-
-        const form = layOutThread(threadView({ config: { ...REGULAR_MT, enabled: false }, livePost: undefined }));
-
-        expect(optionValues(form.fields, "then")).toStrictEqual(["save", "save-text", "save-resume", "delete"]);
-    });
-
     it(
         "shows the moderator's values again, each field's help in place of its standing help",
         TEST_OPTIONS,

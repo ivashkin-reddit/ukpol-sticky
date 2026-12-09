@@ -19,8 +19,8 @@ import type { Again } from "./threadViews.js";
 import { noticed, readSubmittedThread, showDelete, showLivePostText, showText, showThread } from "./threadViews.js";
 
 // The thread form's submission: saves a thread's settings through the change path, then shows the text form, the live
-// post text form, or a toast; or opens the delete form without saving. Pause and resume are saves that change whether
-// the thread runs.
+// post text form, or a toast; or opens the delete, End now or Rotate now form without saving. Pause, resume, a sunset
+// and Start again are saves that change the thread's lifecycle.
 
 /** A thread form submission, each field as submitted, not yet checked. */
 export type ThreadFormEvent = SettingsEvent & Readonly<{ thread: string | undefined; then: string | undefined }>;
@@ -39,13 +39,39 @@ interface SettingsSave {
     readonly running: boolean;
 }
 
-/** Whether the thread runs after the save: Then decides a pause or a resume; otherwise it stays as stored. */
-function runsAfter(then: Then, current: ThreadConfig): boolean {
-    if (then === THEN.saveAndPause) {
-        return false;
-    }
+type Lifecycle = Pick<ThreadSettings, "enabled" | "ended" | "sunset">;
 
-    return then === THEN.saveAndResume || current.enabled;
+/**
+ * Whether the thread runs after the save, and its lifecycle marks: Then decides a pause, resume, sunset or start again;
+ * otherwise they stay as stored. The edit rebuilds the thread config from the settings it carries, so the marks are
+ * always given.
+ */
+export function lifecycleAfter(then: Then, current: ThreadConfig): Lifecycle {
+    const ended = current.ended === true ? { ended: true } : {};
+    const stored: Lifecycle = {
+        enabled: current.enabled,
+        ...ended,
+        ...(current.sunset === true ? { sunset: true } : {}),
+    };
+    switch (then) {
+        case THEN.saveAndPause:
+            return { ...stored, enabled: false };
+        case THEN.saveAndResume:
+            return { ...stored, enabled: true };
+        case THEN.saveAndSunset:
+            return { ...stored, sunset: true };
+        case THEN.saveAndCancelSunset:
+            return { enabled: current.enabled, ...ended };
+        case THEN.saveAndStartAgain:
+            return { enabled: true };
+        case THEN.save:
+        case THEN.saveThenText:
+        case THEN.saveThenLivePostText:
+        case THEN.rotateNow:
+        case THEN.endNow:
+        case THEN.delete:
+            return stored;
+    }
 }
 
 /** What follows a save: the text form or the live post text form when the moderator chose one, otherwise `toast`. */
@@ -58,6 +84,11 @@ async function next(submitted: SettingsSave, toast: string, context: ThreadsCont
         case THEN.save:
         case THEN.saveAndPause:
         case THEN.saveAndResume:
+        case THEN.saveAndSunset:
+        case THEN.saveAndCancelSunset:
+        case THEN.saveAndStartAgain:
+        case THEN.rotateNow:
+        case THEN.endNow:
         case THEN.delete:
             return { showToast: toast };
     }
@@ -144,10 +175,7 @@ async function showInvalid(
 }
 
 /** Reads the submitted settings and saves them. */
-async function saveSettings(
-    submission: Readonly<{ event: ThreadFormEvent; token: ThreadToken; current: ThreadConfig; moderator: Moderator }>,
-    context: ThreadsContext,
-): Promise<UiResponse> {
+async function saveSettings(submission: ThreadSubmission, context: ThreadsContext): Promise<UiResponse> {
     const { event, token, moderator } = submission;
     const submitted = {
         moderator,
@@ -162,20 +190,39 @@ async function saveSettings(
         return await showInvalid(submitted, again, context);
     }
 
-    const running = runsAfter(then, submission.current);
-    // The sunset and the ending stay as stored: the edit rebuilds the thread config from the settings it carries.
-    const settings = {
-        ...read.settings,
-        enabled: running,
-        ...(submission.current.sunset === true ? { sunset: true } : {}),
-        ...(submission.current.ended === true ? { ended: true } : {}),
-    };
-    return await commitSettings({ token, settings }, { ...submitted, then, running }, context);
+    const settings = { ...read.settings, ...lifecycleAfter(then, submission.current) };
+    return await commitSettings({ token, settings }, { ...submitted, then, running: settings.enabled }, context);
+}
+
+/** The thread form's submission, its thread found: what Then chose, opened without saving or saved first. */
+type ThreadSubmission = Readonly<{
+    event: ThreadFormEvent;
+    token: ThreadToken;
+    current: ThreadConfig;
+    moderator: Moderator;
+}>;
+
+/**
+ * Opens the form a choice that asks first opens, saying whether the thread form held unsaved changes; saves for any
+ * other choice.
+ */
+async function actOn(submission: ThreadSubmission, context: ThreadsContext): Promise<UiResponse> {
+    const { event, current } = submission;
+    const unsaved = !isEqual(submittedSettings(event), settingsValuesOf(current));
+    if (event.then === THEN.delete) {
+        return await showDelete(current, unsaved, context);
+    }
+
+    if (event.then === THEN.endNow || event.then === THEN.rotateNow) {
+        return await showThread(current.name, noticed(NOT_OFFERED_NOTICE), context);
+    }
+
+    return await saveSettings(submission, context);
 }
 
 /**
- * The thread form's submission. Its thread is read from the form as untrusted and found in the stored list; "Delete…"
- * opens the delete form, saying whether the form held unsaved changes; anything else saves first.
+ * The thread form's submission. Its thread is read from the form as untrusted and found in the stored list; "Delete…",
+ * End now and Rotate now open their forms, saying whether the form held unsaved changes; anything else saves first.
  */
 export async function onThreadForm(event: ThreadFormEvent, context: ThreadsContext): Promise<UiResponse> {
     const access = await authorise(context, "a thread change");
@@ -189,7 +236,5 @@ export async function onThreadForm(event: ThreadFormEvent, context: ThreadsConte
     }
 
     const { token, current } = thread;
-    return event.then === THEN.delete
-        ? await showDelete(current, !isEqual(submittedSettings(event), settingsValuesOf(current)), context)
-        : await saveSettings({ event, token, current, moderator: access.moderator }, context);
+    return await actOn({ event, token, current, moderator: access.moderator }, context);
 }

@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
+import { fieldNamed } from "../tests/support/formFields.js";
 import { silenceConsole } from "../tests/support/silenceConsole.js";
-import { REGULAR_MT, threadsWorld, WC_01 } from "../tests/support/threadsWorld.js";
+import { REGULAR_MT, shown, threadsWorld, WC_01 } from "../tests/support/threadsWorld.js";
 import type { configurationPorts, rotationPorts } from "./composition.js";
 import type * as Composition from "./composition.js";
 import { fingerprint } from "./configuration/index.js";
@@ -49,4 +50,76 @@ describe("onThreadForm and the lifecycle", (): void => {
 
         expect(world.configuration.storedConfigs()?.[0]).toStrictEqual({ ...SUNSET_MT, title: "New title" });
     });
+
+    it("saves with a sunset", TEST_OPTIONS, async (): Promise<void> => {
+        expect.assertions(2);
+
+        silenceConsole("log");
+        const world = threadsWorld();
+
+        await expect(
+            onThreadForm(submittedFor(REGULAR_MT, { then: "save-sunset" }), world.context),
+        ).resolves.toStrictEqual({ showToast: "Saved regular-mt: it ends at its next rotation instead of rotating." });
+        expect(world.configuration.storedConfigs()?.[0]).toStrictEqual({ ...REGULAR_MT, sunset: true });
+    });
+
+    it("saves with the sunset cancelled", TEST_OPTIONS, async (): Promise<void> => {
+        expect.assertions(2);
+
+        silenceConsole("log");
+        const world = threadsWorld({ configuration: { storedConfigs: [SUNSET_MT, WC_01] } });
+
+        await expect(
+            onThreadForm(submittedFor(SUNSET_MT, { then: "save-cancel-sunset" }), world.context),
+        ).resolves.toStrictEqual({ showToast: "Cancelled regular-mt's sunset: it rotates as before." });
+        expect(world.configuration.storedConfigs()?.[0]).toStrictEqual(REGULAR_MT);
+    });
+
+    it("starts an ended thread again", TEST_OPTIONS, async (): Promise<void> => {
+        expect.assertions(2);
+
+        silenceConsole("log");
+        const ended: ThreadConfig = { ...WC_01, ended: true };
+        const world = threadsWorld({ configuration: { storedConfigs: [REGULAR_MT, ended] } });
+        const event = submittedFor(ended, { then: "save-start-again", pin: "3", title: WC_01.title });
+
+        await expect(onThreadForm(event, world.context)).resolves.toStrictEqual({
+            showToast: "Started wc-01 again: its new live post appears in a few seconds.",
+        });
+        expect(world.configuration.storedConfigs()?.[1]).toStrictEqual({ ...WC_01, enabled: true });
+    });
+
+    it("refuses to start a thread again as an eleventh running, beside Then", TEST_OPTIONS, async (): Promise<void> => {
+        expect.assertions(1);
+
+        silenceConsole("warn");
+        const ended: ThreadConfig = { ...WC_01, ended: true };
+        const running = Array.from({ length: 10 }, (_unused: unknown, index: number): ThreadConfig => ({
+            ...REGULAR_MT,
+            name: `t${String(index)}`,
+            slot: null,
+        }));
+        const world = threadsWorld({ configuration: { storedConfigs: [ended, ...running] } });
+        const event = submittedFor(ended, { then: "save-start-again", pin: "3", title: WC_01.title });
+
+        const form = shown(await onThreadForm(event, world.context));
+
+        expect(fieldNamed(form.fields, "then")?.helpText).toBe(
+            "11 managed threads would run. At most 10 managed threads can run at once.",
+        );
+    });
+
+    it.for<readonly [string]>([["end-now"], ["rotate-now"]])(
+        "saves nothing for %s, which asks first",
+        TEST_OPTIONS,
+        async ([then]): Promise<void> => {
+            expect.assertions(1);
+
+            const world = threadsWorld();
+
+            await onThreadForm(submittedFor(REGULAR_MT, { then, title: "Unsaved" }), world.context);
+
+            expect(world.configuration.threadConfigStore.commit).not.toHaveBeenCalled();
+        },
+    );
 });
