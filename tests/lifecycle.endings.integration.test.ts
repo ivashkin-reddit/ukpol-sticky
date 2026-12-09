@@ -1,0 +1,165 @@
+import { describe, expect, vi } from "vitest";
+import type { Change } from "../src/changes/index.js";
+import { rotationPorts } from "../src/composition.js";
+import type { ThreadConfig } from "../src/configuration/index.js";
+import { rotateIfCapReached } from "../src/rotation/index.js";
+import { it as devvitIt } from "./support/devvitTest.js";
+import { freezeDate } from "./support/fakeClock.js";
+import {
+    endNowBody,
+    managedWorld,
+    MANAGED_REGULAR_MT as REGULAR_MT,
+    readChanges,
+    readStoredThreadConfigs,
+    storedThread as stored,
+} from "./support/harnessManagement.js";
+import {
+    addHarnessComment,
+    failNextLock,
+    readHarnessComments,
+    readHarnessPostState,
+} from "./support/harnessModeration.js";
+import { createHarnessWorld } from "./support/harnessWorld.js";
+import { silenceConsole } from "./support/silenceConsole.js";
+
+// Each test gets a fresh in-memory Devvit world; five seconds covers that setup on a slow machine.
+const TEST_OPTIONS = { timeout: 5000 };
+
+// The endings Sticky Manager makes on its own, and an ending's recovery, on Devvit's harness through the real adapters.
+
+const REFRESH_JOB = { name: "RefreshStickyPosts", data: { configName: "regular-mt" } };
+
+/** The thread entries' moderators and reasons: undefined for a moderator's, and for Sticky Manager's own. */
+function endingsOf(changes: readonly Change[]): readonly unknown[] {
+    return changes.flatMap((change: Change): unknown[] =>
+        change.kind === "thread" && change.action === "ended"
+            ? [{ moderator: change.moderator, endedBecause: change.endedBecause }]
+            : [],
+    );
+}
+
+describe("endings Sticky Manager makes on its own, on the harness", (): void => {
+    devvitIt("ends a one-off thread at its age limit, as Sticky Manager", TEST_OPTIONS, async (): Promise<void> => {
+        expect.assertions(3);
+
+        const oneOff: ThreadConfig = { ...REGULAR_MT, frequency: "one-off", postTime: null, ageLimit: 1 };
+        const { world, postId } = await managedWorld([oneOff]);
+        // The live post was published at 09:00: an hour and a minute ago, past its age limit.
+        vi.setSystemTime(new Date("2026-11-15T10:01:00Z"));
+
+        await world.deliver("/internal/jobs/refresh", REFRESH_JOB);
+
+        // Stored in one form: its empty post time left out.
+        await expect(stored(world.context, "regular-mt")).resolves.toStrictEqual({
+            name: "regular-mt",
+            enabled: false,
+            ended: true,
+            title: "Weekly megathread",
+            frequency: "one-off",
+            ageLimit: 1,
+            slot: 1,
+            sticky: true,
+            maxComments: 500,
+            body: "Body",
+        });
+        await expect(readChanges(world.context, "thread").then(endingsOf)).resolves.toStrictEqual([
+            { moderator: undefined, endedBecause: { kind: "ageLimit", hours: 1 } },
+        ]);
+        await expect(readHarnessPostState(postId)).resolves.toStrictEqual({ locked: true, distinguishedBy: undefined });
+    });
+
+    devvitIt("ends a one-off thread at its comment cap, from a comment", TEST_OPTIONS, async (): Promise<void> => {
+        expect.assertions(2);
+
+        const oneOff: ThreadConfig = { ...REGULAR_MT, frequency: "one-off", postTime: null, maxComments: 2 };
+        const { world, postId } = await managedWorld([oneOff]);
+        const ports = rotationPorts(world.context);
+        await ports.livePosts.storeCommentCap(postId, 2);
+        await addHarnessComment(postId, "First");
+        await addHarnessComment(postId, "Second");
+
+        await rotateIfCapReached({ postId, reportedComments: 0 }, ports);
+
+        await expect(readChanges(world.context, "thread").then(endingsOf)).resolves.toStrictEqual([
+            { moderator: undefined, endedBecause: { kind: "commentCap", commentCap: 2, sunset: false } },
+        ]);
+        await expect(readHarnessPostState(postId)).resolves.toStrictEqual({ locked: true, distinguishedBy: undefined });
+    });
+
+    devvitIt(
+        "ends a sunset thread at its rotation time instead of rotating it",
+        TEST_OPTIONS,
+        async (): Promise<void> => {
+            expect.assertions(2);
+
+            const sunset: ThreadConfig = { ...REGULAR_MT, frequency: "daily", postTime: "09:30", sunset: true };
+            const { world } = await managedWorld([sunset]);
+            // The live post was published at 09:00 on the 15th; it is due at 09:30 on the 16th.
+            vi.setSystemTime(new Date("2026-11-16T10:00:00Z"));
+
+            await world.deliver("/internal/jobs/refresh", REFRESH_JOB);
+
+            await expect(readChanges(world.context, "thread").then(endingsOf)).resolves.toStrictEqual([
+                { moderator: undefined, endedBecause: { kind: "rotationTime" } },
+            ]);
+            expect(world.submitPost).not.toHaveBeenCalled();
+        },
+    );
+});
+
+describe("an ending's recovery, on the harness", (): void => {
+    devvitIt(
+        "finishes an ending a failed lock interrupted, adding the final note once",
+        TEST_OPTIONS,
+        async (): Promise<void> => {
+            expect.assertions(4);
+
+            const { world, postId } = await managedWorld([REGULAR_MT]);
+            silenceConsole("error");
+            await failNextLock();
+
+            const ended = await world.deliver("/internal/forms/end-now", endNowBody(REGULAR_MT, "end", "Thanks."));
+            await world.deliver("/internal/jobs/refresh", REFRESH_JOB);
+
+            expect(ended.body).toStrictEqual({
+                showToast: "Ended regular-mt; the next refresh finishes its live post.",
+            });
+            await expect(readHarnessPostState(postId)).resolves.toStrictEqual({
+                locked: true,
+                distinguishedBy: undefined,
+            });
+            await expect(readHarnessComments(postId)).resolves.toStrictEqual([
+                { id: "t1_harness0001", postId, text: "Thanks.", distinguished: true, sticky: true },
+            ]);
+            await expect(rotationPorts(world.context).livePosts.endings()).resolves.toStrictEqual({});
+        },
+    );
+
+    devvitIt(
+        "keeps an ended thread ended when an install restores it, publishing nothing",
+        TEST_OPTIONS,
+        async (): Promise<void> => {
+            expect.assertions(2);
+
+            freezeDate("2026-11-15T10:00:00Z");
+            silenceConsole("log");
+            const world = createHarnessWorld(undefined);
+            const yaml = [
+                "name: budget",
+                "enabled: false",
+                "ended: true",
+                "title: Budget day",
+                "maxComments: 500",
+                "body: Budget",
+            ];
+            world.wiki.write("stickymgr/backup", yaml.join("\n"), { author: "ukpol-sticky", reason: "Backup" });
+
+            await world.deliver("/internal/triggers/app-install", { type: "AppInstall" });
+
+            await expect(readStoredThreadConfigs(world.context)).resolves.toStrictEqual([
+                { name: "budget", enabled: false, ended: true, title: "Budget day", maxComments: 500, body: "Budget" },
+            ]);
+            expect(world.submitPost).not.toHaveBeenCalled();
+        },
+    );
+});

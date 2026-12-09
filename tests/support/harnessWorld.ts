@@ -1,14 +1,14 @@
 import { reddit, redis, scheduler } from "@devvit/web/server";
-import type { T1 } from "@devvit/web/shared";
 import { vi } from "vitest";
 import type { Mock } from "vitest";
 import type { DevvitContext } from "../../src/composition.js";
 import type { ModeratorEntry } from "../../src/moderators.js";
-import type { ManagedComment, ManagedPost } from "../../src/rotation/index.js";
+import type { ManagedPost } from "../../src/rotation/index.js";
 import { createApp } from "../../src/server/app.js";
 import { TEST_APP_SLUG, TEST_SUBREDDIT_ID, TEST_SUBREDDIT_NAME } from "./devvitHarness.js";
 import type { CreateModInboxConversation } from "./fakeDevvitContext.js";
 import { harnessPost, harnessSubreddit } from "./harnessHighlights.js";
+import { harnessComment } from "./harnessModeration.js";
 import { createWiki } from "./harnessWiki.js";
 import type { HarnessWiki } from "./harnessWiki.js";
 
@@ -89,7 +89,7 @@ export function createHarnessWorld(
         appSlug: TEST_APP_SLUG,
         reddit: {
             modMail: { createModInboxConversation },
-            getCommentById: async (id: T1): Promise<ManagedComment> => await reddit.getCommentById(id),
+            getCommentById: harnessComment,
             getPostById: harnessPost,
             getCurrentSubreddit: harnessSubreddit,
             submitPost,

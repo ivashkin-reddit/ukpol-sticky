@@ -7,7 +7,7 @@ import { fingerprint } from "../../src/configuration/index.js";
 import type { ThreadConfig } from "../../src/configuration/index.js";
 import { settingsValuesOf, THREAD_FIELDS } from "../../src/threadFields.js";
 import { settingsFieldFingerprints } from "../../src/threadMerge.js";
-import { threadToken } from "../../src/threadTokens.js";
+import { livePostToken, threadToken } from "../../src/threadTokens.js";
 import { listRefreshJobs, submitPostAt } from "./devvitHarness.js";
 import { freezeDate } from "./fakeClock.js";
 import { createHarnessWorld } from "./harnessWorld.js";
@@ -87,5 +87,34 @@ export function threadFormBody(
         [THREAD_FIELDS.lockOnRefresh]: values.lockOnRefresh,
         [THREAD_FIELDS.then]: ["save"],
         ...changes,
+    };
+}
+
+/** An End now form's submission for `config` as stored, choosing `confirm`, with `finalNote`. */
+export function endNowBody(config: ThreadConfig, confirm: string, finalNote = ""): Readonly<Record<string, unknown>> {
+    return {
+        [THREAD_FIELDS.thread]: [threadToken(fingerprint(config), config.name)],
+        [THREAD_FIELDS.finalNote]: finalNote,
+        [THREAD_FIELDS.confirm]: [confirm],
+    };
+}
+
+/** A Rotate now form's submission for `config`'s live post `postId`, choosing `confirm`. */
+export function rotateNowBody(
+    config: ThreadConfig,
+    postId: string,
+    confirm: string,
+): Readonly<Record<string, unknown>> {
+    return {
+        [THREAD_FIELDS.livePost]: [livePostToken(fingerprint(config), postId, config.name)],
+        [THREAD_FIELDS.confirm]: [confirm],
+    };
+}
+
+/** A delete form's submission for `config` as stored, choosing `confirm`. */
+export function deleteBody(config: ThreadConfig, confirm: string): Readonly<Record<string, unknown>> {
+    return {
+        [THREAD_FIELDS.thread]: [threadToken(fingerprint(config), config.name)],
+        [THREAD_FIELDS.confirm]: [confirm],
     };
 }

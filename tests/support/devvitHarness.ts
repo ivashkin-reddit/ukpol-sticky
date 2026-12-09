@@ -1,11 +1,11 @@
 import { reddit, redis, scheduler } from "@devvit/web/server";
 import type { ScheduledCronJob, ScheduledJob } from "@devvit/web/server";
-import type { T1 } from "@devvit/web/shared";
 import { vi } from "vitest";
 import type { RotationContext } from "../../src/composition.js";
 import { REFRESH_CHECK_JOB_NAME, REFRESH_JOB_NAME } from "../../src/rotation/adapters/schedulerRefreshJobs.js";
-import type { ManagedComment, ManagedPost } from "../../src/rotation/index.js";
+import type { ManagedPost } from "../../src/rotation/index.js";
 import { harnessPost, harnessSubreddit } from "./harnessHighlights.js";
+import { harnessComment } from "./harnessModeration.js";
 import { createWiki } from "./harnessWiki.js";
 
 /** createDevvitTest()'s default subreddit and app, as its request context names them. */
@@ -21,7 +21,7 @@ export const TEST_APP_SLUG = "test-app";
 export const HARNESS_CONTEXT: RotationContext = {
     reddit: {
         modMail: reddit.modMail,
-        getCommentById: async (id: T1): Promise<ManagedComment> => await reddit.getCommentById(id),
+        getCommentById: harnessComment,
         getCurrentSubreddit: harnessSubreddit,
         getPostById: harnessPost,
         submitPost: async (options: Parameters<RotationContext["reddit"]["submitPost"]>[0]): Promise<ManagedPost> =>

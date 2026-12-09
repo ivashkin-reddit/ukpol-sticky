@@ -3,6 +3,7 @@ import { T3 as asPostId } from "@devvit/web/shared";
 import type { T3 } from "@devvit/web/shared";
 import type { HighlightablePost, HighlightedSubreddit } from "../../src/highlights/adapters/redditHighlights.js";
 import type { ManagedPost } from "../../src/rotation/index.js";
+import { withModeration } from "./harnessModeration.js";
 
 // Stand-ins for the highlight calls, which Devvit's test harness does not implement (each throws "not implemented").
 // The list is kept as JSON in the harness's Redis, which is fresh for each test, and behaves as Reddit's did when
@@ -79,9 +80,12 @@ export async function harnessSubreddit(): Promise<HighlightedSubreddit> {
     });
 }
 
-/** The harness's post, with its highlight calls kept in the harness's list; its getters stay the post's own. */
+/**
+ * The harness's post, with its highlight calls kept in the harness's list and its moderation calls in
+ * harnessModeration's stand-ins; its other getters stay the post's own.
+ */
 export async function harnessPost(id: T3): Promise<HighlightablePost & ManagedPost> {
-    const post = await reddit.getPostById(id);
+    const post = await withModeration(await reddit.getPostById(id));
     return Object.assign(post, {
         highlight: async (options?: HighlightOptions): Promise<void> => {
             await pin(id, options);
