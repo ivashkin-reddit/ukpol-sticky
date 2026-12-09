@@ -6,6 +6,7 @@ import type { RotationContext } from "../../src/composition.js";
 import { REFRESH_CHECK_JOB_NAME, REFRESH_JOB_NAME } from "../../src/rotation/adapters/schedulerRefreshJobs.js";
 import type { ManagedComment, ManagedPost } from "../../src/rotation/index.js";
 import { harnessPost, harnessSubreddit } from "./harnessHighlights.js";
+import { createWiki } from "./harnessWiki.js";
 
 /** createDevvitTest()'s default subreddit and app, as its request context names them. */
 export const TEST_SUBREDDIT_ID = "t5_testsub";
@@ -14,7 +15,8 @@ export const TEST_APP_SLUG = "test-app";
 
 /**
  * Devvit's in-memory test harness, as the composition root builds rotation ports from it, with stand-ins for the
- * highlight calls the harness does not implement (see harnessHighlights.ts).
+ * highlight calls the harness does not implement (see harnessHighlights.ts), and an empty wiki of its own: rotation
+ * stores the endings it makes on its own through the change path, which writes the backup page.
  */
 export const HARNESS_CONTEXT: RotationContext = {
     reddit: {
@@ -24,6 +26,7 @@ export const HARNESS_CONTEXT: RotationContext = {
         getPostById: harnessPost,
         submitPost: async (options: Parameters<RotationContext["reddit"]["submitPost"]>[0]): Promise<ManagedPost> =>
             await reddit.submitPost(options),
+        ...createWiki(undefined).wiki,
     },
     redis,
     scheduler,

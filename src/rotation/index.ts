@@ -22,6 +22,7 @@ export type {
     RefreshStatusStore,
     RetiredRefreshRecords,
     RotationPorts,
+    ThreadConfigChanges,
     ScheduledRefresh,
     ThreadLocks,
 } from "./ports.js";

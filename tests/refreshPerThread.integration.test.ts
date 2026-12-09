@@ -10,7 +10,8 @@ import { listRefreshJobs, submitPostAt } from "./support/devvitHarness.js";
 import { it as devvitIt } from "./support/devvitTest.js";
 import { freezeDate } from "./support/fakeClock.js";
 import { VALID_CONFIG_PAGE, VALID_PAGE_CONFIG } from "./support/fakeConfigurationPorts.js";
-import { createHarnessWorld, harnessRevisionId } from "./support/harnessWorld.js";
+import { harnessRevisionId } from "./support/harnessWiki.js";
+import { createHarnessWorld } from "./support/harnessWorld.js";
 import { silenceConsole } from "./support/silenceConsole.js";
 import { seedThreadConfigs } from "./support/storedThreadConfigs.js";
 

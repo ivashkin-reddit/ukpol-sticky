@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { freezeTime } from "../../tests/support/fakeClock.js";
 import { unlabelled } from "../../tests/support/fakeHighlights.js";
 import { findingPostsById } from "../../tests/support/fakePosts.js";
 import { createFakeRotationPorts } from "../../tests/support/fakeRotationPorts.js";
@@ -80,6 +81,8 @@ describe(refreshThreadConfig, (): void => {
     it("keeps no comment cap for a live post whose thread has none", TEST_OPTIONS, async (): Promise<void> => {
         expect.assertions(2);
 
+        // A day into its 48 hours: the live post is brought up to date, not ended.
+        freezeTime("2026-04-22T09:00:00Z");
         silenceConsole("log");
         const oneOff: ThreadConfig = { ...STICKY_CONFIG, frequency: "one-off", ageLimit: 48, maxComments: null };
         const fakes = createFakeRotationPorts([oneOff]);

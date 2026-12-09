@@ -1,19 +1,20 @@
-import { getPin, getSchedule, renderEndNote, renderTitle } from "../configuration/index.js";
+import { getPin, renderEndNote, renderTitle } from "../configuration/index.js";
 import type { ThreadConfig } from "../configuration/index.js";
 import { unpinPost } from "../highlights/index.js";
 import { rotationSlot } from "./domain/pinRules.js";
-import { findRotationReason } from "./domain/rotationRules.js";
+import { findDueAction } from "./domain/rotationRules.js";
 import type { RotationReason } from "./domain/rotationRules.js";
-import { endLivePost } from "./ending.js";
+import { endLivePost, endOnItsOwn } from "./ending.js";
 import { applyPinChange, placeLivePost } from "./livePostPins.js";
 import type { Handover, ManagedComment, ManagedPost, RotationPorts } from "./ports.js";
+import { triggersOf } from "./triggers.js";
 
 /** What a refresh did for one thread config. */
 export type ThreadOutcome = "ended" | "published" | "resumed" | "rotated" | "skipped" | "unchanged" | "updated";
 
 type PublishPorts = Pick<
     RotationPorts,
-    "appliedThreadConfigs" | "highlights" | "livePosts" | "notifyModerators" | "posts"
+    "appliedThreadConfigs" | "highlights" | "livePosts" | "notifyModerators" | "posts" | "threadConfigChanges"
 >;
 
 /** Keeps a live post's comment cap for the comment trigger; a thread without one has none kept. */
@@ -169,16 +170,22 @@ async function updateLivePost(post: ManagedPost, config: ThreadConfig, ports: Pu
     return bodyChanged || moved ? "updated" : "unchanged";
 }
 
-/** Rotates a live post that is due, logging why; otherwise brings it up to date. */
+/**
+ * Rotates a live post that is due, logging why, or ends it where its thread ends instead (a sunset, or a one-off
+ * thread); otherwise brings it up to date.
+ */
 async function refreshLivePost(post: ManagedPost, config: ThreadConfig, ports: PublishPorts): Promise<ThreadOutcome> {
-    const rotatesOn = { schedule: getSchedule(config), commentCap: config.maxComments ?? undefined };
-    const reason = findRotationReason(post, rotatesOn, Date.now());
-    if (reason === undefined) {
+    const due = findDueAction(post, triggersOf(config), Date.now());
+    if (due === undefined) {
         return await updateLivePost(post, config, ports);
     }
 
+    if (due.kind === "end") {
+        return (await endOnItsOwn(config, due.reason, ports)) === "ended" ? "ended" : "unchanged";
+    }
+
     console.log(
-        `Rotating thread config ${config.name}: replacing live post ${post.id}, ${describeRotationReason(reason)}.`,
+        `Rotating thread config ${config.name}: replacing live post ${post.id}, ${describeRotationReason(due.reason)}.`,
     );
     await rotateLivePost(post, config, ports);
     return "rotated";

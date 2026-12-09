@@ -15,8 +15,15 @@ import { wikiBackupPage } from "./configuration/adapters/wikiBackupPage.js";
 import type { WikiBackupPageContext } from "./configuration/adapters/wikiBackupPage.js";
 import { wikiConfigPage } from "./configuration/adapters/wikiConfigPage.js";
 import type { WikiConfigPageContext } from "./configuration/adapters/wikiConfigPage.js";
-import { getThreadConfigs } from "./configuration/index.js";
-import type { ConfigReadPorts, ConfigurationPorts, ThreadConfig, ThreadRefreshes } from "./configuration/index.js";
+import { changeThreadConfigs, getThreadConfigs } from "./configuration/index.js";
+import type {
+    ChangeOutcome,
+    ChangeRequest,
+    ConfigReadPorts,
+    ConfigurationPorts,
+    ThreadConfig,
+    ThreadRefreshes,
+} from "./configuration/index.js";
 import { redditHighlights } from "./highlights/adapters/redditHighlights.js";
 import type { RedditHighlightsContext } from "./highlights/adapters/redditHighlights.js";
 import type { HighlightsPorts } from "./highlights/index.js";
@@ -74,8 +81,8 @@ export type ConfigurationContext = ChangesContext &
     WikiConfigPageContext &
     Readonly<{ redis: BackupStateRedis & MigrationLogRedis }>;
 
-export type RotationContext = ChangesContext &
-    ConfigReadContext &
+/** Rotation saves the endings it makes on its own through the change path, so its context includes configuration's. */
+export type RotationContext = ConfigurationContext &
     RedditHighlightsContext &
     RedditPostsContext &
     Readonly<{
@@ -110,27 +117,6 @@ export function configReadPorts(context: ConfigReadContext): ConfigReadPorts {
     };
 }
 
-export function rotationPorts(context: RotationContext): RotationPorts {
-    const configRead = configReadPorts(context);
-    return {
-        appliedThreadConfigs: redisAppliedThreadConfigs(context.redis),
-        changeHistory: changesPorts(context),
-        highlights: redditHighlights(context),
-        livePosts: redisLivePosts(context.redis),
-        notifyModerators: configRead.notifyModerators,
-        posts: redditPosts(context),
-        refreshCheckRuns: redisRefreshCheckRuns(context.redis),
-        refreshFailureAlert: redisAlertLatch(context.redis, REFRESH_FAILURE_ALERT_KEY),
-        refreshJobs: schedulerRefreshJobs(context.scheduler),
-        refreshStatus: redisRefreshStatus(context.redis),
-        retiredRefreshRecords: redisRetiredRefreshRecords(context.redis),
-        threadConfigs: async (): Promise<readonly ThreadConfig[]> => await getThreadConfigs(configRead),
-        threadFailureAlert: (configName: string): AlertLatch =>
-            redisAlertLatch(context.redis, `${THREAD_FAILURE_ALERT_KEY_PREFIX}${configName}`),
-        threadLocks: redisThreadLocks(context.redis),
-    };
-}
-
 /** What a change to the thread configs uses: configuration's adapters, and rotation's for what follows it. */
 export type ManagementContext = ConfigurationContext & RotationContext;
 
@@ -152,7 +138,8 @@ function threadRefreshesOver(rotation: RotationPorts): ThreadRefreshes {
     };
 }
 
-export function configurationPorts(context: ManagementContext): ConfigurationPorts {
+/** Configuration's ports over `context`, with `threadRefreshes` for what a saved change asks of rotation. */
+function configurationPortsOver(context: ManagementContext, threadRefreshes: ThreadRefreshes): ConfigurationPorts {
     return {
         ...configReadPorts(context),
         backupFailureAlert: redisAlertLatch(context.redis, BACKUP_FAILURE_ALERT_KEY),
@@ -165,9 +152,40 @@ export function configurationPorts(context: ManagementContext): ConfigurationPor
         restoreFailureAlert: redisAlertLatch(context.redis, RESTORE_FAILURE_ALERT_KEY),
         retirement: redisRetirementRecord(context.redis, addChangeInTransaction),
         threadConfigStore: redisThreadConfigStore(context.redis, addChangeInTransaction),
-        threadRefreshes: threadRefreshesOver(rotationPorts(context)),
+        threadRefreshes,
         tooManyRunningAlert: redisAlertLatch(context.redis, TOO_MANY_RUNNING_ALERT_KEY),
     };
+}
+
+export function rotationPorts(context: RotationContext): RotationPorts {
+    const configRead = configReadPorts(context);
+    return {
+        appliedThreadConfigs: redisAppliedThreadConfigs(context.redis),
+        changeHistory: changesPorts(context),
+        highlights: redditHighlights(context),
+        livePosts: redisLivePosts(context.redis),
+        notifyModerators: configRead.notifyModerators,
+        posts: redditPosts(context),
+        refreshCheckRuns: redisRefreshCheckRuns(context.redis),
+        refreshFailureAlert: redisAlertLatch(context.redis, REFRESH_FAILURE_ALERT_KEY),
+        refreshJobs: schedulerRefreshJobs(context.scheduler),
+        refreshStatus: redisRefreshStatus(context.redis),
+        retiredRefreshRecords: redisRetiredRefreshRecords(context.redis),
+        // Built when called: the change path's ports hold rotation ports of their own, for the refreshes it requests.
+        threadConfigChanges: async (request: ChangeRequest): Promise<ChangeOutcome> =>
+            await changeThreadConfigs(
+                request,
+                configurationPortsOver(context, threadRefreshesOver(rotationPorts(context))),
+            ),
+        threadConfigs: async (): Promise<readonly ThreadConfig[]> => await getThreadConfigs(configRead),
+        threadFailureAlert: (configName: string): AlertLatch =>
+            redisAlertLatch(context.redis, `${THREAD_FAILURE_ALERT_KEY_PREFIX}${configName}`),
+        threadLocks: redisThreadLocks(context.redis),
+    };
+}
+
+export function configurationPorts(context: ManagementContext): ConfigurationPorts {
+    return configurationPortsOver(context, threadRefreshesOver(rotationPorts(context)));
 }
 
 /** What "Pin to slot" uses: the highlights, the change history, and rotation's locks; RotationContext carries them all. */

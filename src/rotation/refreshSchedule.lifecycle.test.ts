@@ -44,16 +44,23 @@ describe("scheduleNextRefresh for an ending", (): void => {
         });
     });
 
-    it("reads no live post for a one-off thread with only a comment cap", TEST_OPTIONS, async (): Promise<void> => {
-        expect.assertions(2);
+    it(
+        "reads no live post for a one-off thread with only a comment cap, which ends it",
+        TEST_OPTIONS,
+        async (): Promise<void> => {
+            expect.assertions(3);
 
-        freezeTime("2026-04-21T10:00:00Z");
-        silenceConsole("log");
-        const fakes = threadOf({ ...DAILY_CONFIG, frequency: "one-off", postTime: null });
+            freezeTime("2026-04-21T10:00:00Z");
+            const logSpy = silenceConsole("log");
+            const fakes = threadOf({ ...DAILY_CONFIG, frequency: "one-off", postTime: null });
 
-        await scheduleNextRefresh("daily-thread", fakes.ports);
+            await scheduleNextRefresh("daily-thread", fakes.ports);
 
-        expect(fakes.posts.get).not.toHaveBeenCalled();
-        expect(fakes.refreshStatus.recordNextRefresh).toHaveBeenCalledExactlyOnceWith("daily-thread", undefined);
-    });
+            expect(fakes.posts.get).not.toHaveBeenCalled();
+            expect(fakes.refreshStatus.recordNextRefresh).toHaveBeenCalledExactlyOnceWith("daily-thread", undefined);
+            expect(logSpy).toHaveBeenCalledExactlyOnceWith(
+                "Thread config daily-thread has no schedule, so only its comment cap ends it.",
+            );
+        },
+    );
 });

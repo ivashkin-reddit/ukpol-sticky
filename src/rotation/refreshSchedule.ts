@@ -1,4 +1,5 @@
 import { addSeconds } from "date-fns";
+import { isOneOff } from "../configuration/index.js";
 import type { ThreadConfig } from "../configuration/index.js";
 import { findEndedRefresh, findNextRefresh, isDueAtOnce, isRetryToCome } from "./domain/refreshRules.js";
 import type { NextRefresh, ThreadRefreshState } from "./domain/refreshRules.js";
@@ -71,16 +72,22 @@ async function readRefreshState(
     };
 }
 
-/** Puts `next` in place as the thread config's one pending refresh, records it and logs it; none when undefined. */
+/**
+ * Puts `next` in place as the thread config's one pending refresh, records it and logs it; none when undefined, when
+ * only its comment cap rotates it, or ends a one-off thread.
+ */
 async function applyNextRefresh(
-    configName: string,
+    config: ThreadConfig,
     next: NextRefresh | undefined,
     ports: SchedulePorts,
 ): Promise<void> {
+    const configName = config.name;
     if (next === undefined) {
         await ports.refreshJobs.cancelFor(configName);
         await ports.refreshStatus.recordNextRefresh(configName, undefined);
-        console.log(`Thread config ${configName} has no schedule, so only its comment cap rotates it.`);
+        console.log(
+            `Thread config ${configName} has no schedule, so only its comment cap ${isOneOff(config) ? "ends" : "rotates"} it.`,
+        );
         return;
     }
 
@@ -90,12 +97,12 @@ async function applyNextRefresh(
 }
 
 /** An ended thread config's next refresh: one to finish its ending while any is left, else none. */
-async function scheduleEnded(configName: string, failed: boolean, ports: SchedulePorts): Promise<void> {
+async function scheduleEnded(config: ThreadConfig, failed: boolean, ports: SchedulePorts): Promise<void> {
     const endingLeft =
-        (await ports.livePosts.get(configName)) !== undefined ||
-        Object.hasOwn(await ports.livePosts.endings(), configName);
+        (await ports.livePosts.get(config.name)) !== undefined ||
+        Object.hasOwn(await ports.livePosts.endings(), config.name);
     const next = findEndedRefresh({ failed, endingLeft }, new Date());
-    await (next === undefined ? stopRefreshing(configName, ports, "ended") : applyNextRefresh(configName, next, ports));
+    await (next === undefined ? stopRefreshing(config.name, ports, "ended") : applyNextRefresh(config, next, ports));
 }
 
 /**
@@ -112,15 +119,11 @@ async function scheduleThread(configName: string, failed: boolean, ports: Schedu
 
     if (!config.enabled) {
         // An ended thread is not running either, but its ending may be left to finish.
-        await (config.ended === true ? scheduleEnded(configName, failed, ports) : stopRefreshing(configName, ports));
+        await (config.ended === true ? scheduleEnded(config, failed, ports) : stopRefreshing(configName, ports));
         return;
     }
 
-    await applyNextRefresh(
-        configName,
-        findNextRefresh(await readRefreshState(config, failed, ports), new Date()),
-        ports,
-    );
+    await applyNextRefresh(config, findNextRefresh(await readRefreshState(config, failed, ports), new Date()), ports);
 }
 
 /**

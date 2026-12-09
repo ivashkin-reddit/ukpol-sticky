@@ -4,16 +4,15 @@ import type { ThreadConfig } from "../../src/configuration/index.js";
 import type { Highlight } from "../../src/highlights/index.js";
 import type { AlertLatch, NotifyModerators } from "../../src/notifications/index.js";
 import type {
-    AppliedThreadConfigs,
     LivePosts,
     LoadThreadConfigs,
     PendingRefresh,
     Posts,
-    RefreshCheckRuns,
     RefreshJobs,
     RefreshStatusStore,
     RetiredRefreshRecords,
     RotationPorts,
+    ThreadConfigChanges,
 } from "../../src/rotation/index.js";
 import { createFakeAlertLatch } from "./fakeAlertLatch.js";
 import type { FakeAlertLatch } from "./fakeAlertLatch.js";
@@ -23,19 +22,15 @@ import { createFakeHighlights } from "./fakeHighlights.js";
 import type { FakeHighlights } from "./fakeHighlights.js";
 import { createFakeLivePosts } from "./fakeLivePosts.js";
 import type { FakeLivePosts } from "./fakeLivePosts.js";
+import { createFakeAppliedThreadConfigs, createFakeRefreshCheckRuns } from "./fakeRefreshRecords.js";
+import type { FakeAppliedThreadConfigs, FakeRefreshCheckRuns } from "./fakeRefreshRecords.js";
 import { createFakeThreadFailureAlerts, createFakeThreadLocks } from "./fakeThreadLocks.js";
 import type { FakeThreadLocks } from "./fakeThreadLocks.js";
 import type { CalledMock, Writes } from "./writes.js";
 
 export interface FakeRotationPorts {
     readonly ports: RotationPorts;
-    readonly appliedThreadConfigs: Readonly<{
-        matches: Mock<AppliedThreadConfigs["matches"]>;
-        read: Mock<AppliedThreadConfigs["read"]>;
-        record: Mock<AppliedThreadConfigs["record"]>;
-        configNames: Mock<AppliedThreadConfigs["configNames"]>;
-        forget: Mock<AppliedThreadConfigs["forget"]>;
-    }>;
+    readonly appliedThreadConfigs: FakeAppliedThreadConfigs;
     readonly changeHistory: FakeChangeHistory;
     readonly highlights: FakeHighlights;
     readonly livePosts: FakeLivePosts;
@@ -45,10 +40,7 @@ export interface FakeRotationPorts {
         getComment: Mock<Posts["getComment"]>;
         publish: Mock<Posts["publish"]>;
     }>;
-    readonly refreshCheckRuns: Readonly<{
-        record: Mock<RefreshCheckRuns["record"]>;
-        list: Mock<RefreshCheckRuns["list"]>;
-    }>;
+    readonly refreshCheckRuns: FakeRefreshCheckRuns;
     readonly refreshFailureAlert: FakeAlertLatch;
     readonly refreshJobs: Readonly<{
         pending: Mock<RefreshJobs["pending"]>;
@@ -69,6 +61,8 @@ export interface FakeRotationPorts {
         readAppliedThreadConfigs: Mock<RetiredRefreshRecords["readAppliedThreadConfigs"]>;
         delete: Mock<RetiredRefreshRecords["delete"]>;
     }>;
+    /** Answers unchanged unless a test says otherwise. */
+    readonly threadConfigChanges: Mock<ThreadConfigChanges>;
     readonly threadConfigs: Mock<LoadThreadConfigs>;
     /** The latch of the alert about the named thread config's failed refreshes, the same one each time. */
     readonly threadFailureAlert: (configName: string) => FakeAlertLatch;
@@ -104,6 +98,7 @@ type RotationWriteMethods = Readonly<{
     refreshJobs: Readonly<Record<"cancelFor" | "cancelUnassigned" | "replaceFor" | "startHourlyCheck", CalledMock>>;
     refreshStatus: Readonly<Record<"forget" | "recordFailure" | "recordNextRefresh" | "recordSuccess", CalledMock>>;
     retiredRefreshRecords: Readonly<Record<"delete", CalledMock>>;
+    threadConfigChanges: CalledMock;
     threadLocks: Readonly<Record<"tryLock", CalledMock>>;
 }>;
 
@@ -139,6 +134,7 @@ function listWrites(fakes: RotationWriteMethods): Writes {
         "refreshStatus.recordNextRefresh": fakes.refreshStatus.recordNextRefresh,
         "refreshStatus.forget": fakes.refreshStatus.forget,
         "retiredRefreshRecords.delete": fakes.retiredRefreshRecords.delete,
+        "threadConfigChanges": fakes.threadConfigChanges,
         "threadLocks.tryLock": fakes.threadLocks.tryLock,
     };
 }
@@ -150,68 +146,6 @@ function createFakeRefreshStatus(): FakeRotationPorts["refreshStatus"] {
         recordFailure: vi.fn<RefreshStatusStore["recordFailure"]>().mockResolvedValue(undefined),
         recordNextRefresh: vi.fn<RefreshStatusStore["recordNextRefresh"]>().mockResolvedValue(undefined),
         forget: vi.fn<RefreshStatusStore["forget"]>().mockResolvedValue(undefined),
-    };
-}
-
-/**
- * Applied thread configs that behave like the stored ones: a thread config matches the version last recorded under its
- * name, compared as JSON, and reads back as it. Each of `configs` that is enabled starts applied, as after its refresh.
- */
-function createFakeAppliedThreadConfigs(configs: readonly ThreadConfig[]): FakeRotationPorts["appliedThreadConfigs"] {
-    const applied = new Map(
-        configs
-            .filter((config): boolean => config.enabled)
-            .map((config): readonly [string, ThreadConfig] => [config.name, config]),
-    );
-    return {
-        matches: vi
-            .fn<AppliedThreadConfigs["matches"]>()
-            .mockImplementation(
-                async (config: ThreadConfig): Promise<boolean> =>
-                    await Promise.resolve(JSON.stringify(applied.get(config.name)) === JSON.stringify(config)),
-            ),
-        read: vi
-            .fn<AppliedThreadConfigs["read"]>()
-            .mockImplementation(
-                async (configName: string): Promise<ThreadConfig | undefined> =>
-                    await Promise.resolve(applied.get(configName)),
-            ),
-        record: vi
-            .fn<AppliedThreadConfigs["record"]>()
-            .mockImplementation(async (config: ThreadConfig): Promise<void> => {
-                applied.set(config.name, config);
-                await Promise.resolve();
-            }),
-        configNames: vi
-            .fn<AppliedThreadConfigs["configNames"]>()
-            .mockImplementation(async (): Promise<readonly string[]> => await Promise.resolve([...applied.keys()])),
-        forget: vi
-            .fn<AppliedThreadConfigs["forget"]>()
-            .mockImplementation(async (configNames: readonly string[]): Promise<void> => {
-                for (const configName of configNames) {
-                    applied.delete(configName);
-                }
-
-                await Promise.resolve();
-            }),
-    };
-}
-
-/** The refresh check's record of its runs, behaving like the stored one: `runs` recorded so far, oldest first. */
-function createFakeRefreshCheckRuns(runs: readonly Date[]): FakeRotationPorts["refreshCheckRuns"] {
-    let recorded = [...runs];
-    return {
-        record: vi
-            .fn<RefreshCheckRuns["record"]>()
-            .mockImplementation(async (at: Date, keepSince: Date): Promise<void> => {
-                recorded = [...recorded, at]
-                    .filter((run: Date): boolean => run.getTime() >= keepSince.getTime())
-                    .sort((first: Date, second: Date): number => first.getTime() - second.getTime());
-                await Promise.resolve();
-            }),
-        list: vi
-            .fn<RefreshCheckRuns["list"]>()
-            .mockImplementation(async (): Promise<readonly Date[]> => await Promise.resolve(recorded)),
     };
 }
 
@@ -269,6 +203,7 @@ export function createFakeRotationPorts(
                 .mockResolvedValue(undefined),
             delete: vi.fn<RetiredRefreshRecords["delete"]>().mockResolvedValue(undefined),
         },
+        threadConfigChanges: vi.fn<ThreadConfigChanges>().mockResolvedValue({ kind: "unchanged" }),
         threadConfigs: vi.fn<LoadThreadConfigs>().mockResolvedValue(configs),
         threadFailureAlert: createFakeThreadFailureAlerts(),
         threadLocks: createFakeThreadLocks(),
@@ -287,6 +222,7 @@ export function createFakeRotationPorts(
             refreshJobs: fakes.refreshJobs,
             refreshStatus: fakes.refreshStatus,
             retiredRefreshRecords: fakes.retiredRefreshRecords,
+            threadConfigChanges: fakes.threadConfigChanges,
             threadConfigs: fakes.threadConfigs,
             threadFailureAlert: (configName: string): AlertLatch => fakes.threadFailureAlert(configName).latch,
             threadLocks: fakes.threadLocks,

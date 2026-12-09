@@ -1,5 +1,5 @@
 import type { ChangeHistoryStore } from "../changes/index.js";
-import type { ThreadConfig } from "../configuration/index.js";
+import type { ChangeOutcome, ChangeRequest, ThreadConfig } from "../configuration/index.js";
 import type { Highlights } from "../highlights/index.js";
 import type { AlertLatch, NotifyModerators } from "../notifications/index.js";
 import type { NextRefreshReason } from "./domain/refreshRules.js";
@@ -219,6 +219,12 @@ export interface RetiredRefreshRecords {
 }
 
 /** Every port the rotation use cases take; each use case declares the subset it uses. */
+/**
+ * Saves a change to the thread configs through configuration's change path: how rotation stores an ending it makes on
+ * its own, and the lifecycle actions' saves.
+ */
+export type ThreadConfigChanges = (request: ChangeRequest) => Promise<ChangeOutcome>;
+
 export interface RotationPorts {
     readonly appliedThreadConfigs: AppliedThreadConfigs;
     /** Where own text changes are recorded. */
@@ -233,6 +239,7 @@ export interface RotationPorts {
     readonly refreshJobs: RefreshJobs;
     readonly refreshStatus: RefreshStatusStore;
     readonly retiredRefreshRecords: RetiredRefreshRecords;
+    readonly threadConfigChanges: ThreadConfigChanges;
     readonly threadConfigs: LoadThreadConfigs;
     /** Keeps the alert about a thread config's failed refreshes to one until it refreshes successfully again. */
     readonly threadFailureAlert: (configName: string) => AlertLatch;

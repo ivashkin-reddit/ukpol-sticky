@@ -3,8 +3,9 @@ import { describe, expect } from "vitest";
 import { it as devvitIt } from "./support/devvitTest.js";
 import { freezeDate } from "./support/fakeClock.js";
 import { readChanges, readStoredThreadConfigs } from "./support/harnessManagement.js";
+import type { HarnessRevision } from "./support/harnessWiki.js";
 import { createHarnessWorld } from "./support/harnessWorld.js";
-import type { HarnessRevision, HarnessWorld } from "./support/harnessWorld.js";
+import type { HarnessWorld } from "./support/harnessWorld.js";
 import { silenceConsole } from "./support/silenceConsole.js";
 
 // Each test gets a fresh in-memory Devvit world; five seconds covers that setup on a slow machine.

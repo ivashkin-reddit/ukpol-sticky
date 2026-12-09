@@ -1,6 +1,11 @@
 import { subDays } from "date-fns";
 import type { ThreadConfig } from "../configuration/index.js";
-import { CHECK_RUNS_KEPT_DAYS, findCheckFinding, findMissedChecks } from "./domain/refreshRules.js";
+import {
+    CHECK_RUNS_KEPT_DAYS,
+    findCheckFinding,
+    findEndedCheckFinding,
+    findMissedChecks,
+} from "./domain/refreshRules.js";
 import type { CheckFinding } from "./domain/refreshRules.js";
 import { forgetRemovedThreadConfigs } from "./forgetThreadConfigs.js";
 import type { Ending, Handover, PendingRefresh, RotationPorts } from "./ports.js";
@@ -58,20 +63,41 @@ function describeFinding(configName: string, finding: CheckFinding): Readonly<{ 
     }
 }
 
-async function checkThread(config: ThreadConfig, snapshot: CheckSnapshot, ports: CheckPorts): Promise<void> {
-    const finding = findCheckFinding(
+/** When each of the thread config's pending refreshes is due. */
+function pendingRunTimesOf(configName: string, snapshot: CheckSnapshot): Date[] {
+    return snapshot.pending
+        .filter((refresh: PendingRefresh): boolean => refresh.configName === configName)
+        .map((refresh: PendingRefresh): Date => refresh.runAt);
+}
+
+/** Why the check requests the thread config's refresh, if it does: an ended one's only while its ending is left. */
+async function findFinding(
+    config: ThreadConfig,
+    snapshot: CheckSnapshot,
+    ports: CheckPorts,
+): Promise<CheckFinding | undefined> {
+    const hasLivePost = Object.hasOwn(snapshot.livePostIds, config.name);
+    const hasUnfinishedEnding = Object.hasOwn(snapshot.endings, config.name);
+    const pendingRunTimes = pendingRunTimesOf(config.name, snapshot);
+    if (config.ended === true) {
+        return findEndedCheckFinding({ hasLivePost, hasUnfinishedEnding, pendingRunTimes }, snapshot.now);
+    }
+
+    return findCheckFinding(
         {
             applied: await ports.appliedThreadConfigs.matches(config),
-            hasLivePost: Object.hasOwn(snapshot.livePostIds, config.name),
+            hasLivePost,
             hasUnfinishedHandover: Object.hasOwn(snapshot.handovers, config.name),
-            hasUnfinishedEnding: Object.hasOwn(snapshot.endings, config.name),
+            hasUnfinishedEnding,
             hasDueTime: hasDueTime(config),
-            pendingRunTimes: snapshot.pending
-                .filter((refresh: PendingRefresh): boolean => refresh.configName === config.name)
-                .map((refresh: PendingRefresh): Date => refresh.runAt),
+            pendingRunTimes,
         },
         snapshot.now,
     );
+}
+
+async function checkThread(config: ThreadConfig, snapshot: CheckSnapshot, ports: CheckPorts): Promise<void> {
+    const finding = await findFinding(config, snapshot, ports);
     if (finding === undefined) {
         return;
     }
@@ -131,15 +157,17 @@ function describePendingRefreshes(pending: readonly PendingRefresh[]): string {
 }
 
 /**
- * The hourly refresh check: each running thread config has the refresh it needs pending and on time, deleted thread
- * configs are forgotten, then every pending refresh is restated in the log. One thread config's failure does
+ * The hourly refresh check: each running thread config has the refresh it needs pending and on time, each ended one
+ * the refresh that finishes its ending while any is left, deleted thread configs are forgotten, then every pending
+ * refresh is restated in the log. One thread config's failure does
  * not stop the check of the others; the check then fails, naming it. A failure alerts moderators; a successful check
  * lets the next alert of its kind be sent.
  */
 export async function checkRefreshes(ports: CheckPorts): Promise<void> {
     await alertingOnRefreshFailure(ports, async (): Promise<void> => {
         const snapshot = await takeSnapshot(ports);
-        const configs = inRefreshOrder(await ports.threadConfigs());
+        const stored = await ports.threadConfigs();
+        const configs = [...inRefreshOrder(stored), ...stored.filter((config): boolean => config.ended === true)];
         const results = await Promise.all(
             configs.map(
                 async (config): Promise<ThreadCheckFailure | undefined> => await checkIsolated(config, snapshot, ports),
