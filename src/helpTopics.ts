@@ -121,7 +121,7 @@ const STATUS: HelpTopic = {
     id: "status",
     label: "The status",
     paragraphs: [
-        "Sticky Manager status shows any moderator, without changing anything:\n- a summary, and how many threads run and are paused;\n- whether the backup page is up to date;\n- the five latest changes, with who and when;\n- each thread: its live post, comments against its cap, its next and last refresh, and anything that needs attention.",
+        "Sticky Manager status shows any moderator, without changing anything:\n- a summary, and how many threads run, are paused and have ended;\n- whether the backup page is up to date;\n- the five latest changes, with who and when;\n- each thread: its live post, comments against its cap, its next and last refresh, and anything that needs attention.",
         "Most problems that need attention fix themselves: a failed refresh is retried within 15 minutes, and the hourly check repairs the rest. If one is still there after an hour, check the thread on Reddit.",
         "To go to a thread's live post, choose it under Open a live post and press Open. Leave it empty to reload the status.",
     ],
