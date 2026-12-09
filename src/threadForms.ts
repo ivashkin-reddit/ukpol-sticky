@@ -93,7 +93,13 @@ function describeList(configs: readonly ThreadConfig[] | "unreadable"): string {
 /** The threads form: how many run, each thread's line, and a choice of thread, Add or Import. */
 export function layOutThreads(view: ThreadsView): Form {
     const readable = view.configs === "unreadable" ? [] : view.configs;
-    const open = { name: THREAD_FIELDS.open, label: "Open", options: openOptions(view.configs), chosen: undefined };
+    const open = {
+        name: THREAD_FIELDS.open,
+        label: "Open",
+        options: openOptions(view.configs),
+        chosen: undefined,
+        standing: THREAD_PROMPTS.open,
+    };
     return {
         title: "Sticky Manager threads",
         description: describe([view.notice, describeList(view.configs), ...view.problems]),
