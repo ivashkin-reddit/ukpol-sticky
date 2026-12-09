@@ -54,7 +54,8 @@ export function describeRefreshReason(entry: Change): string {
 }
 
 /** What followed a thread change, for its log line. */
-function describeFollowing(configName: string, effects: ChangeEffects): string {
+function describeFollowing(entry: ThreadEntry, effects: ChangeEffects): string {
+    const { configName } = entry;
     if (effects.refresh.includes(configName)) {
         return "requested its refresh";
     }
@@ -63,7 +64,12 @@ function describeFollowing(configName: string, effects: ChangeEffects): string {
         return "stopped its refreshes";
     }
 
-    // Configuration does not know whether the thread had a live post; rotation's line for the forgetting names it.
+    // Configuration does not know whether the thread has a live post; rotation's lines for its ending or its forgetting
+    // name it. An ending's maker ends the live post itself, so the change requested no refresh.
+    if (entry.action === "ended") {
+        return "any live post it has is ended next";
+    }
+
     return effects.forget.includes(configName) ? "any live post it had stays as it is" : "it stays paused";
 }
 
@@ -92,7 +98,7 @@ function describeSettings(entry: ThreadEntry): string {
 
 function describeThreadSaved(entry: ThreadEntry, effects: ChangeEffects): string {
     const what = describeThreadChange(entry, `thread config ${entry.configName}`);
-    return `${what}${describeSettings(entry)}; ${describeFollowing(entry.configName, effects)}.`;
+    return `${what}${describeSettings(entry)}; ${describeFollowing(entry, effects)}.`;
 }
 
 function describeReplaceSaved(entry: ReplaceEntry): string {

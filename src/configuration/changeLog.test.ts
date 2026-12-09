@@ -48,6 +48,24 @@ describe(describeSaved, (): void => {
             { forget: ["regular-mt"] },
             "u/mod_user deleted thread config regular-mt; any live post it had stays as it is.",
         ],
+        [
+            "an End now, whose request ends the live post itself",
+            { ...THREAD_ENTRY, action: "ended", fields: [] },
+            {},
+            "u/mod_user ended thread config regular-mt; any live post it has is ended next.",
+        ],
+        [
+            "an ending Sticky Manager made on its own, naming why",
+            {
+                ...THREAD_ENTRY,
+                moderator: undefined,
+                action: "ended",
+                fields: [],
+                endedBecause: { kind: "commentCap", commentCap: 2, sunset: false },
+            },
+            {},
+            "Sticky Manager ended thread config regular-mt: it reached its comment cap of 2; any live post it has is ended next.",
+        ],
     ])("says who saved %s, and what followed", TEST_OPTIONS, ([, entry, effects, line]): void => {
         expect.assertions(1);
 
