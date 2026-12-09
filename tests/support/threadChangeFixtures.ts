@@ -24,9 +24,12 @@ export function thread(name: string, overrides: Partial<ThreadConfig> = {}): Thr
 export function settingsOf(config: ThreadConfig): ThreadSettings {
     return pick(config, [
         "enabled",
+        "ended",
+        "sunset",
         "title",
         "frequency",
         "postTime",
+        "ageLimit",
         "slot",
         "sticky",
         "maxComments",

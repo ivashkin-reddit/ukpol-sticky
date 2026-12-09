@@ -163,7 +163,13 @@ async function saveSettings(
     }
 
     const running = runsAfter(then, submission.current);
-    const settings = { ...read.settings, enabled: running };
+    // The sunset and the ending stay as stored: the edit rebuilds the thread config from the settings it carries.
+    const settings = {
+        ...read.settings,
+        enabled: running,
+        ...(submission.current.sunset === true ? { sunset: true } : {}),
+        ...(submission.current.ended === true ? { ended: true } : {}),
+    };
     return await commitSettings({ token, settings }, { ...submitted, then, running }, context);
 }
 

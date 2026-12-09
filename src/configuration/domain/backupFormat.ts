@@ -30,18 +30,22 @@ export interface BackupHeader {
     readonly what: string;
 }
 
-// The config page's field order, which the README's reference follows.
+// The backup page's field order, which the README's reference follows.
 const FIELD_ORDER = [
     "name",
     "enabled",
+    "ended",
+    "sunset",
     "title",
     "frequency",
     "postTime",
+    "ageLimit",
     "sticky",
     "slot",
     "maxComments",
     "lockOnRefresh",
     "endNote",
+    "finalNote",
     "body",
 ] as const satisfies readonly (keyof ThreadConfig)[];
 

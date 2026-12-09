@@ -11,6 +11,7 @@ import {
 } from "../../tests/support/rotationFixtures.js";
 import { silenceConsole } from "../../tests/support/silenceConsole.js";
 import { UnreadableConfigError } from "../configuration/index.js";
+import type { ThreadConfig } from "../configuration/index.js";
 import { refreshThreadConfig } from "./rotation.js";
 
 // Unit tests run in milliseconds; a second is far beyond any legitimate run.
@@ -75,6 +76,21 @@ describe(refreshThreadConfig, (): void => {
             expect(fakes.posts.publish).not.toHaveBeenCalled();
         },
     );
+
+    it("keeps no comment cap for a live post whose thread has none", TEST_OPTIONS, async (): Promise<void> => {
+        expect.assertions(2);
+
+        silenceConsole("log");
+        const oneOff: ThreadConfig = { ...STICKY_CONFIG, frequency: "one-off", ageLimit: 48, maxComments: null };
+        const fakes = createFakeRotationPorts([oneOff]);
+        fakes.livePosts.get.mockResolvedValue("t3_live");
+        fakes.posts.get.mockResolvedValue(fullPost("t3_live", 10).post);
+
+        await refreshThreadConfig("sticky-thread", fakes.ports);
+
+        expect(fakes.livePosts.forgetCommentCap).toHaveBeenCalledExactlyOnceWith("t3_live");
+        expect(fakes.livePosts.storeCommentCap).not.toHaveBeenCalled();
+    });
 
     it("leaves a live post's own text, and still renews its comment cap", TEST_OPTIONS, async (): Promise<void> => {
         expect.assertions(4);

@@ -18,10 +18,10 @@ export type SettingsEvent = Readonly<{
     lockOnRefresh: boolean | undefined;
 }>;
 
-/** The settings read, all but whether the thread runs, which the form's other choice decides. */
+/** The settings read, all but whether the thread runs and its lifecycle, which the form's Then decides. */
 export type SettingsRead =
     | Readonly<{ kind: "invalid"; help: FieldHelp; notice: string | undefined }>
-    | Readonly<{ kind: "read"; settings: Omit<ThreadSettings, "enabled"> }>;
+    | Readonly<{ kind: "read"; settings: Omit<ThreadSettings, "enabled" | "ended" | "sunset"> }>;
 
 type Schedule = Pick<ThreadSettings, "frequency" | "postTime">;
 type PinSettings = Pick<ThreadSettings, "slot" | "sticky">;

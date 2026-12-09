@@ -36,10 +36,13 @@ export interface LivePostState {
     readonly numberOfComments: number;
 }
 
-/** What makes a thread config's live post due for rotation: its schedule, if it has one, and its comment cap. */
+/**
+ * What makes a thread config's live post due for rotation: its schedule, if it has one, and its comment cap, if it has
+ * one.
+ */
 export interface RotationTriggers {
     readonly schedule: Schedule | undefined;
-    readonly commentCap: number;
+    readonly commentCap: number | undefined;
 }
 
 /** Why a live post is due for rotation. */
@@ -61,8 +64,9 @@ export function findRotationReason(
         return { kind: "rotation time", rotationTime };
     }
 
-    return post.numberOfComments >= rotatesOn.commentCap
-        ? { kind: "comment cap", commentCap: rotatesOn.commentCap }
+    const { commentCap } = rotatesOn;
+    return commentCap !== undefined && post.numberOfComments >= commentCap
+        ? { kind: "comment cap", commentCap }
         : undefined;
 }
 

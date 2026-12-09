@@ -18,7 +18,16 @@ export { listProblems, MAX_RUNNING } from "./domain/listProblems.js";
 export type { ListProblem } from "./domain/listProblems.js";
 export { planChange } from "./domain/threadChange.js";
 export type { ChangePlan, ThreadChange, ThreadSettings, ThreadTexts } from "./domain/threadChange.js";
-export { checkThreadConfigSchema, getPin, getSchedule, MAX_SLOT, SCHEDULE_FREQUENCIES } from "./domain/threadConfig.js";
+export {
+    AGE_LIMIT_HOURS,
+    checkThreadConfigSchema,
+    getPin,
+    getSchedule,
+    isOneOff,
+    MAX_SLOT,
+    ONE_OFF,
+    SCHEDULE_FREQUENCIES,
+} from "./domain/threadConfig.js";
 export type { Pin, Schedule, ThreadConfig } from "./domain/threadConfig.js";
 export { THREAD_LIMITS } from "./domain/threadConfigChecks.js";
 export type { ThreadField } from "./domain/threadConfigChecks.js";

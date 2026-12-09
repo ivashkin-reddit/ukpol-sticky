@@ -15,7 +15,16 @@ const WEEKLY_FREQUENCIES = [
     "saturdays",
 ] as const;
 export const SCHEDULE_FREQUENCIES = ["daily", ...WEEKLY_FREQUENCIES] as const;
-type ScheduleFrequency = (typeof SCHEDULE_FREQUENCIES)[number];
+
+/** The frequency of a one-off thread, whose live post is never replaced. */
+export const ONE_OFF = "one-off";
+const FREQUENCIES = [...SCHEDULE_FREQUENCIES, ONE_OFF] as const;
+type Frequency = (typeof FREQUENCIES)[number];
+
+// Thirty days, in hours.
+const MAX_AGE_LIMIT_HOURS = 720;
+/** A one-off thread's age limit, in whole hours: up to 30 days. */
+export const AGE_LIMIT_HOURS = { min: 1, max: MAX_AGE_LIMIT_HOURS } as const;
 
 /** HH:mm, 24-hour, interpreted as UTC. */
 export const POST_TIME = /^(?<hours>[01]\d|2[0-3]):(?<minutes>[0-5]\d)$/v;
@@ -31,14 +40,23 @@ export const MAX_SLOT = 6;
 export interface ThreadConfig {
     readonly name: string;
     readonly enabled: boolean;
+    /** True once the thread has ended; always with enabled false, until Start again. */
+    readonly ended?: boolean | null;
+    /** True for a recurring thread that ends at its next rotation trigger instead of rotating. */
+    readonly sunset?: boolean | null;
     readonly title: string;
-    readonly frequency?: ScheduleFrequency;
+    readonly frequency?: Frequency;
     readonly postTime?: string | null;
+    /** How many hours a one-off thread's live post runs before the thread ends. */
+    readonly ageLimit?: number | null;
     readonly sticky?: boolean | null;
     readonly slot?: number | null;
-    readonly maxComments: number;
+    /** Required for recurring threads; a one-off thread may have an age limit instead. */
+    readonly maxComments?: number | null;
     readonly body: string;
     readonly endNote?: string | null;
+    /** The distinguished, pinned comment a live post receives when its thread ends. */
+    readonly finalNote?: string | null;
     readonly lockOnRefresh?: boolean | null;
 }
 
@@ -49,17 +67,22 @@ const threadConfigsSchema: JSONSchemaType<ThreadConfig[]> = {
         properties: {
             name: { type: "string" },
             enabled: { type: "boolean" },
+            ended: { type: "boolean", nullable: true },
+            sunset: { type: "boolean", nullable: true },
             title: { type: "string" },
-            frequency: { type: "string", enum: [...SCHEDULE_FREQUENCIES], nullable: true },
+            frequency: { type: "string", enum: [...FREQUENCIES], nullable: true },
             postTime: { type: "string", pattern: POST_TIME.source, nullable: true },
+            // Its range is checked by checkOneOffLimits, which words it for the forms and imports alike.
+            ageLimit: { type: "integer", nullable: true },
             sticky: { type: "boolean", nullable: true },
             slot: { type: "integer", minimum: 1, maximum: MAX_SLOT, nullable: true },
-            maxComments: { type: "integer", minimum: 1 },
+            maxComments: { type: "integer", minimum: 1, nullable: true },
             body: { type: "string" },
             endNote: { type: "string", nullable: true },
+            finalNote: { type: "string", nullable: true },
             lockOnRefresh: { type: "boolean", nullable: true },
         },
-        required: ["name", "enabled", "title", "maxComments", "body"],
+        required: ["name", "enabled", "title", "body"],
         additionalProperties: false,
     },
 };
@@ -94,6 +117,11 @@ export function getPin(config: ThreadConfig): Pin {
     return config.sticky === true ? { kind: "keepSlot" } : { kind: "none" };
 }
 
+/** Whether the thread config is a one-off thread, whose live post is never replaced. */
+export function isOneOff(config: ThreadConfig): boolean {
+    return config.frequency === ONE_OFF;
+}
+
 /** When a thread config's live post is due for rotation by time: daily, or weekly on a day, at a UTC time. */
 export type Schedule =
     | Readonly<{ kind: "daily"; hours: number; minutes: number }>
@@ -112,11 +140,11 @@ function parsePostTime(postTime: string): Readonly<{ hours: number; minutes: num
 }
 
 /**
- * The thread config's schedule, or undefined for one that rotates only at its comment cap.
+ * The thread config's schedule, or undefined for one that rotates only at its comment cap. A one-off thread has none.
  * Throws a RangeError for a postTime that is not HH:mm, which the schema rules out.
  */
 export function getSchedule(config: ThreadConfig): Schedule | undefined {
-    if (config.frequency === undefined || config.postTime == null) {
+    if (config.frequency === undefined || config.frequency === ONE_OFF || config.postTime == null) {
         return undefined;
     }
 

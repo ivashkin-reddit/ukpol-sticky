@@ -6,11 +6,15 @@ const FIELD_NAMES: Readonly<Record<string, string>> = {
     postTime: "post time",
     sticky: "pin",
     slot: "pin",
+    ageLimit: "age limit",
     maxComments: "comment cap",
     lockOnRefresh: "lock",
     endNote: "end note",
+    finalNote: "final note",
     body: "body",
     enabled: "running",
+    sunset: "sunset",
+    ended: "ended",
 };
 
 /** Thread config fields in moderators' words, each once: "title, comment cap". A field not known shows as its name. */

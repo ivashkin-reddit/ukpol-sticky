@@ -144,7 +144,7 @@ export function settingsValuesOf(config: ThreadConfig): SettingsValues {
         title: config.title,
         frequency: config.frequency ?? FREQUENCY_ONLY_CAP,
         postTime: config.postTime ?? "",
-        maxComments: config.maxComments,
+        maxComments: config.maxComments ?? undefined,
         pin: pinValueOf(config),
         lockOnRefresh: config.lockOnRefresh === true,
     };

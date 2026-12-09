@@ -176,6 +176,15 @@ describe(findRotationReason, (): void => {
 
         expect(findRotationReason(MORNING_POST, CAP_ONLY, Date.parse("2030-01-01T00:00:00Z"))).toBeUndefined();
     });
+
+    it("never finds a thread without a comment cap due at one", TEST_OPTIONS, (): void => {
+        expect.assertions(1);
+
+        const busyPost = { ...MORNING_POST, numberOfComments: 5000 };
+        const uncapped = { schedule: undefined, commentCap: undefined };
+
+        expect(findRotationReason(busyPost, uncapped, Date.parse("2026-04-21T06:00:00Z"))).toBeUndefined();
+    });
 });
 
 describe(refreshOrder, (): void => {

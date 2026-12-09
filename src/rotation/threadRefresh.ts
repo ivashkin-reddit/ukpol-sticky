@@ -15,6 +15,13 @@ type PublishPorts = Pick<
     "appliedThreadConfigs" | "highlights" | "livePosts" | "notifyModerators" | "posts"
 >;
 
+/** Keeps a live post's comment cap for the comment trigger; a thread without one has none kept. */
+async function keepCommentCap(postId: string, config: ThreadConfig, ports: PublishPorts): Promise<void> {
+    await (config.maxComments == null
+        ? ports.livePosts.forgetCommentCap(postId)
+        : ports.livePosts.storeCommentCap(postId, config.maxComments));
+}
+
 /** One thread config's handover, and the ports that finishing it uses. */
 interface HandoverContext {
     readonly config: ThreadConfig;
@@ -37,7 +44,7 @@ async function establishNewPost({ config, handover, ports }: HandoverContext): P
         await placeLivePost({ config, post, slot }, ports);
     }
 
-    await ports.livePosts.storeCommentCap(post.id, config.maxComments);
+    await keepCommentCap(post.id, config, ports);
     return post;
 }
 
@@ -156,14 +163,14 @@ async function updateLivePost(post: ManagedPost, config: ThreadConfig, ports: Pu
         );
     }
 
-    await ports.livePosts.storeCommentCap(post.id, config.maxComments);
+    await keepCommentCap(post.id, config, ports);
     const moved = await applyPinChange(post, config, ports);
     return bodyChanged || moved ? "updated" : "unchanged";
 }
 
 /** Rotates a live post that is due, logging why; otherwise brings it up to date. */
 async function refreshLivePost(post: ManagedPost, config: ThreadConfig, ports: PublishPorts): Promise<ThreadOutcome> {
-    const rotatesOn = { schedule: getSchedule(config), commentCap: config.maxComments };
+    const rotatesOn = { schedule: getSchedule(config), commentCap: config.maxComments ?? undefined };
     const reason = findRotationReason(post, rotatesOn, Date.now());
     if (reason === undefined) {
         return await updateLivePost(post, config, ports);

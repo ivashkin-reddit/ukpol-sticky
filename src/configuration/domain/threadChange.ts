@@ -11,14 +11,27 @@ import { checkThreadConfigs, firstThreadProblem } from "./threadConfigChecks.js"
 // One change to the stored thread configs, planned: applied to the list, checked, and described for the change history
 // and for what must follow it. Pure: the change path (changePath.ts) reads, commits and follows up.
 
-/** The settings a thread form saves; its texts are saved on their own. */
+/**
+ * The settings a thread form saves, with whether the thread runs and its lifecycle marks; its texts are saved on their
+ * own.
+ */
 export type ThreadSettings = Pick<
     ThreadConfig,
-    "enabled" | "frequency" | "lockOnRefresh" | "maxComments" | "postTime" | "slot" | "sticky" | "title"
+    | "ageLimit"
+    | "enabled"
+    | "ended"
+    | "frequency"
+    | "lockOnRefresh"
+    | "maxComments"
+    | "postTime"
+    | "slot"
+    | "sticky"
+    | "sunset"
+    | "title"
 >;
 
-/** A thread's texts: its live posts' body and the end note left on a retired one. */
-export type ThreadTexts = Pick<ThreadConfig, "body" | "endNote">;
+/** A thread's texts: its live posts' body, the end note left on a retired one, and the final note left when it ends. */
+export type ThreadTexts = Pick<ThreadConfig, "body" | "endNote" | "finalNote">;
 
 /** One change to the stored thread configs. */
 export type ThreadChange =
@@ -70,17 +83,23 @@ function pinFields(sticky: boolean | null | undefined, slot: number | null | und
 
 /**
  * The thread config in one form, as the forms save it, so equal lists compare equal: unset fields are left out (a key
- * left empty in YAML reads as null, and an empty end note is no end note), a lock left off is no lock, and the pin is
- * written one way.
+ * left empty in YAML reads as null, and an empty text is no text), a lock, sunset or ending left off is none, and the
+ * pin is written one way.
  */
 export function withoutUnset(config: ThreadConfig): ThreadConfig {
-    const { frequency, postTime, sticky, slot, endNote, lockOnRefresh, ...required } = config;
+    const { frequency, postTime, ageLimit, sticky, slot, maxComments, endNote, finalNote, ...marked } = config;
+    const { lockOnRefresh, sunset, ended, ...required } = marked;
     return {
         ...required,
+        ...(ended === true ? { ended } : {}),
+        ...(sunset === true ? { sunset } : {}),
         ...(frequency === undefined ? {} : { frequency }),
         ...(postTime == null ? {} : { postTime }),
+        ...(ageLimit == null ? {} : { ageLimit }),
         ...pinFields(sticky, slot),
+        ...(maxComments == null ? {} : { maxComments }),
         ...(endNote == null || endNote === "" ? {} : { endNote }),
+        ...(finalNote == null || finalNote === "" ? {} : { finalNote }),
         ...(lockOnRefresh === true ? { lockOnRefresh } : {}),
     };
 }
@@ -162,6 +181,7 @@ function apply(configs: readonly ThreadConfig[], change: ThreadChange): Applied 
                 name: config.name,
                 body: config.body,
                 ...(config.endNote == null ? {} : { endNote: config.endNote }),
+                ...(config.finalNote == null ? {} : { finalNote: config.finalNote }),
                 ...change.settings,
             }));
         case "editText":
@@ -169,6 +189,7 @@ function apply(configs: readonly ThreadConfig[], change: ThreadChange): Applied 
                 ...config,
                 body: change.texts.body,
                 endNote: change.texts.endNote ?? null,
+                finalNote: change.texts.finalNote ?? null,
             }));
         case "add":
             return applyAdd(configs, change.config);

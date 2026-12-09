@@ -22,3 +22,8 @@ export function markdownLink(post: LinkedPost): string {
 export function renderEndNote(endNote: string, newPost: LinkedPost): string {
     return endNote.split(NEW_POST_TOKEN).join(markdownLink(newPost));
 }
+
+/** Whether `text` links a new post, which only an end note can do. */
+export function hasNewPostToken(text: string): boolean {
+    return text.includes(NEW_POST_TOKEN);
+}

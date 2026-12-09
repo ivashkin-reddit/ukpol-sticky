@@ -1,6 +1,7 @@
 import { format } from "date-fns";
 import { uniq } from "lodash";
-import { checkThreadConfigSchema, getPin, MAX_SLOT, POST_TIME } from "./threadConfig.js";
+import { hasNewPostToken } from "./endNoteTemplate.js";
+import { AGE_LIMIT_HOURS, checkThreadConfigSchema, getPin, isOneOff, MAX_SLOT, POST_TIME } from "./threadConfig.js";
 import type { ThreadConfig } from "./threadConfig.js";
 import { findDateToken, renderTitle } from "./titleTemplate.js";
 
@@ -22,10 +23,13 @@ export const THREAD_LIMITS = {
     title: MAX_TITLE_LENGTH,
     body: MAX_BODY_LENGTH,
     endNote: MAX_END_NOTE_LENGTH,
+    // A final note is a comment, as an end note is.
+    finalNote: MAX_END_NOTE_LENGTH,
 } as const;
 
 /** The setting a thread config's invalid value is in, so a form can show the problem beside it. */
-export type ThreadField = "body" | "endNote" | "name" | "pin" | "postTime" | "title";
+export type ThreadField =
+    "ageLimit" | "body" | "endNote" | "finalNote" | "lifecycle" | "maxComments" | "name" | "pin" | "postTime" | "title";
 
 /** A reason thread configs cannot be accepted. */
 export type ConfigProblem =
@@ -84,6 +88,11 @@ function checkText(config: ThreadConfig): ConfigProblem | undefined {
             `its end note is longer than Reddit's limit of ${THREAD_LIMITS.endNote.toLocaleString("en")} characters for a comment`,
             "endNote",
         ],
+        [
+            (config.finalNote ?? "").length > THREAD_LIMITS.finalNote,
+            `its final note is longer than Reddit's limit of ${THREAD_LIMITS.finalNote.toLocaleString("en")} characters for a comment`,
+            "finalNote",
+        ],
     ];
     const found = reasons.find(([applies]: readonly [boolean, string, ThreadField]): boolean => applies);
     if (found === undefined) {
@@ -94,10 +103,22 @@ function checkText(config: ThreadConfig): ConfigProblem | undefined {
     return { kind: "invalidValue", configName: config.name, reason, field };
 }
 
-/** A frequency and a post time come together; an empty post time, as a form leaves it, is none. */
+/** A refused value of one thread config, beside the field it is in. */
+function invalid(config: ThreadConfig, reason: string, field: ThreadField): ConfigProblem {
+    return { kind: "invalidValue", configName: config.name, reason, field };
+}
+
+/**
+ * A frequency and a post time come together; an empty post time, as a form leaves it, is none. A one-off thread has
+ * no schedule, so no post time.
+ */
 function checkSchedulePair(config: ThreadConfig): ConfigProblem | undefined {
-    const hasFrequency = config.frequency !== undefined;
     const hasPostTime = config.postTime != null && config.postTime !== "";
+    if (isOneOff(config)) {
+        return hasPostTime ? invalid(config, "a one-off thread has no post time", "postTime") : undefined;
+    }
+
+    const hasFrequency = config.frequency !== undefined;
     return hasFrequency === hasPostTime ? undefined : { kind: "incompleteSchedule", configName: config.name };
 }
 
@@ -135,7 +156,56 @@ function checkDateToken(config: ThreadConfig): ConfigProblem | undefined {
 /** A slot asks for pinning, so it cannot stand beside sticky turned off. */
 function checkSlot(config: ThreadConfig): ConfigProblem | undefined {
     return config.slot != null && config.sticky === false
-        ? { kind: "invalidValue", configName: config.name, reason: "it sets a slot but turns sticky off", field: "pin" }
+        ? invalid(config, "it sets a slot but turns sticky off", "pin")
+        : undefined;
+}
+
+function isAgeLimit(hours: number): boolean {
+    return Number.isInteger(hours) && hours >= AGE_LIMIT_HOURS.min && hours <= AGE_LIMIT_HOURS.max;
+}
+
+/** A recurring thread rotates at its comment cap, so it needs one; only a one-off thread has an age limit. */
+function checkRecurringLimits(config: ThreadConfig): ConfigProblem | undefined {
+    if (config.ageLimit != null) {
+        return invalid(config, "only a one-off thread has an age limit", "ageLimit");
+    }
+
+    return config.maxComments == null ? invalid(config, "it has no comment cap", "maxComments") : undefined;
+}
+
+/** A one-off thread ends at its age limit or comment cap, so it needs at least one. */
+function checkOneOffLimits(config: ThreadConfig): ConfigProblem | undefined {
+    const { ageLimit, maxComments } = config;
+    if (ageLimit != null && !isAgeLimit(ageLimit)) {
+        const range = `${String(AGE_LIMIT_HOURS.min)} to ${String(AGE_LIMIT_HOURS.max)}`;
+        return invalid(config, `its age limit is not a whole number of hours from ${range}`, "ageLimit");
+    }
+
+    return ageLimit == null && maxComments == null
+        ? invalid(config, "a one-off thread needs an age limit, a comment cap or both", "maxComments")
+        : undefined;
+}
+
+function checkLimits(config: ThreadConfig): ConfigProblem | undefined {
+    return isOneOff(config) ? checkOneOffLimits(config) : checkRecurringLimits(config);
+}
+
+/** An ended thread is not running; a sunset belongs to a running or paused recurring thread. */
+function checkLifecycle(config: ThreadConfig): ConfigProblem | undefined {
+    if (config.ended === true && config.enabled) {
+        return invalid(config, "it is ended, so it cannot be running; start it again instead", "lifecycle");
+    }
+
+    const canSunset = !isOneOff(config) && config.ended !== true;
+    return config.sunset === true && !canSunset
+        ? invalid(config, "only a running or paused recurring thread can have a sunset", "lifecycle")
+        : undefined;
+}
+
+/** Only an end note links the new post: an ending has none. */
+function checkFinalNote(config: ThreadConfig): ConfigProblem | undefined {
+    return hasNewPostToken(config.finalNote ?? "")
+        ? invalid(config, "its final note has a {{new post}} link, but an ending has no new post", "finalNote")
         : undefined;
 }
 
@@ -160,7 +230,10 @@ function checkPins(configs: readonly ThreadConfig[]): ConfigProblem | undefined 
     return pinned.length > MAX_SLOT ? { kind: "tooManyPinned", count: pinned.length } : undefined;
 }
 
-/** The first problem in one thread config on its own: its name, schedule, post time, date token, text and slot. */
+/**
+ * The first problem in one thread config on its own: its name, schedule, post time, date token, text, slot, limits,
+ * lifecycle and final note.
+ */
 export function firstThreadProblem(config: ThreadConfig): ConfigProblem | undefined {
     return (
         checkName(config) ??
@@ -168,7 +241,10 @@ export function firstThreadProblem(config: ThreadConfig): ConfigProblem | undefi
         checkPostTime(config) ??
         checkDateToken(config) ??
         checkText(config) ??
-        checkSlot(config)
+        checkSlot(config) ??
+        checkLimits(config) ??
+        checkLifecycle(config) ??
+        checkFinalNote(config)
     );
 }
 

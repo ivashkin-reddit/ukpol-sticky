@@ -201,5 +201,9 @@ export function describeLivePost(view: LivePostView | undefined, config: ThreadC
     }
 
     const ownText = view.ownText === undefined ? "" : ` It ${describeOwnText(view.ownText)}.`;
-    return `${state} Live post: "${view.title}", ${String(view.numberOfComments)} of ${String(config.maxComments)} comments.${ownText}`;
+    const comments =
+        config.maxComments == null
+            ? `${String(view.numberOfComments)} comments`
+            : `${String(view.numberOfComments)} of ${String(config.maxComments)} comments`;
+    return `${state} Live post: "${view.title}", ${comments}.${ownText}`;
 }
