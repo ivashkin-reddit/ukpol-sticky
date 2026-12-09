@@ -1,5 +1,7 @@
 import type { ThreadConfig, ThreadConfigsStatus } from "../../src/configuration/index.js";
 import { layOutDelete } from "../../src/deleteForm.js";
+import { layOutHelp } from "../../src/helpForm.js";
+import { GETTING_STARTED } from "../../src/helpTopics.js";
 import { layOutImport, layOutImportSummary, PASTE_LABEL } from "../../src/importForms.js";
 import type { SummarisedImport } from "../../src/importText.js";
 import { layOutEndNow, layOutRotateNow } from "../../src/lifecycleForms.js";
@@ -235,4 +237,5 @@ export const EVERY_FORM: readonly (readonly [string, FormView])[] = [
             notice: undefined,
         }),
     ],
+    ["help", layOutHelp(GETTING_STARTED, undefined)],
 ];
