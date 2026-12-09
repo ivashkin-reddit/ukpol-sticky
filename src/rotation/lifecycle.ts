@@ -112,11 +112,17 @@ export interface EndNowRequest {
     readonly moderator: string;
 }
 
+type StoredChange = Extract<ChangeOutcome, Readonly<{ kind: "repeated" | "saved" | "unchanged" }>>;
+
+/** A change the change path did not store, and why. */
+export type UnsavedChange = Exclude<ChangeOutcome, StoredChange>;
+
 export type EndNowOutcome =
-    | Readonly<{ kind: "ended" }>
+    /** Ended; `livePostEnded` says whether it had a live post to end. */
+    | Readonly<{ kind: "ended"; livePostEnded: boolean }>
     | Readonly<{ kind: "endingFailed"; error: unknown }>
     | Readonly<{ kind: "endingLater" }>
-    | Readonly<{ kind: "unsaved"; outcome: ChangeOutcome }>;
+    | Readonly<{ kind: "unsaved"; outcome: UnsavedChange }>;
 
 /** End now, holding the lock: finishes any unfinished handover, then ends the live post, naming who asked. */
 function endNowUnlocked(moderator: string): ThreadRefresher {
@@ -128,7 +134,7 @@ function endNowUnlocked(moderator: string): ThreadRefresher {
 }
 
 /** Whether the change path stored the change, or found it already stored. */
-function isStored(outcome: ChangeOutcome): boolean {
+function isStored(outcome: ChangeOutcome): outcome is StoredChange {
     return outcome.kind === "saved" || outcome.kind === "repeated" || outcome.kind === "unchanged";
 }
 
@@ -136,12 +142,12 @@ function isStored(outcome: ChangeOutcome): boolean {
 async function endInRequest(request: EndNowRequest, ports: RotationPorts): Promise<EndNowOutcome> {
     const config = findThreadConfig(await ports.threadConfigs(), request.configName);
     if (config === undefined) {
-        return { kind: "ended" };
+        return { kind: "ended", livePostEnded: false };
     }
 
     try {
         const outcome = await recordedRefresh(config, ports, endNowUnlocked(request.moderator));
-        return outcome === "skipped" ? { kind: "endingLater" } : { kind: "ended" };
+        return outcome === "skipped" ? { kind: "endingLater" } : { kind: "ended", livePostEnded: outcome === "ended" };
     } catch (error: unknown) {
         return { kind: "endingFailed", error };
     }
@@ -168,7 +174,7 @@ export type EndThenDeleteRequest = Omit<EndNowRequest, "finalNote">;
 export type EndThenDeleteOutcome =
     | Readonly<{ kind: "deleted" }>
     | Readonly<{ kind: "notDeleted"; ending: "endingFailed" | "endingLater" }>
-    | Readonly<{ kind: "unsaved"; outcome: ChangeOutcome }>;
+    | Readonly<{ kind: "unsaved"; outcome: UnsavedChange }>;
 
 /** Deletes the thread, now ended, against its stored version. */
 async function deleteEnded(request: EndThenDeleteRequest, ports: RotationPorts): Promise<EndThenDeleteOutcome> {

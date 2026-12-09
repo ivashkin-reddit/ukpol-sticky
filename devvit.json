@@ -47,6 +47,8 @@
     "threadTextForm": "/internal/forms/thread-text",
     "livePostTextForm": "/internal/forms/live-post-text",
     "deleteThreadForm": "/internal/forms/delete-thread",
+    "endNowForm": "/internal/forms/end-now",
+    "rotateNowForm": "/internal/forms/rotate-now",
     "addThreadForm": "/internal/forms/add-thread",
     "importForm": "/internal/forms/import",
     "importSummaryForm": "/internal/forms/import-summary"

@@ -109,16 +109,21 @@ describe("onThreadForm and the lifecycle", (): void => {
         );
     });
 
-    it.for<readonly [string]>([["end-now"], ["rotate-now"]])(
-        "saves nothing for %s, which asks first",
+    it.for<readonly [string, string]>([
+        ["end-now", "endNowForm"],
+        ["rotate-now", "rotateNowForm"],
+    ])(
+        "saves nothing for %s, which opens %s, saying the changes were not saved",
         TEST_OPTIONS,
-        async ([then]): Promise<void> => {
-            expect.assertions(1);
+        async ([then, formName]): Promise<void> => {
+            expect.assertions(3);
 
             const world = threadsWorld();
 
-            await onThreadForm(submittedFor(REGULAR_MT, { then, title: "Unsaved" }), world.context);
+            const form = shown(await onThreadForm(submittedFor(REGULAR_MT, { then, title: "Unsaved" }), world.context));
 
+            expect(form.form).toBe(formName);
+            expect(form.description?.endsWith("Your changes in the thread form were not saved.")).toBe(true);
             expect(world.configuration.threadConfigStore.commit).not.toHaveBeenCalled();
         },
     );

@@ -48,6 +48,7 @@ export type {
     EndThenDeleteRequest,
     RotateNowOutcome,
     RotateNowRequest,
+    UnsavedChange,
 } from "./lifecycle.js";
 export { forgetDeletedPost, refreshThreadConfig, rotateIfCapReached } from "./rotation.js";
 export type { NewComment } from "./rotation.js";

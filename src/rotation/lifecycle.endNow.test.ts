@@ -53,7 +53,10 @@ describe(endThreadNow, (): void => {
             const logSpy = silenceConsole("log");
             const fakes = endWorld();
 
-            await expect(endThreadNow(REQUEST, fakes.ports)).resolves.toStrictEqual({ kind: "ended" });
+            await expect(endThreadNow(REQUEST, fakes.ports)).resolves.toStrictEqual({
+                kind: "ended",
+                livePostEnded: true,
+            });
             expect(fakes.threadConfigChanges).toHaveBeenCalledExactlyOnceWith({
                 change: { kind: "end", configName: "daily-thread", finalNote: "Thanks.", endedBecause: undefined },
                 expected: { kind: "thread", configName: "daily-thread", fingerprint: REQUEST.fingerprint },
@@ -66,6 +69,19 @@ describe(endThreadNow, (): void => {
             expect(fakes.refreshJobs.cancelFor).toHaveBeenCalledExactlyOnceWith("daily-thread");
         },
     );
+
+    it("says when the thread had no live post to end", TEST_OPTIONS, async (): Promise<void> => {
+        expect.assertions(1);
+
+        silenceConsole("log");
+        const fakes = endWorld();
+        fakes.livePosts.get.mockReset().mockResolvedValue(undefined);
+
+        await expect(endThreadNow(REQUEST, fakes.ports)).resolves.toStrictEqual({
+            kind: "ended",
+            livePostEnded: false,
+        });
+    });
 
     it("answers a change it could not save, ending nothing", TEST_OPTIONS, async (): Promise<void> => {
         expect.assertions(2);

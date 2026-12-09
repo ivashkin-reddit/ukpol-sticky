@@ -15,8 +15,12 @@ import { onTextForm } from "../editTexts.js";
 import type * as EditTexts from "../editTexts.js";
 import { onThreadForm } from "../editThread.js";
 import type * as EditThread from "../editThread.js";
+import { onEndNowForm } from "../endNow.js";
+import type * as EndNow from "../endNow.js";
 import { onImportForm, onImportSummaryForm } from "../importThreads.js";
 import type * as ImportThreads from "../importThreads.js";
+import { onRotateNowForm } from "../rotateNow.js";
+import type * as RotateNow from "../rotateNow.js";
 import { onThreadsForm, onThreadsMenu } from "../threads.js";
 import type * as Threads from "../threads.js";
 import { createApp } from "./app.js";
@@ -36,6 +40,10 @@ vi.mock(import("../deleteThread.js"), (): Partial<typeof DeleteThread> => ({
     onDeleteForm: vi.fn<typeof onDeleteForm>(),
 }));
 vi.mock(import("../addThread.js"), (): Partial<typeof AddThread> => ({ onAddForm: vi.fn<typeof onAddForm>() }));
+vi.mock(import("../endNow.js"), (): Partial<typeof EndNow> => ({ onEndNowForm: vi.fn<typeof onEndNowForm>() }));
+vi.mock(import("../rotateNow.js"), (): Partial<typeof RotateNow> => ({
+    onRotateNowForm: vi.fn<typeof onRotateNowForm>(),
+}));
 vi.mock(import("../importThreads.js"), (): Partial<typeof ImportThreads> => ({
     onImportForm: vi.fn<typeof onImportForm>(),
     onImportSummaryForm: vi.fn<typeof onImportSummaryForm>(),
@@ -141,6 +149,22 @@ const THREAD_ROUTE_CASES: readonly ThreadRouteCase[] = [
         body: { thread: [TOKEN], confirm: ["delete"] },
         event: { thread: TOKEN, confirm: "delete" },
         handler: (): UiHandler => vi.mocked(onDeleteForm),
+        failureToast: SAVE_FAILURE,
+    },
+    {
+        path: "/internal/forms/end-now",
+        name: "End now form",
+        body: { thread: [TOKEN], finalNote: "Thanks.", confirm: ["end"] },
+        event: { thread: TOKEN, finalNote: "Thanks.", confirm: "end" },
+        handler: (): UiHandler => vi.mocked(onEndNowForm),
+        failureToast: SAVE_FAILURE,
+    },
+    {
+        path: "/internal/forms/rotate-now",
+        name: "Rotate now form",
+        body: { livePost: ["0123456789abcdef:t3_live:regular-mt"], confirm: ["rotate"] },
+        event: { livePost: "0123456789abcdef:t3_live:regular-mt", confirm: "rotate" },
+        handler: (): UiHandler => vi.mocked(onRotateNowForm),
         failureToast: SAVE_FAILURE,
     },
     {

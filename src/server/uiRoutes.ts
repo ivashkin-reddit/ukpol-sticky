@@ -5,18 +5,22 @@ import { onDeleteForm } from "../deleteThread.js";
 import { onLivePostTextForm } from "../editLivePostText.js";
 import { onTextForm } from "../editTexts.js";
 import { onThreadForm } from "../editThread.js";
+import { onEndNowForm } from "../endNow.js";
 import { onImportForm, onImportSummaryForm } from "../importThreads.js";
 import { onPinForm, onPinMenu } from "../pinToSlot.js";
+import { onRotateNowForm } from "../rotateNow.js";
 import { onStatusForm, onStatusMenu } from "../status.js";
 import { onThreadsForm, onThreadsMenu } from "../threads.js";
 import {
     readAddFormEvent,
     readDeleteFormEvent,
+    readEndNowFormEvent,
     readImportFormEvent,
     readImportSummaryFormEvent,
     readLivePostTextFormEvent,
     readPinFormEvent,
     readPinMenuEvent,
+    readRotateNowFormEvent,
     readStatusFormEvent,
     readTextFormEvent,
     readThreadFormEvent,
@@ -108,6 +112,16 @@ const THREADS_ROUTES: readonly UiRoute[] = [
         { path: "/internal/forms/delete-thread", name: "Delete form", failureToast: SAVE_FAILURE },
         readDeleteFormEvent,
         onDeleteForm,
+    ),
+    formRoute(
+        { path: "/internal/forms/end-now", name: "End now form", failureToast: SAVE_FAILURE },
+        readEndNowFormEvent,
+        onEndNowForm,
+    ),
+    formRoute(
+        { path: "/internal/forms/rotate-now", name: "Rotate now form", failureToast: SAVE_FAILURE },
+        readRotateNowFormEvent,
+        onRotateNowForm,
     ),
     formRoute(
         { path: "/internal/forms/add-thread", name: "Add form", failureToast: SAVE_FAILURE },

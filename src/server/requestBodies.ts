@@ -3,9 +3,11 @@ import type { DeleteFormEvent } from "../deleteThread.js";
 import type { LivePostTextFormEvent } from "../editLivePostText.js";
 import type { TextFormEvent } from "../editTexts.js";
 import type { ThreadFormEvent } from "../editThread.js";
+import type { EndNowFormEvent } from "../endNow.js";
 import type { ImportFormEvent, ImportSummaryFormEvent } from "../importThreads.js";
 import { PIN_FIELDS } from "../pinForm.js";
 import type { PinFormEvent, PinMenuEvent } from "../pinToSlot.js";
+import type { RotateNowFormEvent } from "../rotateNow.js";
 import type { StatusFormEvent } from "../status.js";
 import { STATUS_FORM_CHOICE } from "../statusForm.js";
 import { THREAD_FIELDS } from "../threadFields.js";
@@ -167,6 +169,18 @@ export function readTextFormEvent(body: JsonObject): TextFormEvent {
 
 export function readLivePostTextFormEvent(body: JsonObject): LivePostTextFormEvent {
     return { livePost: onlyString(body[THREAD_FIELDS.livePost]), text: stringField(body, THREAD_FIELDS.text) };
+}
+
+export function readEndNowFormEvent(body: JsonObject): EndNowFormEvent {
+    return {
+        thread: onlyString(body[THREAD_FIELDS.thread]),
+        finalNote: stringField(body, THREAD_FIELDS.finalNote),
+        confirm: onlyString(body[THREAD_FIELDS.confirm]),
+    };
+}
+
+export function readRotateNowFormEvent(body: JsonObject): RotateNowFormEvent {
+    return { livePost: onlyString(body[THREAD_FIELDS.livePost]), confirm: onlyString(body[THREAD_FIELDS.confirm]) };
 }
 
 export function readDeleteFormEvent(body: JsonObject): DeleteFormEvent {

@@ -11,10 +11,12 @@ import { onDeleteForm } from "./deleteThread.js";
 import { onLivePostTextForm } from "./editLivePostText.js";
 import { onTextForm } from "./editTexts.js";
 import { onThreadForm } from "./editThread.js";
+import { onEndNowForm } from "./endNow.js";
 import { onImportForm, onImportSummaryForm } from "./importThreads.js";
 import type { Caller } from "./moderators.js";
+import { onRotateNowForm } from "./rotateNow.js";
 import { settingsFieldFingerprints } from "./threadMerge.js";
-import { threadToken } from "./threadTokens.js";
+import { livePostToken, threadToken } from "./threadTokens.js";
 import { onThreadsForm, onThreadsMenu } from "./threads.js";
 
 vi.mock(import("./composition.js"), (): Partial<typeof Composition> => ({
@@ -95,6 +97,22 @@ const HANDLERS: readonly (readonly [string, (context: DevvitContext) => Promise<
                     finalNote: undefined,
                     start: "paused",
                 },
+                context,
+            ),
+    ],
+    [
+        "an ending",
+        async (context: DevvitContext): Promise<UiResponse> =>
+            await onEndNowForm(
+                { thread: threadToken(fingerprint(REGULAR_MT), "regular-mt"), finalNote: undefined, confirm: "end" },
+                context,
+            ),
+    ],
+    [
+        "a rotation",
+        async (context: DevvitContext): Promise<UiResponse> =>
+            await onRotateNowForm(
+                { livePost: livePostToken(fingerprint(REGULAR_MT), "t3_live", "regular-mt"), confirm: "rotate" },
                 context,
             ),
     ],

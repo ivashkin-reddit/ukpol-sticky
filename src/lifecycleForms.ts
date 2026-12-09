@@ -1,0 +1,111 @@
+import type { Form, FormField } from "@devvit/web/shared";
+import type { ThreadConfig } from "./configuration/index.js";
+import type { LivePostView } from "./rotation/index.js";
+import { choiceField, describe, finalNoteField, identityField } from "./threadFieldLayouts.js";
+import { END_NOW, ROTATE_NOW, THREAD_FIELDS } from "./threadFields.js";
+import type { FieldHelp } from "./threadFields.js";
+import { threadField } from "./threadForms.js";
+import { livePostToken } from "./threadTokens.js";
+
+// The forms that ask before a lifecycle action: End now and Rotate now. Each carries what it was opened for (End now
+// its thread and the thread's fingerprint, Rotate now the live post it would replace) and a required choice naming the
+// consequence.
+
+const UNSAVED = "Your changes in the thread form were not saved.";
+/** The help beside each form's choice. */
+export const CHOICE_HELP = "Continue does what you choose. Keep changes nothing.";
+
+/** The live post a lifecycle form names. */
+export type NamedPost = Pick<LivePostView, "postId" | "title">;
+
+/** What the End now form shows. */
+export interface EndNowView {
+    readonly config: ThreadConfig;
+    readonly fingerprint: string;
+    readonly livePost: NamedPost | undefined;
+    /** Whether the thread form held changes it did not save. */
+    readonly unsavedEdits: boolean;
+    /** The moderator's final note, when the form is shown again; undefined shows the stored one. */
+    readonly finalNote: string | undefined;
+    readonly help: FieldHelp;
+    readonly notice: string | undefined;
+}
+
+/** What ending does to the thread's live post, if it has one. */
+function describeEnding(config: ThreadConfig, livePost: NamedPost | undefined): string {
+    return livePost === undefined
+        ? `${config.name} has no live post, so ending it only marks it ended.`
+        : `End ${config.name} now: its live post "${livePost.title}" gets the final note below, is unpinned and locked, and no new post replaces it.`;
+}
+
+function endChoice(config: ThreadConfig, help: FieldHelp): FormField {
+    const options = [
+        { label: `End ${config.name} now: lock and unpin its live post`, value: END_NOW.end },
+        { label: `Keep ${config.name} as it is`, value: END_NOW.keep },
+    ];
+    return choiceField(
+        { name: THREAD_FIELDS.confirm, label: "Choice", options, chosen: undefined, standing: CHOICE_HELP },
+        help,
+    );
+}
+
+/** The End now form: what ending does, the final note to end with when there is a live post, and a required choice. */
+export function layOutEndNow(view: EndNowView): Form {
+    const { config, livePost } = view;
+    return {
+        title: `End ${config.name}?`,
+        description: describe([
+            view.notice,
+            describeEnding(config, livePost),
+            `${config.name} stays listed as ended until you delete it or start it again.`,
+            view.unsavedEdits ? UNSAVED : undefined,
+        ]),
+        fields: [
+            threadField(config.name, view.fingerprint),
+            ...(livePost === undefined ? [] : [finalNoteField(view.finalNote ?? config.finalNote ?? "", view.help)]),
+            endChoice(config, view.help),
+        ],
+        acceptLabel: "Continue",
+        cancelLabel: "Cancel",
+    };
+}
+
+/** What the Rotate now form shows. */
+export interface RotateNowView {
+    readonly config: ThreadConfig;
+    /** The thread's fingerprint as opened: the live post token carries one, though Rotate now checks only the post. */
+    readonly fingerprint: string;
+    readonly livePost: NamedPost;
+    /** Whether the thread form held changes it did not save. */
+    readonly unsavedEdits: boolean;
+}
+
+/** The Rotate now form: what rotating does, and a required choice. */
+export function layOutRotateNow(view: RotateNowView): Form {
+    const { config, livePost } = view;
+    const options = [
+        { label: `Rotate ${config.name} now: publish a new live post`, value: ROTATE_NOW.rotate },
+        { label: "Keep the current live post", value: ROTATE_NOW.keep },
+    ];
+    return {
+        title: `Rotate ${config.name} now?`,
+        description: describe([
+            `Rotate ${config.name} now: a new live post replaces "${livePost.title}", which is retired as at a scheduled rotation.`,
+            "Its next rotation counts from the new post.",
+            config.sunset === true ? "Its sunset carries over to the new post." : undefined,
+            view.unsavedEdits ? UNSAVED : undefined,
+        ]),
+        fields: [
+            identityField(THREAD_FIELDS.livePost, "Live post", {
+                label: livePost.title,
+                value: livePostToken(view.fingerprint, livePost.postId, config.name),
+            }),
+            choiceField(
+                { name: THREAD_FIELDS.confirm, label: "Choice", options, chosen: undefined, standing: CHOICE_HELP },
+                {},
+            ),
+        ],
+        acceptLabel: "Continue",
+        cancelLabel: "Cancel",
+    };
+}

@@ -195,6 +195,18 @@ export function settingsFields(values: SettingsValues, holders: readonly SlotHol
     ];
 }
 
+/** The final note, as the text form and the End now form show it. */
+export function finalNoteField(finalNote: string, help: FieldHelp): FormField {
+    return {
+        type: "paragraph",
+        name: THREAD_FIELDS.finalNote,
+        label: "Final note",
+        defaultValue: finalNote,
+        lineHeight: SHORT,
+        helpText: helpFor(help, THREAD_FIELDS.finalNote, FINAL_NOTE_HELP),
+    };
+}
+
 /** A thread's texts: the body, required, the end note and the final note. */
 export function textFields(values: TextValues, help: FieldHelp): FormField[] {
     return [
@@ -219,14 +231,7 @@ export function textFields(values: TextValues, help: FieldHelp): FormField[] {
                 `Up to ${THREAD_LIMITS.endNote.toLocaleString("en")} characters, posted on each live post as it rotates. {{new post}} becomes a link to the new live post.`,
             ),
         },
-        {
-            type: "paragraph",
-            name: THREAD_FIELDS.finalNote,
-            label: "Final note",
-            defaultValue: values.finalNote,
-            lineHeight: SHORT,
-            helpText: helpFor(help, THREAD_FIELDS.finalNote, FINAL_NOTE_HELP),
-        },
+        finalNoteField(values.finalNote, help),
     ];
 }
 

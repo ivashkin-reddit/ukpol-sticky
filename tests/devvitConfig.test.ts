@@ -141,6 +141,8 @@ const EXPECTED_CONFIG = {
         [THREAD_FORM_NAMES.text]: "/internal/forms/thread-text",
         [THREAD_FORM_NAMES.livePostText]: "/internal/forms/live-post-text",
         [THREAD_FORM_NAMES.delete]: "/internal/forms/delete-thread",
+        [THREAD_FORM_NAMES.endNow]: "/internal/forms/end-now",
+        [THREAD_FORM_NAMES.rotateNow]: "/internal/forms/rotate-now",
         [THREAD_FORM_NAMES.add]: "/internal/forms/add-thread",
         [THREAD_FORM_NAMES.import]: "/internal/forms/import",
         [THREAD_FORM_NAMES.importSummary]: "/internal/forms/import-summary",

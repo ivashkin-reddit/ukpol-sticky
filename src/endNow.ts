@@ -1,0 +1,125 @@
+import type { UiResponse } from "@devvit/web/shared";
+import { rotationPorts } from "./composition.js";
+import { endedToast, endingFailedToast, endingLaterToast } from "./lifecycleText.js";
+import type { Moderator } from "./moderators.js";
+import { endThreadNow } from "./rotation/index.js";
+import type { EndNowOutcome } from "./rotation/index.js";
+import { authorise } from "./threadAccess.js";
+import type { ThreadsContext } from "./threadAccess.js";
+import { answerUnsaved } from "./threadAnswers.js";
+import type { Reshow } from "./threadAnswers.js";
+import { END_NOW, THREAD_FIELDS } from "./threadFields.js";
+import type { FieldHelp } from "./threadFields.js";
+import { keptToast, NOT_OFFERED_NOTICE } from "./threadText.js";
+import type { ThreadToken } from "./threadTokens.js";
+import { findThread, readSubmittedThread, readThreads, showEndNow, showMissing } from "./threadViews.js";
+
+// The End now form's submission: ends the thread through rotation's endThreadNow, which saves the ending through the
+// change path and ends its live post in this request; or keeps it as it is.
+
+/** An End now form submission, each field as submitted, not yet checked. An empty paragraph arrives absent. */
+export type EndNowFormEvent = Readonly<{
+    thread: string | undefined;
+    finalNote: string | undefined;
+    confirm: string | undefined;
+}>;
+
+/** An End now, as the moderator submitted it. */
+interface EndNowSubmission {
+    readonly token: ThreadToken;
+    readonly finalNote: string;
+    readonly moderator: Moderator;
+}
+
+/** The End now form again, over the thread as it stands now, with the moderator's final note. */
+async function showAgain(
+    submission: EndNowSubmission,
+    again: Readonly<{ help: FieldHelp; notice: string | undefined }>,
+    context: ThreadsContext,
+): Promise<UiResponse> {
+    const threads = await readThreads(context);
+    const config = findThread(threads, submission.token.configName);
+    return config === undefined
+        ? await showMissing(threads, submission.token.configName, context)
+        : await showEndNow(config, { unsavedEdits: false, finalNote: submission.finalNote, ...again }, context);
+}
+
+/** How the End now form is shown again after an ending that was not saved. It has no fields to merge. */
+function reshowEnding(submission: EndNowSubmission, context: ThreadsContext): Reshow {
+    return {
+        moderator: submission.moderator.username,
+        configName: submission.token.configName,
+        what: "ending",
+        places: { finalNote: THREAD_FIELDS.finalNote, lifecycle: THREAD_FIELDS.confirm },
+        shown: [THREAD_FIELDS.finalNote],
+        again: async (help: FieldHelp, notice: string | undefined): Promise<UiResponse> =>
+            await showAgain(submission, { help, notice }, context),
+        merge: (): undefined => undefined,
+    };
+}
+
+async function answer(
+    outcome: EndNowOutcome,
+    submission: EndNowSubmission,
+    context: ThreadsContext,
+): Promise<UiResponse> {
+    const { configName } = submission.token;
+    switch (outcome.kind) {
+        case "ended":
+            return { showToast: endedToast(configName, outcome.livePostEnded) };
+        case "endingLater":
+            return { showToast: endingLaterToast(configName) };
+        case "endingFailed":
+            console.error(
+                `u/${submission.moderator.username} ended thread config ${configName}, but ending its live post failed; the next refresh finishes it:`,
+                outcome.error,
+            );
+            return { showToast: endingFailedToast(configName) };
+        case "unsaved":
+            return await answerUnsaved(outcome.outcome, reshowEnding(submission, context), context);
+    }
+}
+
+/** Ends or keeps the thread, as chosen; a choice the form never offers shows it again. */
+async function decide(
+    submission: EndNowSubmission,
+    confirm: string | undefined,
+    context: ThreadsContext,
+): Promise<UiResponse> {
+    const { token, moderator } = submission;
+    if (confirm === END_NOW.end) {
+        const request = {
+            configName: token.configName,
+            fingerprint: token.fingerprint,
+            finalNote: submission.finalNote,
+        };
+        const outcome = await endThreadNow({ ...request, moderator: moderator.username }, rotationPorts(context));
+        return await answer(outcome, submission, context);
+    }
+
+    if (confirm === END_NOW.keep) {
+        console.log(`u/${moderator.username} chose to keep thread config ${token.configName} as it is.`);
+        return { showToast: keptToast(token.configName) };
+    }
+
+    console.warn(
+        `u/${moderator.username}'s End now form for thread config ${token.configName} held no choice it offers.`,
+    );
+    return await showAgain(submission, { help: {}, notice: NOT_OFFERED_NOTICE }, context);
+}
+
+/** The End now form's submission. Its thread is read from the form as untrusted and found in the stored list. */
+export async function onEndNowForm(event: EndNowFormEvent, context: ThreadsContext): Promise<UiResponse> {
+    const access = await authorise(context, "an ending");
+    if (access.kind === "refused") {
+        return access.response;
+    }
+
+    const thread = await readSubmittedThread(event.thread, access.moderator, context);
+    if (thread.kind === "missing") {
+        return thread.response;
+    }
+
+    const submission = { token: thread.token, finalNote: event.finalNote ?? "", moderator: access.moderator };
+    return await decide(submission, event.confirm, context);
+}

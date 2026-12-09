@@ -16,7 +16,16 @@ import type { SettingsEvent } from "./threadSettings.js";
 import { NOT_OFFERED_NOTICE, NOTHING_TO_CHANGE, repeatedToast, savedToast } from "./threadText.js";
 import type { ThreadToken } from "./threadTokens.js";
 import type { Again } from "./threadViews.js";
-import { noticed, readSubmittedThread, showDelete, showLivePostText, showText, showThread } from "./threadViews.js";
+import {
+    noticed,
+    readSubmittedThread,
+    showDelete,
+    showEndNow,
+    showLivePostText,
+    showRotateNow,
+    showText,
+    showThread,
+} from "./threadViews.js";
 
 // The thread form's submission: saves a thread's settings through the change path, then shows the text form, the live
 // post text form, or a toast; or opens the delete, End now or Rotate now form without saving. Pause, resume, a sunset
@@ -213,8 +222,16 @@ async function actOn(submission: ThreadSubmission, context: ThreadsContext): Pro
         return await showDelete(current, unsaved, context);
     }
 
-    if (event.then === THEN.endNow || event.then === THEN.rotateNow) {
-        return await showThread(current.name, noticed(NOT_OFFERED_NOTICE), context);
+    if (event.then === THEN.endNow) {
+        return await showEndNow(
+            current,
+            { unsavedEdits: unsaved, finalNote: undefined, help: {}, notice: undefined },
+            context,
+        );
+    }
+
+    if (event.then === THEN.rotateNow) {
+        return await showRotateNow(current, unsaved, context);
     }
 
     return await saveSettings(submission, context);

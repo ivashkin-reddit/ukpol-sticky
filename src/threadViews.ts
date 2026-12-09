@@ -3,6 +3,7 @@ import { configurationPorts, rotationPorts } from "./composition.js";
 import { describeListProblem, fingerprint, getPin, listBackupRevisions, listProblems } from "./configuration/index.js";
 import type { Pin, ThreadConfig } from "./configuration/index.js";
 import { layOutImport } from "./importForms.js";
+import { layOutEndNow, layOutRotateNow } from "./lifecycleForms.js";
 import type { Moderator } from "./moderators.js";
 import { readLivePost } from "./rotation/index.js";
 import type { LivePostView } from "./rotation/index.js";
@@ -175,6 +176,40 @@ export async function showDelete(
     const livePost = await livePostOf(config.name, context);
     const form = layOutDelete({ config, fingerprint: fingerprint(config), livePost, unsavedEdits });
     return { showForm: { name: THREAD_FORM_NAMES.delete, form } };
+}
+
+/** How the End now form is shown: whether the thread form held unsaved changes, and the moderator's final note. */
+export type EndNowAgain = Readonly<{
+    unsavedEdits: boolean;
+    finalNote: string | undefined;
+    help: FieldHelp;
+    notice: string | undefined;
+}>;
+
+/** The End now form for `config`, naming its live post, if it has one. */
+export async function showEndNow(
+    config: ThreadConfig,
+    again: EndNowAgain,
+    context: ThreadsContext,
+): Promise<UiResponse> {
+    const livePost = await livePostOf(config.name, context);
+    const form = layOutEndNow({ config, fingerprint: fingerprint(config), livePost, ...again });
+    return { showForm: { name: THREAD_FORM_NAMES.endNow, form } };
+}
+
+/** The Rotate now form for `config`'s live post; its thread form, saying so, when it has none to rotate. */
+export async function showRotateNow(
+    config: ThreadConfig,
+    unsavedEdits: boolean,
+    context: ThreadsContext,
+): Promise<UiResponse> {
+    const livePost = await livePostOf(config.name, context);
+    if (livePost === undefined) {
+        return await showThread(config.name, noticed(noLivePostNotice(config.name)), context);
+    }
+
+    const form = layOutRotateNow({ config, fingerprint: fingerprint(config), livePost, unsavedEdits });
+    return { showForm: { name: THREAD_FORM_NAMES.rotateNow, form } };
 }
 
 /** The add form, naming the slots threads' pins hold; the threads form when the stored list cannot be read. */
