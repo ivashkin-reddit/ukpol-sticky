@@ -69,16 +69,20 @@ describe(layOutEndNow, (): void => {
         expect(form.description).toMatch(/^End regular-mt now: .+ A notice\. /v);
     });
 
-    it("has no final note to offer for a thread without a live post", TEST_OPTIONS, (): void => {
-        expect.assertions(2);
+    it(
+        "keeps the final note on offer for a thread without a live post, so ending it erases nothing",
+        TEST_OPTIONS,
+        (): void => {
+            expect.assertions(2);
 
-        const form = layOutEndNow(endNowView({ livePost: undefined }));
+            const form = layOutEndNow(endNowView({ livePost: undefined }));
 
-        expect(form.description).toBe(
-            "regular-mt has no live post, so ending it only marks it ended. regular-mt stays listed as ended until you delete it or start it again.",
-        );
-        expect(fieldNamed(form.fields, "finalNote")).toBeUndefined();
-    });
+            expect(form.description).toBe(
+                "regular-mt has no live post, so ending it only marks it ended, keeping the final note below. regular-mt stays listed as ended until you delete it or start it again.",
+            );
+            expect(fieldNamed(form.fields, "finalNote")?.defaultValue).toBe("Thanks, all.");
+        },
+    );
 });
 
 describe(layOutRotateNow, (): void => {

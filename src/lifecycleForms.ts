@@ -33,7 +33,7 @@ export interface EndNowView {
 /** What ending does to the thread's live post, if it has one. */
 function describeEnding(config: ThreadConfig, livePost: NamedPost | undefined): string {
     return livePost === undefined
-        ? `${config.name} has no live post, so ending it only marks it ended.`
+        ? `${config.name} has no live post, so ending it only marks it ended, keeping the final note below.`
         : `End ${config.name} now: its live post "${livePost.title}" gets the final note below, is unpinned and locked, and no new post replaces it.`;
 }
 
@@ -48,7 +48,11 @@ function endChoice(config: ThreadConfig, help: FieldHelp): FormField {
     );
 }
 
-/** The End now form: what ending does, the final note to end with when there is a live post, and a required choice. */
+/**
+ * The End now form: what ending does, the final note to end with, and a required choice. The final note is offered
+ * even without a live post: an empty paragraph arrives absent, so a form that sometimes left it out could not tell a
+ * note cleared from one never shown, and ending would erase the stored note.
+ */
 export function layOutEndNow(view: EndNowView): Form {
     const { config, livePost } = view;
     return {
@@ -61,7 +65,7 @@ export function layOutEndNow(view: EndNowView): Form {
         ]),
         fields: [
             threadField(config.name, view.fingerprint),
-            ...(livePost === undefined ? [] : [finalNoteField(view.finalNote ?? config.finalNote ?? "", view.help)]),
+            finalNoteField(view.finalNote ?? config.finalNote ?? "", view.help),
             endChoice(config, view.help),
         ],
         acceptLabel: "Continue",

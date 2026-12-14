@@ -1,10 +1,18 @@
 import type { UiResponse } from "@devvit/web/shared";
 import { configurationPorts, rotationPorts } from "./composition.js";
-import { describeListProblem, fingerprint, getPin, listBackupRevisions, listProblems } from "./configuration/index.js";
+import {
+    describeListProblem,
+    fingerprint,
+    getPin,
+    lifecycleOf,
+    listBackupRevisions,
+    listProblems,
+} from "./configuration/index.js";
 import type { Pin, ThreadConfig } from "./configuration/index.js";
 import { layOutDelete } from "./deleteForm.js";
 import { layOutImport } from "./importForms.js";
 import { layOutEndNow, layOutRotateNow } from "./lifecycleForms.js";
+import { alreadyEndedToast } from "./lifecycleText.js";
 import type { Moderator } from "./moderators.js";
 import { readLivePost } from "./rotation/index.js";
 import type { LivePostView } from "./rotation/index.js";
@@ -187,12 +195,16 @@ export type EndNowAgain = Readonly<{
     notice: string | undefined;
 }>;
 
-/** The End now form for `config`, naming its live post, if it has one. */
+/** The End now form for `config`, naming its live post, if it has one; a thread already ended is told so instead. */
 export async function showEndNow(
     config: ThreadConfig,
     again: EndNowAgain,
     context: ThreadsContext,
 ): Promise<UiResponse> {
+    if (lifecycleOf(config) === "ended") {
+        return { showToast: alreadyEndedToast(config.name) };
+    }
+
     const livePost = await livePostOf(config.name, context);
     const form = layOutEndNow({ config, fingerprint: fingerprint(config), livePost, ...again });
     return { showForm: { name: THREAD_FORM_NAMES.endNow, form } };

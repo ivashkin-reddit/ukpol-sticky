@@ -5,6 +5,11 @@ export function endedToast(configName: string, livePostEnded: boolean): string {
     return livePostEnded ? `Ended ${configName}: its live post is unpinned and locked.` : `Ended ${configName}.`;
 }
 
+/** When End now is chosen, on a form opened before, for a thread that has ended since. */
+export function alreadyEndedToast(configName: string): string {
+    return `${configName} has already ended.`;
+}
+
 /** After End now, when a refresh under way takes on the live post. */
 export function endingLaterToast(configName: string): string {
     return `Ended ${configName}; its live post is being finished now.`;

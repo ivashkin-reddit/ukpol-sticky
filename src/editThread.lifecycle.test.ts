@@ -130,6 +130,22 @@ describe("onThreadForm and the lifecycle", (): void => {
         );
     });
 
+    it(
+        "says a thread has already ended, rather than asking to end it, when a stale form chooses End now",
+        TEST_OPTIONS,
+        async (): Promise<void> => {
+            expect.assertions(2);
+
+            const ended: ThreadConfig = { ...REGULAR_MT, enabled: false, ended: true };
+            const world = threadsWorld({ configuration: { storedConfigs: [ended, WC_01] } });
+
+            await expect(onThreadForm(submittedFor(ended, { then: "end-now" }), world.context)).resolves.toStrictEqual({
+                showToast: "regular-mt has already ended.",
+            });
+            expect(world.configuration.threadConfigStore.commit).not.toHaveBeenCalled();
+        },
+    );
+
     it.for<readonly [string, string]>([
         ["end-now", "endNowForm"],
         ["rotate-now", "rotateNowForm"],
