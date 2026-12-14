@@ -4,6 +4,7 @@ import { PIN_PROMPTS } from "./fieldPrompts.js";
 import { HIGHLIGHT_LABELS, labelName, MAX_HIGHLIGHTS, OLD_REDDIT_SLOTS } from "./highlights/index.js";
 import type { HighlightEntry, HighlightLabel, HighlightsView } from "./highlights/index.js";
 import type { ManagingThread } from "./rotation/index.js";
+import { shownText } from "./shownText.js";
 
 // The pin form: which post, the highlights now, and the slot, label and (when all six are taken) the post to give up.
 // The post travels in a one-option select, as Devvit forms have no hidden fields; the server checks it again.
@@ -147,13 +148,7 @@ export function layOutPinForm(view: PinView): Form {
                 required: true,
                 helpText: PIN_PROMPTS.post,
             },
-            {
-                type: "paragraph",
-                name: PIN_FIELDS.highlights,
-                label: "Highlights now",
-                defaultValue: listHighlights(view.highlights.entries),
-                disabled: true,
-            },
+            shownText(PIN_FIELDS.highlights, "Highlights now", listHighlights(view.highlights.entries)),
             slotField(view),
             labelField(view),
             ...confirmField(view.highlights.wouldUnpin),

@@ -56,6 +56,7 @@ describe(layOutPinForm, (): void => {
                     label: "Highlights now",
                     defaultValue:
                         '1. "Weekly" (Megathread, old.reddit sticky)\n2. "Other" (no label, old.reddit sticky)',
+                    lineHeight: 2,
                     disabled: true,
                 },
                 {

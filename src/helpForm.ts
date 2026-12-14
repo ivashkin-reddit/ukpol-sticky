@@ -2,6 +2,7 @@ import type { Form } from "@devvit/web/shared";
 import { HELP_PROMPTS } from "./fieldPrompts.js";
 import { FULL_GUIDE, HELP_TOPICS, topicText } from "./helpTopics.js";
 import type { HelpTopic } from "./helpTopics.js";
+import { shownText } from "./shownText.js";
 import { choiceField, describe } from "./threadFieldLayouts.js";
 
 // The help form: a choice of topic, and the topic shown read-only below it. Show displays the topic chosen, or
@@ -10,9 +11,6 @@ import { choiceField, describe } from "./threadFieldLayouts.js";
 /** The help form's name, as devvit.json declares it. */
 export const HELP_FORM_NAME = "helpForm";
 export const HELP_FIELDS = { topic: "topic", text: "topicText" } as const;
-
-/** The topic's height, in lines: a topic is short enough to read in full on a phone. */
-const TOPIC_LINES = 16;
 
 type Option = Readonly<{ label: string; value: string }>;
 
@@ -35,17 +33,7 @@ export function layOutHelp(topic: HelpTopic, notice: string | undefined): Form {
     return {
         title: "Sticky Manager help",
         description: describe(["Choose a topic, then Show.", notice]),
-        fields: [
-            choiceField(choice, {}),
-            {
-                type: "paragraph",
-                name: HELP_FIELDS.text,
-                label: topic.label,
-                defaultValue: topicText(topic),
-                lineHeight: TOPIC_LINES,
-                disabled: true,
-            },
-        ],
+        fields: [choiceField(choice, {}), shownText(HELP_FIELDS.text, topic.label, topicText(topic))],
         acceptLabel: "Show",
         cancelLabel: "Close",
     };

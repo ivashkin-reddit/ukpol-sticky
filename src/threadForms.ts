@@ -3,16 +3,9 @@ import { isOneOff } from "./configuration/index.js";
 import type { ThreadConfig } from "./configuration/index.js";
 import { THREAD_PROMPTS } from "./fieldPrompts.js";
 import type { LivePostView } from "./rotation/index.js";
+import { shownText } from "./shownText.js";
 import { describeRunning } from "./statusText.js";
-import {
-    choiceField,
-    describe,
-    identityField,
-    listField,
-    nameField,
-    settingsFields,
-    textFields,
-} from "./threadFieldLayouts.js";
+import { choiceField, describe, identityField, nameField, settingsFields, textFields } from "./threadFieldLayouts.js";
 import { FREQUENCY_ONLY_CAP, OPEN, PIN, settingsValuesOf, START, THEN, THREAD_FIELDS } from "./threadFields.js";
 import type { AddValues, FieldHelp, SettingsValues, SlotHolder } from "./threadFields.js";
 import { settingsFieldFingerprints } from "./threadMerge.js";
@@ -116,7 +109,7 @@ export function layOutThreads(view: ThreadsView): Form {
         fields: [
             ...(readable.length === 0
                 ? []
-                : [listField(THREAD_FIELDS.threads, "Threads", readable.map(describeThreadLine).join("\n"))]),
+                : [shownText(THREAD_FIELDS.threads, "Threads", readable.map(describeThreadLine).join("\n"))]),
             choiceField(open, {}),
         ],
         acceptLabel: "Open",

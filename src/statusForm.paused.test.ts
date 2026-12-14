@@ -61,33 +61,37 @@ describe("a paused thread in the status form", (): void => {
             label: "wc-01: paused",
             fields: [
                 {
-                    type: "string",
+                    type: "paragraph",
                     name: "thread-1-live-post",
                     label: "Live post",
                     defaultValue:
                         "World Cup (t3_wc), pinned in slot 3, posted 2026-11-14 10:00 UTC (1 day ago) (paused: it stays as it is until the thread resumes)",
+                    lineHeight: 1,
                     disabled: true,
                 },
                 {
-                    type: "string",
+                    type: "paragraph",
                     name: "thread-1-comments",
                     label: "Comments",
                     defaultValue: "12 of 100",
+                    lineHeight: 1,
                     disabled: true,
                 },
                 {
-                    type: "string",
+                    type: "paragraph",
                     name: "thread-1-own-text",
                     label: "Own text",
                     defaultValue:
                         "Set by u/mod_user 2026-11-15 09:00 UTC (1 hour ago); refreshes keep it until the post rotates.",
+                    lineHeight: 1,
                     disabled: true,
                 },
                 {
-                    type: "string",
+                    type: "paragraph",
                     name: "thread-1-next-refresh",
                     label: "Next refresh",
                     defaultValue: "None: it is paused",
+                    lineHeight: 1,
                     disabled: true,
                 },
                 {
@@ -95,6 +99,7 @@ describe("a paused thread in the status form", (): void => {
                     name: "thread-1-last-refresh",
                     label: "Last refresh",
                     defaultValue: "None yet",
+                    lineHeight: 1,
                     disabled: true,
                 },
             ],

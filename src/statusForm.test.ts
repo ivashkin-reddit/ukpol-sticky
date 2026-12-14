@@ -1,7 +1,8 @@
-import type { Form, FormField } from "@devvit/web/shared";
+import type { Form } from "@devvit/web/shared";
 import { describe, expect, it } from "vitest";
 import type { ThreadConfigsStatus } from "./configuration/index.js";
 import type { ReadableThreadStatus } from "./rotation/index.js";
+import { shownText } from "./shownText.js";
 import { layOutStatus } from "./statusForm.js";
 
 // Unit tests run in milliseconds; a second is far beyond any legitimate run.
@@ -63,14 +64,6 @@ const FAILING: ReadableThreadStatus = {
     attention: [{ kind: "failed" }, { kind: "postUnreadable" }],
 };
 
-function shown(name: string, label: string, defaultValue: string): FormField {
-    return { type: "string", name, label, defaultValue, disabled: true };
-}
-
-function shownParagraph(name: string, label: string, defaultValue: string): FormField {
-    return { type: "paragraph", name, label, defaultValue, disabled: true };
-}
-
 /** A form field as these checks read it: Devvit's field types have mutable arrays, which this view keeps read-only. */
 type FieldView = Readonly<{ name?: string; defaultValue?: unknown; fields?: readonly FieldView[] }>;
 
@@ -105,33 +98,33 @@ describe(layOutStatus, (): void => {
                 acceptLabel: "Open",
                 cancelLabel: "Close",
                 fields: [
-                    shown("summary", "Summary", "2 managed threads: 1 running, 1 needs attention."),
-                    shown("refresh-check", "Hourly refresh check", "No run recorded yet."),
-                    shownParagraph("thread-configs", "Thread configs", "0 of 10 running.\nBackup page: up to date."),
-                    shownParagraph("changes", "Latest changes", "No changes yet."),
+                    shownText("summary", "Summary", "2 managed threads: 1 running, 1 needs attention."),
+                    shownText("refresh-check", "Hourly refresh check", "No run recorded yet."),
+                    shownText("thread-configs", "Thread configs", "0 of 10 running.\nBackup page: up to date."),
+                    shownText("changes", "Latest changes", "No changes yet."),
                     {
                         type: "group",
                         label: "loose-thread: needs attention",
                         fields: [
-                            shown("thread-1-live-post", "Live post", "Could not read t3_loose from Reddit."),
-                            shown("thread-1-comments", "Comments", "Unknown"),
-                            shown(
+                            shownText("thread-1-live-post", "Live post", "Could not read t3_loose from Reddit."),
+                            shownText("thread-1-comments", "Comments", "Unknown"),
+                            shownText(
                                 "thread-1-next-refresh",
                                 "Next refresh",
                                 "2026-04-21 10:05 UTC (in 5 minutes), to retry it after a failure",
                             ),
-                            shownParagraph(
+                            shownText(
                                 "thread-1-last-refresh",
                                 "Last refresh",
                                 "Failed 2026-04-21 09:50 UTC (10 minutes ago): Reddit is down",
                             ),
-                            shown("thread-1-last-success", "Last success", "Never"),
-                            shown(
+                            shownText("thread-1-last-success", "Last success", "Never"),
+                            shownText(
                                 "thread-1-handover",
                                 "Handover",
                                 "Unfinished: new post t3_new is published; the next refresh finishes the handover.",
                             ),
-                            shownParagraph(
+                            shownText(
                                 "thread-1-attention",
                                 "Needs attention",
                                 "Its last refresh failed; it is retried within 15 minutes.\nIts live post could not be read from Reddit.",
@@ -142,18 +135,18 @@ describe(layOutStatus, (): void => {
                         type: "group",
                         label: "daily-thread",
                         fields: [
-                            shown(
+                            shownText(
                                 "thread-2-live-post",
                                 "Live post",
                                 "Daily thread (t3_daily), pinned in slot 1 (old.reddit sticky), posted 2026-04-21 05:00 UTC (5 hours ago)",
                             ),
-                            shown("thread-2-comments", "Comments", "12 of 100"),
-                            shown(
+                            shownText("thread-2-comments", "Comments", "12 of 100"),
+                            shownText(
                                 "thread-2-next-refresh",
                                 "Next refresh",
                                 "2026-04-21 12:30 UTC (in 3 hours), to rotate it",
                             ),
-                            shownParagraph(
+                            shownText(
                                 "thread-2-last-refresh",
                                 "Last refresh",
                                 "Succeeded 2026-04-21 05:00 UTC (5 hours ago)",
@@ -206,13 +199,13 @@ describe(layOutStatus, (): void => {
                     notice: undefined,
                 }).fields,
             ).toStrictEqual([
-                shown("summary", "Summary", "Sticky Manager cannot read its stored thread configs."),
-                shownParagraph(
+                shownText("summary", "Summary", "Sticky Manager cannot read its stored thread configs."),
+                shownText(
                     "thread-configs",
                     "Thread configs",
                     "The stored thread configs cannot be read, so refreshes have stopped. Open Sticky Manager threads and restore the latest backup with Import.\nBackup page: never written.",
                 ),
-                shownParagraph("changes", "Latest changes", "No changes yet."),
+                shownText("changes", "Latest changes", "No changes yet."),
             ]);
         },
     );
@@ -288,7 +281,7 @@ describe(layOutStatus, (): void => {
         ).toStrictEqual({
             type: "group",
             label: "weekly-thread: needs attention",
-            fields: [shown("thread-1-status", "Status", "Could not read its status.")],
+            fields: [shownText("thread-1-status", "Status", "Could not read its status.")],
         });
     });
 });

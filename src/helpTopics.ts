@@ -8,7 +8,7 @@ export const FULL_GUIDE_URL = "https://developers.reddit.com/apps/ukpol-megabot"
 /** The Topic choice that navigates to the full guide instead of showing a topic. */
 export const FULL_GUIDE = { id: "full-guide", label: "Open the full guide" } as const;
 
-/** The most a topic's text may hold, so it reads in full on a phone. */
+/** The most a topic's text may hold: a topic stays a short read. */
 export const MAX_TOPIC_LENGTH = 1500;
 
 export interface HelpTopic {

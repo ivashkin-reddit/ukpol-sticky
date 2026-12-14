@@ -34,7 +34,7 @@ describe(layOutHelp, (): void => {
                     name: "topicText",
                     label: "Getting started",
                     defaultValue: topicText(GETTING_STARTED),
-                    lineHeight: 16,
+                    lineHeight: topicText(GETTING_STARTED).split("\n").length,
                     disabled: true,
                 },
             ],

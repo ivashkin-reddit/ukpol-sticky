@@ -38,11 +38,6 @@ export function identityField(name: string, label: string, option: Option): Form
     };
 }
 
-/** A disabled paragraph: how a form shows a list, one line each. */
-export function listField(name: string, label: string, text: string): FormField {
-    return { type: "paragraph", name, label, defaultValue: text, disabled: true };
-}
-
 /** A required select, with the help given for it, else its standing help. */
 export function choiceField(
     field: Readonly<{

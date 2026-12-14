@@ -5,6 +5,7 @@ import type { ThreadConfigsStatus } from "./configuration/index.js";
 import { STATUS_PROMPTS } from "./fieldPrompts.js";
 import { needsAttention } from "./rotation/index.js";
 import type { ReadableThreadStatus, ThreadStatus, ThreadStatuses } from "./rotation/index.js";
+import { shownText } from "./shownText.js";
 import {
     describeHourlyCheck,
     describeSummary,
@@ -44,31 +45,29 @@ export interface StatusView {
     readonly changes: readonly Change[] | "unreadable";
 }
 
-function shown(name: string, label: string, text: string): FormField {
-    return { type: "string", name, label, defaultValue: text, disabled: true };
-}
-
-function shownParagraph(name: string, label: string, text: string): FormField {
-    return { type: "paragraph", name, label, defaultValue: text, disabled: true };
-}
-
 function readableFields(status: ReadableThreadStatus, prefix: string, now: Date): FormField[] {
     const { livePost, refreshStatus, handover, attention } = status;
     return [
-        shown(`${prefix}-live-post`, "Live post", describeThreadLivePost(status, now)),
-        ...(livePost.kind === "none" ? [] : [shown(`${prefix}-comments`, "Comments", describeComments(livePost))]),
+        shownText(`${prefix}-live-post`, "Live post", describeThreadLivePost(status, now)),
+        ...(livePost.kind === "none" ? [] : [shownText(`${prefix}-comments`, "Comments", describeComments(livePost))]),
         ...(status.ownText === undefined
             ? []
-            : [shown(`${prefix}-own-text`, "Own text", describeOwnTextSet(status.ownText, now))]),
-        shown(`${prefix}-next-refresh`, "Next refresh", describeNextRefresh(status, now)),
-        shownParagraph(`${prefix}-last-refresh`, "Last refresh", describeLastRefresh(refreshStatus.lastRefresh, now)),
+            : [shownText(`${prefix}-own-text`, "Own text", describeOwnTextSet(status.ownText, now))]),
+        shownText(`${prefix}-next-refresh`, "Next refresh", describeNextRefresh(status, now)),
+        shownText(`${prefix}-last-refresh`, "Last refresh", describeLastRefresh(refreshStatus.lastRefresh, now)),
         ...(refreshStatus.lastRefresh?.outcome === "failed"
-            ? [shown(`${prefix}-last-success`, "Last success", describeLastSuccess(refreshStatus.lastSuccessAt, now))]
+            ? [
+                  shownText(
+                      `${prefix}-last-success`,
+                      "Last success",
+                      describeLastSuccess(refreshStatus.lastSuccessAt, now),
+                  ),
+              ]
             : []),
-        ...(handover === undefined ? [] : [shown(`${prefix}-handover`, "Handover", describeHandover(handover))]),
+        ...(handover === undefined ? [] : [shownText(`${prefix}-handover`, "Handover", describeHandover(handover))]),
         ...(attention.length === 0
             ? []
-            : [shownParagraph(`${prefix}-attention`, "Needs attention", attention.map(describeAttention).join("\n"))]),
+            : [shownText(`${prefix}-attention`, "Needs attention", attention.map(describeAttention).join("\n"))]),
     ];
 }
 
@@ -90,7 +89,7 @@ function threadGroup(status: ThreadStatus, index: number, now: Date): FormField 
         label: describeGroup(status),
         fields:
             status.kind === "unreadable"
-                ? [shown(`${prefix}-status`, "Status", "Could not read its status.")]
+                ? [shownText(`${prefix}-status`, "Status", "Could not read its status.")]
                 : readableFields(status, prefix, now),
     };
 }
@@ -135,12 +134,12 @@ export function layOutStatus(view: StatusView): Form {
         title: "Sticky Manager status",
         description: notice === undefined ? asOf : `${notice} ${asOf}`,
         fields: [
-            shown("summary", "Summary", threads === undefined ? UNREADABLE_SUMMARY : describeSummary(threads)),
+            shownText("summary", "Summary", threads === undefined ? UNREADABLE_SUMMARY : describeSummary(threads)),
             ...(threads === undefined
                 ? []
-                : [shown("refresh-check", "Hourly refresh check", describeHourlyCheck(threads.hourlyCheck, now))]),
-            shownParagraph("thread-configs", "Thread configs", describeThreadConfigs(view.threadConfigs, now)),
-            shownParagraph("changes", "Latest changes", describeChanges(view.changes)),
+                : [shownText("refresh-check", "Hourly refresh check", describeHourlyCheck(threads.hourlyCheck, now))]),
+            shownText("thread-configs", "Thread configs", describeThreadConfigs(view.threadConfigs, now)),
+            shownText("changes", "Latest changes", describeChanges(view.changes)),
             ...(threads === undefined ? [] : threadFields(threads, now)),
         ],
         acceptLabel: "Open",

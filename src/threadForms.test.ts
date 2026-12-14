@@ -59,6 +59,7 @@ describe(layOutThreads, (): void => {
             name: "threads",
             label: "Threads",
             defaultValue: "regular-mt: running, Sundays 16:00 UTC, slot 1\nwc-01: paused",
+            lineHeight: 2,
             disabled: true,
         });
         expect(optionValues(form.fields, "open")).toStrictEqual([

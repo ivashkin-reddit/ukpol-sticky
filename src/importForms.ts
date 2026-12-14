@@ -3,7 +3,8 @@ import type { BackupRevision } from "./configuration/index.js";
 import { THREAD_PROMPTS } from "./fieldPrompts.js";
 import { describeImportSummary } from "./importText.js";
 import type { SummarisedImport } from "./importText.js";
-import { choiceField, describe, identityField, listField, yamlField } from "./threadFieldLayouts.js";
+import { shownText } from "./shownText.js";
+import { choiceField, describe, identityField, yamlField } from "./threadFieldLayouts.js";
 import { NEXT, REVISION_PREFIX, SOURCE_PASTE, THREAD_FIELDS } from "./threadFields.js";
 import type { FieldHelp } from "./threadFields.js";
 import { summaryToken } from "./threadTokens.js";
@@ -107,7 +108,7 @@ export function layOutImportSummary(view: ImportSummaryView): Form {
         ]),
         fields: [
             identityField(THREAD_FIELDS.summaryOf, "Source", { label: view.sourceLabel, value: token }),
-            listField(THREAD_FIELDS.changes, "What would change", describeImportSummary(summary)),
+            shownText(THREAD_FIELDS.changes, "What would change", describeImportSummary(summary)),
             ...(view.text === undefined ? [] : [yamlField(view.text, THREAD_PROMPTS.summaryYaml, {})]),
             nextField(summary),
         ],

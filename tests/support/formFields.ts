@@ -6,6 +6,7 @@ export type FieldView = Readonly<{
     defaultValue?: unknown;
     helpText?: string | undefined;
     disabled?: boolean | undefined;
+    lineHeight?: number | undefined;
     required?: boolean | undefined;
     options?: readonly Readonly<{ label: string; value: string }>[];
 }>;
