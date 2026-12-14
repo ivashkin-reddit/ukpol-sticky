@@ -1,5 +1,5 @@
-import { getPin, isOneOff } from "../configuration/index.js";
-import type { Pin, ThreadConfig } from "../configuration/index.js";
+import { getPin, isOneOff, lifecycleOf } from "../configuration/index.js";
+import type { Pin, ThreadConfig, ThreadLifecycle } from "../configuration/index.js";
 import { slotOf } from "../highlights/index.js";
 import type { Highlight } from "../highlights/index.js";
 import { findMissedChecks } from "./domain/refreshRules.js";
@@ -38,7 +38,7 @@ export interface ReadableThreadStatus {
      * Whether it runs; a paused thread keeps its live post but is neither refreshed nor rotated, and an ended one has
      * had its live post ended.
      */
-    readonly lifecycle: "ended" | "paused" | "running";
+    readonly lifecycle: ThreadLifecycle;
     /** Whether it ends at its next rotation trigger instead of rotating. */
     readonly sunset: boolean;
     /** Whether it is a one-off thread, whose live post is never replaced. */
@@ -181,8 +181,8 @@ async function attentionOf(
     facts: ThreadFacts,
     context: Readonly<{ snapshot: StatusSnapshot; ports: StatusPorts }>,
 ): Promise<readonly AttentionReason[]> {
-    const ended = config.ended === true;
-    if (!config.enabled && !ended) {
+    const lifecycle = lifecycleOf(config);
+    if (lifecycle === "paused") {
         return [];
     }
 
@@ -190,7 +190,7 @@ async function attentionOf(
     return findAttentionReasons(
         {
             applied: await context.ports.appliedThreadConfigs.matches(config),
-            ended,
+            ended: lifecycle === "ended",
             hasLivePost: facts.postId !== undefined,
             hasUnfinishedHandover: facts.handover !== undefined,
             hasUnfinishedEnding: Object.hasOwn(snapshot.endings, config.name),
@@ -203,14 +203,6 @@ async function attentionOf(
         },
         snapshot.now,
     );
-}
-
-function lifecycleOf(config: ThreadConfig): ReadableThreadStatus["lifecycle"] {
-    if (config.ended === true) {
-        return "ended";
-    }
-
-    return config.enabled ? "running" : "paused";
 }
 
 async function readThread(config: ThreadConfig, snapshot: StatusSnapshot, ports: StatusPorts): Promise<ThreadStatus> {

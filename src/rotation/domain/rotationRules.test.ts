@@ -188,18 +188,21 @@ describe(findRotationReason, (): void => {
 });
 
 describe(refreshOrder, (): void => {
-    it("keeps enabled thread configs only, pinned first, otherwise in page order", TEST_OPTIONS, (): void => {
+    it("keeps the running thread configs only, pinned first, otherwise in page order", TEST_OPTIONS, (): void => {
         expect.assertions(1);
 
         const first = { ...CAP_ONLY_CONFIG, name: "first" };
         const disabled = { ...CAP_ONLY_CONFIG, name: "disabled", enabled: false };
         const pinned = { ...CAP_ONLY_CONFIG, name: "pinned" };
         const last = { ...CAP_ONLY_CONFIG, name: "last" };
-        const isPinned = (config: ThreadConfig): boolean => config.name === "pinned" || config.name === "disabled";
+        const rules = {
+            isRunning: (config: ThreadConfig): boolean => config.enabled,
+            isPinned: (config: ThreadConfig): boolean => config.name === "pinned" || config.name === "disabled",
+        };
 
-        expect(
-            refreshOrder([first, disabled, pinned, last], isPinned).map((config): string => config.name),
-        ).toStrictEqual(["pinned", "first", "last"]);
+        expect(refreshOrder([first, disabled, pinned, last], rules).map((config): string => config.name)).toStrictEqual(
+            ["pinned", "first", "last"],
+        );
     });
 });
 

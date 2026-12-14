@@ -1,3 +1,4 @@
+import { lifecycleOf } from "../configuration/index.js";
 import type { ThreadConfig } from "../configuration/index.js";
 import { isClearlyBelowCommentCap } from "./domain/rotationRules.js";
 import { forgetThreadConfigs } from "./forgetThreadConfigs.js";
@@ -122,7 +123,7 @@ export async function refreshThreadConfig(configName: string, ports: RotationPor
         return;
     }
 
-    if (!config.enabled && config.ended !== true) {
+    if (lifecycleOf(config) === "paused") {
         await stopRefreshing(configName, ports);
         return;
     }

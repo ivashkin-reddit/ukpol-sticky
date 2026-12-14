@@ -1,6 +1,12 @@
 import { formatDistanceStrict } from "date-fns";
-import { describeListProblem, MAX_RUNNING } from "./configuration/index.js";
-import type { BackupStatus, ListProblem, ThreadConfig, ThreadConfigsStatus } from "./configuration/index.js";
+import { describeListProblem, lifecycleOf, MAX_RUNNING } from "./configuration/index.js";
+import type {
+    BackupStatus,
+    ListProblem,
+    ThreadConfig,
+    ThreadConfigsStatus,
+    ThreadLifecycle,
+} from "./configuration/index.js";
 import { needsAttention } from "./rotation/index.js";
 import type {
     AttentionReason,
@@ -91,9 +97,11 @@ export function describeHourlyCheck(check: HourlyCheckStatus, now: Date): string
 
 /** How many threads run, against the limit, and how many are paused and ended: "8 of 10 running, 3 paused, 2 ended." */
 export function describeRunning(configs: readonly ThreadConfig[]): string {
-    const running = configs.filter((config: ThreadConfig): boolean => config.enabled).length;
-    const ended = configs.filter((config: ThreadConfig): boolean => config.ended === true).length;
-    const paused = configs.length - running - ended;
+    const countOf = (lifecycle: ThreadLifecycle): number =>
+        configs.filter((config: ThreadConfig): boolean => lifecycleOf(config) === lifecycle).length;
+    const running = countOf("running");
+    const ended = countOf("ended");
+    const paused = countOf("paused");
     if (running > MAX_RUNNING) {
         return `${String(running)} running; at most ${String(MAX_RUNNING)} can run. Pause or delete ${String(running - MAX_RUNNING)}.`;
     }

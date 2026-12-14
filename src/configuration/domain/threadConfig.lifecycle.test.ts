@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { getSchedule, isOneOff } from "./threadConfig.js";
-import type { ThreadConfig } from "./threadConfig.js";
+import { getSchedule, isOneOff, lifecycleOf } from "./threadConfig.js";
+import type { ThreadConfig, ThreadLifecycle } from "./threadConfig.js";
 import { checkThreadConfigs } from "./threadConfigChecks.js";
 
 // The lifecycle fields: one-off threads, age limits, final notes, sunsets and ended threads.
@@ -87,5 +87,19 @@ describe("recurring threads", (): void => {
         const nulls = { ...RECURRING, ended: null, sunset: null, ageLimit: null, finalNote: null };
 
         expect(checkThreadConfigs([nulls]).kind).toBe("valid");
+    });
+});
+
+describe(lifecycleOf, (): void => {
+    it.for<readonly [string, ThreadConfig, ThreadLifecycle]>([
+        ["a running thread", RECURRING, "running"],
+        ["a paused thread", { ...RECURRING, enabled: false }, "paused"],
+        ["an ended thread", { ...RECURRING, enabled: false, ended: true }, "ended"],
+        ["a thread whose ended key was left empty", { ...RECURRING, enabled: false, ended: null }, "paused"],
+        ["an ended thread stored as enabled, which the checks refuse", { ...RECURRING, ended: true }, "ended"],
+    ])("takes %s as %s", TEST_OPTIONS, ([, config, lifecycle]): void => {
+        expect.assertions(1);
+
+        expect(lifecycleOf(config)).toBe(lifecycle);
     });
 });

@@ -1,4 +1,5 @@
 import { subDays } from "date-fns";
+import { lifecycleOf } from "../configuration/index.js";
 import type { ThreadConfig } from "../configuration/index.js";
 import {
     CHECK_RUNS_KEPT_DAYS,
@@ -79,7 +80,7 @@ async function findFinding(
     const hasLivePost = Object.hasOwn(snapshot.livePostIds, config.name);
     const hasUnfinishedEnding = Object.hasOwn(snapshot.endings, config.name);
     const pendingRunTimes = pendingRunTimesOf(config.name, snapshot);
-    if (config.ended === true) {
+    if (lifecycleOf(config) === "ended") {
         return findEndedCheckFinding({ hasLivePost, hasUnfinishedEnding, pendingRunTimes }, snapshot.now);
     }
 
@@ -167,7 +168,10 @@ export async function checkRefreshes(ports: CheckPorts): Promise<void> {
     await alertingOnRefreshFailure(ports, async (): Promise<void> => {
         const snapshot = await takeSnapshot(ports);
         const stored = await ports.threadConfigs();
-        const configs = [...inRefreshOrder(stored), ...stored.filter((config): boolean => config.ended === true)];
+        const configs = [
+            ...inRefreshOrder(stored),
+            ...stored.filter((config): boolean => lifecycleOf(config) === "ended"),
+        ];
         const results = await Promise.all(
             configs.map(
                 async (config): Promise<ThreadCheckFailure | undefined> => await checkIsolated(config, snapshot, ports),

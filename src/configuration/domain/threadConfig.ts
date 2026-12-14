@@ -117,6 +117,22 @@ export function getPin(config: ThreadConfig): Pin {
     return config.sticky === true ? { kind: "keepSlot" } : { kind: "none" };
 }
 
+/**
+ * Where a thread is in its life: running (refreshed and rotated), paused (kept as it is, not refreshed) or ended (its
+ * live post retired with no replacement, until Start again). Derived from `enabled` and `ended`, never stored. Every
+ * reader that decides by it switches on this, so each handles all three. An ended thread stored as enabled, which the
+ * checks refuse, reads as ended.
+ */
+export type ThreadLifecycle = "running" | "paused" | "ended";
+
+export function lifecycleOf(config: Pick<ThreadConfig, "enabled" | "ended">): ThreadLifecycle {
+    if (config.ended === true) {
+        return "ended";
+    }
+
+    return config.enabled ? "running" : "paused";
+}
+
 /** Whether the thread config is a one-off thread, whose live post is never replaced. */
 export function isOneOff(config: ThreadConfig): boolean {
     return config.frequency === ONE_OFF;

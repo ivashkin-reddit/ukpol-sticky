@@ -1,5 +1,5 @@
 import { backupDocumentsLength, HEADER_ALLOWANCE, MAX_BACKUP_LENGTH } from "./backupFormat.js";
-import { getPin, MAX_SLOT } from "./threadConfig.js";
+import { getPin, lifecycleOf, MAX_SLOT } from "./threadConfig.js";
 import type { ThreadConfig } from "./threadConfig.js";
 import type { ConfigProblem } from "./threadConfigChecks.js";
 
@@ -37,7 +37,7 @@ function sharedSlots(configs: readonly ThreadConfig[]): readonly ListProblem[] {
 /** The problems of the list as a whole: shared slots, too many pinned or running, a backup too large to write. */
 export function listProblems(configs: readonly ThreadConfig[]): readonly ListProblem[] {
     const pinned = configs.filter((config: ThreadConfig): boolean => getPin(config).kind !== "none").length;
-    const running = configs.filter((config: ThreadConfig): boolean => config.enabled).length;
+    const running = configs.filter((config: ThreadConfig): boolean => lifecycleOf(config) === "running").length;
     const length = backupDocumentsLength(configs) + HEADER_ALLOWANCE;
     const limits: readonly (readonly [boolean, ListProblem])[] = [
         [pinned > MAX_SLOT, { kind: "tooManyPinned", count: pinned }],

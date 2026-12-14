@@ -25,4 +25,17 @@ describe(inRefreshOrder, (): void => {
             "unpinned",
         ]);
     });
+
+    it("visits running thread configs only: not paused or ended ones", TEST_OPTIONS, (): void => {
+        expect.assertions(1);
+
+        const configs: readonly ThreadConfig[] = [
+            { ...CONFIG, name: "paused", enabled: false },
+            { ...CONFIG, name: "ended", enabled: false, ended: true },
+            { ...CONFIG, name: "ended, stored as enabled", ended: true },
+            CONFIG,
+        ];
+
+        expect(inRefreshOrder(configs).map((config: ThreadConfig): string => config.name)).toStrictEqual(["loose"]);
+    });
 });

@@ -1,5 +1,5 @@
 import { addSeconds } from "date-fns";
-import { isOneOff } from "../configuration/index.js";
+import { isOneOff, lifecycleOf } from "../configuration/index.js";
 import type { ThreadConfig } from "../configuration/index.js";
 import { findEndedRefresh, findNextRefresh, isDueAtOnce, isRetryToCome } from "./domain/refreshRules.js";
 import type { NextRefresh, ThreadRefreshState } from "./domain/refreshRules.js";
@@ -117,13 +117,21 @@ async function scheduleThread(configName: string, failed: boolean, ports: Schedu
         return;
     }
 
-    if (!config.enabled) {
-        // An ended thread is not running either, but its ending may be left to finish.
-        await (config.ended === true ? scheduleEnded(config, failed, ports) : stopRefreshing(configName, ports));
-        return;
+    switch (lifecycleOf(config)) {
+        case "paused":
+            await stopRefreshing(configName, ports);
+            return;
+        case "ended":
+            // Not running either, but its ending may be left to finish.
+            await scheduleEnded(config, failed, ports);
+            return;
+        case "running":
+            await applyNextRefresh(
+                config,
+                findNextRefresh(await readRefreshState(config, failed, ports), new Date()),
+                ports,
+            );
     }
-
-    await applyNextRefresh(config, findNextRefresh(await readRefreshState(config, failed, ports), new Date()), ports);
 }
 
 /**

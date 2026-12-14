@@ -1,5 +1,5 @@
 import type { Form } from "@devvit/web/shared";
-import { getPin } from "./configuration/index.js";
+import { getPin, lifecycleOf } from "./configuration/index.js";
 import type { ThreadConfig } from "./configuration/index.js";
 import { THREAD_PROMPTS } from "./fieldPrompts.js";
 import type { LivePostView } from "./rotation/index.js";
@@ -34,7 +34,7 @@ function describeKeptPost(view: DeleteView): string {
 /** End it first, offered while the thread has a live post to end: an ended thread's ending is already under way. */
 function endFirstOptions(view: DeleteView): Option[] {
     const { name } = view.config;
-    return view.livePost === undefined || view.config.ended === true
+    return view.livePost === undefined || lifecycleOf(view.config) === "ended"
         ? []
         : [
               {

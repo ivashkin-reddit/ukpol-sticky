@@ -147,18 +147,21 @@ export function isClearlyBelowCommentCap(reportedComments: number, commentCap: n
     return reportedComments > 0 && reportedComments + 1 < commentCap;
 }
 
+/** Whether a thread config is running, and whether it is pinned, as a refresh order reads them. */
+export type RefreshOrderRules = Readonly<{
+    isRunning: (config: ThreadConfig) => boolean;
+    isPinned: (config: ThreadConfig) => boolean;
+}>;
+
 /**
- * The thread configs a refresh visits, in order: enabled ones only, those `isPinned` says are pinned first, otherwise
- * in config page order.
+ * The thread configs a refresh visits, in order: those `isRunning` says run, those `isPinned` says are pinned first,
+ * otherwise in config page order.
  */
-export function refreshOrder(
-    configs: readonly ThreadConfig[],
-    isPinned: (config: ThreadConfig) => boolean,
-): readonly ThreadConfig[] {
+export function refreshOrder(configs: readonly ThreadConfig[], rules: RefreshOrderRules): readonly ThreadConfig[] {
     // Array.prototype.sort is stable, so each group keeps its config page order.
     return configs
-        .filter((config): boolean => config.enabled)
-        .sort((first, second): number => Number(isPinned(second)) - Number(isPinned(first)));
+        .filter(rules.isRunning)
+        .sort((first, second): number => Number(rules.isPinned(second)) - Number(rules.isPinned(first)));
 }
 
 export function earliest(dates: readonly (Date | undefined)[]): Date | undefined {

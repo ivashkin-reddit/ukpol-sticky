@@ -24,11 +24,12 @@ export {
     getPin,
     getSchedule,
     isOneOff,
+    lifecycleOf,
     MAX_SLOT,
     ONE_OFF,
     SCHEDULE_FREQUENCIES,
 } from "./domain/threadConfig.js";
-export type { Pin, Schedule, ThreadConfig } from "./domain/threadConfig.js";
+export type { Pin, Schedule, ThreadConfig, ThreadLifecycle } from "./domain/threadConfig.js";
 export { THREAD_LIMITS } from "./domain/threadConfigChecks.js";
 export type { ThreadField } from "./domain/threadConfigChecks.js";
 export { readThreadConfigsText } from "./domain/threadConfigsText.js";

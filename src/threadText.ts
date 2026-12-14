@@ -1,6 +1,6 @@
 import { describeThreadAction } from "./changes/index.js";
 import type { Change, ReplaceEntry, ThreadEntry } from "./changes/index.js";
-import { describeFields, getPin, isOneOff } from "./configuration/index.js";
+import { describeFields, getPin, isOneOff, lifecycleOf } from "./configuration/index.js";
 import type { ThreadConfig } from "./configuration/index.js";
 import type { LivePostView, OwnTextRecord } from "./rotation/index.js";
 import { formatUtc } from "./statusText.js";
@@ -233,14 +233,15 @@ const SUNSET_NOTE = "sunset: ends at its next rotation";
  * with a sunset noted.
  */
 export function describeThreadLine(config: ThreadConfig): string {
-    if (config.ended === true) {
-        return `${config.name}: ended`;
-    }
-
     const sunset = config.sunset === true ? [SUNSET_NOTE] : [];
-    return config.enabled
-        ? [`${config.name}: running`, describeSchedule(config), describePin(config), ...sunset].join(", ")
-        : [`${config.name}: paused`, ...sunset].join(", ");
+    switch (lifecycleOf(config)) {
+        case "ended":
+            return `${config.name}: ended`;
+        case "running":
+            return [`${config.name}: running`, describeSchedule(config), describePin(config), ...sunset].join(", ");
+        case "paused":
+            return [`${config.name}: paused`, ...sunset].join(", ");
+    }
 }
 
 /** Who set a live post's own text, and when. */

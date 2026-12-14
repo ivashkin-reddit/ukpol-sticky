@@ -1,4 +1,4 @@
-import { getPin, renderEndNote, renderTitle } from "../configuration/index.js";
+import { getPin, lifecycleOf, renderEndNote, renderTitle } from "../configuration/index.js";
 import type { ThreadConfig } from "../configuration/index.js";
 import { unpinPost } from "../highlights/index.js";
 import { rotationSlot } from "./domain/pinRules.js";
@@ -215,7 +215,7 @@ async function refreshEnded(config: ThreadConfig, resumed: boolean, ports: Publi
 /** A refresh, holding the thread config's lock: any handover finished, then its live post published, rotated or updated. */
 export async function refreshUnlocked(config: ThreadConfig, ports: PublishPorts): Promise<ThreadOutcome> {
     const resumed = await resumeHandover(config, ports);
-    if (config.ended === true) {
+    if (lifecycleOf(config) === "ended") {
         return await refreshEnded(config, resumed, ports);
     }
 

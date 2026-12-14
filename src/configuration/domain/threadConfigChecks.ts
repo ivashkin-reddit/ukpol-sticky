@@ -1,7 +1,15 @@
 import { format } from "date-fns";
 import { uniq } from "lodash";
 import { hasNewPostToken } from "./endNoteTemplate.js";
-import { AGE_LIMIT_HOURS, checkThreadConfigSchema, getPin, isOneOff, MAX_SLOT, POST_TIME } from "./threadConfig.js";
+import {
+    AGE_LIMIT_HOURS,
+    checkThreadConfigSchema,
+    getPin,
+    isOneOff,
+    lifecycleOf,
+    MAX_SLOT,
+    POST_TIME,
+} from "./threadConfig.js";
 import type { ThreadConfig } from "./threadConfig.js";
 import { findDateToken, renderTitle } from "./titleTemplate.js";
 
@@ -210,11 +218,13 @@ function checkFinalNote(config: ThreadConfig): ConfigProblem | undefined {
 }
 
 /**
- * Each slot belongs to one enabled thread config, and Reddit holds six highlights, so at most six enabled thread
+ * Each slot belongs to one running thread config, and Reddit holds six highlights, so at most six running thread
  * configs are pinned: a seventh would unpin another at every rotation.
  */
 function checkPins(configs: readonly ThreadConfig[]): ConfigProblem | undefined {
-    const pinned = configs.filter((config): boolean => config.enabled && getPin(config).kind !== "none");
+    const pinned = configs.filter(
+        (config): boolean => lifecycleOf(config) === "running" && getPin(config).kind !== "none",
+    );
     const bySlot = new Map<number, string>();
     for (const config of pinned) {
         if (config.slot != null) {

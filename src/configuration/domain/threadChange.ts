@@ -4,7 +4,7 @@ import { describeEffects, describeEntry } from "./changeEntry.js";
 import type { ChangeEffects, EntrySubject, ListChange, PlanContext } from "./changeEntry.js";
 import { blockingProblems, listProblems } from "./listProblems.js";
 import type { ListProblem } from "./listProblems.js";
-import { checkThreadConfigSchema } from "./threadConfig.js";
+import { checkThreadConfigSchema, lifecycleOf } from "./threadConfig.js";
 import type { ThreadConfig } from "./threadConfig.js";
 import { checkThreadConfigs, firstThreadProblem } from "./threadConfigChecks.js";
 import { withoutUnset } from "./withoutUnset.js";
@@ -87,7 +87,7 @@ function named(configs: readonly ThreadConfig[], configName: string): ThreadConf
 }
 
 function startsRunning(before: ThreadConfig | undefined, after: ThreadConfig): boolean {
-    return after.enabled && before?.enabled !== true;
+    return lifecycleOf(after) === "running" && (before === undefined || lifecycleOf(before) !== "running");
 }
 
 /** Replaces one thread config with what `update` makes of it; refused when it was deleted. */
@@ -123,7 +123,7 @@ function applyAdd(configs: readonly ThreadConfig[], added: ThreadConfig): Applie
         kind: "applied",
         configs: [...configs, withoutUnset(added)],
         written: [added.name],
-        startsRunning: added.enabled ? [added.name] : [],
+        startsRunning: lifecycleOf(added) === "running" ? [added.name] : [],
     };
 }
 

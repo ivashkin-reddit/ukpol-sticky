@@ -1,4 +1,5 @@
 import { MAX_RUNNING } from "./domain/listProblems.js";
+import { lifecycleOf } from "./domain/threadConfig.js";
 import type { ThreadConfig } from "./domain/threadConfig.js";
 import { alertOnce } from "./latchedAlert.js";
 import type { ConfigurationPorts } from "./ports.js";
@@ -20,7 +21,7 @@ export async function checkRunningCount(ports: RunningCountPorts): Promise<void>
         return;
     }
 
-    const running = list.configs.filter((config: ThreadConfig): boolean => config.enabled).length;
+    const running = list.configs.filter((config: ThreadConfig): boolean => lifecycleOf(config) === "running").length;
     if (running <= MAX_RUNNING) {
         await ports.tooManyRunningAlert.release();
         return;
