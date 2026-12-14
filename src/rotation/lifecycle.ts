@@ -3,11 +3,12 @@ import type { PostRef } from "../changes/index.js";
 import { fingerprint, isOneOff } from "../configuration/index.js";
 import type { ChangeOutcome, ThreadConfig } from "../configuration/index.js";
 import { endLivePost } from "./ending.js";
+import type { ThreadRefresher } from "./lockedRefresh.js";
 import type { RotationPorts } from "./ports.js";
 import { findRunningThreadConfig, findThreadConfig } from "./refreshSchedule.js";
 import { recordedRefresh } from "./rotation.js";
 import { resumeHandover, rotateLivePost } from "./threadRefresh.js";
-import type { ThreadOutcome, ThreadRefresher } from "./threadRefresh.js";
+import type { ThreadOutcome } from "./threadRefresh.js";
 
 // The lifecycle actions a moderator confirms: each runs in the form's request, under the thread's lock, is recorded as
 // a refresh is, and says what happened.

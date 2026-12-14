@@ -145,6 +145,11 @@ export type CheckFinding =
 
 /** What makes a thread config need a refresh now, if anything does. */
 function findNeedNow(state: ThreadCheckState): CheckFinding | undefined {
+    // An ending recorded before the thread was started again is finished by its next refresh.
+    if (state.hasUnfinishedEnding) {
+        return { kind: "unfinished ending" };
+    }
+
     if (!state.applied) {
         return { kind: "unapplied" };
     }
@@ -188,6 +193,28 @@ export function findEndedCheckFinding(state: EndedCheckState, now: Date): CheckF
 
     const retryPending = state.pendingRunTimes.some((runAt: Date): boolean => isDueWithinRetryDelay(runAt, now));
     return retryPending ? undefined : { kind: "unfinished ending" };
+}
+
+/** A thread config as the refresh check reads it, by its lifecycle: all of it while running, less otherwise. */
+export type CheckSubject =
+    | Readonly<{ lifecycle: "running"; state: ThreadCheckState }>
+    | Readonly<{ lifecycle: "paused" | "ended"; state: EndedCheckState }>;
+
+/**
+ * Whether the refresh check must request a thread config's refresh, and why, by its lifecycle. A running one needs what
+ * its schedule, changes and recoveries call for; an ended one, its ending finished; a paused one, only an ending
+ * recorded before it was paused, as its live post otherwise stays as it is. The check and the status both decide by
+ * this, so they cannot disagree.
+ */
+export function findSubjectCheckFinding(subject: CheckSubject, now: Date): CheckFinding | undefined {
+    switch (subject.lifecycle) {
+        case "running":
+            return findCheckFinding(subject.state, now);
+        case "ended":
+            return findEndedCheckFinding(subject.state, now);
+        case "paused":
+            return findEndedCheckFinding({ ...subject.state, hasLivePost: false }, now);
+    }
 }
 
 /** How long the refresh check keeps its record of its runs: a 7-day soak, and a day besides. */

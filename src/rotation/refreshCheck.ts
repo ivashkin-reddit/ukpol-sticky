@@ -1,13 +1,8 @@
 import { subDays } from "date-fns";
 import { lifecycleOf } from "../configuration/index.js";
 import type { ThreadConfig } from "../configuration/index.js";
-import {
-    CHECK_RUNS_KEPT_DAYS,
-    findCheckFinding,
-    findEndedCheckFinding,
-    findMissedChecks,
-} from "./domain/refreshRules.js";
-import type { CheckFinding } from "./domain/refreshRules.js";
+import { CHECK_RUNS_KEPT_DAYS, findMissedChecks, findSubjectCheckFinding } from "./domain/refreshRules.js";
+import type { CheckFinding, CheckSubject } from "./domain/refreshRules.js";
 import { forgetRemovedThreadConfigs } from "./forgetThreadConfigs.js";
 import type { Ending, Handover, PendingRefresh, RotationPorts } from "./ports.js";
 import { alertingOnRefreshFailure, describeFailure } from "./refreshFailures.js";
@@ -71,21 +66,19 @@ function pendingRunTimesOf(configName: string, snapshot: CheckSnapshot): Date[] 
         .map((refresh: PendingRefresh): Date => refresh.runAt);
 }
 
-/** Why the check requests the thread config's refresh, if it does: an ended one's only while its ending is left. */
-async function findFinding(
-    config: ThreadConfig,
-    snapshot: CheckSnapshot,
-    ports: CheckPorts,
-): Promise<CheckFinding | undefined> {
+/** What the check reads of the thread config, by its lifecycle: its applied version only while it runs. */
+async function readSubject(config: ThreadConfig, snapshot: CheckSnapshot, ports: CheckPorts): Promise<CheckSubject> {
     const hasLivePost = Object.hasOwn(snapshot.livePostIds, config.name);
     const hasUnfinishedEnding = Object.hasOwn(snapshot.endings, config.name);
     const pendingRunTimes = pendingRunTimesOf(config.name, snapshot);
-    if (lifecycleOf(config) === "ended") {
-        return findEndedCheckFinding({ hasLivePost, hasUnfinishedEnding, pendingRunTimes }, snapshot.now);
+    const lifecycle = lifecycleOf(config);
+    if (lifecycle !== "running") {
+        return { lifecycle, state: { hasLivePost, hasUnfinishedEnding, pendingRunTimes } };
     }
 
-    return findCheckFinding(
-        {
+    return {
+        lifecycle,
+        state: {
             applied: await ports.appliedThreadConfigs.matches(config),
             hasLivePost,
             hasUnfinishedHandover: Object.hasOwn(snapshot.handovers, config.name),
@@ -93,8 +86,16 @@ async function findFinding(
             hasDueTime: hasDueTime(config),
             pendingRunTimes,
         },
-        snapshot.now,
-    );
+    };
+}
+
+/** Why the check requests the thread config's refresh, if it does, by the rule its lifecycle sets. */
+async function findFinding(
+    config: ThreadConfig,
+    snapshot: CheckSnapshot,
+    ports: CheckPorts,
+): Promise<CheckFinding | undefined> {
+    return findSubjectCheckFinding(await readSubject(config, snapshot, ports), snapshot.now);
 }
 
 async function checkThread(config: ThreadConfig, snapshot: CheckSnapshot, ports: CheckPorts): Promise<void> {
@@ -170,7 +171,7 @@ export async function checkRefreshes(ports: CheckPorts): Promise<void> {
         const stored = await ports.threadConfigs();
         const configs = [
             ...inRefreshOrder(stored),
-            ...stored.filter((config): boolean => lifecycleOf(config) === "ended"),
+            ...stored.filter((config): boolean => lifecycleOf(config) !== "running"),
         ];
         const results = await Promise.all(
             configs.map(

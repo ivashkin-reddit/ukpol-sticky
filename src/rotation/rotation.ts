@@ -2,6 +2,8 @@ import { lifecycleOf } from "../configuration/index.js";
 import type { ThreadConfig } from "../configuration/index.js";
 import { isClearlyBelowCommentCap } from "./domain/rotationRules.js";
 import { forgetThreadConfigs } from "./forgetThreadConfigs.js";
+import { withThreadLock } from "./lockedRefresh.js";
+import type { ThreadRefresher } from "./lockedRefresh.js";
 import type { Ending, Handover, LivePosts, RotationPorts } from "./ports.js";
 import { alertingOnThreadFailure, describeFailure } from "./refreshFailures.js";
 import {
@@ -12,8 +14,8 @@ import {
     scheduleRetry,
     stopRefreshing,
 } from "./refreshSchedule.js";
-import { refreshUnlocked, withThreadLock } from "./threadRefresh.js";
-import type { ThreadOutcome, ThreadRefresher } from "./threadRefresh.js";
+import { refreshUnlocked } from "./threadRefresh.js";
+import type { ThreadOutcome } from "./threadRefresh.js";
 
 function findConfigNameOfLivePost(livePostIds: Readonly<Record<string, string>>, postId: string): string | undefined {
     return Object.entries(livePostIds).find(
@@ -123,7 +125,8 @@ export async function refreshThreadConfig(configName: string, ports: RotationPor
         return;
     }
 
-    if (lifecycleOf(config) === "paused") {
+    // A paused thread is refreshed only to finish an ending recorded before it was paused.
+    if (lifecycleOf(config) === "paused" && !Object.hasOwn(await ports.livePosts.endings(), configName)) {
         await stopRefreshing(configName, ports);
         return;
     }

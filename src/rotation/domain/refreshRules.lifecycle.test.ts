@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { findEndedCheckFinding, findEndedRefresh, findNextRefresh } from "./refreshRules.js";
+import { findEndedCheckFinding, findEndedRefresh, findNextRefresh, findSubjectCheckFinding } from "./refreshRules.js";
+import type { CheckFinding, CheckSubject, ThreadCheckState } from "./refreshRules.js";
 
 // Unit tests run in milliseconds; a second is far beyond any legitimate run.
 const TEST_OPTIONS = { timeout: 1000 };
@@ -87,4 +88,56 @@ describe(findEndedRefresh, (): void => {
             expect(findEndedRefresh({ failed: false, endingLeft: false }, NOW)).toBeUndefined();
         },
     );
+});
+
+/** A running thread config the check finds on track: applied, with a live post and its refresh pending in time. */
+const ON_TRACK: ThreadCheckState = {
+    applied: true,
+    hasLivePost: true,
+    hasUnfinishedHandover: false,
+    hasUnfinishedEnding: false,
+    hasDueTime: true,
+    pendingRunTimes: [new Date("2026-12-08T16:05:05Z")],
+};
+/** A retry due within the retry delay. */
+const RETRY_PENDING = [new Date("2026-12-08T10:10:00Z")];
+
+describe(findSubjectCheckFinding, (): void => {
+    it.for<readonly [string, CheckSubject, CheckFinding | undefined]>([
+        ["a running thread on track", { lifecycle: "running", state: ON_TRACK }, undefined],
+        [
+            "a running thread with an ending recorded before it was started again",
+            { lifecycle: "running", state: { ...ON_TRACK, hasUnfinishedEnding: true } },
+            { kind: "unfinished ending" },
+        ],
+        [
+            "a running thread with such an ending, and a retry pending",
+            { lifecycle: "running", state: { ...ON_TRACK, hasUnfinishedEnding: true, pendingRunTimes: RETRY_PENDING } },
+            undefined,
+        ],
+        [
+            "a paused thread keeping its live post",
+            { lifecycle: "paused", state: { hasLivePost: true, hasUnfinishedEnding: false, pendingRunTimes: [] } },
+            undefined,
+        ],
+        [
+            "a paused thread with an ending recorded before it was paused",
+            { lifecycle: "paused", state: { hasLivePost: true, hasUnfinishedEnding: true, pendingRunTimes: [] } },
+            { kind: "unfinished ending" },
+        ],
+        [
+            "an ended thread still holding its live post",
+            { lifecycle: "ended", state: { hasLivePost: true, hasUnfinishedEnding: false, pendingRunTimes: [] } },
+            { kind: "unfinished ending" },
+        ],
+        [
+            "an ended thread whose ending is done",
+            { lifecycle: "ended", state: { hasLivePost: false, hasUnfinishedEnding: false, pendingRunTimes: [] } },
+            undefined,
+        ],
+    ])("decides for %s", TEST_OPTIONS, ([, subject, finding]): void => {
+        expect.assertions(1);
+
+        expect(findSubjectCheckFinding(subject, NOW)).toStrictEqual(finding);
+    });
 });

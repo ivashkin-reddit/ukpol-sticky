@@ -6,7 +6,7 @@ import type { FakeRotationPorts } from "../../tests/support/fakeRotationPorts.js
 import { silenceConsole } from "../../tests/support/silenceConsole.js";
 import { fingerprint } from "../configuration/index.js";
 import type { ThreadConfig } from "../configuration/index.js";
-import { refreshThread } from "./threadRefresh.js";
+import { refreshThread } from "./lockedRefresh.js";
 
 // A refresh that finds a sunset or one-off thread due ends it: it stores the thread as ended, as Sticky Manager's
 // change, then ends the live post in the same pass.

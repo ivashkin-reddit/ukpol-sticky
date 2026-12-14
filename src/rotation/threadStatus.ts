@@ -181,19 +181,20 @@ async function attentionOf(
     facts: ThreadFacts,
     context: Readonly<{ snapshot: StatusSnapshot; ports: StatusPorts }>,
 ): Promise<readonly AttentionReason[]> {
+    const { snapshot } = context;
     const lifecycle = lifecycleOf(config);
-    if (lifecycle === "paused") {
+    const hasUnfinishedEnding = Object.hasOwn(snapshot.endings, config.name);
+    if (lifecycle === "paused" && !hasUnfinishedEnding) {
         return [];
     }
 
-    const { snapshot } = context;
     return findAttentionReasons(
         {
             applied: await context.ports.appliedThreadConfigs.matches(config),
-            ended: lifecycle === "ended",
+            lifecycle,
             hasLivePost: facts.postId !== undefined,
             hasUnfinishedHandover: facts.handover !== undefined,
-            hasUnfinishedEnding: Object.hasOwn(snapshot.endings, config.name),
+            hasUnfinishedEnding,
             hasDueTime: facts.hasDueTime,
             pendingRunTimes: snapshot.pending
                 .filter((refresh: PendingRefresh): boolean => refresh.configName === config.name)

@@ -1,9 +1,12 @@
+import { finishRecordedEnding } from "./ending.js";
 import type { PendingRefresh, RotationPorts } from "./ports.js";
 
 export type ForgetPorts = Pick<
     RotationPorts,
     | "appliedThreadConfigs"
+    | "highlights"
     | "livePosts"
+    | "posts"
     | "refreshJobs"
     | "refreshStatus"
     | "threadConfigs"
@@ -11,16 +14,29 @@ export type ForgetPorts = Pick<
     | "threadLocks"
 >;
 
-/** Forgets one thread config whose lock this invocation holds, and logs it, naming the live post it leaves as it is. */
+/** What forgetting a deleted thread config left of its live post, for the log line. */
+function describeLeft(endedFirst: boolean, postId: string | undefined): string {
+    if (endedFirst) {
+        return "the ending of its live post was finished first";
+    }
+
+    return postId === undefined ? "it had no live post" : `its live post ${postId} stays as it is`;
+}
+
+/**
+ * Forgets one thread config whose lock this invocation holds, and logs it, naming the live post it leaves as it is. An
+ * ending recorded and left unfinished is finished first, so no live post is left half ended with no thread to finish
+ * it; if that fails, nothing is forgotten, and the next refresh check tries again.
+ */
 async function forgetHeld(configName: string, ports: ForgetPorts): Promise<void> {
+    const endedFirst = await finishRecordedEnding(configName, ports);
     const postId = (await ports.livePosts.all())[configName];
     await ports.livePosts.forget([configName], postId === undefined ? [] : [postId]);
     await ports.appliedThreadConfigs.forget([configName]);
     await ports.refreshStatus.forget([configName]);
     await ports.threadFailureAlert(configName).release();
     await ports.refreshJobs.cancelFor(configName);
-    const left = postId === undefined ? "it had no live post" : `its live post ${postId} stays as it is`;
-    console.log(`Forgot deleted thread config ${configName}; ${left}.`);
+    console.log(`Forgot deleted thread config ${configName}; ${describeLeft(endedFirst, postId)}.`);
 }
 
 /** Forgets one thread config holding its lock; false, logged, while another invocation holds it. */

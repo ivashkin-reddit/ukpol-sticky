@@ -10,7 +10,7 @@ const NOW = new Date("2026-04-21T10:00:00Z");
 /** A healthy thread config: applied, with a live post and its next refresh pending this afternoon. */
 const HEALTHY: AttentionState = {
     applied: true,
-    ended: false,
+    lifecycle: "running",
     hasLivePost: true,
     hasUnfinishedHandover: false,
     hasUnfinishedEnding: false,

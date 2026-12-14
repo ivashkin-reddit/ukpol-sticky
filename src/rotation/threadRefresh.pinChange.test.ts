@@ -6,8 +6,8 @@ import { createFakeRotationPorts } from "../../tests/support/fakeRotationPorts.j
 import type { FakeRotationPorts } from "../../tests/support/fakeRotationPorts.js";
 import type { ThreadConfig } from "../configuration/index.js";
 import type { Highlight } from "../highlights/index.js";
+import { refreshThread } from "./lockedRefresh.js";
 import type { ThreadOutcome } from "./threadRefresh.js";
-import { refreshThread } from "./threadRefresh.js";
 
 // A refresh of a live post that is not due moves it only when its thread config's slot or sticky setting changed since
 // the version its last refresh applied.

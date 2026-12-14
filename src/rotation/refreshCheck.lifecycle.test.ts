@@ -99,3 +99,45 @@ describe("checkRefreshes and one-off threads", (): void => {
         expect(fakes.refreshJobs.replaceFor).not.toHaveBeenCalled();
     });
 });
+
+describe("checkRefreshes and an ending recorded before its thread changed", (): void => {
+    it.for<readonly [string, ThreadConfig]>([
+        ["started again", { ...ONE_OFF, enabled: true }],
+        ["paused", { ...ONE_OFF, enabled: false }],
+    ])(
+        "requests a refresh of a thread %s with an unfinished ending",
+        TEST_OPTIONS,
+        async ([, config]): Promise<void> => {
+            expect.assertions(1);
+
+            freezeTime("2026-04-21T10:43:00Z");
+            silenceConsole("log");
+            silenceConsole("error");
+            const fakes = createFakeRotationPorts([config]);
+            fakes.livePosts.all.mockResolvedValue({ budget: "t3_budget" });
+            fakes.livePosts.endings.mockResolvedValue({ budget: { postId: "t3_budget", finalNote: "" } });
+            fakes.refreshJobs.pending.mockResolvedValue([]);
+
+            await checkRefreshes(fakes.ports);
+
+            expect(fakes.refreshJobs.replaceFor).toHaveBeenCalledExactlyOnceWith(
+                "budget",
+                new Date("2026-04-21T10:43:01.000Z"),
+            );
+        },
+    );
+
+    it("leaves a paused thread with no unfinished ending alone", TEST_OPTIONS, async (): Promise<void> => {
+        expect.assertions(1);
+
+        freezeTime("2026-04-21T10:43:00Z");
+        silenceConsole("log");
+        const fakes = createFakeRotationPorts([{ ...ONE_OFF, enabled: false }]);
+        fakes.livePosts.all.mockResolvedValue({ budget: "t3_budget" });
+        fakes.refreshJobs.pending.mockResolvedValue([]);
+
+        await checkRefreshes(fakes.ports);
+
+        expect(fakes.refreshJobs.replaceFor).not.toHaveBeenCalled();
+    });
+});

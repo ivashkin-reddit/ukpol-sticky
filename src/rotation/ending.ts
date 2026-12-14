@@ -80,19 +80,28 @@ async function startEnding(config: ThreadConfig, why: string, ports: EndingPorts
 }
 
 /**
+ * Finishes the thread config's recorded ending, holding its lock (the caller's), if a failure left one unfinished,
+ * whatever has happened to the thread since: still ended, started again, paused or deleted. Each step is checked
+ * against what Reddit shows or the record holds, so none is repeated. True if there was one.
+ */
+export async function finishRecordedEnding(configName: string, ports: EndingPorts): Promise<boolean> {
+    const recorded = (await ports.livePosts.endings())[configName];
+    if (recorded === undefined) {
+        return false;
+    }
+
+    console.log(`Finishing the ending of thread config ${configName}'s live post ${recorded.postId}.`);
+    await finishEnding({ configName, ending: recorded, ports });
+    return true;
+}
+
+/**
  * Ends the thread config's live post, holding its lock (the caller's): finishes the ending a failure left unfinished,
  * or records a new one, with the final note as it stands, and runs it. `why` ends the log line, as "because u/mod ended
  * it now". "nothing" when it has no live post and no unfinished ending.
  */
 export async function endLivePost(config: ThreadConfig, why: string, ports: EndingPorts): Promise<"ended" | "nothing"> {
-    const recorded = (await ports.livePosts.endings())[config.name];
-    if (recorded === undefined) {
-        return await startEnding(config, why, ports);
-    }
-
-    console.log(`Finishing the ending of thread config ${config.name}'s live post ${recorded.postId}.`);
-    await finishEnding({ configName: config.name, ending: recorded, ports });
-    return "ended";
+    return (await finishRecordedEnding(config.name, ports)) ? "ended" : await startEnding(config, why, ports);
 }
 
 /**

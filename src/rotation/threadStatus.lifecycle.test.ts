@@ -59,3 +59,21 @@ describe("getThreadStatuses and the lifecycle", (): void => {
         expect(status.kind === "readable" ? status.hasDueTime : undefined).toBe(true);
     });
 });
+
+describe("getThreadStatuses and an ending recorded before its thread was paused", (): void => {
+    it("finds a paused thread with an unfinished ending needing attention", TEST_OPTIONS, async (): Promise<void> => {
+        expect.assertions(1);
+
+        freezeTime("2026-04-21T10:00:00Z");
+        const paused: ThreadConfig = { ...DAILY_CONFIG, enabled: false };
+        const fakes = createFakeRotationPorts([paused]);
+        fakes.livePosts.all.mockResolvedValue({ "daily-thread": "t3_daily" });
+        fakes.livePosts.endings.mockResolvedValue({ "daily-thread": { postId: "t3_daily", finalNote: "" } });
+        fakes.posts.get.mockImplementation(findingPostsById([dailyPost("t3_daily").post]));
+        const [status] = (await getThreadStatuses([paused], fakes.ports)).threads;
+
+        expect(status?.kind === "readable" ? status.attention : undefined).toStrictEqual([
+            { kind: "check", finding: { kind: "unfinished ending" } },
+        ]);
+    });
+});

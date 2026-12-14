@@ -8,8 +8,8 @@ import { COMMENT_CAP, fullPost, newPost, STICKY_CONFIG } from "../../tests/suppo
 import { silenceConsole } from "../../tests/support/silenceConsole.js";
 import type { ThreadConfig } from "../configuration/index.js";
 import type { Highlight } from "../highlights/index.js";
+import { refreshThread } from "./lockedRefresh.js";
 import type { Handover } from "./ports.js";
-import { refreshThread } from "./threadRefresh.js";
 
 // Unit tests run in milliseconds; a second is far beyond any legitimate run.
 const TEST_OPTIONS = { timeout: 1000 };
