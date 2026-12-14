@@ -5,6 +5,7 @@ import type { DevvitContext } from "../../src/composition.js";
 import type { ModeratorEntry } from "../../src/moderators.js";
 import type { ManagedPost } from "../../src/rotation/index.js";
 import { createApp } from "../../src/server/app.js";
+import { USER_AGENT_HEADER } from "../../src/server/clientLayout.js";
 import { TEST_APP_SLUG, TEST_SUBREDDIT_ID, TEST_SUBREDDIT_NAME } from "./devvitHarness.js";
 import type { CreateModInboxConversation } from "./fakeDevvitContext.js";
 import { harnessPost, harnessSubreddit } from "./harnessHighlights.js";
@@ -21,8 +22,11 @@ export interface HarnessWorld {
     readonly submitPost: Mock<DevvitReddit["submitPost"]>;
     /** Delivers `body` to the app's route at `path` twice, as Devvit may, and returns both response statuses. */
     readonly deliverTwice: (path: string, body: Readonly<Record<string, unknown>>) => Promise<readonly number[]>;
-    /** Delivers `body` to the app's route at `path` once, and returns the response's status and JSON body. */
-    readonly deliver: (path: string, body: Readonly<Record<string, unknown>>) => Promise<Delivery>;
+    /**
+     * Delivers `body` to the app's route at `path` once, from the client `userAgent` names (Reddit on the web unless a
+     * test names another), and returns the response's status and JSON body.
+     */
+    readonly deliver: (path: string, body: Readonly<Record<string, unknown>>, userAgent?: string) => Promise<Delivery>;
     /** The wiki's pages, as the app left them. */
     readonly wiki: HarnessWiki;
 }
@@ -30,14 +34,17 @@ export interface HarnessWorld {
 /** A route's answer: its HTTP status and its JSON body. */
 export type Delivery = Readonly<{ status: number; body: unknown }>;
 
-async function deliverOnce(
-    context: DevvitContext,
-    path: string,
-    body: Readonly<Record<string, unknown>>,
-): Promise<Delivery> {
+/** The client a harness request comes from unless a test names another: Reddit on the web. */
+export const WEB_USER_AGENT = "Reddit;Shreddit;not-provided";
+
+/** One request to a route: its path, its body, and the client it comes from. */
+type HarnessRequest = Readonly<{ path: string; body: Readonly<Record<string, unknown>>; userAgent: string }>;
+
+async function deliverOnce(context: DevvitContext, { path, body, userAgent }: HarnessRequest): Promise<Delivery> {
     const response = await createApp((): DevvitContext => context).request(path, {
         method: "POST",
         body: JSON.stringify(body),
+        headers: { [USER_AGENT_HEADER]: userAgent },
     });
     const responseBody: unknown = await response.json();
     return { status: response.status, body: responseBody };
@@ -113,8 +120,11 @@ export function createHarnessWorld(
             const second = await app.request(path, init);
             return [first.status, second.status];
         },
-        deliver: async (path: string, body: Readonly<Record<string, unknown>>): Promise<Delivery> =>
-            await deliverOnce(context, path, body),
+        deliver: async (
+            path: string,
+            body: Readonly<Record<string, unknown>>,
+            userAgent: string = WEB_USER_AGENT,
+        ): Promise<Delivery> => await deliverOnce(context, { path, body, userAgent }),
         wiki: wiki.read,
     };
 }

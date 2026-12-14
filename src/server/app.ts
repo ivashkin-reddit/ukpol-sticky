@@ -14,6 +14,7 @@ import {
 } from "../triggers.js";
 import { isJsonObject, readCommentCreateEvent, readPostDeleteEvent, readRefreshJobEvent } from "./requestBodies.js";
 import type { JsonObject } from "./requestBodies.js";
+import { layOutForClient, USER_AGENT_HEADER } from "./clientLayout.js";
 import { UI_ROUTES } from "./uiRoutes.js";
 import type { UiRoute } from "./uiRoutes.js";
 
@@ -151,7 +152,10 @@ function serveUiRoute(route: UiRoute, getContext: () => DevvitContext): (honoCon
         );
         // `observed` has logged any failure; the moderator sees only the route's fixed message.
         const response = await run(body, getContext).catch((): UiResponse => ({ showToast: route.failureToast }));
-        return honoContext.json(response, HTTP_OK);
+        return honoContext.json(
+            layOutForClient(response, honoContext.req.header(USER_AGENT_HEADER), route.name),
+            HTTP_OK,
+        );
     };
 }
 

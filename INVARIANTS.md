@@ -15,7 +15,7 @@ Every change to the stored thread configs (a form's save, an import, a restore, 
 - **Checked by:**
     - [redisThreadConfigStore.test.ts](src/configuration/adapters/redisThreadConfigStore.test.ts): "reads the list under a watch, then queues the list and its entry in one transaction"
     - [changePath.test.ts](src/configuration/changePath.test.ts): "starts again after a transaction conflict, and answers busy after three"
-    - [architecture.test.ts](tests/architecture.test.ts): "reports a transaction on the thread configs begun outside the change path"
+    - [architecture.test.ts](tests/architecture.test.ts): "a transaction on the thread configs begun outside the change path"
 
 ### An unreadable list never reads as empty
 

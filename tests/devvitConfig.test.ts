@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+import type { UiResponse } from "@devvit/web/shared";
 import { describe, expect, it, vi } from "vitest";
 import type { onAddForm } from "../src/addThread.js";
 import type * as AddThread from "../src/addThread.js";
@@ -48,48 +49,48 @@ vi.mock(import("../src/triggers.js"), (): Partial<typeof Triggers> => ({
 }));
 
 vi.mock(import("../src/pinToSlot.js"), (): Partial<typeof PinToSlot> => ({
-    onPinForm: vi.fn<typeof onPinForm>().mockResolvedValue({}),
-    onPinMenu: vi.fn<typeof onPinMenu>().mockResolvedValue({}),
+    onPinForm: vi.fn<typeof onPinForm>(async (): Promise<UiResponse> => await Promise.resolve({})),
+    onPinMenu: vi.fn<typeof onPinMenu>(async (): Promise<UiResponse> => await Promise.resolve({})),
 }));
 
 vi.mock(import("../src/help.js"), (): Partial<typeof Help> => ({
-    onHelpForm: vi.fn<typeof onHelpForm>().mockResolvedValue({}),
-    onHelpMenu: vi.fn<typeof onHelpMenu>().mockResolvedValue({}),
+    onHelpForm: vi.fn<typeof onHelpForm>(async (): Promise<UiResponse> => await Promise.resolve({})),
+    onHelpMenu: vi.fn<typeof onHelpMenu>(async (): Promise<UiResponse> => await Promise.resolve({})),
 }));
 
 vi.mock(import("../src/status.js"), (): Partial<typeof Status> => ({
-    onStatusForm: vi.fn<typeof onStatusForm>().mockResolvedValue({}),
-    onStatusMenu: vi.fn<typeof onStatusMenu>().mockResolvedValue({}),
+    onStatusForm: vi.fn<typeof onStatusForm>(async (): Promise<UiResponse> => await Promise.resolve({})),
+    onStatusMenu: vi.fn<typeof onStatusMenu>(async (): Promise<UiResponse> => await Promise.resolve({})),
 }));
 
 vi.mock(import("../src/threads.js"), (): Partial<typeof Threads> => ({
-    onThreadsForm: vi.fn<typeof onThreadsForm>().mockResolvedValue({}),
-    onThreadsMenu: vi.fn<typeof onThreadsMenu>().mockResolvedValue({}),
+    onThreadsForm: vi.fn<typeof onThreadsForm>(async (): Promise<UiResponse> => await Promise.resolve({})),
+    onThreadsMenu: vi.fn<typeof onThreadsMenu>(async (): Promise<UiResponse> => await Promise.resolve({})),
 }));
 
 vi.mock(import("../src/editThread.js"), (): Partial<typeof EditThread> => ({
-    onThreadForm: vi.fn<typeof onThreadForm>().mockResolvedValue({}),
+    onThreadForm: vi.fn<typeof onThreadForm>(async (): Promise<UiResponse> => await Promise.resolve({})),
 }));
 
 vi.mock(import("../src/editTexts.js"), (): Partial<typeof EditTexts> => ({
-    onTextForm: vi.fn<typeof onTextForm>().mockResolvedValue({}),
+    onTextForm: vi.fn<typeof onTextForm>(async (): Promise<UiResponse> => await Promise.resolve({})),
 }));
 
 vi.mock(import("../src/editLivePostText.js"), (): Partial<typeof EditLivePostText> => ({
-    onLivePostTextForm: vi.fn<typeof onLivePostTextForm>().mockResolvedValue({}),
+    onLivePostTextForm: vi.fn<typeof onLivePostTextForm>(async (): Promise<UiResponse> => await Promise.resolve({})),
 }));
 
 vi.mock(import("../src/deleteThread.js"), (): Partial<typeof DeleteThread> => ({
-    onDeleteForm: vi.fn<typeof onDeleteForm>().mockResolvedValue({}),
+    onDeleteForm: vi.fn<typeof onDeleteForm>(async (): Promise<UiResponse> => await Promise.resolve({})),
 }));
 
 vi.mock(import("../src/addThread.js"), (): Partial<typeof AddThread> => ({
-    onAddForm: vi.fn<typeof onAddForm>().mockResolvedValue({}),
+    onAddForm: vi.fn<typeof onAddForm>(async (): Promise<UiResponse> => await Promise.resolve({})),
 }));
 
 vi.mock(import("../src/importThreads.js"), (): Partial<typeof ImportThreads> => ({
-    onImportForm: vi.fn<typeof onImportForm>().mockResolvedValue({}),
-    onImportSummaryForm: vi.fn<typeof onImportSummaryForm>().mockResolvedValue({}),
+    onImportForm: vi.fn<typeof onImportForm>(async (): Promise<UiResponse> => await Promise.resolve({})),
+    onImportSummaryForm: vi.fn<typeof onImportSummaryForm>(async (): Promise<UiResponse> => await Promise.resolve({})),
 }));
 
 // Unit tests run in milliseconds; a second is far beyond any legitimate run.

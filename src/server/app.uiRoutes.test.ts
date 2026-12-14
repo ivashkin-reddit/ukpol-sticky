@@ -1,3 +1,4 @@
+import type { Form } from "@devvit/web/shared";
 import { describe, expect, it, vi } from "vitest";
 import { freezeDate } from "../../tests/support/fakeClock.js";
 import { createFakeDevvitContext } from "../../tests/support/fakeDevvitContext.js";
@@ -7,9 +8,11 @@ import { onHelpForm, onHelpMenu } from "../help.js";
 import type * as Help from "../help.js";
 import { onPinForm, onPinMenu } from "../pinToSlot.js";
 import type * as PinToSlot from "../pinToSlot.js";
+import { shownText } from "../shownText.js";
 import { onStatusForm, onStatusMenu } from "../status.js";
 import type * as Status from "../status.js";
 import { createApp } from "./app.js";
+import { USER_AGENT_HEADER } from "./clientLayout.js";
 
 // The routes for moderators' actions in Reddit's UI: the status's, help's and Pin to slot's menu items and forms.
 
@@ -30,6 +33,13 @@ vi.mock(import("../status.js"), (): Partial<typeof Status> => ({
 
 // Unit tests run in milliseconds; a second is far beyond any legitimate run.
 const TEST_OPTIONS = { timeout: 1000 };
+
+const HELP_DESCRIPTION = "Choose a topic, then Show.";
+/** A form with read-only text, as a handler answers with one. */
+const HELP_FORM: Form = {
+    description: HELP_DESCRIPTION,
+    fields: [shownText("topicText", "Getting started", "First.")],
+};
 
 interface Reply {
     readonly status: number;
@@ -181,6 +191,31 @@ describe("the UI routes", (): void => {
                 body: { showToast: routeCase.failureToast },
             });
             expect(errorSpy).toHaveBeenCalledExactlyOnceWith(`${routeCase.name} failed after 0 ms:`, failure);
+        },
+    );
+
+    it.for<readonly [string, Form]>([
+        ["Reddit;iOS;2026.46.0.676861", { description: `${HELP_DESCRIPTION}\n\nGetting started: First.`, fields: [] }],
+        ["Reddit;Shreddit;not-provided", HELP_FORM],
+    ])(
+        "lays a form out for the client its request names (%s)",
+        TEST_OPTIONS,
+        async ([userAgent, form]): Promise<void> => {
+            expect.assertions(1);
+
+            freezeDate("2026-04-21T10:00:00Z");
+            silenceConsole("log");
+            vi.mocked(onHelpMenu).mockResolvedValue({ showForm: { name: "helpForm", form: HELP_FORM } });
+            const { context } = createFakeDevvitContext();
+
+            const response = await createApp((): DevvitContext => context).request("/internal/menu/help", {
+                method: "POST",
+                body: JSON.stringify({}),
+                headers: { [USER_AGENT_HEADER]: userAgent },
+            });
+            const body: unknown = await response.json();
+
+            expect(body).toStrictEqual({ showForm: { name: "helpForm", form } });
         },
     );
 
