@@ -162,6 +162,21 @@ export const strictness = defineConfig({
                     //     delete this entry.
                     //   until: the rule passes src/server without this entry.
                     { from: "package", package: "hono", name: "Context" },
+                    // WORKAROUND: Devvit's form and UI response types count as readonly
+                    //   cause: Devvit types a form's fields, a group's fields and a select's options and value as
+                    //     mutable arrays (Form, FormField and FormFieldGroup in @devvit/shared-types;
+                    //     UiResponse, which carries a Form, in @devvit/shared), so no parameter of them can be deeply
+                    //     readonly.
+                    //   blocked: the types are Devvit's, and the UI route edge must hand Devvit a Form of exactly
+                    //     them; a readonly copy could not be handed back without a cast.
+                    //   fix: Devvit types forms and UI responses as readonly; then delete these entries.
+                    //   until: the rule passes src/shownText.ts and src/server/clientLayout.ts without them.
+                    {
+                        from: "package",
+                        package: "@devvit/shared-types",
+                        name: ["Form", "FormField", "FormFieldGroup"],
+                    },
+                    { from: "package", package: "@devvit/shared", name: "UiResponse" },
                 ],
                 checkParameterProperties: true,
                 ignoreInferredTypes: false,

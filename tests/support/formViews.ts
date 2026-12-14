@@ -1,3 +1,4 @@
+import type { Form } from "@devvit/web/shared";
 import type { ThreadConfig, ThreadConfigsStatus } from "../../src/configuration/index.js";
 import { layOutDelete } from "../../src/deleteForm.js";
 import { layOutHelp } from "../../src/helpForm.js";
@@ -105,7 +106,7 @@ const RUNNING: ReadableThreadStatus = {
 };
 
 /** Every form a moderator can be shown, by a name the tests print. */
-export const EVERY_FORM: readonly (readonly [string, FormView])[] = [
+export const EVERY_FORM: readonly (readonly [string, Form])[] = [
     ["threads", layOutThreads({ configs: [REGULAR_MT, PAUSED], problems: [], notice: undefined })],
     ["threads, unreadable", layOutThreads({ configs: "unreadable", problems: [], notice: undefined })],
     [
