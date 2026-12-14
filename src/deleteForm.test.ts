@@ -33,6 +33,8 @@ const LIVE_POST: LivePostView = {
 
 const FP = "0123456789abcdef";
 const UNPINNED: ThreadConfig = { ...REGULAR_MT, slot: null, sticky: false };
+/** regular-mt ended: with a live post in its view, its ending is unfinished. */
+const ENDED: ThreadConfig = { ...REGULAR_MT, enabled: false, ended: true };
 
 function deleteView(fields: Partial<DeleteView> = {}): DeleteView {
     return { config: REGULAR_MT, fingerprint: FP, livePost: LIVE_POST, unsavedEdits: false, ...fields };
@@ -55,7 +57,7 @@ describe("the delete form's End it first", (): void => {
 
     it.for<readonly [string, Partial<DeleteView>]>([
         ["a thread without a live post", { livePost: undefined }],
-        ["an ended thread", { config: { ...REGULAR_MT, enabled: false, ended: true } }],
+        ["an ended thread whose ending is done", { config: ENDED, livePost: undefined }],
     ])("offers no ending first for %s", TEST_OPTIONS, ([, fields]): void => {
         expect.assertions(1);
 
@@ -63,6 +65,17 @@ describe("the delete form's End it first", (): void => {
             "Delete regular-mt: its live post stays pinned and open",
             "Keep regular-mt",
         ]);
+    });
+
+    it("offers an ended thread whose ending is unfinished only to end it first, or keep it", TEST_OPTIONS, (): void => {
+        expect.assertions(2);
+
+        const form = layOutDelete(deleteView({ config: ENDED }));
+
+        expect(optionValues(form.fields, "confirm")).toStrictEqual(["end-then-delete", "keep"]);
+        expect(form.description).toContain(
+            'Its ending is not finished: its live post "Weekly megathread 15 November" still has to get its final note and be unpinned and locked.',
+        );
     });
 
     it("words the choice's help", TEST_OPTIONS, (): void => {

@@ -21,9 +21,18 @@ export interface DeleteView {
     readonly unsavedEdits: boolean;
 }
 
+/** Whether the thread has ended but its live post is still to end: its ending was interrupted, or left to a refresh. */
+function endingUnfinished(view: DeleteView): boolean {
+    return lifecycleOf(view.config) === "ended" && view.livePost !== undefined;
+}
+
 function describeKeptPost(view: DeleteView): string {
     if (view.livePost === undefined) {
         return "It has no live post.";
+    }
+
+    if (endingUnfinished(view)) {
+        return `Its ending is not finished: its live post "${view.livePost.title}" still has to get its final note and be unpinned and locked.`;
     }
 
     return getPin(view.config).kind === "none"
@@ -31,10 +40,10 @@ function describeKeptPost(view: DeleteView): string {
         : `Its live post "${view.livePost.title}" stays as it is, pinned and open, and its slot is free for Pin to slot.`;
 }
 
-/** End it first, offered while the thread has a live post to end: an ended thread's ending is already under way. */
+/** End it first, offered while the thread has a live post to end, an ended thread's whose ending is unfinished included. */
 function endFirstOptions(view: DeleteView): Option[] {
     const { name } = view.config;
-    return view.livePost === undefined || lifecycleOf(view.config) === "ended"
+    return view.livePost === undefined
         ? []
         : [
               {
@@ -46,13 +55,16 @@ function endFirstOptions(view: DeleteView): Option[] {
 
 /**
  * The delete form: what deleting forgets and keeps, and a required choice to end the thread first, delete it, or keep
- * it.
+ * it. An ended thread whose ending is unfinished is not offered a plain delete, which would leave its live post half
+ * ended with no thread to finish it.
  */
 export function layOutDelete(view: DeleteView): Form {
     const { name } = view.config;
     const options: Option[] = [
         ...endFirstOptions(view),
-        { label: `Delete ${name}: its live post stays pinned and open`, value: CONFIRM.delete },
+        ...(endingUnfinished(view)
+            ? []
+            : [{ label: `Delete ${name}: its live post stays pinned and open`, value: CONFIRM.delete }]),
         { label: `Keep ${name}`, value: CONFIRM.keep },
     ];
     return {
