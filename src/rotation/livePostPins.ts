@@ -95,8 +95,7 @@ async function unpinLivePost(post: ManagedPost, config: ThreadConfig, ports: Pin
  * Otherwise the highlights are left as moderators arranged them. True if the live post moved.
  */
 export async function applyPinChange(post: ManagedPost, config: ThreadConfig, ports: PinChangePorts): Promise<boolean> {
-    const applied = await ports.appliedThreadConfigs.read(config.name);
-    const update = pinChange(applied === undefined ? undefined : getPin(applied), getPin(config));
+    const update = pinChange(await ports.appliedThreadConfigs.readPinPlaced(config.name), getPin(config));
     switch (update.kind) {
         case "none":
             return false;

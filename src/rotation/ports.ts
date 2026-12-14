@@ -1,5 +1,5 @@
 import type { ChangeHistoryStore } from "../changes/index.js";
-import type { ChangeOutcome, ChangeRequest, ThreadConfig } from "../configuration/index.js";
+import type { ChangeOutcome, ChangeRequest, Pin, ThreadConfig } from "../configuration/index.js";
 import type { Highlights } from "../highlights/index.js";
 import type { AlertLatch, NotifyModerators } from "../notifications/index.js";
 import type { NextRefreshReason } from "./domain/refreshRules.js";
@@ -188,9 +188,20 @@ export type LoadThreadConfigs = () => Promise<readonly ThreadConfig[]>;
 export interface AppliedThreadConfigs {
     /** Whether `config` is the version its last refresh applied; false until a refresh of it has recorded one. */
     readonly matches: (config: ThreadConfig) => Promise<boolean>;
-    /** The version its last refresh applied; undefined when none is recorded or it no longer reads as a thread config. */
-    readonly read: (configName: string) => Promise<ThreadConfig | undefined>;
+    /**
+     * Records `config` as applied, after its refresh, succeeded or failed: so a failed one is retried after the retry
+     * delay rather than at once, as if it had changed.
+     */
     readonly record: (config: ThreadConfig) => Promise<void>;
+    /**
+     * The pin its live post was last placed for: the one its last successful refresh recorded, or, until one has (for an
+     * installation from before this was recorded), its applied version's. A refresh moves the live post only when the
+     * thread config's pin differs from it, so moderators' own arrangement is otherwise left as it is. Undefined when
+     * neither is recorded or readable.
+     */
+    readonly readPinPlaced: (configName: string) => Promise<Pin | undefined>;
+    /** Records `pin` as the one the thread config's live post was placed for: after a refresh of it succeeded. */
+    readonly recordPinPlaced: (configName: string, pin: Pin) => Promise<void>;
     /** The names of the thread configs with an applied version recorded. */
     readonly configNames: () => Promise<readonly string[]>;
     readonly forget: (configNames: readonly string[]) => Promise<void>;

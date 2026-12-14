@@ -7,6 +7,7 @@ import type { FakeRotationPorts } from "../../tests/support/fakeRotationPorts.js
 import type { ThreadConfig } from "../configuration/index.js";
 import type { Highlight } from "../highlights/index.js";
 import { refreshThread } from "./lockedRefresh.js";
+import { refreshThreadConfig } from "./rotation.js";
 import type { ThreadOutcome } from "./threadRefresh.js";
 
 // A refresh of a live post that is not due moves it only when its thread config's slot or sticky setting changed since
@@ -144,4 +145,37 @@ describe("refreshThread when a thread config's pin setting changed", (): void =>
 
         expect(fakes.highlights.current()).toStrictEqual(unlabelled("t3_a", "t3_live"));
     });
+});
+
+describe("a pin change whose refresh failed", (): void => {
+    it(
+        "is made by the retry, as the version a failed refresh records applied is not where the post was placed",
+        TEST_OPTIONS,
+        async (): Promise<void> => {
+            expect.assertions(2);
+
+            freezeTime("2026-04-21T10:00:00Z");
+            vi.spyOn(console, "log").mockImplementation((): undefined => undefined);
+            vi.spyOn(console, "error").mockImplementation((): undefined => undefined);
+            const applied: ThreadConfig = { ...CONFIG, sticky: true };
+            const moved: ThreadConfig = { ...CONFIG, sticky: true, slot: 1 };
+            const fakes = createFakeRotationPorts([applied], {}, unlabelled("t3_a", "t3_live"));
+            fakes.threadConfigs.mockResolvedValue([moved]);
+            const live = createFakePost({
+                body: "Body",
+                createdAt: new Date("2026-04-21T09:00:00Z"),
+                id: "t3_live",
+                numberOfComments: 1,
+            });
+            fakes.livePosts.get.mockResolvedValue("t3_live");
+            fakes.posts.get.mockImplementation(findingPostsById([live.post]));
+            fakes.highlights.reorder.mockRejectedValueOnce(new Error("Reddit is down"));
+
+            await expect(refreshThreadConfig("weekly", fakes.ports)).rejects.toThrow("Reddit is down");
+
+            await refreshThreadConfig("weekly", fakes.ports);
+
+            expect(fakes.highlights.current()).toStrictEqual([LIVE, ...unlabelled("t3_a")]);
+        },
+    );
 });

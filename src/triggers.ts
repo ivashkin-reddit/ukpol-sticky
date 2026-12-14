@@ -14,6 +14,7 @@ import {
     recordRefreshCheckRun,
     forgetDeletedPost,
     migrateRefreshRecords,
+    seedPinsPlaced,
     refreshThreadConfig,
     requestEveryThreadRefresh,
     rotateIfCapReached,
@@ -52,6 +53,12 @@ function migrationsFor(context: ManagementContext): readonly Migration[] {
             id: "retire-config-page",
             run: async (): Promise<void> => {
                 await retireConfigPage(configurationPorts(context), new Date());
+            },
+        },
+        {
+            id: "pins-placed",
+            run: async (): Promise<void> => {
+                await seedPinsPlaced(rotationPorts(context));
             },
         },
     ];

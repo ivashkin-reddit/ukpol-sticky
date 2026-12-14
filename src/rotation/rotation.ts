@@ -1,4 +1,4 @@
-import { lifecycleOf } from "../configuration/index.js";
+import { getPin, lifecycleOf } from "../configuration/index.js";
 import type { ThreadConfig } from "../configuration/index.js";
 import { isClearlyBelowCommentCap } from "./domain/rotationRules.js";
 import { forgetThreadConfigs } from "./forgetThreadConfigs.js";
@@ -58,11 +58,12 @@ async function recordFailedRefresh(
 }
 
 /**
- * After the thread config's refresh succeeded: records it as applied, schedules its next refresh, records the success,
- * and lets its next failure alert moderators again.
+ * After the thread config's refresh succeeded: records it as applied and its pin as the one its live post was placed
+ * for, schedules its next refresh, records the success, and lets its next failure alert moderators again.
  */
 async function recordSucceededRefresh(config: ThreadConfig, startedAt: Date, ports: RotationPorts): Promise<void> {
     await ports.appliedThreadConfigs.record(config);
+    await ports.appliedThreadConfigs.recordPinPlaced(config.name, getPin(config));
     await scheduleNextRefresh(config.name, ports);
     await ports.refreshStatus.recordSuccess(config.name, startedAt);
     await ports.threadFailureAlert(config.name).release();

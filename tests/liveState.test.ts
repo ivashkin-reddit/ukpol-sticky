@@ -35,6 +35,7 @@ const LIVE_NAMES: readonly LiveName[] = [
     ["src/configuration/adapters/redisBackupState.ts", '"BackupLock"'],
     ["src/configuration/adapters/redisMigrationLog.ts", '"AppliedMigrations"'],
     ["src/rotation/adapters/redisAppliedThreadConfigs.ts", '"AppliedThreadConfigsByName"'],
+    ["src/rotation/adapters/redisAppliedThreadConfigs.ts", '"PinsPlacedByName"'],
     [LIVE_POSTS, '"StickyPostStore"'],
     [LIVE_POSTS, '"PendingHandovers"'],
     [LIVE_POSTS, '"PendingEndings"'],

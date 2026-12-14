@@ -61,46 +61,102 @@ describe(redisAppliedThreadConfigs, (): void => {
         },
     );
 
-    it("reads back the version recorded under a name", TEST_OPTIONS, async (): Promise<void> => {
+    it("reads the pin recorded as placed", TEST_OPTIONS, async (): Promise<void> => {
         expect.assertions(2);
 
         const { redis } = createFakeDevvitContext();
-        redis.hGet.mockResolvedValue(JSON.stringify({ ...CONFIG, slot: 2 }));
+        redis.hGet.mockImplementation(
+            async (key: string): Promise<string | undefined> =>
+                await Promise.resolve(key === "PinsPlacedByName" ? '{"kind":"slot","slot":2}' : undefined),
+        );
 
-        await expect(redisAppliedThreadConfigs(redis).read("daily-thread")).resolves.toStrictEqual({
-            ...CONFIG,
+        await expect(redisAppliedThreadConfigs(redis).readPinPlaced("daily-thread")).resolves.toStrictEqual({
+            kind: "slot",
             slot: 2,
         });
-        expect(redis.hGet).toHaveBeenCalledExactlyOnceWith("AppliedThreadConfigsByName", "daily-thread");
+        expect(redis.hGet).toHaveBeenCalledExactlyOnceWith("PinsPlacedByName", "daily-thread");
     });
 
-    it("reads undefined when no version is recorded", TEST_OPTIONS, async (): Promise<void> => {
+    it(
+        "falls back to the applied version's pin while none is recorded as placed",
+        TEST_OPTIONS,
+        async (): Promise<void> => {
+            expect.assertions(1);
+
+            const { redis } = createFakeDevvitContext();
+            redis.hGet.mockImplementation(
+                async (key: string): Promise<string | undefined> =>
+                    await Promise.resolve(
+                        key === "AppliedThreadConfigsByName" ? JSON.stringify({ ...CONFIG, sticky: true }) : undefined,
+                    ),
+            );
+
+            await expect(redisAppliedThreadConfigs(redis).readPinPlaced("daily-thread")).resolves.toStrictEqual({
+                kind: "keepSlot",
+            });
+        },
+    );
+
+    it("reads no pin when neither is recorded", TEST_OPTIONS, async (): Promise<void> => {
         expect.assertions(1);
 
         const { redis } = createFakeDevvitContext();
 
-        await expect(redisAppliedThreadConfigs(redis).read("daily-thread")).resolves.toBeUndefined();
+        await expect(redisAppliedThreadConfigs(redis).readPinPlaced("daily-thread")).resolves.toBeUndefined();
+    });
+
+    it("falls back, warning, when the pin placed cannot be read", TEST_OPTIONS, async (): Promise<void> => {
+        expect.assertions(2);
+
+        const warn = vi.spyOn(console, "warn").mockImplementation((): undefined => undefined);
+        const { redis } = createFakeDevvitContext();
+        redis.hGet.mockImplementation(
+            async (key: string): Promise<string | undefined> =>
+                await Promise.resolve(key === "PinsPlacedByName" ? '{"kind":"slot","slot":9}' : JSON.stringify(CONFIG)),
+        );
+
+        await expect(redisAppliedThreadConfigs(redis).readPinPlaced("daily-thread")).resolves.toStrictEqual({
+            kind: "none",
+        });
+        expect(warn).toHaveBeenCalledExactlyOnceWith(
+            "The pin placed for thread config daily-thread cannot be read, so its applied version's pin is used.",
+        );
     });
 
     it.for([
         ["not JSON", "not json", "data/0 must be object"],
         ["not a thread config", '{"name":"x"}', "data/0 must have required property 'enabled'"],
     ])(
-        "reads %s as undefined, and warns",
+        "reads no pin from an applied version %s, and warns",
         TEST_OPTIONS,
         async ([, stored, errors]: readonly string[]): Promise<void> => {
             expect.assertions(2);
 
             const warn = vi.spyOn(console, "warn").mockImplementation((): undefined => undefined);
             const { redis } = createFakeDevvitContext();
-            redis.hGet.mockResolvedValue(stored);
+            redis.hGet.mockImplementation(
+                async (key: string): Promise<string | undefined> =>
+                    await Promise.resolve(key === "AppliedThreadConfigsByName" ? stored : undefined),
+            );
 
-            await expect(redisAppliedThreadConfigs(redis).read("daily-thread")).resolves.toBeUndefined();
+            await expect(redisAppliedThreadConfigs(redis).readPinPlaced("daily-thread")).resolves.toBeUndefined();
             expect(warn).toHaveBeenCalledExactlyOnceWith(
                 `The applied version of thread config daily-thread cannot be read, so its pin is left as it is: ${String(errors)}`,
             );
         },
     );
+
+    it("records the pin placed under a name, as JSON", TEST_OPTIONS, async (): Promise<void> => {
+        expect.assertions(1);
+
+        const { redis } = createFakeDevvitContext();
+
+        await redisAppliedThreadConfigs(redis).recordPinPlaced("daily-thread", { kind: "slot", slot: 3 });
+
+        expect(redis.hSet).toHaveBeenCalledExactlyOnceWith("PinsPlacedByName", {
+            "daily-thread": '{"kind":"slot","slot":3}',
+        });
+    });
 
     it("records a thread config under its name, as JSON", TEST_OPTIONS, async (): Promise<void> => {
         expect.assertions(1);
@@ -125,17 +181,21 @@ describe(redisAppliedThreadConfigs, (): void => {
         ]);
     });
 
-    it("forgets the named thread configs, and touches nothing for none", TEST_OPTIONS, async (): Promise<void> => {
-        expect.assertions(1);
+    it(
+        "forgets the named thread configs and their pins placed, and touches nothing for none",
+        TEST_OPTIONS,
+        async (): Promise<void> => {
+            expect.assertions(1);
 
-        const { redis } = createFakeDevvitContext();
-        const applied = redisAppliedThreadConfigs(redis);
-        await applied.forget([]);
-        await applied.forget(["daily-thread", "weekly-thread"]);
+            const { redis } = createFakeDevvitContext();
+            const applied = redisAppliedThreadConfigs(redis);
+            await applied.forget([]);
+            await applied.forget(["daily-thread", "weekly-thread"]);
 
-        expect(redis.hDel).toHaveBeenCalledExactlyOnceWith("AppliedThreadConfigsByName", [
-            "daily-thread",
-            "weekly-thread",
-        ]);
-    });
+            expect(redis.hDel.mock.calls).toStrictEqual([
+                ["AppliedThreadConfigsByName", ["daily-thread", "weekly-thread"]],
+                ["PinsPlacedByName", ["daily-thread", "weekly-thread"]],
+            ]);
+        },
+    );
 });

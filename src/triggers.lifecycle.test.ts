@@ -21,6 +21,7 @@ import type { ConfigurationPorts, Migration } from "./configuration/index.js";
 import {
     checkRefreshes,
     migrateRefreshRecords,
+    seedPinsPlaced,
     recordRefreshCheckRun,
     refreshThreadConfig,
     requestEveryThreadRefresh,
@@ -49,6 +50,7 @@ vi.mock(import("./configuration/index.js"), (): Partial<typeof Configuration> =>
 vi.mock(import("./rotation/index.js"), (): Partial<typeof Rotation> => ({
     checkRefreshes: vi.fn<typeof checkRefreshes>(),
     migrateRefreshRecords: vi.fn<typeof migrateRefreshRecords>(),
+    seedPinsPlaced: vi.fn<typeof seedPinsPlaced>(),
     recordRefreshCheckRun: vi.fn<typeof recordRefreshCheckRun>(),
     refreshThreadConfig: vi.fn<typeof refreshThreadConfig>(),
     requestEveryThreadRefresh: vi.fn<typeof requestEveryThreadRefresh>(),
@@ -94,6 +96,7 @@ describe("install and upgrade", (): void => {
             expect(migrationIds(vi.mocked(recordEveryMigration).mock.lastCall?.[0])).toStrictEqual([
                 "refresh-records-per-thread",
                 "retire-config-page",
+                "pins-placed",
             ]);
             expect(vi.mocked(restoreFromBackup)).toHaveBeenCalledExactlyOnceWith(configuration);
             expect(vi.mocked(startRefreshCheck)).toHaveBeenCalledBefore(vi.mocked(recordEveryMigration));
@@ -116,6 +119,7 @@ describe("install and upgrade", (): void => {
             expect(migrationIds(vi.mocked(runMigrations).mock.lastCall?.[0])).toStrictEqual([
                 "refresh-records-per-thread",
                 "retire-config-page",
+                "pins-placed",
             ]);
             expect(vi.mocked(scheduleEveryThreadRefresh)).toHaveBeenCalledExactlyOnceWith(rotation.ports);
             // Migrated first, or every thread config would read as unapplied and be refreshed at once.
@@ -124,7 +128,7 @@ describe("install and upgrade", (): void => {
     );
 
     it("runs each migration's own use case", TEST_OPTIONS, async (): Promise<void> => {
-        expect.assertions(2);
+        expect.assertions(3);
 
         const { devvit, configuration, rotation } = wired();
         await onAppUpgrade({}, devvit.context);
@@ -138,6 +142,7 @@ describe("install and upgrade", (): void => {
 
         expect(vi.mocked(migrateRefreshRecords)).toHaveBeenCalledExactlyOnceWith(rotation.ports);
         expect(vi.mocked(retireConfigPage).mock.lastCall?.[0]).toBe(configuration);
+        expect(vi.mocked(seedPinsPlaced)).toHaveBeenCalledExactlyOnceWith(rotation.ports);
     });
 });
 

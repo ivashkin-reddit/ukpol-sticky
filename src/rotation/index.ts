@@ -27,6 +27,7 @@ export type {
     ThreadLocks,
 } from "./ports.js";
 export { checkRefreshes, recordRefreshCheckRun } from "./refreshCheck.js";
+export { seedPinsPlaced } from "./pinsPlacedMigration.js";
 export { migrateRefreshRecords } from "./refreshRecordsMigration.js";
 export {
     getRefreshStatus,
