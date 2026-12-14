@@ -1,7 +1,7 @@
 import { describeThreadAction } from "./changes/index.js";
 import type { Change, ReplaceEntry, ThreadEntry } from "./changes/index.js";
 import { describeFields, getPin, isOneOff, lifecycleOf } from "./configuration/index.js";
-import type { ThreadConfig } from "./configuration/index.js";
+import type { ThreadConfig, ThreadLifecycle } from "./configuration/index.js";
 import type { LivePostView, OwnTextRecord } from "./rotation/index.js";
 import { formatUtc } from "./statusText.js";
 
@@ -249,14 +249,31 @@ export function describeOwnText(record: OwnTextRecord): string {
     return `has its own text (u/${record.moderator}, ${formatUtc(record.at)})`;
 }
 
-/** The thread form's first line: whether the thread runs, and its live post. */
+/** What the thread form's first line says of each lifecycle, with a live post and without one. */
+const LIFECYCLE_LINES: Readonly<Record<ThreadLifecycle, Readonly<{ withPost: string; withoutPost: string }>>> = {
+    running: {
+        withPost: "Running.",
+        withoutPost: "Running. It has no live post yet: one is published at its next refresh.",
+    },
+    paused: {
+        withPost: "Paused. Its live post stays pinned and open until it resumes.",
+        withoutPost: "Paused. It has no live post.",
+    },
+    ended: {
+        withPost:
+            "Ended. Its live post is still being ended: it gets its final note and is unpinned and locked at its next refresh.",
+        withoutPost: "Ended. It has no live post; Save and start again publishes a new one.",
+    },
+};
+
+/** The thread form's first line: the thread's lifecycle, and its live post. */
 export function describeLivePost(view: LivePostView | undefined, config: ThreadConfig): string {
-    const state = config.enabled ? "Running." : "Paused. Its live post stays pinned and open until it resumes.";
+    const lines = LIFECYCLE_LINES[lifecycleOf(config)];
     if (view === undefined) {
-        return config.enabled
-            ? "Running. It has no live post yet: one is published at its next refresh."
-            : "Paused. It has no live post.";
+        return lines.withoutPost;
     }
+
+    const state = lines.withPost;
 
     const ownText = view.ownText === undefined ? "" : ` It ${describeOwnText(view.ownText)}.`;
     const comments =

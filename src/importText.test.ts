@@ -83,6 +83,16 @@ describe(describeImportSummary, (): void => {
             ].join("\n"),
         ],
         ["nothing", { ...SUMMARY, diff: NO_DIFF, changedFields: [] }, "It changes nothing."],
+        [
+            "an ended thread added as ended",
+            {
+                ...SUMMARY,
+                configs: [{ ...PAUSED, name: "budget", ended: true }],
+                diff: { ...NO_DIFF, added: ["budget"] },
+                changedFields: [],
+            },
+            "Adds budget, ended.",
+        ],
     ])("words %s", TEST_OPTIONS, ([, summary, expected]): void => {
         expect.assertions(1);
 

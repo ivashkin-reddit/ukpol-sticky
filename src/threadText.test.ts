@@ -47,6 +47,7 @@ const RUNNING: ThreadConfig = {
     body: "Body",
 };
 const PAUSED: ThreadConfig = { ...RUNNING, name: "wc-01", enabled: false };
+const ENDED: ThreadConfig = { ...RUNNING, name: "budget", enabled: false, ended: true };
 const OWN_TEXT: OwnTextRecord = {
     configName: "regular-mt",
     moderator: "mod_user",
@@ -199,6 +200,11 @@ describe("the lines that describe threads", (): void => {
             'Paused. Its live post stays pinned and open until it resumes. Live post: "Weekly megathread 15 November", 312 of 500 comments.',
         ],
         [describeLivePost(undefined, PAUSED), "Paused. It has no live post."],
+        [describeLivePost(undefined, ENDED), "Ended. It has no live post; Save and start again publishes a new one."],
+        [
+            describeLivePost(LIVE_POST, ENDED),
+            'Ended. Its live post is still being ended: it gets its final note and is unpinned and locked at its next refresh. Live post: "Weekly megathread 15 November", 312 of 500 comments.',
+        ],
     ])("words %j", TEST_OPTIONS, ([actual, expected]: readonly [string, string]): void => {
         expect.assertions(1);
 
