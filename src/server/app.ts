@@ -12,9 +12,9 @@ import {
     onRefreshCheck,
     onRefreshJob,
 } from "../triggers.js";
+import { layOutForClient, USER_AGENT_HEADER } from "./clientLayout.js";
 import { isJsonObject, readCommentCreateEvent, readPostDeleteEvent, readRefreshJobEvent } from "./requestBodies.js";
 import type { JsonObject } from "./requestBodies.js";
-import { layOutForClient, USER_AGENT_HEADER } from "./clientLayout.js";
 import { UI_ROUTES } from "./uiRoutes.js";
 import type { UiRoute } from "./uiRoutes.js";
 
