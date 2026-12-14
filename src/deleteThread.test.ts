@@ -17,6 +17,9 @@ vi.mock(import("./composition.js"), (): Partial<typeof Composition> => ({
 const TEST_OPTIONS = { timeout: 1000 };
 
 const OPENED = threadToken(fingerprint(REGULAR_MT), "regular-mt");
+/** regular-mt ended, its live post still to end: its ending was interrupted, or left to a refresh. */
+const ENDED: ThreadConfig = { ...REGULAR_MT, enabled: false, ended: true };
+const ENDED_OPENED = threadToken(fingerprint(ENDED), "regular-mt");
 
 function storedNames(configs: readonly ThreadConfig[] | undefined): readonly string[] | undefined {
     return configs?.map((config: ThreadConfig): string => config.name);
@@ -58,6 +61,38 @@ describe(onDeleteForm, (): void => {
             onDeleteForm({ thread: OPENED, confirm: undefined }, world.context).then(shown),
         ).resolves.toMatchObject({ form: "deleteThreadForm" });
         expect(world.configuration.threadConfigStore.begin).not.toHaveBeenCalled();
+    });
+
+    it(
+        "refuses a plain delete of an ended thread whose live post is still to end, which the form does not offer",
+        TEST_OPTIONS,
+        async (): Promise<void> => {
+            expect.assertions(3);
+
+            const warnSpy = silenceConsole("warn");
+            const world = threadsWorld({ configuration: { storedConfigs: [ENDED, WC_01] } });
+
+            await expect(
+                onDeleteForm({ thread: ENDED_OPENED, confirm: "delete" }, world.context).then(shown),
+            ).resolves.toMatchObject({ form: "deleteThreadForm" });
+            expect(world.configuration.threadConfigStore.begin).not.toHaveBeenCalled();
+            expect(warnSpy).toHaveBeenCalledExactlyOnceWith(
+                "u/mod_user's delete form for thread config regular-mt held no choice it offers.",
+            );
+        },
+    );
+
+    it("deletes an ended thread whose ending is done", TEST_OPTIONS, async (): Promise<void> => {
+        expect.assertions(2);
+
+        silenceConsole("log");
+        const world = threadsWorld({ configuration: { storedConfigs: [ENDED, WC_01] } });
+        world.rotation.livePosts.get.mockResolvedValue(undefined);
+
+        await expect(onDeleteForm({ thread: ENDED_OPENED, confirm: "delete" }, world.context)).resolves.toStrictEqual({
+            showToast: "Deleted regular-mt. Its live post stays pinned and open.",
+        });
+        expect(storedNames(world.configuration.storedConfigs())).toStrictEqual(["wc-01"]);
     });
 
     it(

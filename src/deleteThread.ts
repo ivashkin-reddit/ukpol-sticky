@@ -1,10 +1,11 @@
 import type { UiResponse } from "@devvit/web/shared";
 import { configurationPorts, rotationPorts } from "./composition.js";
-import { changeThreadConfigs } from "./configuration/index.js";
+import { changeThreadConfigs, fingerprint } from "./configuration/index.js";
 import type { ThreadConfig } from "./configuration/index.js";
+import { offersPlainDelete } from "./deleteForm.js";
 import { endedAndDeletedToast, endedNotDeletedToast } from "./lifecycleText.js";
 import type { Moderator } from "./moderators.js";
-import { endThenDelete } from "./rotation/index.js";
+import { endThenDelete, readLivePost } from "./rotation/index.js";
 import type { EndThenDeleteOutcome } from "./rotation/index.js";
 import { authorise } from "./threadAccess.js";
 import type { ThreadsContext } from "./threadAccess.js";
@@ -43,11 +44,11 @@ async function answerDeleteUnsaved(
 }
 
 async function commitDelete(token: ThreadToken, moderator: Moderator, context: ThreadsContext): Promise<UiResponse> {
-    const { configName, fingerprint } = token;
+    const { configName } = token;
     const outcome = await changeThreadConfigs(
         {
             change: { kind: "delete", configName },
-            expected: { kind: "thread", configName, fingerprint },
+            expected: { kind: "thread", configName, fingerprint: token.fingerprint },
             moderator: moderator.username,
             dropOwnText: false,
         },
@@ -93,8 +94,8 @@ async function answerEndFirst(
 
 /** Ends the thread, then deletes it once the ending is done. */
 async function endFirst(token: ThreadToken, moderator: Moderator, context: ThreadsContext): Promise<UiResponse> {
-    const { configName, fingerprint } = token;
-    const request = { configName, fingerprint, moderator: moderator.username };
+    const { configName } = token;
+    const request = { configName, fingerprint: token.fingerprint, moderator: moderator.username };
     return await answerEndFirst(
         await endThenDelete(request, rotationPorts(context)),
         { configName, moderator },
@@ -102,7 +103,19 @@ async function endFirst(token: ThreadToken, moderator: Moderator, context: Threa
     );
 }
 
-/** Deletes or keeps the thread, as chosen; a choice the form never offers shows it again. */
+/**
+ * Whether the delete form's handler takes a plain delete: from a form opened on the thread as it stands, only where the
+ * form offers one now; a stale form's is left to the change path, which answers it as a conflict naming who changed it.
+ */
+async function takesPlainDelete(token: ThreadToken, current: ThreadConfig, context: ThreadsContext): Promise<boolean> {
+    if (token.fingerprint !== fingerprint(current)) {
+        return true;
+    }
+
+    return offersPlainDelete(current, (await readLivePost(current.name, rotationPorts(context))) !== undefined);
+}
+
+/** Deletes or keeps the thread, as chosen; a choice the form does not offer shows it again. */
 async function decide(
     submission: Readonly<{
         confirm: string | undefined;
@@ -112,12 +125,12 @@ async function decide(
     }>,
     context: ThreadsContext,
 ): Promise<UiResponse> {
-    const { confirm, token, moderator } = submission;
+    const { confirm, token, current, moderator } = submission;
     if (confirm === CONFIRM.endThenDelete) {
         return await endFirst(token, moderator, context);
     }
 
-    if (confirm === CONFIRM.delete) {
+    if (confirm === CONFIRM.delete && (await takesPlainDelete(token, current, context))) {
         return await commitDelete(token, moderator, context);
     }
 
@@ -129,7 +142,7 @@ async function decide(
     console.warn(
         `u/${moderator.username}'s delete form for thread config ${token.configName} held no choice it offers.`,
     );
-    return await showDelete(submission.current, false, context);
+    return await showDelete(current, false, context);
 }
 
 /** The delete form's submission. Its thread is read from the form as untrusted and found in the stored list. */

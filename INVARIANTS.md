@@ -104,12 +104,13 @@ A recorded ending is finished before anything else acts on its thread's live pos
 
 ### A thread is deleted only once its ending is done
 
-End it first deletes a thread only after End now has ended its live post; an ending left to a refresh, or failed, deletes nothing. End now ends the post in its own request, so an end change requests no refresh that could take the ending from it. A plain delete leaves the live post as it is.
+End it first deletes a thread only after End now has ended its live post; an ending left to a refresh, or failed, deletes nothing. End now ends the post in its own request, so an end change requests no refresh that could take the ending from it. A plain delete leaves the live post as it is, so neither the delete form nor its handler takes one for an ended thread whose live post is still to end.
 
 - **Breaks:** a live post half ended, with no thread config left to finish it.
-- **Kept by:** `endThenDelete` in [lifecycle.ts](src/rotation/lifecycle.ts); `effectsOf` in [threadChange.ts](src/configuration/domain/threadChange.ts).
+- **Kept by:** `endThenDelete` in [lifecycle.ts](src/rotation/lifecycle.ts); `effectsOf` in [threadChange.ts](src/configuration/domain/threadChange.ts); `offersPlainDelete` in [deleteForm.ts](src/deleteForm.ts), which `takesPlainDelete` in [deleteThread.ts](src/deleteThread.ts) checks again.
 - **Checked by:**
     - [lifecycle.endNow.test.ts](src/rotation/lifecycle.endNow.test.ts): "deletes nothing when the ending did not finish"
+    - [deleteThread.test.ts](src/deleteThread.test.ts): "refuses a plain delete of an ended thread whose live post is still to end, which the form does not offer"
     - [threadChange.end.test.ts](src/configuration/domain/threadChange.end.test.ts): "ends the thread, clears its sunset, saves its final note, and asks for no refresh: its maker ends the live post"
     - [lifecycle.integration.test.ts](tests/lifecycle.integration.test.ts): "ends a thread, then deletes it, once when delivered twice"
 

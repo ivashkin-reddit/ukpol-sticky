@@ -22,8 +22,16 @@ export interface DeleteView {
 }
 
 /** Whether the thread has ended but its live post is still to end: its ending was interrupted, or left to a refresh. */
-function endingUnfinished(view: DeleteView): boolean {
-    return lifecycleOf(view.config) === "ended" && view.livePost !== undefined;
+function endingUnfinished(config: ThreadConfig, hasLivePost: boolean): boolean {
+    return lifecycleOf(config) === "ended" && hasLivePost;
+}
+
+/**
+ * Whether the delete form offers a plain delete: not to an ended thread whose ending is unfinished, which a plain delete
+ * would leave half ended with no thread to finish it. The form's handler takes a plain delete only where this holds.
+ */
+export function offersPlainDelete(config: ThreadConfig, hasLivePost: boolean): boolean {
+    return !endingUnfinished(config, hasLivePost);
 }
 
 function describeKeptPost(view: DeleteView): string {
@@ -31,7 +39,7 @@ function describeKeptPost(view: DeleteView): string {
         return "It has no live post.";
     }
 
-    if (endingUnfinished(view)) {
+    if (endingUnfinished(view.config, true)) {
         return `Its ending is not finished: its live post "${view.livePost.title}" still has to get its final note and be unpinned and locked.`;
     }
 
@@ -62,9 +70,9 @@ export function layOutDelete(view: DeleteView): Form {
     const { name } = view.config;
     const options: Option[] = [
         ...endFirstOptions(view),
-        ...(endingUnfinished(view)
-            ? []
-            : [{ label: `Delete ${name}: its live post stays pinned and open`, value: CONFIRM.delete }]),
+        ...(offersPlainDelete(view.config, view.livePost !== undefined)
+            ? [{ label: `Delete ${name}: its live post stays pinned and open`, value: CONFIRM.delete }]
+            : []),
         { label: `Keep ${name}`, value: CONFIRM.keep },
     ];
     return {
