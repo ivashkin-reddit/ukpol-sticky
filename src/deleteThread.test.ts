@@ -82,6 +82,23 @@ describe(onDeleteForm, (): void => {
         },
     );
 
+    it(
+        "answers a stale form's plain delete of a thread ended since as a conflict, deleting nothing",
+        TEST_OPTIONS,
+        async (): Promise<void> => {
+            expect.assertions(2);
+
+            silenceConsole("warn");
+            // Opened while regular-mt ran; another moderator has ended it since, its live post still to end.
+            const world = threadsWorld({ configuration: { storedConfigs: [ENDED, WC_01] } });
+
+            const form = shown(await onDeleteForm({ thread: OPENED, confirm: "delete" }, world.context));
+
+            expect(form.form).toBe("threadForm");
+            expect(storedNames(world.configuration.storedConfigs())).toStrictEqual(["regular-mt", "wc-01"]);
+        },
+    );
+
     it("deletes an ended thread whose ending is done", TEST_OPTIONS, async (): Promise<void> => {
         expect.assertions(2);
 
