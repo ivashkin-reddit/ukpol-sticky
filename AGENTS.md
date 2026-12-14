@@ -101,6 +101,8 @@ Every field and choice a moderator can change has standing help, from [src/field
 
 A change to what a form does changes three things together: its prompts in `fieldPrompts.ts`, its help topic in [src/helpTopics.ts](src/helpTopics.ts), and the README's common tasks and reference. Tests check that each topic stays short and that the README section it names exists, in the topics' order; only a review can check that the prose agrees.
 
+Read-only text (a list, a status value, a help topic) is declared with `shownText` in [src/shownText.ts](src/shownText.ts): a disabled paragraph as tall as its lines, which the web shows whole. Reddit's apps draw any disabled paragraph at one fixed size without scrolling, so the UI route edge moves read-only text into the form's description for them ([src/server/clientLayout.ts](src/server/clientLayout.ts), from Devvit's `devvit-user-agent` header). A form never asks which client it is on, and never builds a disabled text field itself: a `no-restricted-syntax` rule in [eslint/architecture.mjs](eslint/architecture.mjs) refuses one. Cut one long item (a config problem, a refresh failure) with `cut`; never a whole list. Check a new layout on the iOS app as well as desktop: only a playtest shows what a client draws.
+
 ## Strictness
 
 - Prettier owns formatting: `npm run format` writes it, CI runs `npm run format:check`. ESLint carries no formatting rules (eslint-config-prettier), and [.gitattributes](.gitattributes) keeps LF line endings so the check also passes on Windows checkouts.
