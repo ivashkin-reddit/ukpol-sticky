@@ -179,3 +179,35 @@ describe("a pin change whose refresh failed", (): void => {
         },
     );
 });
+
+describe("a pin change that succeeded", (): void => {
+    it(
+        "is not made again by the next refresh, which leaves the post where moderators moved it",
+        TEST_OPTIONS,
+        async (): Promise<void> => {
+            expect.assertions(1);
+
+            freezeTime("2026-04-21T10:00:00Z");
+            vi.spyOn(console, "log").mockImplementation((): undefined => undefined);
+            const applied: ThreadConfig = { ...CONFIG, sticky: true };
+            const moved: ThreadConfig = { ...CONFIG, sticky: true, slot: 1 };
+            const fakes = createFakeRotationPorts([applied], {}, unlabelled("t3_a", "t3_live"));
+            fakes.threadConfigs.mockResolvedValue([moved]);
+            const live = createFakePost({
+                body: "Body",
+                createdAt: new Date("2026-04-21T09:00:00Z"),
+                id: "t3_live",
+                numberOfComments: 1,
+            });
+            fakes.livePosts.get.mockResolvedValue("t3_live");
+            fakes.posts.get.mockImplementation(findingPostsById([live.post]));
+
+            await refreshThreadConfig("weekly", fakes.ports);
+            await fakes.highlights.reorder(["t3_a", "t3_live"]);
+
+            await refreshThreadConfig("weekly", fakes.ports);
+
+            expect(fakes.highlights.current().map(({ postId }): string => postId)).toStrictEqual(["t3_a", "t3_live"]);
+        },
+    );
+});
