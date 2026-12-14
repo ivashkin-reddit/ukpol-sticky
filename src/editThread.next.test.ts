@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { silenceConsole } from "../tests/support/silenceConsole.js";
-import { REGULAR_MT, threadsWorld } from "../tests/support/threadsWorld.js";
+import { REGULAR_MT, shown, threadsWorld } from "../tests/support/threadsWorld.js";
 import type { configurationPorts, rotationPorts } from "./composition.js";
 import type * as Composition from "./composition.js";
 import { fingerprint } from "./configuration/index.js";
@@ -66,6 +66,25 @@ describe("a thread form whose next form cannot open", (): void => {
             expect(errorSpy.mock.calls).toStrictEqual([
                 [`Saved u/mod_user's change to thread config regular-mt, but could not open ${form}:`, REDDIT_FAILURE],
             ]);
+        },
+    );
+
+    it.for<readonly [string, string]>([
+        ["save-text", "threadTextForm"],
+        ["save-live-post-text", "livePostTextForm"],
+    ])(
+        "opens %s's form saying nothing changed, when nothing did",
+        TEST_OPTIONS,
+        async ([then, name]): Promise<void> => {
+            expect.assertions(2);
+
+            silenceConsole("log");
+            const world = threadsWorld();
+
+            const form = shown(await onThreadForm({ ...submitted(then), title: REGULAR_MT.title }, world.context));
+
+            expect(form.form).toBe(name);
+            expect(form.description).toContain("Nothing to change.");
         },
     );
 
