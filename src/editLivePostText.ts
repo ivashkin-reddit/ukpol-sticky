@@ -48,7 +48,11 @@ function textProblem(text: string): string | undefined {
 
 /** The form again for the thread's live post as it is now, with the moderator's text and `notice`. */
 async function showAgain(submitted: OwnTextSubmission, notice: string, context: ThreadsContext): Promise<UiResponse> {
-    return await showLivePostText(submitted.token.configName, { values: submitted.text, help: {}, notice }, context);
+    return await showLivePostText(
+        submitted.token.configName,
+        { values: submitted.text, help: {}, notice, opened: submitted.token },
+        context,
+    );
 }
 
 async function answerRotated(
@@ -106,7 +110,7 @@ async function saveOwnText(submitted: OwnTextSubmission, context: ThreadsContext
     const { token, text } = submitted;
     const problem = textProblem(text);
     if (problem !== undefined) {
-        const again = { values: text, help: { [THREAD_FIELDS.text]: problem }, notice: undefined };
+        const again = { values: text, help: { [THREAD_FIELDS.text]: problem }, notice: undefined, opened: token };
         return await showLivePostText(token.configName, again, context);
     }
 

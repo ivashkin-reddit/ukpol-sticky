@@ -235,7 +235,7 @@ async function saveSettings(submission: ThreadSubmission, context: ThreadsContex
     const then = Object.values(THEN).find((candidate: Then): boolean => candidate === event.then);
     if (read.kind === "invalid" || then === undefined) {
         const again = read.kind === "invalid" ? read : { help: {}, notice: NOT_OFFERED_NOTICE };
-        return await showInvalid(submitted, again, context);
+        return await showInvalid(submitted, { ...again, opened: token }, context);
     }
 
     const settings = { ...read.settings, ...lifecycleAfter(then, submission.current) };

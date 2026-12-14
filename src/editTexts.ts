@@ -153,7 +153,11 @@ async function saveWithBody(
         console.log(
             `u/${moderator.username} changed the body of thread config ${token.configName}, whose live post has its own text; asked whether the new body replaces it.`,
         );
-        return await showText(token.configName, { values, help: {}, notice: OWN_TEXT_CHOICE_NOTICE }, context);
+        return await showText(
+            token.configName,
+            { values, help: {}, notice: OWN_TEXT_CHOICE_NOTICE, opened: token },
+            context,
+        );
     }
 
     const submitted: TextSave = {
@@ -178,7 +182,7 @@ async function saveTexts(submission: TextSubmission, context: ThreadsContext): P
     return values.body === ""
         ? await showText(
               token.configName,
-              { values, help: { [THREAD_FIELDS.body]: EMPTY_TEXT_HELP }, notice: undefined },
+              { values, help: { [THREAD_FIELDS.body]: EMPTY_TEXT_HELP }, notice: undefined, opened: token },
               context,
           )
         : await saveWithBody(submission, values, context);

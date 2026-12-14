@@ -17,6 +17,8 @@ import { livePostToken } from "./threadTokens.js";
 export interface TextView {
     readonly config: ThreadConfig;
     readonly fingerprint: string;
+    /** The fields' fingerprints the form carries: as it opened, when shown again before its change was checked. */
+    readonly fields?: readonly string[] | undefined;
     /** The moderator's texts, when the form is shown again; undefined shows the stored ones. */
     readonly values: TextValues | undefined;
     /** The live post's own text, which a new body would replace; undefined when it has none. */
@@ -60,7 +62,7 @@ export function layOutText(view: TextView): Form {
         title: `${view.config.name}: text`,
         description: describe([TEXT_PURPOSE, view.notice]),
         fields: [
-            threadField(view.config.name, view.fingerprint, textFieldFingerprints(view.config)),
+            threadField(view.config.name, view.fingerprint, view.fields ?? textFieldFingerprints(view.config)),
             ...textFields(view.values ?? textValuesOf(view.config), view.help),
             ...ownTextField(view.ownText, view.help),
         ],

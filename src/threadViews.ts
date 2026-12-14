@@ -29,8 +29,24 @@ import type { ThreadToken } from "./threadTokens.js";
 // shown again after a refusal or a conflict carries the moderator's values over the thread as it stands now, with the
 // fingerprint to match.
 
-/** A form shown again: the moderator's values, the help beside its fields, and a notice. */
-export type Again<Values> = Readonly<{ values: Values | undefined; help: FieldHelp; notice: string | undefined }>;
+/**
+ * The fingerprints a form opened with. A form shown again before its change reached the change path (a value it does
+ * not take, a question to answer, an empty text) keeps them, so its next submission is still checked against what its
+ * moderator saw; stamped with the thread as it stands now, it would silently undo a change made in between.
+ */
+export type Opened = Readonly<{ fingerprint: string; fields?: readonly string[] }>;
+
+/**
+ * A form shown again: the moderator's values, the help beside its fields, a notice, and, before its change was checked,
+ * the fingerprints it opened with. Without them it carries the thread as it stands now: a fresh form, or one shown
+ * again after a conflict its moderator has now seen.
+ */
+export type Again<Values> = Readonly<{
+    values: Values | undefined;
+    help: FieldHelp;
+    notice: string | undefined;
+    opened?: Opened;
+}>;
 
 /** A form opened anew. */
 export const FRESH: Again<never> = { values: undefined, help: {}, notice: undefined };
@@ -130,7 +146,15 @@ export async function showThread(
 
     const livePost = await livePostOf(configName, context);
     const holders = slotHolders(threads, configName);
-    const form = layOutThread({ config, fingerprint: fingerprint(config), livePost, holders, ...again });
+    const { opened, ...shownAgain } = again;
+    const form = layOutThread({
+        config,
+        fingerprint: opened?.fingerprint ?? fingerprint(config),
+        fields: opened?.fields,
+        livePost,
+        holders,
+        ...shownAgain,
+    });
     return { showForm: { name: THREAD_FORM_NAMES.thread, form } };
 }
 
@@ -147,7 +171,14 @@ export async function showText(
     }
 
     const livePost = await livePostOf(configName, context);
-    const form = layOutText({ config, fingerprint: fingerprint(config), ownText: livePost?.ownText, ...again });
+    const { opened, ...shownAgain } = again;
+    const form = layOutText({
+        config,
+        fingerprint: opened?.fingerprint ?? fingerprint(config),
+        fields: opened?.fields,
+        ownText: livePost?.ownText,
+        ...shownAgain,
+    });
     return { showForm: { name: THREAD_FORM_NAMES.text, form } };
 }
 
@@ -156,7 +187,7 @@ export function showLivePostTextOf(configName: string, livePost: LivePostView, a
     const form = layOutLivePostText({
         configName,
         livePost,
-        fingerprint: fingerprint(livePost.body),
+        fingerprint: again.opened?.fingerprint ?? fingerprint(livePost.body),
         text: again.values ?? livePost.body,
         help: again.help,
         notice: again.notice,
@@ -193,6 +224,7 @@ export type EndNowAgain = Readonly<{
     finalNote: string | undefined;
     help: FieldHelp;
     notice: string | undefined;
+    opened?: Opened;
 }>;
 
 /** The End now form for `config`, naming its live post, if it has one; a thread already ended is told so instead. */
@@ -206,7 +238,13 @@ export async function showEndNow(
     }
 
     const livePost = await livePostOf(config.name, context);
-    const form = layOutEndNow({ config, fingerprint: fingerprint(config), livePost, ...again });
+    const { opened, ...shownAgain } = again;
+    const form = layOutEndNow({
+        config,
+        fingerprint: opened?.fingerprint ?? fingerprint(config),
+        livePost,
+        ...shownAgain,
+    });
     return { showForm: { name: THREAD_FORM_NAMES.endNow, form } };
 }
 

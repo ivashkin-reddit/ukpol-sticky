@@ -13,6 +13,7 @@ import type { FieldHelp } from "./threadFields.js";
 import { keptToast, NOT_OFFERED_NOTICE } from "./threadText.js";
 import type { ThreadToken } from "./threadTokens.js";
 import { findThread, readSubmittedThread, readThreads, showEndNow, showMissing } from "./threadViews.js";
+import type { Opened } from "./threadViews.js";
 
 // The End now form's submission: ends the thread through rotation's endThreadNow, which saves the ending through the
 // change path and ends its live post in this request; or keeps it as it is.
@@ -34,7 +35,7 @@ interface EndNowSubmission {
 /** The End now form again, over the thread as it stands now, with the moderator's final note. */
 async function showAgain(
     submission: EndNowSubmission,
-    again: Readonly<{ help: FieldHelp; notice: string | undefined }>,
+    again: Readonly<{ help: FieldHelp; notice: string | undefined; opened?: Opened }>,
     context: ThreadsContext,
 ): Promise<UiResponse> {
     const threads = await readThreads(context);
@@ -105,7 +106,7 @@ async function decide(
     console.warn(
         `u/${moderator.username}'s End now form for thread config ${token.configName} held no choice it offers.`,
     );
-    return await showAgain(submission, { help: {}, notice: NOT_OFFERED_NOTICE }, context);
+    return await showAgain(submission, { help: {}, notice: NOT_OFFERED_NOTICE, opened: submission.token }, context);
 }
 
 /** The End now form's submission. Its thread is read from the form as untrusted and found in the stored list. */

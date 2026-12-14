@@ -121,6 +121,8 @@ export function layOutThreads(view: ThreadsView): Form {
 export interface ThreadView {
     readonly config: ThreadConfig;
     readonly fingerprint: string;
+    /** The fields' fingerprints the form carries: as it opened, when shown again before its change was checked. */
+    readonly fields?: readonly string[] | undefined;
     readonly livePost: LivePostView | undefined;
     /** The slots other threads' pins hold. */
     readonly holders: readonly SlotHolder[];
@@ -192,7 +194,7 @@ export function layOutThread(view: ThreadView): Form {
         title: config.name,
         description: describe([threadPurpose(config.name), view.notice, describeLivePost(view.livePost, config)]),
         fields: [
-            threadField(config.name, view.fingerprint, settingsFieldFingerprints(config)),
+            threadField(config.name, view.fingerprint, view.fields ?? settingsFieldFingerprints(config)),
             ...settingsFields(view.values ?? settingsValuesOf(config), view.holders, view.help),
             choiceField(then, view.help),
         ],
