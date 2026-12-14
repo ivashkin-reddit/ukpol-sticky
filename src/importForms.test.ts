@@ -87,6 +87,20 @@ describe(layOutImportSummary, (): void => {
         expect(optionValues(form.fields, "next")).toStrictEqual(["replace", "again"]);
     });
 
+    it("lists every change, however long the summary", TEST_OPTIONS, (): void => {
+        expect.assertions(1);
+
+        const added = Array.from(
+            { length: 20 },
+            (_unused: unknown, index: number): string => `weekly-thread-${String(index)}`,
+        );
+        const form = layOutImportSummary(summaryView({ summary: { ...SUMMARY, diff: { ...SUMMARY.diff, added } } }));
+
+        expect(fieldNamed(form.fields, "changes")?.defaultValue).toBe(
+            added.map((name: string): string => `Adds ${name}, paused.`).join("\n"),
+        );
+    });
+
     it("offers only Show again when something would refuse the import", TEST_OPTIONS, (): void => {
         expect.assertions(3);
 

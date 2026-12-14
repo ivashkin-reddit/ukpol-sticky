@@ -247,7 +247,7 @@ describe(layOutStatus, (): void => {
     );
 
     it("opens the description with a notice, and cuts a long failure to 500 characters", TEST_OPTIONS, (): void => {
-        expect.assertions(2);
+        expect.assertions(3);
 
         const longFailure: ReadableThreadStatus = {
             ...FAILING,
@@ -265,7 +265,10 @@ describe(layOutStatus, (): void => {
         });
 
         expect(form.description).toBe("The thread config you chose has no live post now. As of 2026-04-21 10:00 UTC.");
-        expect(textOf(form.fields, "thread-1-last-refresh")).toHaveLength(500);
+        expect(textOf(form.fields, "thread-1-last-refresh")).toBe(
+            `Failed 2026-04-21 09:50 UTC (10 minutes ago): ${"x".repeat(499)}…`,
+        );
+        expect(textOf(form.fields, "thread-configs")).toBe("0 of 10 running.\nBackup page: up to date.");
     });
 
     it("shows a thread config whose status could not be read", TEST_OPTIONS, (): void => {

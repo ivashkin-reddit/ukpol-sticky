@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { BackupStatus, ThreadConfig, ThreadConfigsStatus } from "./configuration/index.js";
 import type { ReadableThreadStatus } from "./rotation/index.js";
-import { describeRunning, describeThreadConfigs } from "./statusText.js";
+import { describeRunning, describeThreadConfigs, MAX_FIELD_TEXT } from "./statusText.js";
 import { describeNextRefresh, describeOwnTextSet, describeThreadLivePost } from "./threadStatusText.js";
 
 // The status's wording for the thread configs, paused threads and own text.
@@ -107,6 +107,24 @@ describe(describeThreadConfigs, (): void => {
         expect.assertions(1);
 
         expect(describeThreadConfigs(status, NOW)).toBe(expected);
+    });
+
+    it("cuts each long problem, and keeps every line", TEST_OPTIONS, (): void => {
+        expect.assertions(1);
+
+        const errors = "e".repeat(MAX_FIELD_TEXT);
+        const status: ThreadConfigsStatus = {
+            ...readable([RUNNING], { kind: "current", savedAt: undefined }),
+            problems: [
+                { kind: "config", problem: { kind: "invalidSchema", errors } },
+                { kind: "config", problem: { kind: "invalidSchema", errors } },
+            ],
+        };
+        const cutProblem = `The thread configs are invalid: ${"e".repeat(MAX_FIELD_TEXT - "The thread configs are invalid: ".length - 1)}…`;
+
+        expect(describeThreadConfigs(status, NOW)).toBe(
+            `1 of 10 running.\n${cutProblem}\n${cutProblem}\nBackup page: up to date.`,
+        );
     });
 });
 

@@ -71,6 +71,20 @@ describe(layOutThreads, (): void => {
         expect(fieldNamed(form.fields, "open")).toMatchObject({ required: true, label: "Open" });
     });
 
+    it("lists every thread, however long the list", TEST_OPTIONS, (): void => {
+        expect.assertions(1);
+
+        const configs = Array.from({ length: 12 }, (_unused: unknown, index: number): ThreadConfig => ({
+            ...REGULAR_MT,
+            name: `weekly-thread-${String(index + 1)}`,
+        }));
+        const form = layOutThreads({ configs, problems: [], notice: undefined });
+
+        expect(fieldNamed(form.fields, "threads")?.defaultValue).toBe(
+            configs.map(({ name }): string => `${name}: running, Sundays 16:00 UTC, slot 1`).join("\n"),
+        );
+    });
+
     it("says when there are no threads yet, offering Add and Import", TEST_OPTIONS, (): void => {
         expect.assertions(3);
 

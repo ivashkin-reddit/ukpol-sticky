@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Pin } from "./configuration/index.js";
 import type { AttentionReason, LivePostStatus, ReadableThreadStatus, ThreadStatuses } from "./rotation/index.js";
-import { cut, describeShownStatus, describeSummary, formatTime } from "./statusText.js";
+import { cut, describeShownStatus, describeSummary, formatTime, MAX_FIELD_TEXT } from "./statusText.js";
 import {
     describeAttention,
     describeComments,
@@ -123,6 +123,16 @@ describe(describeLastRefresh, (): void => {
         );
         expect(describeLastRefresh({ at, outcome: "failed", failure: "Reddit is down" }, NOW)).toBe(
             "Failed 2026-04-21 09:50 UTC (10 minutes ago): Reddit is down",
+        );
+    });
+
+    it("cuts a long failure, which the log has whole", TEST_OPTIONS, (): void => {
+        expect.assertions(1);
+
+        const at = new Date("2026-04-21T09:50:00Z");
+
+        expect(describeLastRefresh({ at, outcome: "failed", failure: "x".repeat(MAX_FIELD_TEXT + 1) }, NOW)).toBe(
+            `Failed 2026-04-21 09:50 UTC (10 minutes ago): ${"x".repeat(MAX_FIELD_TEXT - 1)}…`,
         );
     });
 });

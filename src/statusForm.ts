@@ -6,7 +6,6 @@ import { STATUS_PROMPTS } from "./fieldPrompts.js";
 import { needsAttention } from "./rotation/index.js";
 import type { ReadableThreadStatus, ThreadStatus, ThreadStatuses } from "./rotation/index.js";
 import {
-    cut,
     describeHourlyCheck,
     describeSummary,
     describeThreadConfigs,
@@ -50,7 +49,7 @@ function shown(name: string, label: string, text: string): FormField {
 }
 
 function shownParagraph(name: string, label: string, text: string): FormField {
-    return { type: "paragraph", name, label, defaultValue: cut(text), disabled: true };
+    return { type: "paragraph", name, label, defaultValue: text, disabled: true };
 }
 
 function readableFields(status: ReadableThreadStatus, prefix: string, now: Date): FormField[] {

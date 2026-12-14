@@ -9,7 +9,7 @@ import type {
     OwnTextRecord,
     ReadableThreadStatus,
 } from "./rotation/index.js";
-import { formatTime, formatUtc } from "./statusText.js";
+import { cut, formatTime, formatUtc } from "./statusText.js";
 
 // One managed thread's status, in CONTEXT.md's terms: its live post, comments, refreshes, handover, and why it needs
 // attention.
@@ -110,7 +110,7 @@ export function describeLastRefresh(lastRefresh: LastRefresh | undefined, now: D
     }
 
     return lastRefresh.outcome === "failed"
-        ? `Failed ${formatTime(lastRefresh.at, now)}: ${lastRefresh.failure}`
+        ? `Failed ${formatTime(lastRefresh.at, now)}: ${cut(lastRefresh.failure)}`
         : `Succeeded ${formatTime(lastRefresh.at, now)}`;
 }
 

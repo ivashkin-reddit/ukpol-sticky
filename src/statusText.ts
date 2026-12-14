@@ -1,6 +1,6 @@
 import { formatDistanceStrict } from "date-fns";
 import { describeListProblem, MAX_RUNNING } from "./configuration/index.js";
-import type { BackupStatus, ThreadConfig, ThreadConfigsStatus } from "./configuration/index.js";
+import type { BackupStatus, ListProblem, ThreadConfig, ThreadConfigsStatus } from "./configuration/index.js";
 import { needsAttention } from "./rotation/index.js";
 import type {
     AttentionReason,
@@ -16,7 +16,10 @@ import type {
 
 // An ISO time to the minute, "2026-04-21T10:00", is its first 16 characters.
 const MINUTE_ISO_LENGTH = 16;
-/** The most one field shows: a config problem or a failure can run long, and the log or modmail has it whole. */
+/**
+ * The most one config problem or failure shows: either can run long, and the log or modmail has it whole. A list is
+ * never cut: each of its lines is.
+ */
 export const MAX_FIELD_TEXT = 500;
 
 export const UNREADABLE_SUMMARY = "Sticky Manager cannot read its stored thread configs.";
@@ -133,7 +136,7 @@ export function describeThreadConfigs(status: ThreadConfigsStatus, now: Date): s
               ]
             : [
                   describeRunning(list.kind === "readable" ? list.configs : []),
-                  ...status.problems.map(describeListProblem),
+                  ...status.problems.map((problem: ListProblem): string => cut(describeListProblem(problem))),
               ];
     return [...lines, describeBackupPage(status.backup, now)].join("\n");
 }

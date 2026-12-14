@@ -3,7 +3,7 @@ import { isOneOff } from "./configuration/index.js";
 import type { ThreadConfig } from "./configuration/index.js";
 import { THREAD_PROMPTS } from "./fieldPrompts.js";
 import type { LivePostView } from "./rotation/index.js";
-import { cut, describeRunning } from "./statusText.js";
+import { describeRunning } from "./statusText.js";
 import {
     choiceField,
     describe,
@@ -116,7 +116,7 @@ export function layOutThreads(view: ThreadsView): Form {
         fields: [
             ...(readable.length === 0
                 ? []
-                : [listField(THREAD_FIELDS.threads, "Threads", cut(readable.map(describeThreadLine).join("\n")))]),
+                : [listField(THREAD_FIELDS.threads, "Threads", readable.map(describeThreadLine).join("\n"))]),
             choiceField(open, {}),
         ],
         acceptLabel: "Open",
