@@ -166,6 +166,21 @@ Every failure moderators must act on sends a moderator alert: an unreadable list
     - [backup.test.ts](src/configuration/backup.test.ts): "alerts moderators once when the hourly write fails too, and lets the next failure alert again once one succeeds"
     - [migrations.test.ts](src/configuration/migrations.test.ts): "stops at a failure, alerts once, leaves the rest for the next run, and never throws"
 
+### Every read-only text reads in full, on every client
+
+What a form shows but does not let a moderator change (help's topics, the status, the threads list, the import summary, Pin to slot's highlights) reads in full on desktop and mobile web and in Reddit's iOS and Android apps. Each is declared with `shownText`, as tall as its lines. The UI route edge moves it into the form's description for the apps, which draw a read-only box at one fixed size without scrolling. A list is never cut; only one long config problem or refresh failure is.
+
+- **Breaks:** a moderator on a phone reads part of the status, the thread list or a help topic, and acts on what they could see. After 2.0.0 the forms are the only way to manage threads.
+- **Kept by:** [shownText.ts](src/shownText.ts) (`shownText`, `forApps`) and [clientLayout.ts](src/server/clientLayout.ts), called by `serveUiRoute` in [app.ts](src/server/app.ts). A `no-restricted-syntax` rule in [eslint/architecture.mjs](eslint/architecture.mjs) refuses a read-only text field built anywhere else.
+- **Checked by:**
+    - [shownText.test.ts](src/shownText.test.ts): "is shownText's, or an identity select, on the %s form"
+    - [shownText.apps.test.ts](src/shownText.apps.test.ts): "keeps no read-only text field, and every other field, on the %s form"
+    - [clientLayout.test.ts](src/server/clientLayout.test.ts): "moves read-only text into the description for %s"
+    - [clientLayout.integration.test.ts](tests/clientLayout.integration.test.ts): "gives the help topic in the description to %s"
+    - [architecture.test.ts](tests/architecture.test.ts): "a disabled paragraph built outside src/shownText.ts"
+    - [statusForm.lists.test.ts](src/statusForm.lists.test.ts): "shows every line of a long list"
+    - What a client draws only a playtest shows: the 2026-12-14 playtest read each form on desktop, mobile Chrome, the Android app and the iPhone.
+
 ## Security
 
 ### Least privilege
