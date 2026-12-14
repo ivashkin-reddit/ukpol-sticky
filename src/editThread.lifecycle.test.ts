@@ -9,6 +9,7 @@ import type { ThreadConfig } from "./configuration/index.js";
 import { onThreadForm } from "./editThread.js";
 import type { ThreadFormEvent } from "./editThread.js";
 import { settingsFieldFingerprints } from "./threadMerge.js";
+import { NOT_OFFERED_NOTICE } from "./threadText.js";
 import { threadToken } from "./threadTokens.js";
 
 vi.mock(import("./composition.js"), (): Partial<typeof Composition> => ({
@@ -130,19 +131,53 @@ describe("onThreadForm and the lifecycle", (): void => {
         );
     });
 
+    it.for<readonly [string, ThreadConfig, string]>([
+        ["End now on an ended thread", { ...REGULAR_MT, enabled: false, ended: true }, "end-now"],
+        [
+            "Start again on a running thread, which would drop its sunset",
+            { ...REGULAR_MT, sunset: true },
+            "save-start-again",
+        ],
+        ["a pause of a paused thread", { ...REGULAR_MT, enabled: false }, "save-pause"],
+        [
+            "a sunset on a one-off thread",
+            { ...REGULAR_MT, frequency: "one-off", postTime: null, ageLimit: 48 },
+            "save-sunset",
+        ],
+    ])(
+        "refuses %s, which its form never offers, showing the form again",
+        TEST_OPTIONS,
+        async ([, config, then]): Promise<void> => {
+            expect.assertions(3);
+
+            silenceConsole("warn");
+            const world = threadsWorld({ configuration: { storedConfigs: [config, WC_01] } });
+
+            const form = shown(await onThreadForm(submittedFor(config, { then }), world.context));
+
+            expect(form.form).toBe("threadForm");
+            expect(form.description).toContain(NOT_OFFERED_NOTICE);
+            expect(world.configuration.threadConfigStore.commit).not.toHaveBeenCalled();
+        },
+    );
+
     it(
-        "says a thread has already ended, rather than asking to end it, when a stale form chooses End now",
+        "keeps the moderator's Then when the form is shown again for a value it does not take",
         TEST_OPTIONS,
         async (): Promise<void> => {
-            expect.assertions(2);
+            expect.assertions(1);
 
-            const ended: ThreadConfig = { ...REGULAR_MT, enabled: false, ended: true };
-            const world = threadsWorld({ configuration: { storedConfigs: [ended, WC_01] } });
+            silenceConsole("warn");
+            const world = threadsWorld();
 
-            await expect(onThreadForm(submittedFor(ended, { then: "end-now" }), world.context)).resolves.toStrictEqual({
-                showToast: "regular-mt has already ended.",
-            });
-            expect(world.configuration.threadConfigStore.commit).not.toHaveBeenCalled();
+            const form = shown(
+                await onThreadForm(
+                    submittedFor(REGULAR_MT, { then: "save-pause", maxComments: undefined }),
+                    world.context,
+                ),
+            );
+
+            expect(fieldNamed(form.fields, "then")?.defaultValue).toStrictEqual(["save-pause"]);
         },
     );
 

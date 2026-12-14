@@ -22,6 +22,7 @@ import { SOURCE_PASTE, THREAD_FORM_NAMES } from "./threadFields.js";
 import type { AddValues, FieldHelp, SettingsValues, SlotHolder, TextValues } from "./threadFields.js";
 import { layOutAdd, layOutThread, layOutThreads } from "./threadForms.js";
 import { deletedNotice, FORM_UNREADABLE_NOTICE, noLivePostNotice, UNREADABLE_NOTICE } from "./threadText.js";
+import type { Then } from "./threadThen.js";
 import { readThreadToken } from "./threadTokens.js";
 import type { ThreadToken } from "./threadTokens.js";
 
@@ -132,12 +133,11 @@ async function livePostOf(configName: string, context: ThreadsContext): Promise<
     return await readLivePost(configName, rotationPorts(context));
 }
 
+/** The thread form shown again: as any form, and with the moderator's Then, kept when the thread still offers it. */
+export type ThreadAgain = Again<SettingsValues> & Readonly<{ then?: Then | undefined }>;
+
 /** The thread form for `configName`, as it is stored now. */
-export async function showThread(
-    configName: string,
-    again: Again<SettingsValues>,
-    context: ThreadsContext,
-): Promise<UiResponse> {
+export async function showThread(configName: string, again: ThreadAgain, context: ThreadsContext): Promise<UiResponse> {
     const threads = await readThreads(context);
     const config = findThread(threads, configName);
     if (config === undefined) {

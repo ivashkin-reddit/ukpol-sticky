@@ -1,5 +1,4 @@
 import type { Form, FormField } from "@devvit/web/shared";
-import { isOneOff, lifecycleOf } from "./configuration/index.js";
 import type { ThreadConfig } from "./configuration/index.js";
 import { THREAD_PROMPTS } from "./fieldPrompts.js";
 import type { LivePostView } from "./rotation/index.js";
@@ -10,6 +9,8 @@ import { FREQUENCY_ONLY_CAP, OPEN, PIN, settingsValuesOf, START, THEN, THREAD_FI
 import type { AddValues, FieldHelp, SettingsValues, SlotHolder } from "./threadFields.js";
 import { settingsFieldFingerprints } from "./threadMerge.js";
 import { describeLivePost, describeThreadLine, NO_THREADS, TEXT_FORM_CHOICE, UNREADABLE_NOTICE } from "./threadText.js";
+import { thenChoices } from "./threadThen.js";
+import type { Then } from "./threadThen.js";
 import { threadToken } from "./threadTokens.js";
 
 // The threads forms that manage threads: the list, a thread's settings, deleting it, and adding one. A form that edits
@@ -128,66 +129,36 @@ export interface ThreadView {
     readonly holders: readonly SlotHolder[];
     /** The moderator's values, when the form is shown again; undefined shows the stored ones. */
     readonly values: SettingsValues | undefined;
+    /** The moderator's Then, when the form is shown again: chosen again while the thread offers it. */
+    readonly then?: Then | undefined;
     readonly help: FieldHelp;
     readonly notice: string | undefined;
 }
 
-/** Set a sunset, or cancel the one the thread has. */
-function sunsetOption(config: ThreadConfig): Option {
-    return config.sunset === true
-        ? { label: "Save and cancel the sunset", value: THEN.saveAndCancelSunset }
-        : { label: "Save and sunset", value: THEN.saveAndSunset };
-}
-
-/** The lifecycle choices a running or paused thread offers: pause or resume, a sunset, Rotate now and End now. */
-function lifecycleOptions(view: ThreadView, lifecycle: "running" | "paused"): Option[] {
-    const { config } = view;
-    const recurring = !isOneOff(config);
-    return [
-        lifecycle === "running"
-            ? { label: "Save and pause", value: THEN.saveAndPause }
-            : { label: "Save and resume", value: THEN.saveAndResume },
-        ...(recurring ? [sunsetOption(config)] : []),
-        ...(lifecycle === "running" && recurring && view.livePost !== undefined
-            ? [{ label: "Rotate now… (asks first)", value: THEN.rotateNow }]
-            : []),
-        { label: "End now… (asks first)", value: THEN.endNow },
-    ];
-}
-
-/** Then's choices by the thread's state: an ended thread can only be saved, started again or deleted. */
-function thenOptions(view: ThreadView): Option[] {
-    const lifecycle = lifecycleOf(view.config);
-    switch (lifecycle) {
-        case "ended":
-            return [
-                { label: "Save", value: THEN.save },
-                { label: TEXT_FORM_CHOICE, value: THEN.saveThenText },
-                { label: "Save and start again", value: THEN.saveAndStartAgain },
-                { label: "Delete… (asks first)", value: THEN.delete },
-            ];
-        case "running":
-        case "paused":
-            return [
-                { label: "Save", value: THEN.save },
-                { label: TEXT_FORM_CHOICE, value: THEN.saveThenText },
-                ...(view.livePost === undefined
-                    ? []
-                    : [{ label: "Save, then open this live post's text form", value: THEN.saveThenLivePostText }]),
-                ...lifecycleOptions(view, lifecycle),
-                { label: "Delete… (asks first)", value: THEN.delete },
-            ];
-    }
-}
+/** Each Then choice's label. */
+const THEN_LABELS: Readonly<Record<Then, string>> = {
+    [THEN.save]: "Save",
+    [THEN.saveThenText]: TEXT_FORM_CHOICE,
+    [THEN.saveThenLivePostText]: "Save, then open this live post's text form",
+    [THEN.saveAndPause]: "Save and pause",
+    [THEN.saveAndResume]: "Save and resume",
+    [THEN.saveAndSunset]: "Save and sunset",
+    [THEN.saveAndCancelSunset]: "Save and cancel the sunset",
+    [THEN.saveAndStartAgain]: "Save and start again",
+    [THEN.rotateNow]: "Rotate now… (asks first)",
+    [THEN.endNow]: "End now… (asks first)",
+    [THEN.delete]: "Delete… (asks first)",
+};
 
 /** The thread form: the thread, its settings, and what to do after saving them. */
 export function layOutThread(view: ThreadView): Form {
     const { config } = view;
+    const choices = thenChoices(config, view.livePost !== undefined);
     const then = {
         name: THREAD_FIELDS.then,
         label: "Then",
-        options: thenOptions(view),
-        chosen: THEN.save,
+        options: choices.map((value: Then): Option => ({ label: THEN_LABELS[value], value })),
+        chosen: view.then !== undefined && choices.includes(view.then) ? view.then : THEN.save,
         standing: THREAD_PROMPTS.then,
     };
     return {

@@ -1,7 +1,7 @@
 import type { UiResponse } from "@devvit/web/shared";
 import { isEqual } from "lodash";
 import { configurationPorts } from "./composition.js";
-import { changeThreadConfigs } from "./configuration/index.js";
+import { changeThreadConfigs, fingerprint } from "./configuration/index.js";
 import type { ChangeOutcome, ThreadConfig, ThreadSettings } from "./configuration/index.js";
 import type { Moderator } from "./moderators.js";
 import { authorise } from "./threadAccess.js";
@@ -22,8 +22,9 @@ import {
     repeatedToast,
     savedToast,
 } from "./threadText.js";
+import { lifecycleAfter, thenChoices } from "./threadThen.js";
+import type { Then } from "./threadThen.js";
 import type { ThreadToken } from "./threadTokens.js";
-import type { Again } from "./threadViews.js";
 import {
     noticed,
     readSubmittedThread,
@@ -42,8 +43,6 @@ import {
 /** A thread form submission, each field as submitted, not yet checked. */
 export type ThreadFormEvent = SettingsEvent & Readonly<{ thread: string | undefined; then: string | undefined }>;
 
-type Then = (typeof THEN)[keyof typeof THEN];
-
 /** A save of the settings, as the moderator submitted it. */
 interface SettingsSave {
     readonly moderator: Moderator;
@@ -56,41 +55,6 @@ interface SettingsSave {
     readonly running: boolean;
     /** The thread's final note, which a save of its settings keeps. */
     readonly finalNote: string | null | undefined;
-}
-
-type Lifecycle = Pick<ThreadSettings, "enabled" | "ended" | "sunset">;
-
-/**
- * Whether the thread runs after the save, and its lifecycle marks: Then decides a pause, resume, sunset or start again;
- * otherwise they stay as stored. The edit rebuilds the thread config from the settings it carries, so the marks are
- * always given.
- */
-export function lifecycleAfter(then: Then, current: ThreadConfig): Lifecycle {
-    const ended = current.ended === true ? { ended: true } : {};
-    const stored: Lifecycle = {
-        enabled: current.enabled,
-        ...ended,
-        ...(current.sunset === true ? { sunset: true } : {}),
-    };
-    switch (then) {
-        case THEN.saveAndPause:
-            return { ...stored, enabled: false };
-        case THEN.saveAndResume:
-            return { ...stored, enabled: true };
-        case THEN.saveAndSunset:
-            return { ...stored, sunset: true };
-        case THEN.saveAndCancelSunset:
-            return { enabled: current.enabled, ...ended };
-        case THEN.saveAndStartAgain:
-            return { enabled: true };
-        case THEN.save:
-        case THEN.saveThenText:
-        case THEN.saveThenLivePostText:
-        case THEN.rotateNow:
-        case THEN.endNow:
-        case THEN.delete:
-            return stored;
-    }
 }
 
 /**
@@ -148,7 +112,7 @@ function reshowSettings(submitted: SettingsSave, context: ThreadsContext): Resho
     const showWith =
         (values: SettingsValues): Reshow["again"] =>
         async (help: FieldHelp, notice: string | undefined): Promise<UiResponse> =>
-            await showThread(configName, { values, help, notice }, context);
+            await showThread(configName, { values, help, notice, then: submitted.then }, context);
     return {
         moderator: submitted.moderator.username,
         configName,
@@ -197,11 +161,11 @@ async function commitSettings(
     submitted: SettingsSave,
     context: ThreadsContext,
 ): Promise<UiResponse> {
-    const { configName, fingerprint } = request.token;
+    const { configName } = request.token;
     const outcome = await changeThreadConfigs(
         {
             change: { kind: "edit", configName, settings: request.settings },
-            expected: { kind: "thread", configName, fingerprint },
+            expected: { kind: "thread", configName, fingerprint: request.token.fingerprint },
             moderator: submitted.moderator.username,
             dropOwnText: false,
         },
@@ -210,36 +174,40 @@ async function commitSettings(
     return await answer(outcome, submitted, context);
 }
 
-/** The thread form again, with the moderator's values, after a value it never offers or no usable comment cap. */
+/**
+ * The thread form again, with the moderator's values and Then, after a value it never offers or no usable comment cap,
+ * as it opened (see Opened in threadViews.ts).
+ */
 async function showInvalid(
-    submitted: Readonly<{ moderator: Moderator; configName: string; values: SettingsValues }>,
-    again: Omit<Again<never>, "values">,
+    submission: ThreadSubmission,
+    again: Readonly<{ help: FieldHelp; notice: string | undefined; then: Then | undefined }>,
     context: ThreadsContext,
 ): Promise<UiResponse> {
+    const { moderator, token, event } = submission;
     console.warn(
-        `u/${submitted.moderator.username}'s thread form for thread config ${submitted.configName} held a value it does not take; showed it again.`,
+        `u/${moderator.username}'s thread form for thread config ${token.configName} held a value it does not take; showed it again.`,
     );
-    return await showThread(submitted.configName, { values: submitted.values, ...again }, context);
+    return await showThread(token.configName, { values: submittedSettings(event), ...again, opened: token }, context);
 }
 
-/** Reads the submitted settings and saves them. */
-async function saveSettings(submission: ThreadSubmission, context: ThreadsContext): Promise<UiResponse> {
+/** Reads the submitted settings and saves them, with what `then` does to the thread's lifecycle. */
+async function saveSettings(submission: ThreadSubmission, then: Then, context: ThreadsContext): Promise<UiResponse> {
     const { event, token, moderator } = submission;
-    const submitted = {
+    const read = readSettings(event);
+    if (read.kind === "invalid") {
+        return await showInvalid(submission, { ...read, then }, context);
+    }
+
+    const settings = { ...read.settings, ...lifecycleAfter(then, submission.current) };
+    const saved = {
         moderator,
         configName: token.configName,
         values: submittedSettings(event),
         opened: token.fields,
+        then,
+        running: settings.enabled,
+        finalNote: submission.current.finalNote,
     };
-    const read = readSettings(event);
-    const then = Object.values(THEN).find((candidate: Then): boolean => candidate === event.then);
-    if (read.kind === "invalid" || then === undefined) {
-        const again = read.kind === "invalid" ? read : { help: {}, notice: NOT_OFFERED_NOTICE };
-        return await showInvalid(submitted, { ...again, opened: token }, context);
-    }
-
-    const settings = { ...read.settings, ...lifecycleAfter(then, submission.current) };
-    const saved = { ...submitted, then, running: settings.enabled, finalNote: submission.current.finalNote };
     return await commitSettings({ token, settings }, saved, context);
 }
 
@@ -252,17 +220,26 @@ type ThreadSubmission = Readonly<{
 }>;
 
 /**
- * Opens the form a choice that asks first opens, saying whether the thread form held unsaved changes; saves for any
- * other choice.
+ * The Then chosen, if the form may submit it. A form opened on the thread as it stands may submit only what the thread
+ * offers now (a live post's own choices whether or not it has one now: their forms answer for one gone since). A form
+ * opened before a change since may submit any choice: the change path's fingerprint check answers its save, as a
+ * repeat of its own delivery or a conflict, and a form it opens shows the thread as it stands.
  */
-async function actOn(submission: ThreadSubmission, context: ThreadsContext): Promise<UiResponse> {
+function chosenThen(submission: ThreadSubmission): Then | undefined {
+    const { event, token, current } = submission;
+    const offered = token.fingerprint === fingerprint(current) ? thenChoices(current, true) : Object.values(THEN);
+    return offered.find((choice: Then): boolean => choice === event.then);
+}
+
+/** Opens the delete, End now or Rotate now form, saying whether the thread form held unsaved changes; else saves. */
+async function openOrSave(submission: ThreadSubmission, then: Then, context: ThreadsContext): Promise<UiResponse> {
     const { event, current } = submission;
     const unsaved = !isEqual(submittedSettings(event), settingsValuesOf(current));
-    if (event.then === THEN.delete) {
+    if (then === THEN.delete) {
         return await showDelete(current, unsaved, context);
     }
 
-    if (event.then === THEN.endNow) {
+    if (then === THEN.endNow) {
         return await showEndNow(
             current,
             { unsavedEdits: unsaved, finalNote: undefined, help: {}, notice: undefined },
@@ -270,11 +247,22 @@ async function actOn(submission: ThreadSubmission, context: ThreadsContext): Pro
         );
     }
 
-    if (event.then === THEN.rotateNow) {
+    if (then === THEN.rotateNow) {
         return await showRotateNow(current, unsaved, context);
     }
 
-    return await saveSettings(submission, context);
+    return await saveSettings(submission, then, context);
+}
+
+/**
+ * Opens the form a choice that asks first opens, saying whether the thread form held unsaved changes; saves for any
+ * other choice; a choice the form may not submit shows it again.
+ */
+async function actOn(submission: ThreadSubmission, context: ThreadsContext): Promise<UiResponse> {
+    const then = chosenThen(submission);
+    return then === undefined
+        ? await showInvalid(submission, { help: {}, notice: NOT_OFFERED_NOTICE, then: undefined }, context)
+        : await openOrSave(submission, then, context);
 }
 
 /**
