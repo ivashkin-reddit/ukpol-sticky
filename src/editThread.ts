@@ -13,7 +13,15 @@ import type { FieldHelp, SettingsValues } from "./threadFields.js";
 import { mergeOver } from "./threadMerge.js";
 import { readSettings, submittedSettings } from "./threadSettings.js";
 import type { SettingsEvent } from "./threadSettings.js";
-import { finalNoteHint, NOT_OFFERED_NOTICE, NOTHING_TO_CHANGE, repeatedToast, savedToast } from "./threadText.js";
+import {
+    finalNoteHint,
+    NEXT_FORMS,
+    nextFormFailedToast,
+    NOT_OFFERED_NOTICE,
+    NOTHING_TO_CHANGE,
+    repeatedToast,
+    savedToast,
+} from "./threadText.js";
 import type { ThreadToken } from "./threadTokens.js";
 import type { Again } from "./threadViews.js";
 import {
@@ -85,13 +93,42 @@ export function lifecycleAfter(then: Then, current: ThreadConfig): Lifecycle {
     }
 }
 
+/**
+ * The form a save's Then opens. The save already stands, so when the form cannot be shown (Reddit failing to read the
+ * live post, say), the answer is the save's toast saying so, not the route's "could not save that change"; the failure
+ * goes to the log.
+ */
+async function openAfterSave(
+    submitted: SettingsSave,
+    opening: Readonly<{ form: string; toast: string; open: () => Promise<UiResponse> }>,
+): Promise<UiResponse> {
+    try {
+        return await opening.open();
+    } catch (error: unknown) {
+        console.error(
+            `Saved u/${submitted.moderator.username}'s change to thread config ${submitted.configName}, but could not open ${opening.form}:`,
+            error,
+        );
+        return { showToast: nextFormFailedToast(opening.toast, opening.form, submitted.configName) };
+    }
+}
+
 /** What follows a save: the text form or the live post text form when the moderator chose one, otherwise `toast`. */
 async function next(submitted: SettingsSave, toast: string, context: ThreadsContext): Promise<UiResponse> {
+    const { configName } = submitted;
     switch (submitted.then) {
         case THEN.saveThenText:
-            return await showText(submitted.configName, noticed(toast), context);
+            return await openAfterSave(submitted, {
+                form: NEXT_FORMS.text,
+                toast,
+                open: async (): Promise<UiResponse> => await showText(configName, noticed(toast), context),
+            });
         case THEN.saveThenLivePostText:
-            return await showLivePostText(submitted.configName, noticed(toast), context);
+            return await openAfterSave(submitted, {
+                form: NEXT_FORMS.livePostText,
+                toast,
+                open: async (): Promise<UiResponse> => await showLivePostText(configName, noticed(toast), context),
+            });
         case THEN.save:
         case THEN.saveAndPause:
         case THEN.saveAndResume:

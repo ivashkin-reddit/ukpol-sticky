@@ -108,6 +108,14 @@ export function keptOwnTextToast(entry: ThreadEntry): string {
     return `Saved ${entry.configName}: ${changedFields(entry)}. Its live post keeps its own text until it rotates.`;
 }
 
+/** How a toast or log line names the forms a thread form's Then opens after its save. */
+export const NEXT_FORMS = { text: "the text form", livePostText: "the live post's text form" } as const;
+
+/** The toast after a save whose next form could not open: the save's own toast, then how to open it again. */
+export function nextFormFailedToast(toast: string, form: string, configName: string): string {
+    return `${toast} Sticky Manager could not open ${form}; open ${configName} again from Sticky Manager threads.`;
+}
+
 /** The toast after a change delivered again, which the first delivery already made. */
 export function repeatedToast(configName: string): string {
     return `Saved ${configName}.`;
