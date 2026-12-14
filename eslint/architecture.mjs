@@ -115,6 +115,31 @@ policies.push(
 
 const ARCHITECTURE_FILES = ["src/**/*.ts", "tests/**/*.ts"];
 
+const CHANGE_PATH = "src/configuration/changePath.ts";
+const SHOWN_TEXT = "src/shownText.ts";
+
+/**
+ * Only the change path writes the stored thread configs (INVARIANTS.md, "The change path writes every change"): a
+ * transaction on the list begins nowhere else. The store's adapter and tests define and drive it.
+ */
+const CHANGE_PATH_RESTRICTION = {
+    selector:
+        "MemberExpression[property.name='begin']:matches([object.name='threadConfigStore'], [object.property.name='threadConfigStore'])",
+    message:
+        "Only the change path (src/configuration/changePath.ts) begins a transaction on the thread configs; see INVARIANTS.md.",
+};
+
+/**
+ * Read-only text is shownText's, so the UI route edge can lay it out for the Reddit apps, which draw a disabled
+ * paragraph at one fixed size (src/server/clientLayout.ts). Identity selects are disabled too, but are not text.
+ */
+const SHOWN_TEXT_RESTRICTION = {
+    selector:
+        "ObjectExpression:has(> Property[key.name='disabled'][value.raw='true']):has(> Property[key.name='type'][value.value=/^(?:paragraph|string)$/])",
+    message:
+        "Build read-only text with shownText (src/shownText.ts): the UI route edge moves it into the description for the Reddit apps.",
+};
+
 export const architecture = defineConfig(
     {
         rules: {
@@ -122,23 +147,15 @@ export const architecture = defineConfig(
             "import-x/no-cycle": "error",
         },
     },
+    // ESLint keeps only the last setting of a rule for a file, so each file exempt from one restriction gets its own
+    // block naming the restriction it keeps.
     {
-        // Only the change path writes the stored thread configs (INVARIANTS.md, "The change path writes every
-        // change"): a transaction on the list begins nowhere else. The store's adapter and tests define and drive it.
         files: ["src/**/*.ts"],
-        ignores: ["src/configuration/changePath.ts", "**/*.test.ts"],
-        rules: {
-            "no-restricted-syntax": [
-                "error",
-                {
-                    selector:
-                        "MemberExpression[property.name='begin']:matches([object.name='threadConfigStore'], [object.property.name='threadConfigStore'])",
-                    message:
-                        "Only the change path (src/configuration/changePath.ts) begins a transaction on the thread configs; see INVARIANTS.md.",
-                },
-            ],
-        },
+        ignores: [CHANGE_PATH, SHOWN_TEXT, "**/*.test.ts"],
+        rules: { "no-restricted-syntax": ["error", CHANGE_PATH_RESTRICTION, SHOWN_TEXT_RESTRICTION] },
     },
+    { files: [CHANGE_PATH], rules: { "no-restricted-syntax": ["error", SHOWN_TEXT_RESTRICTION] } },
+    { files: [SHOWN_TEXT], rules: { "no-restricted-syntax": ["error", CHANGE_PATH_RESTRICTION] } },
     {
         files: ARCHITECTURE_FILES,
         // eslint-plugin-boundaries resolves imports through eslint-module-utils, which reads this legacy setting.

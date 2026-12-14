@@ -227,28 +227,62 @@ const BEGIN_TRANSACTION = [
     "}",
 ].join("\n");
 
-describe("the change path rule", (): void => {
-    it(
-        "reports a transaction on the thread configs begun outside the change path",
-        TEST_OPTIONS,
-        async (): Promise<void> => {
-            expect.assertions(1);
+/** Read-only text built as a form field, as only src/shownText.ts may build it. */
+const DISABLED_PARAGRAPH =
+    'export const LIST = { type: "paragraph", name: "list", label: "List", defaultValue: "a", disabled: true };';
 
-            await expect(
-                architectureFindings({ rule: "", file: "src/threads.ts", source: BEGIN_TRANSACTION }),
-            ).resolves.toStrictEqual(["no-restricted-syntax"]);
-        },
-    );
+/** A case for the restricted syntax rules: what it is, the file it is linted as, its source, and the findings. */
+type SyntaxCase = readonly [string, string, string, readonly string[]];
 
-    it("allows the change path to begin one", TEST_OPTIONS, async (): Promise<void> => {
+describe("the change path and shown text rules", (): void => {
+    it.for<SyntaxCase>([
+        [
+            "a transaction on the thread configs begun outside the change path",
+            "src/threads.ts",
+            BEGIN_TRANSACTION,
+            ["no-restricted-syntax"],
+        ],
+        [
+            "the change path beginning one",
+            "src/configuration/changePath.ts",
+            BEGIN_TRANSACTION.replace("./configuration/index.js", "./ports.js"),
+            [],
+        ],
+        ["src/shownText.ts beginning one", "src/shownText.ts", BEGIN_TRANSACTION, ["no-restricted-syntax"]],
+        [
+            "a disabled paragraph built outside src/shownText.ts",
+            "src/threads.ts",
+            DISABLED_PARAGRAPH,
+            ["no-restricted-syntax"],
+        ],
+        [
+            "a disabled string built outside src/shownText.ts",
+            "src/statusForm.ts",
+            DISABLED_PARAGRAPH.replace('"paragraph"', '"string"'),
+            ["no-restricted-syntax"],
+        ],
+        [
+            "a disabled paragraph built in the change path",
+            "src/configuration/changePath.ts",
+            DISABLED_PARAGRAPH,
+            ["no-restricted-syntax"],
+        ],
+        ["src/shownText.ts building one", "src/shownText.ts", DISABLED_PARAGRAPH, []],
+        [
+            "an identity select, which is disabled but not text",
+            "src/threadFieldLayouts.ts",
+            DISABLED_PARAGRAPH.replace('"paragraph"', '"select"'),
+            [],
+        ],
+        [
+            "an editable paragraph",
+            "src/threadFieldLayouts.ts",
+            DISABLED_PARAGRAPH.replace("disabled: true", "disabled: false"),
+            [],
+        ],
+    ])("finds %s", TEST_OPTIONS, async ([, file, source, findings]): Promise<void> => {
         expect.assertions(1);
 
-        await expect(
-            architectureFindings({
-                rule: "",
-                file: "src/configuration/changePath.ts",
-                source: BEGIN_TRANSACTION.replace("./configuration/index.js", "./ports.js"),
-            }),
-        ).resolves.toStrictEqual([]);
+        await expect(architectureFindings({ rule: "", file, source })).resolves.toStrictEqual(findings);
     });
 });
