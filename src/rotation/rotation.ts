@@ -205,7 +205,9 @@ async function releaseDeletedPostFromHandovers(postId: string, livePosts: LivePo
                     console.log(
                         `Post ${postId} was deleted, so the handover of thread config ${configName} will not retire it.`,
                     );
-                    await livePosts.saveHandover(configName, { newPostId: handover.newPostId });
+                    // The new post still takes the slot the handover kept for it.
+                    const { newPostId, slot } = handover;
+                    await livePosts.saveHandover(configName, { newPostId, ...(slot === undefined ? {} : { slot }) });
                 }
             },
         ),

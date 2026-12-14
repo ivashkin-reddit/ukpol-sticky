@@ -261,7 +261,7 @@ describe(forgetDeletedPost, (): void => {
     });
 
     it(
-        "stops a handover retiring a deleted post, which needs no end note or lock",
+        "stops a handover retiring a deleted post, which needs no end note or lock, keeping the slot its new post takes",
         TEST_OPTIONS,
         async (): Promise<void> => {
             expect.assertions(2);
@@ -270,12 +270,15 @@ describe(forgetDeletedPost, (): void => {
             const fakes = createFakeRotationPorts();
             fakes.livePosts.all.mockResolvedValue({ alpha: "t3_new" });
             fakes.livePosts.handovers.mockResolvedValue({
-                alpha: { newPostId: "t3_new", oldPostId: "t3_old", endNoteId: "t1_note" },
+                alpha: { newPostId: "t3_new", oldPostId: "t3_old", endNoteId: "t1_note", slot: 2 },
             });
 
             await forgetDeletedPost("t3_old", fakes.ports.livePosts);
 
-            expect(fakes.livePosts.saveHandover).toHaveBeenCalledExactlyOnceWith("alpha", { newPostId: "t3_new" });
+            expect(fakes.livePosts.saveHandover).toHaveBeenCalledExactlyOnceWith("alpha", {
+                newPostId: "t3_new",
+                slot: 2,
+            });
             expect(fakes.livePosts.forget).not.toHaveBeenCalled();
         },
     );
