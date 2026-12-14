@@ -54,14 +54,34 @@ async function unpinAndLock(post: ManagedPost, ports: EndingPorts): Promise<read
 }
 
 /**
+ * Forgets the ended post's comment cap and own text, and the ending; and the thread config's live post with them,
+ * unless another post is live by now, which is kept: the ending retired only the post it names.
+ */
+async function forgetEndedPost(configName: string, postId: string, ports: EndingPorts): Promise<void> {
+    const livePostId = await ports.livePosts.get(configName);
+    if (livePostId === undefined || livePostId === postId) {
+        await ports.livePosts.forget([configName], [postId]);
+        return;
+    }
+
+    console.warn(
+        `Thread config ${configName}'s live post is now ${livePostId}, not the ended post ${postId}, so it is kept.`,
+    );
+    await ports.livePosts.forgetEnding(configName);
+    await ports.livePosts.forgetOwnText(postId);
+    await ports.livePosts.forgetCommentCap(postId);
+}
+
+/**
  * Finishes a recorded ending: the final note, the unpin and the lock, each checked against what Reddit shows or the
- * record holds; then the thread config's live post, its comment cap and own text, and the ending are forgotten.
+ * record holds; then the ended post's records and the ending are forgotten, and the thread config's live post while it
+ * is still that post.
  */
 async function finishEnding(context: EndingContext): Promise<void> {
     const { configName, ending, ports } = context;
     const post = await ports.posts.get(ending.postId);
     const steps = [...(await addFinalNote(post, context)), ...(await unpinAndLock(post, ports))];
-    await ports.livePosts.forget([configName], [post.id]);
+    await forgetEndedPost(configName, post.id, ports);
     console.log(`Ended live post ${post.id} of thread config ${configName}: ${steps.join(", ")}.`);
 }
 

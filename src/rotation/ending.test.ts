@@ -51,6 +51,32 @@ describe(endLivePost, (): void => {
         },
     );
 
+    it(
+        "keeps a live post published since the ending was recorded, forgetting only the ended post's records",
+        TEST_OPTIONS,
+        async (): Promise<void> => {
+            expect.assertions(5);
+
+            silenceConsole("log");
+            const warnSpy = silenceConsole("warn");
+            const { fakes } = endingWorld();
+            fakes.livePosts.endings.mockResolvedValue({
+                budget: { postId: "t3_live", finalNote: "This thread has ended." },
+            });
+            fakes.livePosts.get.mockResolvedValue("t3_newer");
+
+            await endLivePost(BUDGET, "because it has ended", fakes.ports);
+
+            expect(fakes.livePosts.forget).not.toHaveBeenCalled();
+            expect(fakes.livePosts.forgetEnding).toHaveBeenCalledExactlyOnceWith("budget");
+            expect(fakes.livePosts.forgetOwnText).toHaveBeenCalledExactlyOnceWith("t3_live");
+            expect(fakes.livePosts.forgetCommentCap).toHaveBeenCalledExactlyOnceWith("t3_live");
+            expect(warnSpy).toHaveBeenCalledExactlyOnceWith(
+                "Thread config budget's live post is now t3_newer, not the ended post t3_live, so it is kept.",
+            );
+        },
+    );
+
     it("adds no comment without a final note, and still unpins and locks", TEST_OPTIONS, async (): Promise<void> => {
         expect.assertions(2);
 

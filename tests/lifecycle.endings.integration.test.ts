@@ -11,7 +11,9 @@ import {
     MANAGED_REGULAR_MT as REGULAR_MT,
     readChanges,
     readStoredThreadConfigs,
+    rotateNowBody,
     storedThread as stored,
+    threadFormBody,
 } from "./support/harnessManagement.js";
 import {
     addHarnessComment,
@@ -132,6 +134,38 @@ describe("an ending's recovery, on the harness", (): void => {
                 { id: "t1_harness0001", postId, text: "Thanks.", distinguished: true, sticky: true },
             ]);
             await expect(rotationPorts(world.context).livePosts.endings()).resolves.toStrictEqual({});
+        },
+    );
+
+    devvitIt(
+        "finishes the ending of a thread started again before Rotate now replaces its post, so the refresh keeps the new one",
+        TEST_OPTIONS,
+        async (): Promise<void> => {
+            expect.assertions(5);
+
+            const { world, postId } = await managedWorld([REGULAR_MT]);
+            silenceConsole("error");
+            await failNextLock();
+            await world.deliver("/internal/forms/end-now", endNowBody(REGULAR_MT, "end", "Thanks."));
+            const ended = await stored(world.context, "regular-mt");
+            // Started again, with its refresh yet to run: postId is still its live post, and its ending still recorded.
+            await world.deliver(
+                "/internal/forms/thread",
+                threadFormBody(ended ?? REGULAR_MT, { then: ["save-start-again"] }),
+            );
+            const started = await stored(world.context, "regular-mt");
+
+            await world.deliver("/internal/forms/rotate-now", rotateNowBody(started ?? REGULAR_MT, postId, "rotate"));
+            const replacement = await rotationPorts(world.context).livePosts.get("regular-mt");
+            await world.deliver("/internal/jobs/refresh", REFRESH_JOB);
+
+            await expect(readHarnessComments(postId)).resolves.toStrictEqual([
+                { id: "t1_harness0001", postId, text: "Thanks.", distinguished: true, sticky: true },
+            ]);
+            await expect(readHarnessPostState(postId)).resolves.toHaveProperty("locked", true);
+            await expect(rotationPorts(world.context).livePosts.endings()).resolves.toStrictEqual({});
+            expect(replacement).not.toBe(postId);
+            await expect(rotationPorts(world.context).livePosts.get("regular-mt")).resolves.toBe(replacement);
         },
     );
 

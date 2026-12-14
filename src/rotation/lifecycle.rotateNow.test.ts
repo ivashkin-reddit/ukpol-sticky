@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { freezeTime } from "../../tests/support/fakeClock.js";
 import { createFakePost } from "../../tests/support/fakePosts.js";
+import type { FakePost } from "../../tests/support/fakePosts.js";
 import type { FakeRotationPorts } from "../../tests/support/fakeRotationPorts.js";
 import { DAILY_CONFIG } from "../../tests/support/rotationFixtures.js";
 import { silenceConsole } from "../../tests/support/silenceConsole.js";
@@ -16,7 +17,7 @@ const TEST_OPTIONS = { timeout: 1000 };
 
 const REQUEST = { configName: DAILY_CONFIG.name, livePostId: "t3_old", moderator: "mod_user" };
 
-type RotateWorld = Readonly<{ fakes: FakeRotationPorts; store: LivePostStore }>;
+type RotateWorld = Readonly<{ fakes: FakeRotationPorts; old: FakePost; store: LivePostStore }>;
 
 /** daily-thread running, its live post t3_old, kept in memory; publishing gives t3_new. */
 function rotateWorld(): RotateWorld {
@@ -40,7 +41,7 @@ function rotateWorld(): RotateWorld {
         async (id: string): Promise<ManagedPost> => await Promise.resolve(id === "t3_new" ? fresh.post : old.post),
     );
     fakes.posts.publish.mockResolvedValue(fresh.post);
-    return { fakes, store };
+    return { fakes, old, store };
 }
 
 describe(rotateThreadNow, (): void => {
@@ -120,6 +121,27 @@ describe(rotateThreadNow, (): void => {
 
             await expect(rotateThreadNow(REQUEST, fakes.ports)).resolves.toStrictEqual({ kind: "changed" });
             expect(fakes.posts.publish).not.toHaveBeenCalled();
+        },
+    );
+
+    it(
+        "finishes an ending recorded before the thread was started again, then publishes the replacement",
+        TEST_OPTIONS,
+        async (): Promise<void> => {
+            expect.assertions(4);
+
+            silenceConsole("log");
+            const { fakes, old, store } = rotateWorld();
+            // Its ending was interrupted, and a moderator then started it again.
+            store.endings.set("daily-thread", { postId: "t3_old", finalNote: "This thread has ended." });
+
+            await expect(rotateThreadNow(REQUEST, fakes.ports)).resolves.toStrictEqual({
+                kind: "rotated",
+                published: { id: "t3_new", title: "New" },
+            });
+            expect(old.addComment).toHaveBeenCalledExactlyOnceWith({ text: "This thread has ended." });
+            expect(store.endings.size).toBe(0);
+            expect(store.livePostIds.get("daily-thread")).toBe("t3_new");
         },
     );
 

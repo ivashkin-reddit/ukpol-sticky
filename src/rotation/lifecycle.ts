@@ -2,7 +2,7 @@ import { keptTitle } from "../changes/index.js";
 import type { PostRef } from "../changes/index.js";
 import { fingerprint, isOneOff } from "../configuration/index.js";
 import type { ChangeOutcome, ThreadConfig } from "../configuration/index.js";
-import { endLivePost } from "./ending.js";
+import { endLivePost, finishRecordedEnding } from "./ending.js";
 import type { ThreadRefresher } from "./lockedRefresh.js";
 import type { RotationPorts } from "./ports.js";
 import { findRunningThreadConfig, findThreadConfig } from "./refreshSchedule.js";
@@ -29,7 +29,9 @@ export type RotateNowOutcome =
 
 /**
  * Rotate now, holding the lock: finishes any unfinished handover, then rotates the live post `livePostId`, if it is
- * still the live post. "unchanged" when it is not: a form delivered again, or a rotation in between.
+ * still the live post. "unchanged" when it is not: a form delivered again, or a rotation in between. An ending recorded
+ * before the thread was started again is finished first, as a refresh finishes it: it retires the post with its final
+ * note, and the rotation publishes the replacement, so no rotation leaves a stale ending to retire a later post.
  */
 function rotateNowUnlocked(livePostId: string, moderator: string): ThreadRefresher {
     return async (config: ThreadConfig, ports): Promise<ThreadOutcome> => {
@@ -41,7 +43,9 @@ function rotateNowUnlocked(livePostId: string, moderator: string): ThreadRefresh
         console.log(
             `Rotating thread config ${config.name}: replacing live post ${livePostId}, because u/${moderator} rotated it now.`,
         );
-        await rotateLivePost(await ports.posts.get(livePostId), config, ports);
+        await finishRecordedEnding(config.name, ports);
+        const stillLive = (await ports.livePosts.get(config.name)) === livePostId;
+        await rotateLivePost(stillLive ? await ports.posts.get(livePostId) : undefined, config, ports);
         return "rotated";
     };
 }

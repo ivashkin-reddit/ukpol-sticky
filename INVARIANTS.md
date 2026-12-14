@@ -77,7 +77,7 @@ A change is checked against the fingerprint of the thread, or of the list, that 
 A thread's live post is published, rotated, ended, given its own text or forgotten only by code holding the thread's lock; code that finds the lock held changes nothing and says so. A moderator's pin of a managed post takes the same lock.
 
 - **Breaks:** two replacements for one thread; a pin interleaved with a rotation.
-- **Kept by:** `withThreadLock` in [threadRefresh.ts](src/rotation/threadRefresh.ts) (every refresh, Rotate now and End now); [ownText.ts](src/rotation/ownText.ts); [forgetThreadConfigs.ts](src/rotation/forgetThreadConfigs.ts); `holdLivePostLock` in [managedPosts.ts](src/rotation/managedPosts.ts).
+- **Kept by:** `withThreadLock` in [lockedRefresh.ts](src/rotation/lockedRefresh.ts) (every refresh, Rotate now and End now); [ownText.ts](src/rotation/ownText.ts); [forgetThreadConfigs.ts](src/rotation/forgetThreadConfigs.ts); `holdLivePostLock` in [managedPosts.ts](src/rotation/managedPosts.ts).
 - **Checked by:**
     - [rotation.concurrency.test.ts](src/rotation/rotation.concurrency.test.ts): "publish one replacement when two comments reach the comment cap together"
     - [pinToSlot.test.ts](src/highlights/pinToSlot.test.ts): "is busy, pinning and recording nothing, while the managed thread's refresh holds its lock"
@@ -89,12 +89,18 @@ A thread's live post is published, rotated, ended, given its own text or forgott
 
 Every step after a rotation publishes its post runs in `finishHandover`, and first checks what Reddit shows or the handover records. Every ending goes through `endLivePost`, which records it in `PendingEndings` before any step, and its final note's comment once added. The next refresh finishes an interrupted rotation or ending without repeating a step; a new rotation or ending step follows the same rule.
 
-- **Breaks:** two live posts for one thread; a retired post left pinned; a final note posted twice.
-- **Kept by:** [threadRefresh.ts](src/rotation/threadRefresh.ts); [ending.ts](src/rotation/ending.ts).
+A recorded ending is finished before anything else acts on its thread's live post, whatever has happened to the thread since (started again, paused or deleted): every refresh and Rotate now finish it first, End now through `endLivePost`, and forgetting a deleted thread before it forgets. Finishing an ending forgets the thread's live post only while it is the post the ending names. A new action on a live post finishes a recorded ending first.
+
+- **Breaks:** two live posts for one thread; a retired post left pinned; a final note posted twice; a stale ending that stops tracking a later live post, left open with nothing to rotate it.
+- **Kept by:** [threadRefresh.ts](src/rotation/threadRefresh.ts); [ending.ts](src/rotation/ending.ts); `rotateNowUnlocked` in [lifecycle.ts](src/rotation/lifecycle.ts); `forgetHeld` in [forgetThreadConfigs.ts](src/rotation/forgetThreadConfigs.ts).
 - **Checked by:**
     - [rotateLivePost.faults.test.ts](src/rotation/rotateLivePost.faults.test.ts): "is finished by the retry when $failing fails"
     - [ending.faults.test.ts](src/rotation/ending.faults.test.ts): "distinguishes the recorded final note again, adding no second one, after a failure"
     - [lifecycle.endings.integration.test.ts](tests/lifecycle.endings.integration.test.ts): "finishes an ending a failed lock interrupted, adding the final note once"
+    - [threadRefresh.unfinishedEnding.test.ts](src/rotation/threadRefresh.unfinishedEnding.test.ts): "is finished by the refresh of a thread started again, which then publishes a new live post"
+    - [lifecycle.rotateNow.test.ts](src/rotation/lifecycle.rotateNow.test.ts): "finishes an ending recorded before the thread was started again, then publishes the replacement"
+    - [ending.test.ts](src/rotation/ending.test.ts): "keeps a live post published since the ending was recorded, forgetting only the ended post's records"
+    - [lifecycle.endings.integration.test.ts](tests/lifecycle.endings.integration.test.ts): "finishes the ending of a thread started again before Rotate now replaces its post, so the refresh keeps the new one"
 
 ### A thread is deleted only once its ending is done
 
@@ -109,13 +115,14 @@ End it first deletes a thread only after End now has ended its live post; an end
 
 ### Paused and ended threads stay as they are
 
-A paused thread's live post is never rotated or ended. An ended thread stays ended, through restores and upgrades, until a moderator starts it again.
+A paused thread's live post is never rotated, and is ended only to finish an ending recorded before the thread was paused, which its moderators had already decided. An ended thread stays ended, through restores and upgrades, until a moderator starts it again.
 
 - **Breaks:** a thread moderators stopped, changing under them.
-- **Kept by:** `refreshThreadConfig` and `findRunningThreadOf` in [rotation.ts](src/rotation/rotation.ts); `findRunningThreadConfig` in [refreshSchedule.ts](src/rotation/refreshSchedule.ts).
+- **Kept by:** `refreshThreadConfig` and `findRunningThreadOf` in [rotation.ts](src/rotation/rotation.ts); `refreshUnlocked` in [threadRefresh.ts](src/rotation/threadRefresh.ts); `findRunningThreadConfig` in [refreshSchedule.ts](src/rotation/refreshSchedule.ts).
 - **Checked by:**
     - [rotation.postEvents.test.ts](src/rotation/rotation.postEvents.test.ts): "leaves a paused thread config's live post alone, logging nothing"
     - [rotation.test.ts](src/rotation/rotation.test.ts): "neither refreshes nor forgets a paused thread config: its pending refresh is cancelled and none is recorded"
+    - [threadRefresh.unfinishedEnding.test.ts](src/rotation/threadRefresh.unfinishedEnding.test.ts): "is finished by the refresh of a paused thread, which then stops refreshing it"
     - [lifecycle.rotateNow.test.ts](src/rotation/lifecycle.rotateNow.test.ts): "refuses %s"
     - [lifecycle.endings.integration.test.ts](tests/lifecycle.endings.integration.test.ts): "keeps an ended thread ended when an install restores it, publishing nothing"
 
@@ -123,7 +130,7 @@ A paused thread's live post is never rotated or ended. An ended thread stays end
 
 ### Every running thread has a refresh to come
 
-Each running thread, and each ended one with its ending left to finish, has a pending refresh, or the hourly refresh check requests one. A refresh past its time is replaced.
+Each running thread, and each thread with an ending left to finish (ended, paused or started again), has a pending refresh, or the hourly refresh check requests one. A refresh past its time is replaced.
 
 - **Breaks:** a thread that silently never rotates, or never ends.
 - **Kept by:** [refreshCheck.ts](src/rotation/refreshCheck.ts); [refreshSchedule.ts](src/rotation/refreshSchedule.ts).
@@ -131,6 +138,7 @@ Each running thread, and each ended one with its ending left to finish, has a pe
     - [refreshCheck.test.ts](src/rotation/refreshCheck.test.ts): "requests a refresh of a thread config with a schedule and none pending, and logs it as an error"
     - [refreshCheck.test.ts](src/rotation/refreshCheck.test.ts): "replaces a refresh more than ten minutes past its time"
     - [refreshCheck.lifecycle.test.ts](src/rotation/refreshCheck.lifecycle.test.ts): "requests a refresh of an ended thread that still has a live post, none pending"
+    - [refreshCheck.lifecycle.test.ts](src/rotation/refreshCheck.lifecycle.test.ts): "requests a refresh of a thread %s with an unfinished ending"
 
 ### A failed refresh is retried
 
