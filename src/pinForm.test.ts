@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { fieldNamed } from "../tests/support/formFields.js";
 import type { HighlightEntry } from "./highlights/index.js";
 import { layOutPinForm } from "./pinForm.js";
-import type { PinView } from "./pinForm.js";
+import type { PinChoices, PinView } from "./pinForm.js";
 
 // Unit tests run in milliseconds; a second is far beyond any legitimate run.
 const TEST_OPTIONS = { timeout: 1000 };
@@ -191,5 +191,25 @@ describe("pin to slot's prompts", (): void => {
         expect.assertions(1);
 
         expect(fieldNamed(layOutPinForm(view()).fields, name)?.helpText).toBe(help);
+    });
+});
+
+describe("the pin form shown again with the moderator's choices", (): void => {
+    it.for<readonly [string, PinChoices, readonly string[], readonly string[]]>([
+        ["a slot and label", { slot: 1, label: "event" }, ["1"], ["event"]],
+        ["Not pinned and no label", { slot: undefined, label: undefined }, ["none"], ["none"]],
+        [
+            "a slot the form no longer offers, which falls back to its usual choice",
+            { slot: 6, label: "announcement" },
+            ["3"],
+            ["announcement"],
+        ],
+    ])("keeps %s", TEST_OPTIONS, ([, chosen, slot, label]): void => {
+        expect.assertions(2);
+
+        const form = layOutPinForm(view({ chosen }));
+
+        expect(fieldNamed(form.fields, "slot")?.defaultValue).toStrictEqual(slot);
+        expect(fieldNamed(form.fields, "label")?.defaultValue).toStrictEqual(label);
     });
 });

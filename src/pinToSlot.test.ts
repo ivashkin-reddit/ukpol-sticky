@@ -7,6 +7,7 @@ import { createFakeDevvitContext, listingOf } from "../tests/support/fakeDevvitC
 import { createFakeHighlights, fakeManagedPostLock, unlabelled } from "../tests/support/fakeHighlights.js";
 import type { FakeHighlights } from "../tests/support/fakeHighlights.js";
 import { createFakeRotationPorts } from "../tests/support/fakeRotationPorts.js";
+import { fieldNamed } from "../tests/support/formFields.js";
 import { STICKY_CONFIG } from "../tests/support/rotationFixtures.js";
 import { silenceConsole } from "../tests/support/silenceConsole.js";
 import { highlightsPorts, rotationPorts } from "./composition.js";
@@ -232,7 +233,7 @@ describe(onPinForm, (): void => {
         "shows the form again with the post Reddit would unpin when all six are taken, having confirmed %s",
         TEST_OPTIONS,
         async ([confirmUnpin, confirmed]: readonly [string | undefined, string]): Promise<void> => {
-            expect.assertions(3);
+            expect.assertions(5);
 
             const logSpy = silenceConsole("log");
             const six = unlabelled("t3_a", "t3_b", "t3_c", "t3_d", "t3_e", "t3_f");
@@ -246,6 +247,8 @@ describe(onPinForm, (): void => {
             expect(logSpy).toHaveBeenCalledExactlyOnceWith(
                 `Showed the pin form for post t3_ama to u/mod_user again: pinning it would unpin t3_f, and ${confirmed}.`,
             );
+            expect(fieldNamed(response.showForm?.form.fields ?? [], "slot")?.defaultValue).toStrictEqual(["2"]);
+            expect(fieldNamed(response.showForm?.form.fields ?? [], "label")?.defaultValue).toStrictEqual(["event"]);
         },
     );
 

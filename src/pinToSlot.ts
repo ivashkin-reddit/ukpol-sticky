@@ -7,6 +7,7 @@ import type { HighlightLabel, PinOutcome } from "./highlights/index.js";
 import { authoriseManager } from "./moderators.js";
 import type { Moderator, ModeratorsContext } from "./moderators.js";
 import { KEEP_PINNED, layOutPinForm, NO_LABEL, NOT_PINNED, PIN_FORM_NAME } from "./pinForm.js";
+import type { PinChoices } from "./pinForm.js";
 import {
     BUSY_TOAST,
     confirmNotice,
@@ -64,12 +65,18 @@ async function readPost(postId: string | undefined, context: PinContext): Promis
     return postId === undefined ? undefined : await highlightsPorts(context).highlights.readPost(postId);
 }
 
-async function showForm(post: PostRef, notice: string | undefined, context: PinContext): Promise<UiResponse> {
+/** The pin form for the post; shown again to confirm, with the slot and label the moderator `chosen`. */
+async function showForm(
+    post: PostRef,
+    shown: Readonly<{ notice: string | undefined; chosen?: PinChoices }>,
+    context: PinContext,
+): Promise<UiResponse> {
     const [highlights, managedBy] = await Promise.all([
         describeHighlights(post.id, highlightsPorts(context).highlights),
         findManagingThread(post.id, rotationPorts(context)),
     ]);
-    return { showForm: { name: PIN_FORM_NAME, form: layOutPinForm({ post, highlights, managedBy, notice }) } };
+    const form = layOutPinForm({ post, highlights, managedBy, notice: shown.notice, chosen: shown.chosen });
+    return { showForm: { name: PIN_FORM_NAME, form } };
 }
 
 /** The slot chosen: 1 to 6, undefined for "Not pinned"; "invalid" for anything else, a missing choice included. */
@@ -113,13 +120,17 @@ function answer(outcome: Exclude<PinOutcome, Readonly<{ kind: "confirm" }>>, acc
 /** Shows the pin form again, logging why. */
 async function showAgain(
     access: AllowedPin,
-    reason: Readonly<{ notice: string | undefined; why: string }>,
+    reason: Readonly<{ notice: string | undefined; why: string; chosen?: PinChoices }>,
     context: PinContext,
 ): Promise<UiResponse> {
     console.log(
         `Showed the pin form for post ${access.post.id} to u/${access.moderator.username} again: ${reason.why}.`,
     );
-    return await showForm(access.post, reason.notice, context);
+    return await showForm(
+        access.post,
+        { notice: reason.notice, ...(reason.chosen === undefined ? {} : { chosen: reason.chosen }) },
+        context,
+    );
 }
 
 /** The moderator allowed to pin, and the post read from Reddit as this subreddit's; otherwise the refusal. */
@@ -138,12 +149,12 @@ async function authorisePost(postId: string | undefined, context: PinContext): P
 /** Shows the pin form again, asking the moderator to confirm the post Reddit would unpin. */
 async function askToConfirm(
     access: AllowedPin,
-    pending: Readonly<{ wouldUnpin: PostRef; confirmed: string | undefined }>,
+    pending: Readonly<{ wouldUnpin: PostRef; confirmed: string | undefined; chosen: PinChoices }>,
     context: PinContext,
 ): Promise<UiResponse> {
     const confirmed = pending.confirmed === undefined ? "nothing was confirmed" : "another post was confirmed";
     const why = `pinning it would unpin ${pending.wouldUnpin.id}, and ${confirmed}`;
-    return await showAgain(access, { notice: confirmNotice(pending.wouldUnpin), why }, context);
+    return await showAgain(access, { notice: confirmNotice(pending.wouldUnpin), why, chosen: pending.chosen }, context);
 }
 
 /** The moderator chose to keep the highlights as they are: nothing is pinned, and the toast names what stays. */
@@ -167,7 +178,7 @@ function readChoices(
 /** The post menu item: the pin form for the post, for a moderator who may change posts. */
 export async function onPinMenu(event: PinMenuEvent, context: PinContext): Promise<UiResponse> {
     const access = await authorisePost(event.postId, context);
-    return access.kind === "refused" ? access.response : await showForm(access.post, undefined, context);
+    return access.kind === "refused" ? access.response : await showForm(access.post, { notice: undefined }, context);
 }
 
 /**
@@ -198,6 +209,10 @@ export async function onPinForm(event: PinFormEvent, context: PinContext): Promi
         highlightsPorts(context),
     );
     return outcome.kind === "confirm"
-        ? await askToConfirm(access, { wouldUnpin: outcome.wouldUnpin, confirmed: event.confirmUnpin }, context)
+        ? await askToConfirm(
+              access,
+              { wouldUnpin: outcome.wouldUnpin, confirmed: event.confirmUnpin, chosen: choices },
+              context,
+          )
         : answer(outcome, access);
 }

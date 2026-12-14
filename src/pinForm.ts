@@ -35,6 +35,25 @@ export interface PinView {
     readonly managedBy: ManagingThread | undefined;
     /** A line the description opens with, such as why the form is shown again. */
     readonly notice: string | undefined;
+    /** The moderator's slot and label, when the form is shown again to confirm the post Reddit would unpin. */
+    readonly chosen?: PinChoices | undefined;
+}
+
+/** The slot (undefined for "Not pinned") and label (undefined for "None") a moderator chose. */
+export type PinChoices = Readonly<{ slot: number | undefined; label: HighlightLabel | undefined }>;
+
+/** The slot the form chooses: the moderator's while the form still offers it, else the post's own, else the next free. */
+function chosenSlot(view: PinView, offered: readonly number[], usual: number): string {
+    if (view.chosen === undefined) {
+        return String(usual);
+    }
+
+    const { slot } = view.chosen;
+    if (slot === undefined) {
+        return NOT_PINNED;
+    }
+
+    return offered.includes(slot) ? String(slot) : String(usual);
 }
 
 type Option = Readonly<{ label: string; value: string }>;
@@ -81,7 +100,7 @@ function slotField(view: PinView): FormField {
             ...slots.map((slot: number): Option => ({ label: slotName(slot), value: String(slot) })),
             { label: "Not pinned", value: NOT_PINNED },
         ],
-        defaultValue: [String(current === 0 ? highest : current)],
+        defaultValue: [chosenSlot(view, slots, current === 0 ? highest : current)],
         required: true,
         helpText: PIN_PROMPTS.slot,
     };
@@ -90,7 +109,8 @@ function slotField(view: PinView): FormField {
 function labelField(view: PinView): FormField {
     const current = view.highlights.entries.find((entry: HighlightEntry): boolean => entry.post.id === view.post.id);
     const fallback: HighlightLabel | undefined = view.managedBy === undefined ? undefined : "megathread";
-    const chosen = current === undefined ? fallback : current.label;
+    const usual = current === undefined ? fallback : current.label;
+    const chosen = view.chosen === undefined ? usual : view.chosen.label;
     return {
         type: "select",
         name: PIN_FIELDS.label,
