@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { REPLACE_ENTRY } from "../tests/support/changeFixtures.js";
-import type { ThreadConfig } from "./configuration/index.js";
+import type { ListProblem, ThreadConfig } from "./configuration/index.js";
 import { describeImportSummary, importedToast } from "./importText.js";
 import type { SummarisedImport } from "./importText.js";
+import { MAX_FIELD_TEXT } from "./statusText.js";
 
 // Unit tests run in milliseconds; a second is far beyond any legitimate run.
 const TEST_OPTIONS = { timeout: 1000 };
@@ -86,5 +87,20 @@ describe(describeImportSummary, (): void => {
         expect.assertions(1);
 
         expect(describeImportSummary(summary)).toBe(expected);
+    });
+
+    it("cuts each long problem, and keeps every line", TEST_OPTIONS, (): void => {
+        expect.assertions(1);
+
+        const problem: ListProblem = {
+            kind: "config",
+            problem: { kind: "invalidSchema", errors: "e".repeat(MAX_FIELD_TEXT) },
+        };
+        const lead = "The thread configs are invalid: ";
+        const cutProblem = `${lead}${"e".repeat(MAX_FIELD_TEXT - lead.length - 1)}…`;
+
+        expect(
+            describeImportSummary({ ...SUMMARY, diff: NO_DIFF, changedFields: [], problems: [problem, problem] }),
+        ).toBe(["It cannot be imported:", cutProblem, cutProblem].join("\n"));
     });
 });

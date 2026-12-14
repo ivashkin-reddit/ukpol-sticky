@@ -1,6 +1,7 @@
 import type { ReplaceEntry } from "./changes/index.js";
 import { describeFields, describeListProblem } from "./configuration/index.js";
-import type { ChangedThread, ImportSummary, ThreadConfig } from "./configuration/index.js";
+import type { ChangedThread, ImportSummary, ListProblem, ThreadConfig } from "./configuration/index.js";
+import { cut } from "./statusText.js";
 
 // The import forms' wording, in CONTEXT.md's terms: what an import would do, and its toasts and notices.
 
@@ -49,7 +50,10 @@ export function describeImportSummary(summary: SummarisedImport): string {
         ...diff.resumed.map((name: string): string => `Resumes ${name}.`),
         ...(summary.problems.length === 0
             ? []
-            : ["It cannot be imported:", ...summary.problems.map(describeListProblem)]),
+            : [
+                  "It cannot be imported:",
+                  ...summary.problems.map((problem: ListProblem): string => cut(describeListProblem(problem))),
+              ]),
     ];
     return lines.length === 0 ? "It changes nothing." : lines.join("\n");
 }
