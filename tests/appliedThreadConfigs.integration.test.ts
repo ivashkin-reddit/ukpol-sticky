@@ -148,3 +148,25 @@ describe("the refresh check, with thread configs stored since the last refresh",
         await expect(refreshJobIds()).resolves.toStrictEqual(pendingIds);
     });
 });
+
+describe("the pin placed, on the harness", (): void => {
+    devvitIt(
+        "is kept from an applied version that a failed refresh's version replaces, as after an upgrade",
+        TEST_OPTIONS,
+        async (): Promise<void> => {
+            expect.assertions(2);
+
+            const applied = rotationPorts(HARNESS_CONTEXT).appliedThreadConfigs;
+            // Recorded before the pin placed had its own record: the applied version's pin is the pin placed.
+            await redis.hSet("AppliedThreadConfigsByName", {
+                "daily-thread": JSON.stringify({ ...DAILY_CONFIG, slot: 1 }),
+            });
+
+            // A failed refresh records the version it tried, which moves the post to slot 2.
+            await applied.record({ ...DAILY_CONFIG, slot: 2 });
+
+            await expect(applied.readPinPlaced("daily-thread")).resolves.toStrictEqual({ kind: "slot", slot: 1 });
+            await expect(redis.hGet("PinsPlacedByName", "daily-thread")).resolves.toBe('{"kind":"slot","slot":1}');
+        },
+    );
+});

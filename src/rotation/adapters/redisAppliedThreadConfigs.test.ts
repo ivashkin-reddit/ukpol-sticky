@@ -169,6 +169,51 @@ describe(redisAppliedThreadConfigs, (): void => {
         });
     });
 
+    it(
+        "keeps the replaced version's pin as the pin placed when none is recorded, before recording the new version",
+        TEST_OPTIONS,
+        async (): Promise<void> => {
+            expect.assertions(3);
+
+            // As after an upgrade from before the pin placed had its own record: the applied version's pin is it.
+            const { redis } = createFakeDevvitContext();
+            redis.hGet.mockImplementation(
+                async (key: string): Promise<string | undefined> =>
+                    await Promise.resolve(
+                        key === "AppliedThreadConfigsByName" ? JSON.stringify({ ...CONFIG, slot: 2 }) : undefined,
+                    ),
+            );
+
+            await redisAppliedThreadConfigs(redis).record({ ...CONFIG, slot: 4 });
+
+            expect(redis.hSetNX).toHaveBeenCalledExactlyOnceWith(
+                "PinsPlacedByName",
+                "daily-thread",
+                '{"kind":"slot","slot":2}',
+            );
+            expect(redis.hSet).toHaveBeenCalledExactlyOnceWith("AppliedThreadConfigsByName", {
+                "daily-thread": JSON.stringify({ ...CONFIG, slot: 4 }),
+            });
+            expect(redis.hSetNX).toHaveBeenCalledBefore(redis.hSet);
+        },
+    );
+
+    it("leaves a recorded pin placed as it is when it records a new version", TEST_OPTIONS, async (): Promise<void> => {
+        expect.assertions(1);
+
+        const { redis } = createFakeDevvitContext();
+        redis.hGet.mockImplementation(
+            async (key: string): Promise<string | undefined> =>
+                await Promise.resolve(
+                    key === "PinsPlacedByName" ? '{"kind":"slot","slot":3}' : JSON.stringify({ ...CONFIG, slot: 2 }),
+                ),
+        );
+
+        await redisAppliedThreadConfigs(redis).record({ ...CONFIG, slot: 4 });
+
+        expect(redis.hSetNX).not.toHaveBeenCalled();
+    });
+
     it("lists the names of the thread configs recorded", TEST_OPTIONS, async (): Promise<void> => {
         expect.assertions(1);
 

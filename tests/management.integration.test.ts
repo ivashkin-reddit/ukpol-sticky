@@ -262,7 +262,6 @@ describe("own text, import and restore on the harness", (): void => {
             await expect(redis.hKeys("AppliedMigrations")).resolves.toStrictEqual([
                 "refresh-records-per-thread",
                 "retire-config-page",
-                "pins-placed",
             ]);
         },
     );

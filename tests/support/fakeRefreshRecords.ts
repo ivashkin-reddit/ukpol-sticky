@@ -72,6 +72,11 @@ export function createFakeAppliedThreadConfigs(configs: readonly ThreadConfig[])
         record: vi
             .fn<AppliedThreadConfigs["record"]>()
             .mockImplementation(async (config: ThreadConfig): Promise<void> => {
+                const replaced = applied.get(config.name);
+                if (replaced !== undefined && !placed.has(config.name)) {
+                    placed.set(config.name, getPin(replaced));
+                }
+
                 applied.set(config.name, config);
                 await Promise.resolve();
             }),

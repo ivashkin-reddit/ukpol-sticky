@@ -9,10 +9,10 @@ import type { AppliedThreadConfigs } from "../ports.js";
 // applied keeps the order it was stored in then.
 const APPLIED_THREAD_CONFIGS = "AppliedThreadConfigsByName";
 // Live state too: a hash from each thread config's name to the pin its live post was last placed for, as JSON, written
-// only when a refresh succeeds.
+// when a refresh succeeds, and kept from the applied version a new one replaces while none is written.
 const PINS_PLACED = "PinsPlacedByName";
 
-export type AppliedThreadConfigsRedis = RedisPort<"hDel" | "hGet" | "hKeys" | "hSet">;
+export type AppliedThreadConfigsRedis = RedisPort<"hDel" | "hGet" | "hKeys" | "hSet" | "hSetNX">;
 
 function parseJson(stored: string): unknown {
     try {
@@ -73,6 +73,23 @@ async function readPlaced(redis: AppliedThreadConfigsRedis, configName: string):
     return pin;
 }
 
+/**
+ * Before a new applied version replaces the old one: records the old one's pin as the pin placed, unless one is
+ * recorded. Until a refresh records it (as after an upgrade from before it had its own record), the applied version's
+ * pin is the pin placed, so a failed refresh's version must not take its place. Only if none is recorded meanwhile, so
+ * a pin a refresh just recorded is never replaced.
+ */
+async function keepPinPlaced(redis: AppliedThreadConfigsRedis, configName: string): Promise<void> {
+    if ((await redis.hGet(PINS_PLACED, configName)) !== undefined) {
+        return;
+    }
+
+    const applied = await readApplied(redis, configName);
+    if (applied !== undefined) {
+        await redis.hSetNX(PINS_PLACED, configName, JSON.stringify(getPin(applied)));
+    }
+}
+
 /** The version of each thread config that its last refresh applied, and the pin its live post was placed for. */
 export function redisAppliedThreadConfigs(redis: AppliedThreadConfigsRedis): AppliedThreadConfigs {
     return {
@@ -81,6 +98,7 @@ export function redisAppliedThreadConfigs(redis: AppliedThreadConfigsRedis): App
             return stored !== undefined && canonicalJson(parseJson(stored)) === canonicalJson(config);
         },
         record: async (config: ThreadConfig): Promise<void> => {
+            await keepPinPlaced(redis, config.name);
             await redis.hSet(APPLIED_THREAD_CONFIGS, { [config.name]: JSON.stringify(config) });
         },
         readPinPlaced: async (configName: string): Promise<Pin | undefined> => {

@@ -190,12 +190,14 @@ export interface AppliedThreadConfigs {
     readonly matches: (config: ThreadConfig) => Promise<boolean>;
     /**
      * Records `config` as applied, after its refresh, succeeded or failed: so a failed one is retried after the retry
-     * delay rather than at once, as if it had changed.
+     * delay rather than at once, as if it had changed. While no pin placed is recorded, the version it replaces keeps
+     * its pin as the pin placed, so a pin change a failed refresh did not make is made by the next.
      */
     readonly record: (config: ThreadConfig) => Promise<void>;
     /**
-     * The pin its live post was last placed for: the one its last successful refresh recorded, or, until one has (for an
-     * installation from before this was recorded), its applied version's. A refresh moves the live post only when the
+     * The pin its live post was last placed for: the one its last successful refresh recorded, or kept when `record`
+     * replaced the version it was placed for; until either (for an installation from before this was recorded), its
+     * applied version's. A refresh moves the live post only when the
      * thread config's pin differs from it, so moderators' own arrangement is otherwise left as it is. Undefined when
      * neither is recorded or readable.
      */

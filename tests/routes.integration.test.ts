@@ -98,7 +98,6 @@ describe("events and tasks delivered twice", (): void => {
             await expect(redis.hKeys("AppliedMigrations")).resolves.toStrictEqual([
                 "refresh-records-per-thread",
                 "retire-config-page",
-                "pins-placed",
             ]);
             await expect(listRefreshCheckCrons()).resolves.toStrictEqual(["43 * * * *"]);
             // No backup page, so no thread configs, and none to refresh.
