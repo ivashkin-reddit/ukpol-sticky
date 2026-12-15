@@ -75,6 +75,44 @@ describe("highlights on the harness", (): void => {
         },
     );
 
+    devvitIt("a rotation asks Reddit for the subreddit once", TEST_OPTIONS, async (): Promise<void> => {
+        expect.assertions(2);
+
+        const { world } = await worldWithPost("AMA");
+        await seedThreadConfigs([WEEKLY]);
+        const liveId = await submitPostAt("2026-04-21T05:00:00Z", "Weekly", "Body");
+        await rotationPorts(world.context).livePosts.set("weekly", liveId);
+        vi.setSystemTime(new Date("2026-04-21T12:31:00Z"));
+        const getCurrentSubreddit = vi.spyOn(world.context.reddit, "getCurrentSubreddit");
+
+        await refreshThreadConfig("weekly", rotationPorts(world.context));
+
+        await expect(rotationPorts(world.context).livePosts.get("weekly")).resolves.not.toBe(liveId);
+        expect(getCurrentSubreddit.mock.calls).toStrictEqual([[]]);
+    });
+
+    devvitIt(
+        "pinning to a slot asks Reddit for the subreddit once and for the post once",
+        TEST_OPTIONS,
+        async (): Promise<void> => {
+            expect.assertions(3);
+
+            const { world, postId } = await worldWithPost("AMA");
+            const getCurrentSubreddit = vi.spyOn(world.context.reddit, "getCurrentSubreddit");
+            const getPostById = vi.spyOn(world.context.reddit, "getPostById");
+
+            const pinned = await world.deliver("/internal/forms/pin", {
+                post: [postId],
+                slot: ["1"],
+                label: ["event"],
+            });
+
+            expect(pinned.body).toStrictEqual({ showToast: 'Pinned "AMA" to slot 1.' });
+            expect(getCurrentSubreddit.mock.calls).toStrictEqual([[]]);
+            expect(getPostById.mock.calls).toStrictEqual([[postId]]);
+        },
+    );
+
     devvitIt(
         "pinning to a slot, delivered twice, pins the post once and records one change, which the status shows",
         TEST_OPTIONS,

@@ -9,6 +9,7 @@ const TEST_OPTIONS = { timeout: 1000 };
 
 interface FakeReddit {
     readonly context: RedditHighlightsContext;
+    readonly getCurrentSubreddit: Mock<RedditHighlightsContext["reddit"]["getCurrentSubreddit"]>;
     readonly getHighlightedPosts: Mock<HighlightedSubreddit["getHighlightedPosts"]>;
     readonly reorderHighlightedPosts: Mock<HighlightedSubreddit["reorderHighlightedPosts"]>;
     readonly getPostById: Mock<RedditHighlightsContext["reddit"]["getPostById"]>;
@@ -27,16 +28,19 @@ function createFakeReddit(subredditName = "testsub"): FakeReddit {
     const getPostById = vi
         .fn<RedditHighlightsContext["reddit"]["getPostById"]>()
         .mockResolvedValue({ id: "t3_post", title: "A post", subredditName, highlight, unhighlight });
-    const context: RedditHighlightsContext = {
-        subredditName: "TestSub",
-        reddit: {
-            getCurrentSubreddit: vi
-                .fn<RedditHighlightsContext["reddit"]["getCurrentSubreddit"]>()
-                .mockResolvedValue({ getHighlightedPosts, reorderHighlightedPosts }),
-            getPostById,
-        },
+    const getCurrentSubreddit = vi
+        .fn<RedditHighlightsContext["reddit"]["getCurrentSubreddit"]>()
+        .mockResolvedValue({ getHighlightedPosts, reorderHighlightedPosts });
+    const context: RedditHighlightsContext = { subredditName: "TestSub", reddit: { getCurrentSubreddit, getPostById } };
+    return {
+        context,
+        getCurrentSubreddit,
+        getHighlightedPosts,
+        reorderHighlightedPosts,
+        getPostById,
+        highlight,
+        unhighlight,
     };
-    return { context, getHighlightedPosts, reorderHighlightedPosts, getPostById, highlight, unhighlight };
 }
 
 describe("redditHighlights().list", (): void => {
@@ -136,5 +140,61 @@ describe("redditHighlights().readPost", (): void => {
         const fake = createFakeReddit("othersub");
 
         await expect(redditHighlights(fake.context).readPost("t3_post")).resolves.toBeUndefined();
+    });
+});
+
+describe("redditHighlights' reads of the subreddit and its posts", (): void => {
+    it(
+        "ask Reddit for the subreddit once, however many lists and reorders follow",
+        TEST_OPTIONS,
+        async (): Promise<void> => {
+            expect.assertions(3);
+
+            const fake = createFakeReddit();
+            const highlights = redditHighlights(fake.context);
+
+            await highlights.list();
+            await highlights.reorder(["t3_post"]);
+            await highlights.list();
+
+            expect(fake.getCurrentSubreddit.mock.calls).toStrictEqual([[]]);
+            // Each list and reorder still goes to Reddit: only the subreddit is kept.
+            expect(fake.getHighlightedPosts.mock.calls).toStrictEqual([[], []]);
+            expect(fake.reorderHighlightedPosts.mock.calls).toStrictEqual([[["t3_post"]]]);
+        },
+    );
+
+    it("ask Reddit for a post once, to read it and then pin and unpin it", TEST_OPTIONS, async (): Promise<void> => {
+        expect.assertions(3);
+
+        const fake = createFakeReddit();
+        const highlights = redditHighlights(fake.context);
+
+        await highlights.readPost("t3_post");
+        await highlights.pin("t3_post", "event");
+        await highlights.unpin("t3_post");
+
+        expect(fake.getPostById.mock.calls).toStrictEqual([["t3_post"]]);
+        expect(fake.highlight.mock.calls).toStrictEqual([[{ highlightLabelType: "EVENT" }]]);
+        expect(fake.unhighlight.mock.calls).toStrictEqual([[]]);
+    });
+
+    it("ask Reddit again for a subreddit or post whose read failed", TEST_OPTIONS, async (): Promise<void> => {
+        expect.assertions(4);
+
+        const fake = createFakeReddit();
+        const unavailable = new Error("Reddit unavailable");
+        fake.getCurrentSubreddit.mockRejectedValueOnce(unavailable);
+        fake.getPostById.mockRejectedValueOnce(unavailable);
+        const highlights = redditHighlights(fake.context);
+
+        await expect(highlights.list()).rejects.toBe(unavailable);
+        await expect(highlights.readPost("t3_post")).rejects.toBe(unavailable);
+
+        await highlights.list();
+        await highlights.readPost("t3_post");
+
+        expect(fake.getCurrentSubreddit.mock.calls).toStrictEqual([[], []]);
+        expect(fake.getPostById.mock.calls).toStrictEqual([["t3_post"], ["t3_post"]]);
     });
 });

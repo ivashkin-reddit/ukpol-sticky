@@ -3,7 +3,7 @@ import type { PostRef } from "./changes/index.js";
 import { highlightsPorts, rotationPorts } from "./composition.js";
 import type { HighlightsContext } from "./composition.js";
 import { describeHighlights, isHighlightLabel, MAX_HIGHLIGHTS, pinToSlot } from "./highlights/index.js";
-import type { HighlightLabel, PinOutcome } from "./highlights/index.js";
+import type { HighlightLabel, HighlightsPorts, PinOutcome } from "./highlights/index.js";
 import { authoriseManager } from "./moderators.js";
 import type { Moderator, ModeratorsContext } from "./moderators.js";
 import { KEEP_PINNED, layOutPinForm, NO_LABEL, NOT_PINNED, PIN_FORM_NAME } from "./pinForm.js";
@@ -23,7 +23,8 @@ import { findManagingThread } from "./rotation/index.js";
 
 // "Pin to slot": a post menu item answers with the pin form, and the form's submission pins the post. Each handler
 // identifies the caller and checks the Everything or Posts permission before it reads anything else, and reads the
-// post from Reddit rather than trusting the request. Nothing from a request is echoed back.
+// post from Reddit rather than trusting the request. Nothing from a request is echoed back. Each handler builds the
+// highlights' ports once, so the request reads the subreddit, and each post, from Reddit once.
 
 /** The post a post menu item was pressed on, when it is a post. */
 export type PinMenuEvent = Readonly<{ postId: string | undefined }>;
@@ -60,20 +61,23 @@ async function authorise(context: PinContext): Promise<Authorisation> {
     }
 }
 
+/** What a pin handler works with: the highlights' ports, built once for the request, and the request's context. */
+type PinHandling = Readonly<{ ports: HighlightsPorts; context: PinContext }>;
+
 /** The post, read from Reddit and checked to be this subreddit's; undefined otherwise. */
-async function readPost(postId: string | undefined, context: PinContext): Promise<PostRef | undefined> {
-    return postId === undefined ? undefined : await highlightsPorts(context).highlights.readPost(postId);
+async function readPost(postId: string | undefined, handling: PinHandling): Promise<PostRef | undefined> {
+    return postId === undefined ? undefined : await handling.ports.highlights.readPost(postId);
 }
 
 /** The pin form for the post; shown again to confirm, with the slot and label the moderator `chosen`. */
 async function showForm(
     post: PostRef,
     shown: Readonly<{ notice: string | undefined; chosen?: PinChoices }>,
-    context: PinContext,
+    handling: PinHandling,
 ): Promise<UiResponse> {
     const [highlights, managedBy] = await Promise.all([
-        describeHighlights(post.id, highlightsPorts(context).highlights),
-        findManagingThread(post.id, rotationPorts(context)),
+        describeHighlights(post.id, handling.ports.highlights),
+        findManagingThread(post.id, rotationPorts(handling.context)),
     ]);
     const form = layOutPinForm({ post, highlights, managedBy, notice: shown.notice, chosen: shown.chosen });
     return { showForm: { name: PIN_FORM_NAME, form } };
@@ -121,7 +125,7 @@ function answer(outcome: Exclude<PinOutcome, Readonly<{ kind: "confirm" }>>, acc
 async function showAgain(
     access: AllowedPin,
     reason: Readonly<{ notice: string | undefined; why: string; chosen?: PinChoices }>,
-    context: PinContext,
+    handling: PinHandling,
 ): Promise<UiResponse> {
     console.log(
         `Showed the pin form for post ${access.post.id} to u/${access.moderator.username} again: ${reason.why}.`,
@@ -129,20 +133,20 @@ async function showAgain(
     return await showForm(
         access.post,
         { notice: reason.notice, ...(reason.chosen === undefined ? {} : { chosen: reason.chosen }) },
-        context,
+        handling,
     );
 }
 
 /** The moderator allowed to pin, and the post read from Reddit as this subreddit's; otherwise the refusal. */
-async function authorisePost(postId: string | undefined, context: PinContext): Promise<PinAccess> {
-    const authorisation = await authorise(context);
+async function authorisePost(postId: string | undefined, handling: PinHandling): Promise<PinAccess> {
+    const authorisation = await authorise(handling.context);
     if (authorisation.kind === "refused") {
         return authorisation;
     }
 
-    const post = await readPost(postId, context);
+    const post = await readPost(postId, handling);
     return post === undefined
-        ? { kind: "refused", response: { showToast: notThisSubredditToast(context.subredditName) } }
+        ? { kind: "refused", response: { showToast: notThisSubredditToast(handling.context.subredditName) } }
         : { kind: "allowed", moderator: authorisation.moderator, post };
 }
 
@@ -150,16 +154,20 @@ async function authorisePost(postId: string | undefined, context: PinContext): P
 async function askToConfirm(
     access: AllowedPin,
     pending: Readonly<{ wouldUnpin: PostRef; confirmed: string | undefined; chosen: PinChoices }>,
-    context: PinContext,
+    handling: PinHandling,
 ): Promise<UiResponse> {
     const confirmed = pending.confirmed === undefined ? "nothing was confirmed" : "another post was confirmed";
     const why = `pinning it would unpin ${pending.wouldUnpin.id}, and ${confirmed}`;
-    return await showAgain(access, { notice: confirmNotice(pending.wouldUnpin), why, chosen: pending.chosen }, context);
+    return await showAgain(
+        access,
+        { notice: confirmNotice(pending.wouldUnpin), why, chosen: pending.chosen },
+        handling,
+    );
 }
 
 /** The moderator chose to keep the highlights as they are: nothing is pinned, and the toast names what stays. */
-async function keepPinned(access: AllowedPin, context: PinContext): Promise<UiResponse> {
-    const view = await describeHighlights(access.post.id, highlightsPorts(context).highlights);
+async function keepPinned(access: AllowedPin, handling: PinHandling): Promise<UiResponse> {
+    const view = await describeHighlights(access.post.id, handling.ports.highlights);
     console.log(
         `u/${access.moderator.username} chose to keep the highlights as they are, so post ${access.post.id} was not pinned.`,
     );
@@ -177,8 +185,37 @@ function readChoices(
 
 /** The post menu item: the pin form for the post, for a moderator who may change posts. */
 export async function onPinMenu(event: PinMenuEvent, context: PinContext): Promise<UiResponse> {
-    const access = await authorisePost(event.postId, context);
-    return access.kind === "refused" ? access.response : await showForm(access.post, { notice: undefined }, context);
+    const handling: PinHandling = { ports: highlightsPorts(context), context };
+    const access = await authorisePost(event.postId, handling);
+    return access.kind === "refused" ? access.response : await showForm(access.post, { notice: undefined }, handling);
+}
+
+/** What the allowed moderator chose, carried out; the form again when a choice is one it never offers or unconfirmed. */
+async function carryOut(event: PinFormEvent, access: AllowedPin, handling: PinHandling): Promise<UiResponse> {
+    const choices = readChoices(event);
+    if (choices === undefined) {
+        return await showAgain(
+            access,
+            { notice: undefined, why: "its slot or label is not one the form offers" },
+            handling,
+        );
+    }
+
+    if (event.confirmUnpin === KEEP_PINNED) {
+        return await keepPinned(access, handling);
+    }
+
+    const outcome = await pinToSlot(
+        { moderator: access.moderator.username, post: access.post, ...choices, confirmedUnpin: event.confirmUnpin },
+        handling.ports,
+    );
+    return outcome.kind === "confirm"
+        ? await askToConfirm(
+              access,
+              { wouldUnpin: outcome.wouldUnpin, confirmed: event.confirmUnpin, chosen: choices },
+              handling,
+          )
+        : answer(outcome, access);
 }
 
 /**
@@ -186,33 +223,7 @@ export async function onPinMenu(event: PinMenuEvent, context: PinContext): Promi
  * again; a full list the moderator has not confirmed shows it again with the post Reddit would unpin.
  */
 export async function onPinForm(event: PinFormEvent, context: PinContext): Promise<UiResponse> {
-    const access = await authorisePost(event.postId, context);
-    if (access.kind === "refused") {
-        return access.response;
-    }
-
-    const choices = readChoices(event);
-    if (choices === undefined) {
-        return await showAgain(
-            access,
-            { notice: undefined, why: "its slot or label is not one the form offers" },
-            context,
-        );
-    }
-
-    if (event.confirmUnpin === KEEP_PINNED) {
-        return await keepPinned(access, context);
-    }
-
-    const outcome = await pinToSlot(
-        { moderator: access.moderator.username, post: access.post, ...choices, confirmedUnpin: event.confirmUnpin },
-        highlightsPorts(context),
-    );
-    return outcome.kind === "confirm"
-        ? await askToConfirm(
-              access,
-              { wouldUnpin: outcome.wouldUnpin, confirmed: event.confirmUnpin, chosen: choices },
-              context,
-          )
-        : answer(outcome, access);
+    const handling: PinHandling = { ports: highlightsPorts(context), context };
+    const access = await authorisePost(event.postId, handling);
+    return access.kind === "refused" ? access.response : await carryOut(event, access, handling);
 }

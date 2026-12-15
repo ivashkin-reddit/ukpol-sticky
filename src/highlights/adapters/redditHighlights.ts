@@ -52,38 +52,60 @@ function fromDevvit(label: DevvitLabel | undefined): HighlightLabel | undefined 
     }
 }
 
-async function listHighlights(context: RedditHighlightsContext): Promise<readonly Highlight[]> {
-    const subreddit = await context.reddit.getCurrentSubreddit();
-    return (await subreddit.getHighlightedPosts()).map(
-        (entry: Readonly<{ postId: T3; highlightLabel?: DevvitLabel }>): Highlight => ({
-            postId: entry.postId,
-            label: fromDevvit(entry.highlightLabel),
-        }),
-    );
+/**
+ * `read`, run at most once per key while it succeeds; a failed read is forgotten, so the next call asks again. The
+ * subreddit and posts it keeps are handles: each highlight call on one still goes to Reddit.
+ */
+function readOnce<Value>(read: (key: string) => Promise<Value>): (key: string) => Promise<Value> {
+    const kept = new Map<string, Promise<Value>>();
+    return async (key: string): Promise<Value> => {
+        const pending = kept.get(key) ?? read(key);
+        kept.set(key, pending);
+        try {
+            return await pending;
+        } catch (error: unknown) {
+            if (kept.get(key) === pending) {
+                kept.delete(key);
+            }
+
+            throw error;
+        }
+    };
 }
 
-async function readPost(context: RedditHighlightsContext, postId: string): Promise<PostRef | undefined> {
-    const post = await context.reddit.getPostById(asPostId(postId));
-    return post.subredditName.toLowerCase() === context.subredditName.toLowerCase()
-        ? { id: post.id, title: post.title }
-        : undefined;
-}
-
-/** The subreddit's highlights through Devvit's Reddit API. An ID that is not a post's (t3_) is rejected first. */
+/**
+ * The subreddit's highlights through Devvit's Reddit API. An ID that is not a post's (t3_) is rejected first. The
+ * subreddit, and each post, is read from Reddit once per adapter, which src/composition.ts builds for each request or
+ * job: a pin otherwise read the subreddit up to four times, about 100 ms each.
+ */
 export function redditHighlights(context: RedditHighlightsContext): Highlights {
+    const subreddit = readOnce(async (): Promise<HighlightedSubreddit> => await context.reddit.getCurrentSubreddit());
+    const post = readOnce(
+        async (postId: string): Promise<HighlightablePost> => await context.reddit.getPostById(asPostId(postId)),
+    );
+    const current = async (): Promise<HighlightedSubreddit> => await subreddit(context.subredditName);
     return {
-        list: async (): Promise<readonly Highlight[]> => await listHighlights(context),
+        list: async (): Promise<readonly Highlight[]> =>
+            (await (await current()).getHighlightedPosts()).map(
+                (entry: Readonly<{ postId: T3; highlightLabel?: DevvitLabel }>): Highlight => ({
+                    postId: entry.postId,
+                    label: fromDevvit(entry.highlightLabel),
+                }),
+            ),
         pin: async (postId: string, label: HighlightLabel | undefined): Promise<void> => {
-            const post = await context.reddit.getPostById(asPostId(postId));
-            await post.highlight(label === undefined ? {} : { highlightLabelType: TO_DEVVIT[label] });
+            await (await post(postId)).highlight(label === undefined ? {} : { highlightLabelType: TO_DEVVIT[label] });
         },
         unpin: async (postId: string): Promise<void> => {
-            await (await context.reddit.getPostById(asPostId(postId))).unhighlight();
+            await (await post(postId)).unhighlight();
         },
         reorder: async (postIds: readonly string[]): Promise<void> => {
-            const subreddit = await context.reddit.getCurrentSubreddit();
-            await subreddit.reorderHighlightedPosts(postIds.map((id: string): T3 => asPostId(id)));
+            await (await current()).reorderHighlightedPosts(postIds.map((id: string): T3 => asPostId(id)));
         },
-        readPost: async (postId: string): Promise<PostRef | undefined> => await readPost(context, postId),
+        readPost: async (postId: string): Promise<PostRef | undefined> => {
+            const read = await post(postId);
+            return read.subredditName.toLowerCase() === context.subredditName.toLowerCase()
+                ? { id: read.id, title: read.title }
+                : undefined;
+        },
     };
 }
