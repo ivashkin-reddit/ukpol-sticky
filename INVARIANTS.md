@@ -213,11 +213,13 @@ The routes `devvit.json` declares are the only ones the server answers: no web v
 
 ### Moderators only
 
-A mod UI route identifies the caller as a moderator of the subreddit before it reads anything else, and a management route (Pin to slot and the threads menu's) as one with the Everything or Posts permission. The status only reads: it writes, schedules and alerts nothing.
+A mod UI route identifies the caller as a moderator of the subreddit before it reads anything else, by the moderator listing's entry whose ID is the request's user ID, and a management route (Pin to slot and the threads menu's) as one with the Everything or Posts permission. The status only reads: it writes, schedules and alerts nothing.
 
 - **Breaks:** someone other than the subreddit's moderators changing its pinned threads, or reading their state.
 - **Kept by:** `authoriseManager` in [moderators.ts](src/moderators.ts); [threadAccess.ts](src/threadAccess.ts); [status.ts](src/status.ts).
 - **Checked by:**
+    - [moderators.test.ts](src/moderators.test.ts): "identifies a moderator by the request's user ID, with their name and permissions from the listing"
+    - [moderators.test.ts](src/moderators.test.ts): "does not take an entry with the caller's name but another user ID for theirs"
     - [threads.test.ts](src/threads.test.ts): "refuses %s to a caller who is not a moderator, before reading anything"
     - [threads.test.ts](src/threads.test.ts): "refuses %s to a moderator without the Everything or Posts permission, before reading anything"
     - [pinToSlot.test.ts](src/pinToSlot.test.ts): "refuses a caller who is not a moderator before reading anything"

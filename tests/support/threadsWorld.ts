@@ -7,7 +7,7 @@ import type { Posts } from "../../src/rotation/index.js";
 import { freezeTime } from "./fakeClock.js";
 import { createFakeConfigurationPorts } from "./fakeConfigurationPorts.js";
 import type { FakeConfigurationOptions, FakeConfigurationPorts } from "./fakeConfigurationPorts.js";
-import { createFakeDevvitContext, listingOf } from "./fakeDevvitContext.js";
+import { createCallerContext } from "./fakeDevvitContext.js";
 import { createFakePost, findingPostsById } from "./fakePosts.js";
 import type { FakePost } from "./fakePosts.js";
 import { createFakeRotationPorts } from "./fakeRotationPorts.js";
@@ -58,16 +58,6 @@ export type ThreadsWorldOptions = Readonly<{
     liveBody?: string;
 }>;
 
-/** A request's context from `caller`, as Reddit names them and the subreddit's moderator listing has them. */
-function contextFrom(caller: Caller): DevvitContext {
-    const { context, reddit } = createFakeDevvitContext();
-    reddit.getCurrentUsername.mockResolvedValue(
-        caller.kind === "moderator" ? caller.moderator.username : caller.username,
-    );
-    reddit.getModerators.mockReturnValue(listingOf(caller.kind === "moderator" ? [caller.moderator] : []));
-    return context;
-}
-
 /** Rotation's fakes, finding regular-mt's live post with `getPost`. */
 function rotationWith(getPost: Posts["get"]): FakeRotationPorts {
     const rotation = createFakeRotationPorts([REGULAR_MT], {
@@ -81,7 +71,7 @@ function rotationWith(getPost: Posts["get"]): FakeRotationPorts {
 /** A request's context, from the caller, over the fakes the options describe, wired as composition.js's ports. */
 export function threadsWorld(options: ThreadsWorldOptions = {}): ThreadsWorld {
     freezeTime("2026-11-15T10:00:00Z");
-    const context = contextFrom(options.caller ?? { kind: "moderator", moderator: MANAGER });
+    const { context } = createCallerContext(options.caller ?? { kind: "moderator", moderator: MANAGER });
     const configuration = createFakeConfigurationPorts({
         storedConfigs: [REGULAR_MT, WC_01],
         ...options.configuration,

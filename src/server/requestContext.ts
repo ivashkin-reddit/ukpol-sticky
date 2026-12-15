@@ -14,5 +14,6 @@ export function requestContext(): DevvitContext {
         scheduler,
         subredditId: context.subredditId,
         subredditName: context.subredditName,
+        userId: context.userId,
     };
 }

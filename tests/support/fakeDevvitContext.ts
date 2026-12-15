@@ -4,7 +4,7 @@ import { vi } from "vitest";
 import type { Mock } from "vitest";
 import type { ConfigurationContext, DevvitContext, RotationContext } from "../../src/composition.js";
 import type { ConfigTransaction } from "../../src/configuration/adapters/redisConfigStore.js";
-import type { ModeratorEntry, ModeratorsContext } from "../../src/moderators.js";
+import type { Caller, ModeratorEntry, ModeratorsContext } from "../../src/moderators.js";
 import type { LockReleaseTransaction } from "../../src/rotation/adapters/redisThreadLocks.js";
 import type { FakeRedditPost } from "./fakePosts.js";
 
@@ -75,7 +75,12 @@ export interface FakeDevvitContext {
     readonly scheduler: FakeScheduler;
 }
 
-/** A moderator listing of `entries`, as getModerators returns one. */
+/** The account ID the fakes give the user `username`, as Reddit's request context and moderator listing carry it. */
+export function userIdOf(username: string): string {
+    return `t2_${username}`;
+}
+
+/** A moderator listing of `entries`, as getModerators returns one, each with the ID userIdOf gives its name. */
 export function listingOf(
     entries: readonly Readonly<{ username: string; permissions: readonly string[] }>[],
 ): ReturnType<DevvitReddit["getModerators"]> {
@@ -84,6 +89,7 @@ export function listingOf(
             await Promise.resolve(
                 entries.map(
                     (entry: Readonly<{ username: string; permissions: readonly string[] }>): ModeratorEntry => ({
+                        id: userIdOf(entry.username),
                         username: entry.username,
                         moderatorInfo: { modPermissions: entry.permissions },
                     }),
@@ -134,8 +140,11 @@ function createFakeTransaction(): FakeTransaction {
     return { transaction: commands, ...commands };
 }
 
-/** A Devvit context whose every dependency is a typed mock with an empty-store default. */
-export function createFakeDevvitContext(subredditName = "testsub"): FakeDevvitContext {
+/**
+ * A Devvit context whose every dependency is a typed mock with an empty-store default, for a request from the user
+ * `userId` (undefined: no one logged in, as for a trigger or a scheduled job).
+ */
+export function createFakeDevvitContext(subredditName = "testsub", userId?: string): FakeDevvitContext {
     const transaction = createFakeTransaction();
     const redis: FakeRedis = {
         del: vi.fn<RedisClient["del"]>().mockResolvedValue(undefined),
@@ -162,9 +171,34 @@ export function createFakeDevvitContext(subredditName = "testsub"): FakeDevvitCo
     };
 
     return {
-        context: { appSlug: "ukpol-sticky", redis, reddit, scheduler, subredditId: "t5_testsub", subredditName },
+        context: {
+            appSlug: "ukpol-sticky",
+            redis,
+            reddit,
+            scheduler,
+            subredditId: "t5_testsub",
+            subredditName,
+            userId,
+        },
         redis,
         reddit,
         scheduler,
     };
+}
+
+/**
+ * A request's context from `caller`: their user ID, their name as Reddit gives it, and the subreddit's moderator
+ * listing, which holds their entry when they moderate it and another moderator's either way.
+ */
+export function createCallerContext(caller: Caller): FakeDevvitContext {
+    const username = caller.kind === "moderator" ? caller.moderator.username : caller.username;
+    const fakes = createFakeDevvitContext("testsub", username === undefined ? undefined : userIdOf(username));
+    fakes.reddit.getCurrentUsername.mockResolvedValue(username);
+    fakes.reddit.getModerators.mockReturnValue(
+        listingOf([
+            { username: "another_moderator", permissions: ["all"] },
+            ...(caller.kind === "moderator" ? [caller.moderator] : []),
+        ]),
+    );
+    return fakes;
 }

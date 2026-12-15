@@ -8,10 +8,11 @@ import { harnessPost, harnessSubreddit } from "./harnessHighlights.js";
 import { harnessComment } from "./harnessModeration.js";
 import { createWiki } from "./harnessWiki.js";
 
-/** createDevvitTest()'s default subreddit and app, as its request context names them. */
+/** createDevvitTest()'s default subreddit, app and user, as its request context names them. */
 export const TEST_SUBREDDIT_ID = "t5_testsub";
 export const TEST_SUBREDDIT_NAME = "testsub";
 export const TEST_APP_SLUG = "test-app";
+export const TEST_USER_ID = "t2_testuser";
 
 /**
  * Devvit's in-memory test harness, as the composition root builds rotation ports from it, with stand-ins for the

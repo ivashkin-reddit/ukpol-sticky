@@ -55,21 +55,33 @@ export type HarnessCaller = Readonly<{ username: string | undefined; moderator: 
 
 const HARNESS_MODERATOR: HarnessCaller = { username: "mod_user", moderator: true };
 
+/** The user ID a harness caller's requests carry. */
+function userIdOfCaller(caller: HarnessCaller): string | undefined {
+    return caller.username === undefined ? undefined : `t2_${caller.username}`;
+}
+
 /**
- * Stand-ins for the caller and the moderator listing, which the harness does not implement: the listing holds the
- * caller's own entry, with every permission, when they moderate the subreddit.
+ * Stand-ins for the caller's name and the moderator listing, which the harness does not implement: the listing holds
+ * another moderator's entry, and the caller's own, with every permission, when they moderate the subreddit.
  */
 function createModerators(caller: HarnessCaller): Pick<DevvitReddit, "getCurrentUsername" | "getModerators"> {
+    const userId = userIdOfCaller(caller);
+    const another: ModeratorEntry = {
+        id: "t2_another_moderator",
+        username: "another_moderator",
+        moderatorInfo: { modPermissions: ["all"] },
+    };
     return {
         getCurrentUsername: async (): Promise<string | undefined> => await Promise.resolve(caller.username),
-        getModerators: (
-            options: Readonly<{ subredditName: string; username: string }>,
-        ): ReturnType<DevvitReddit["getModerators"]> => ({
+        getModerators: (): ReturnType<DevvitReddit["getModerators"]> => ({
             all: async (): Promise<readonly ModeratorEntry[]> =>
                 await Promise.resolve(
-                    caller.moderator && options.username === caller.username
-                        ? [{ username: options.username, moderatorInfo: { modPermissions: ["all"] } }]
-                        : [],
+                    caller.moderator && caller.username !== undefined && userId !== undefined
+                        ? [
+                              another,
+                              { id: userId, username: caller.username, moderatorInfo: { modPermissions: ["all"] } },
+                          ]
+                        : [another],
                 ),
         }),
     };
@@ -107,6 +119,7 @@ export function createHarnessWorld(
         scheduler,
         subredditId: TEST_SUBREDDIT_ID,
         subredditName: TEST_SUBREDDIT_NAME,
+        userId: userIdOfCaller(caller),
     };
 
     return {

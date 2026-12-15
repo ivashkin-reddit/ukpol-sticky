@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import { createFakeChangeHistory } from "../tests/support/fakeChangeHistory.js";
 import type { FakeChangeHistory } from "../tests/support/fakeChangeHistory.js";
 import { freezeTime } from "../tests/support/fakeClock.js";
-import { createFakeDevvitContext, listingOf } from "../tests/support/fakeDevvitContext.js";
+import { createCallerContext } from "../tests/support/fakeDevvitContext.js";
 import { createFakeHighlights, fakeManagedPostLock, unlabelled } from "../tests/support/fakeHighlights.js";
 import type { FakeHighlights } from "../tests/support/fakeHighlights.js";
 import { createFakeRotationPorts } from "../tests/support/fakeRotationPorts.js";
@@ -41,12 +41,7 @@ interface PinWorld {
 /** A request's context, its caller `caller`, over the highlights `initial`; t3_foreign is another subreddit's post. */
 function pinWorld(caller: Caller, initial: readonly Highlight[] = unlabelled("t3_w"), busy = false): PinWorld {
     freezeTime("2026-11-11T22:31:00Z");
-    const { context, reddit } = createFakeDevvitContext();
-    // The caller, as Reddit names them and the subreddit's moderator listing has them.
-    reddit.getCurrentUsername.mockResolvedValue(
-        caller.kind === "moderator" ? caller.moderator.username : caller.username,
-    );
-    reddit.getModerators.mockReturnValue(listingOf(caller.kind === "moderator" ? [caller.moderator] : []));
+    const { context } = createCallerContext(caller);
     const highlights = createFakeHighlights(initial, ["t3_foreign"]);
     const history = createFakeChangeHistory();
     const rotation = createFakeRotationPorts([STICKY_CONFIG], {
