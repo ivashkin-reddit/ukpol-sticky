@@ -11,6 +11,7 @@ import {
 import type { ConfigStoreRedis } from "./configuration/adapters/redisConfigStore.js";
 import { redisMigrationLog } from "./configuration/adapters/redisMigrationLog.js";
 import type { MigrationLogRedis } from "./configuration/adapters/redisMigrationLog.js";
+import { schedulerBackupJobs } from "./configuration/adapters/schedulerBackupJobs.js";
 import { wikiBackupPage } from "./configuration/adapters/wikiBackupPage.js";
 import type { WikiBackupPageContext } from "./configuration/adapters/wikiBackupPage.js";
 import { wikiConfigPage } from "./configuration/adapters/wikiConfigPage.js";
@@ -145,6 +146,7 @@ function configurationPortsOver(context: ManagementContext, threadRefreshes: Thr
         backupFailureAlert: redisAlertLatch(context.redis, BACKUP_FAILURE_ALERT_KEY),
         backupPage: wikiBackupPage(context),
         backupState: redisBackupState(context.redis),
+        backupWrites: schedulerBackupJobs(context.scheduler),
         changeHistory: changesPorts(context),
         page: wikiConfigPage(context),
         migrationFailureAlert: redisAlertLatch(context.redis, MIGRATION_FAILURE_ALERT_KEY),

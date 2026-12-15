@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { onAddForm } from "../src/addThread.js";
 import type * as AddThread from "../src/addThread.js";
 import type { DevvitContext } from "../src/composition.js";
+import { BACKUP_JOB_NAME } from "../src/configuration/adapters/schedulerBackupJobs.js";
 import type { onDeleteForm } from "../src/deleteThread.js";
 import type * as DeleteThread from "../src/deleteThread.js";
 import type { onLivePostTextForm } from "../src/editLivePostText.js";
@@ -31,6 +32,7 @@ import type * as Threads from "../src/threads.js";
 import type {
     onAppInstall,
     onAppUpgrade,
+    onBackupJob,
     onCommentCreate,
     onPostDelete,
     onRefreshCheck,
@@ -42,6 +44,7 @@ import { createFakeDevvitContext } from "./support/fakeDevvitContext.js";
 vi.mock(import("../src/triggers.js"), (): Partial<typeof Triggers> => ({
     onAppInstall: vi.fn<typeof onAppInstall>(),
     onAppUpgrade: vi.fn<typeof onAppUpgrade>(),
+    onBackupJob: vi.fn<typeof onBackupJob>(),
     onCommentCreate: vi.fn<typeof onCommentCreate>(),
     onPostDelete: vi.fn<typeof onPostDelete>(),
     onRefreshCheck: vi.fn<typeof onRefreshCheck>(),
@@ -114,6 +117,7 @@ const EXPECTED_CONFIG = {
         tasks: {
             [REFRESH_JOB_NAME]: "/internal/jobs/refresh",
             [REFRESH_CHECK_JOB_NAME]: "/internal/jobs/refresh-check",
+            [BACKUP_JOB_NAME]: "/internal/jobs/backup-page",
         },
     },
     menu: {

@@ -6,6 +6,7 @@ import type { DevvitContext } from "../composition.js";
 import {
     onAppInstall,
     onAppUpgrade,
+    onBackupJob,
     onCommentCreate,
     onPostDelete,
     onRefreshCheck,
@@ -17,6 +18,7 @@ import { createApp } from "./app.js";
 vi.mock(import("../triggers.js"), (): Partial<typeof Triggers> => ({
     onAppInstall: vi.fn<typeof onAppInstall>(),
     onAppUpgrade: vi.fn<typeof onAppUpgrade>(),
+    onBackupJob: vi.fn<typeof onBackupJob>(),
     onCommentCreate: vi.fn<typeof onCommentCreate>(),
     onPostDelete: vi.fn<typeof onPostDelete>(),
     onRefreshCheck: vi.fn<typeof onRefreshCheck>(),
@@ -95,6 +97,13 @@ const ROUTE_CASES: readonly RouteCase[] = [
         event: { name: "RefreshCheck" },
         handlerCalls: (): readonly unknown[] => vi.mocked(onRefreshCheck).mock.calls,
         successLogs: [["Refresh check finished in 0 ms."]],
+    },
+    {
+        path: "/internal/jobs/backup-page",
+        body: { name: "WriteBackupPage" },
+        event: { name: "WriteBackupPage" },
+        handlerCalls: (): readonly unknown[] => vi.mocked(onBackupJob).mock.calls,
+        successLogs: [["Backup page job finished in 0 ms."]],
     },
 ];
 

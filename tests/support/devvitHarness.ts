@@ -2,6 +2,7 @@ import { reddit, redis, scheduler } from "@devvit/web/server";
 import type { ScheduledCronJob, ScheduledJob } from "@devvit/web/server";
 import { vi } from "vitest";
 import type { RotationContext } from "../../src/composition.js";
+import { BACKUP_JOB_NAME } from "../../src/configuration/adapters/schedulerBackupJobs.js";
 import { REFRESH_CHECK_JOB_NAME, REFRESH_JOB_NAME } from "../../src/rotation/adapters/schedulerRefreshJobs.js";
 import type { ManagedPost } from "../../src/rotation/index.js";
 import { harnessPost, harnessSubreddit } from "./harnessHighlights.js";
@@ -41,6 +42,13 @@ export function isRefreshJob(job: Readonly<{ name: string }>): job is ScheduledJ
 
 export async function listRefreshJobs(): Promise<ScheduledJob[]> {
     return (await scheduler.listJobs()).filter(isRefreshJob);
+}
+
+/** The backup page's jobs pending, which a change requests and the harness never runs on its own. */
+export async function listBackupJobs(): Promise<ScheduledJob[]> {
+    return (await scheduler.listJobs()).filter(
+        (job: Readonly<{ name: string }>): job is ScheduledJob => "runAt" in job && job.name === BACKUP_JOB_NAME,
+    );
 }
 
 function isRefreshCheck(job: Readonly<{ name: string }>): job is ScheduledCronJob {

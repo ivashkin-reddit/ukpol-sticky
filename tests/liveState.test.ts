@@ -60,6 +60,7 @@ const LIVE_NAMES: readonly LiveName[] = [
     [REFRESH_JOBS, '"RefreshCheck"'],
     [REFRESH_JOBS, "data: { configName }"],
     [REFRESH_JOBS, '["configName"]'],
+    ["src/configuration/adapters/schedulerBackupJobs.ts", '"WriteBackupPage"'],
     ["src/configuration/domain/backupFormat.ts", '"stickymgr/backup"'],
 ];
 

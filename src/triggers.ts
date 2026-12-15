@@ -7,6 +7,7 @@ import {
     restoreFromBackup,
     retireConfigPage,
     runMigrations,
+    writeBackup,
 } from "./configuration/index.js";
 import type { Migration } from "./configuration/index.js";
 import {
@@ -146,6 +147,14 @@ export async function onRefreshJob(event: RefreshJobEvent, context: RotationCont
     await (event.configName === undefined
         ? requestEveryThreadRefresh(ports, PRE_UPGRADE_JOB)
         : refreshThreadConfig(event.configName, ports));
+}
+
+/**
+ * The backup page's job, requested after each change: writes the stored list to the page unless it holds it already.
+ * A failure is recorded and logged by the write, and the hourly check retries it.
+ */
+export async function onBackupJob(_event: unknown, context: ManagementContext): Promise<void> {
+    await writeBackup(configurationPorts(context), new Date());
 }
 
 /**

@@ -5,6 +5,7 @@ import type {
     BackupRevision,
     BackupState,
     BackupStateView,
+    BackupWrites,
     PageRevision,
 } from "../../src/configuration/index.js";
 
@@ -24,6 +25,11 @@ export interface FakeBackupState {
     readonly recordFailure: Mock<BackupState["recordFailure"]>;
     readonly tryLock: Mock<BackupState["tryLock"]>;
     readonly unlock: Mock<BackupState["unlock"]>;
+}
+
+export interface FakeBackupWrites {
+    readonly writes: BackupWrites;
+    readonly request: Mock<BackupWrites["request"]>;
 }
 
 /** One revision as the fake page keeps it. */
@@ -122,4 +128,10 @@ export function createFakeBackupState(fingerprint: string | undefined): FakeBack
         tryLock,
         unlock,
     };
+}
+
+/** Requests for the backup page's write, recorded and doing nothing more: the write is its job's. */
+export function createFakeBackupWrites(): FakeBackupWrites {
+    const request = vi.fn<BackupWrites["request"]>().mockResolvedValue(undefined);
+    return { writes: { request }, request };
 }

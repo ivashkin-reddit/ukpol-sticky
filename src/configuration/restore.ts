@@ -12,7 +12,7 @@ import { checkRunningCount } from "./runningCount.js";
 
 // Restore after a reinstall: the backup page's latest revision, stored again when no thread configs are.
 
-export type RestorePorts = ChangePathPorts & Pick<ConfigurationPorts, "restoreFailureAlert">;
+export type RestorePorts = ChangePathPorts & Pick<ConfigurationPorts, "backupPage" | "restoreFailureAlert">;
 export type RestoreOutcome = "failed" | "none" | "restored" | "stored";
 
 /** The revision and who wrote it, for the logs: a moderator may have edited the backup page by hand. */

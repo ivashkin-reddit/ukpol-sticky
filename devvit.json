@@ -11,7 +11,8 @@
   "scheduler": {
     "tasks": {
       "RefreshStickyPosts": "/internal/jobs/refresh",
-      "RefreshCheck": "/internal/jobs/refresh-check"
+      "RefreshCheck": "/internal/jobs/refresh-check",
+      "WriteBackupPage": "/internal/jobs/backup-page"
     }
   },
   "menu": {

@@ -7,6 +7,7 @@ import type { SuccessLogging } from "../observed.js";
 import {
     onAppInstall,
     onAppUpgrade,
+    onBackupJob,
     onCommentCreate,
     onPostDelete,
     onRefreshCheck,
@@ -91,6 +92,12 @@ const ROUTES: readonly Route[] = [
         name: "Refresh check",
         successLogging: "every run",
         handle: onRefreshCheck,
+    },
+    {
+        path: "/internal/jobs/backup-page",
+        name: "Backup page job",
+        successLogging: "every run",
+        handle: onBackupJob,
     },
 ];
 

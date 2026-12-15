@@ -120,6 +120,15 @@ export interface BackupState {
     readonly unlock: () => Promise<void>;
 }
 
+/**
+ * The backup page's write after a change, run by a job of its own, so the change's request answers without waiting for
+ * the wiki.
+ */
+export interface BackupWrites {
+    /** Asks for the stored list to be written to the backup page as soon as the scheduler runs the job. */
+    readonly request: () => Promise<void>;
+}
+
 /** Which migrations have run in this installation. */
 export interface MigrationLog {
     readonly applied: () => Promise<ReadonlySet<string>>;
@@ -170,6 +179,7 @@ export interface ConfigurationPorts {
     readonly backupFailureAlert: AlertLatch;
     readonly backupPage: BackupPage;
     readonly backupState: BackupState;
+    readonly backupWrites: BackupWrites;
     readonly changeHistory: ChangeHistoryStore;
     /** Keeps the alert that an upgrade is unfinished to one until the migrations finish. */
     readonly migrationFailureAlert: AlertLatch;

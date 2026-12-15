@@ -5,6 +5,7 @@ import { configurationPorts, rotationPorts } from "../src/composition.js";
 import { fingerprint } from "../src/configuration/index.js";
 import type { ThreadConfig } from "../src/configuration/index.js";
 import { livePostToken, summaryToken } from "../src/threadTokens.js";
+import { listBackupJobs } from "./support/devvitHarness.js";
 import { it as devvitIt } from "./support/devvitTest.js";
 import { freezeDate } from "./support/fakeClock.js";
 import {
@@ -16,6 +17,7 @@ import {
     storedThread as stored,
     threadFormBody,
 } from "./support/harnessManagement.js";
+import type { HarnessRevision } from "./support/harnessWiki.js";
 import { createHarnessWorld } from "./support/harnessWorld.js";
 import { silenceConsole } from "./support/silenceConsole.js";
 
@@ -27,7 +29,7 @@ const TEST_OPTIONS = { timeout: 5000 };
 
 describe("the thread form on the harness", (): void => {
     devvitIt(
-        "saves a submission delivered twice once: one entry, one pending refresh, one backup",
+        "saves a submission delivered twice once: one entry, one pending refresh, one backup page job",
         TEST_OPTIONS,
         async (): Promise<void> => {
             expect.assertions(5);
@@ -45,8 +47,28 @@ describe("the thread form on the harness", (): void => {
             await expect(stored(world.context, "regular-mt")).resolves.toMatchObject({ title: "New title" });
             await expect(readChanges(world.context, "thread")).resolves.toHaveLength(1);
             await expect(refreshJobsFor("regular-mt")).resolves.toHaveLength(1);
+            await expect(listBackupJobs()).resolves.toHaveLength(1);
+        },
+    );
+
+    devvitIt(
+        "writes the saved list to the backup page when the change's backup page job runs",
+        TEST_OPTIONS,
+        async (): Promise<void> => {
+            expect.assertions(2);
+
+            const { world } = await managedWorld([REGULAR_MT]);
+            await world.deliver("/internal/forms/thread", threadFormBody(REGULAR_MT, { title: "New title" }));
+
+            const job = await world.deliver("/internal/jobs/backup-page", { name: "WriteBackupPage" });
+
+            expect(job).toStrictEqual({ status: 200, body: { status: "ok" } });
             // The first revision makes the page, the second holds the thread configs.
-            expect(world.wiki.revisions("stickymgr/backup")).toHaveLength(2);
+            expect(
+                world.wiki
+                    .revisions("stickymgr/backup")
+                    .map((revision: HarnessRevision): boolean => revision.content.includes("New title")),
+            ).toStrictEqual([false, true]);
         },
     );
 

@@ -11,8 +11,8 @@ import type {
 import type { NotifyModerators } from "../../src/notifications/index.js";
 import { createFakeAlertLatch } from "./fakeAlertLatch.js";
 import type { FakeAlertLatch } from "./fakeAlertLatch.js";
-import { createFakeBackupPage, createFakeBackupState } from "./fakeBackup.js";
-import type { FakeBackupPage, FakeBackupState, StoredBackupRevision } from "./fakeBackup.js";
+import { createFakeBackupPage, createFakeBackupState, createFakeBackupWrites } from "./fakeBackup.js";
+import type { FakeBackupPage, FakeBackupState, FakeBackupWrites, StoredBackupRevision } from "./fakeBackup.js";
 import { createFakeChangeHistory } from "./fakeChangeHistory.js";
 import type { FakeChangeHistory } from "./fakeChangeHistory.js";
 import { createFakeConfigPage, createFakeMigrationLog, createFakeRetirementRecord } from "./fakeRetirement.js";
@@ -69,6 +69,7 @@ export interface FakeConfigurationPorts {
     readonly backupFailureAlert: FakeAlertLatch;
     readonly backupPage: FakeBackupPage;
     readonly backupState: FakeBackupState;
+    readonly backupWrites: FakeBackupWrites;
     readonly changeHistory: FakeChangeHistory;
     readonly migrationFailureAlert: FakeAlertLatch;
     readonly migrationLog: FakeMigrationLog;
@@ -170,6 +171,7 @@ type ConfigurationWriteMethods = Readonly<{
     backupFailureAlert: Readonly<Record<"claim", CalledMock>>;
     backupPage: Readonly<Record<"write", CalledMock>>;
     backupState: Readonly<Record<"recordFailure" | "recordWritten", CalledMock>>;
+    backupWrites: Readonly<Record<"request", CalledMock>>;
     changeHistory: Readonly<Record<"add", CalledMock>>;
     migrationFailureAlert: Readonly<Record<"claim", CalledMock>>;
     migrationLog: Readonly<Record<"record", CalledMock>>;
@@ -191,6 +193,7 @@ function listWrites(fakes: ConfigurationWriteMethods): Writes {
         "backupPage.write": fakes.backupPage.write,
         "backupState.recordFailure": fakes.backupState.recordFailure,
         "backupState.recordWritten": fakes.backupState.recordWritten,
+        "backupWrites.request": fakes.backupWrites.request,
         "changeHistory.add": fakes.changeHistory.add,
         "migrationFailureAlert.claim": fakes.migrationFailureAlert.claim,
         "migrationLog.record": fakes.migrationLog.record,
@@ -237,6 +240,7 @@ function createFakes(
         backupFailureAlert: createFakeAlertLatch(),
         backupPage: createFakeBackupPage(options.backupRevisions),
         backupState: createFakeBackupState(options.backupFingerprint),
+        backupWrites: createFakeBackupWrites(),
         changeHistory,
         migrationFailureAlert: createFakeAlertLatch(),
         migrationLog: createFakeMigrationLog(options.appliedMigrations ?? []),
@@ -272,6 +276,7 @@ export function createFakeConfigurationPorts(options: FakeConfigurationOptions =
             backupFailureAlert: fakes.backupFailureAlert.latch,
             backupPage: fakes.backupPage.page,
             backupState: fakes.backupState.state,
+            backupWrites: fakes.backupWrites.writes,
             changeHistory: fakes.changeHistory.store,
             migrationFailureAlert: fakes.migrationFailureAlert.latch,
             migrationLog: fakes.migrationLog.log,

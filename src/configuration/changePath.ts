@@ -1,7 +1,5 @@
 import { lastChangeOf } from "../changes/index.js";
 import type { Change } from "../changes/index.js";
-import { writeBackup } from "./backup.js";
-import type { BackupPorts } from "./backup.js";
 import { describeRefreshReason, describeSaved } from "./changeLog.js";
 import type { ChangeEffects } from "./domain/changeEntry.js";
 import { fingerprint } from "./domain/fingerprint.js";
@@ -15,11 +13,13 @@ import type { RunningCountPorts } from "./runningCount.js";
 
 // Every change to the stored thread configs goes through here: a form's save, an import, a restore and the config
 // page's last revision. One transaction writes the list and its change history entry; what follows (refreshes, the
-// backup page, the over-ten alert) is logged if it fails and caught up by the hourly check.
+// backup page's write, the over-ten alert) is logged if it fails and caught up by the hourly check.
 
-export type ChangePathPorts = BackupPorts &
-    RunningCountPorts &
-    Pick<ConfigurationPorts, "threadRefreshes" | "unreadableAlert">;
+export type ChangePathPorts = RunningCountPorts &
+    Pick<
+        ConfigurationPorts,
+        "backupWrites" | "changeHistory" | "threadConfigStore" | "threadRefreshes" | "unreadableAlert"
+    >;
 
 const MAX_ATTEMPTS = 3;
 /** Who the logs name for a change no moderator made. */
@@ -191,19 +191,26 @@ async function requestRefreshes(request: ChangeRequest, plan: Planned, ports: Ch
     );
 }
 
+/**
+ * Every follow-up, started at once: none needs another's result. The threads a change refreshes, stops and forgets
+ * are never the same thread (describeEffects), so their scheduler work never touches one thread's jobs twice; the
+ * backup page is written by a job of its own (BackupWrites), so the answer never waits for the wiki.
+ */
 async function follow(request: ChangeRequest, plan: Planned, ports: ChangePathPorts): Promise<void> {
-    // The list is readable again, so a later breakage alerts moderators again.
-    await followUp("Releasing the unreadable-config alert", async (): Promise<void> => {
-        await ports.unreadableAlert.release();
-    });
-    await forgetAndStop(plan.effects, ports);
-    await requestRefreshes(request, plan, ports);
-    await followUp("Writing the backup page", async (): Promise<void> => {
-        await writeBackup(ports, new Date());
-    });
-    await followUp("Checking the number of running threads", async (): Promise<void> => {
-        await checkRunningCount(ports);
-    });
+    await Promise.all([
+        // The list is readable again, so a later breakage alerts moderators again.
+        followUp("Releasing the unreadable-config alert", async (): Promise<void> => {
+            await ports.unreadableAlert.release();
+        }),
+        forgetAndStop(plan.effects, ports),
+        requestRefreshes(request, plan, ports),
+        followUp("Requesting the backup page's write", async (): Promise<void> => {
+            await ports.backupWrites.request();
+        }),
+        followUp("Checking the number of running threads", async (): Promise<void> => {
+            await checkRunningCount(ports);
+        }),
+    ]);
 }
 
 /** A committed change: logged, followed up, and answered. */

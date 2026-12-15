@@ -47,6 +47,7 @@ export type {
     BackupRevision,
     BackupState,
     BackupStateView,
+    BackupWrites,
     ConfigPage,
     ConfigPageRevision,
     ConfigReadPorts,

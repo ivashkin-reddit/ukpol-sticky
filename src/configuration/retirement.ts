@@ -1,4 +1,5 @@
 import { writeBackup } from "./backup.js";
+import type { BackupPorts } from "./backup.js";
 import { changeThreadConfigs } from "./changePath.js";
 import type { ChangePathPorts } from "./changePath.js";
 import { describeListProblem, summarizeProblem } from "./configProblemWording.js";
@@ -19,7 +20,7 @@ const NOTICE_REASON = "Sticky Manager 2.0.0 moved the thread configs to its mod 
 // "2026-11-20T03:00:00.000Z": the date is its first 10 characters.
 const DATE_LENGTH = 10;
 
-export type RetirementPorts = ChangePathPorts & Pick<ConfigurationPorts, "page" | "retirement" | "store">;
+export type RetirementPorts = BackupPorts & ChangePathPorts & Pick<ConfigurationPorts, "page" | "retirement" | "store">;
 
 /** The notice the config page holds once retired; the date is in UTC, as every time the app shows. */
 export function configPageNotice(now: Date): string {
