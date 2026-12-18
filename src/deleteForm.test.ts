@@ -82,7 +82,7 @@ describe("the delete form's End it first", (): void => {
         expect.assertions(1);
 
         expect(THREAD_PROMPTS.deleteConfirm).toBe(
-            "Continue does what you choose. Ending first gives the live post its final note, unpins and locks it. Keep changes nothing.",
+            "Ending first gives the live post its final note, unpins and locks it. An unfinished ending or another edit stops deletion. Keep changes nothing.",
         );
     });
 });

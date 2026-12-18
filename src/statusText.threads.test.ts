@@ -141,6 +141,27 @@ describe("a paused thread in the status", (): void => {
         expect(describeNextRefresh(STATUS, NOW)).toBe("None: it is paused");
     });
 
+    it("shows a recorded ending and its retry while paused", TEST_OPTIONS, (): void => {
+        expect.assertions(3);
+
+        const interrupted: ReadableThreadStatus = {
+            ...STATUS,
+            endingPostId: "t3_wc",
+            refreshStatus: { ...STATUS.refreshStatus, nextRefreshReason: "to retry it after a failure" },
+        };
+
+        expect(describeThreadLivePost(interrupted, NOW)).toContain("the next refresh finishes its ending");
+        expect(describeNextRefresh(interrupted, NOW)).toBe(
+            "2026-11-15 12:30 UTC (in 3 hours), to retry it after a failure",
+        );
+        expect(
+            describeNextRefresh(
+                { ...interrupted, refreshStatus: { ...STATUS.refreshStatus, nextRefreshAt: undefined } },
+                NOW,
+            ),
+        ).toBe("None scheduled");
+    });
+
     it("words a running thread's live post as before", TEST_OPTIONS, (): void => {
         expect.assertions(1);
 

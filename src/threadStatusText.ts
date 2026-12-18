@@ -43,10 +43,14 @@ export function describeLivePost(livePost: LivePostStatus, pin: Pin, now: Date):
 }
 
 /**
- * A thread's live post: for a paused thread, saying it stays as it is, as nothing refreshes or rotates it; for an
- * ended thread, none once its ending is finished.
+ * A recorded ending retires only the post it names, even after a pause or a restart.
  */
 export function describeThreadLivePost(status: ReadableThreadStatus, now: Date): string {
+    const { livePost, endingPostId } = status;
+    if (livePost.kind !== "none" && endingPostId === (livePost.kind === "readable" ? livePost.id : livePost.postId)) {
+        return `${describeLivePost(livePost, { kind: "none" }, now)} (${status.lifecycle}: the next refresh finishes its ending)`;
+    }
+
     switch (status.lifecycle) {
         case "running":
             return describeLivePost(status.livePost, status.pin, now);
@@ -79,6 +83,10 @@ export function describeComments(livePost: Exclude<LivePostStatus, Readonly<{ ki
 
 /** Why a thread has no next refresh: it has ended, nothing is scheduled, or only its comment cap makes it due. */
 function describeNoNextRefresh(status: ReadableThreadStatus): string {
+    if (status.endingPostId !== undefined || (status.lifecycle === "ended" && status.livePost.kind !== "none")) {
+        return "None scheduled";
+    }
+
     if (status.lifecycle === "ended") {
         return "None: it has ended";
     }
@@ -92,7 +100,7 @@ function describeNoNextRefresh(status: ReadableThreadStatus): string {
 
 export function describeNextRefresh(status: ReadableThreadStatus, now: Date): string {
     const { nextRefreshAt, nextRefreshReason } = status.refreshStatus;
-    if (status.lifecycle === "paused") {
+    if (status.lifecycle === "paused" && status.endingPostId === undefined) {
         return "None: it is paused";
     }
 

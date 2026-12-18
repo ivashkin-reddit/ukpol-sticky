@@ -52,7 +52,11 @@ describe(onEndNowForm, (): void => {
 
     it.for<readonly [string, EndNowOutcome, string]>([
         ["no live post to end", { kind: "ended", livePostEnded: false }, "Ended regular-mt."],
-        ["a refresh under way", { kind: "endingLater" }, "Ended regular-mt; its live post is being finished now."],
+        [
+            "the thread's lock held",
+            { kind: "endingLater" },
+            "Ended regular-mt; the next refresh finishes its live post.",
+        ],
     ])("words an ending with %s", TEST_OPTIONS, async ([, outcome, toast]): Promise<void> => {
         expect.assertions(1);
 

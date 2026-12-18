@@ -44,7 +44,7 @@ export async function withThreadLock(
     refresh: ThreadRefresher,
 ): Promise<ThreadOutcome> {
     if (!(await ports.threadLocks.tryLock(config.name))) {
-        console.log(`Skipping thread config ${config.name}: another refresh of it is under way.`);
+        console.log(`Skipping thread config ${config.name}: its lock is held.`);
         return "skipped";
     }
 

@@ -4,6 +4,7 @@ import { findingPostsById } from "../../tests/support/fakePosts.js";
 import { createFakeRotationPorts } from "../../tests/support/fakeRotationPorts.js";
 import { DAILY_CONFIG, dailyPost } from "../../tests/support/rotationFixtures.js";
 import type { ThreadConfig } from "../configuration/index.js";
+import type { LastRefresh } from "./ports.js";
 import type { ThreadStatus } from "./threadStatus.js";
 import { getThreadStatuses } from "./threadStatus.js";
 
@@ -50,6 +51,34 @@ describe("getThreadStatuses and the lifecycle", (): void => {
         expect(status.kind === "readable" ? status.attention : undefined).toStrictEqual([]);
     });
 
+    it(
+        "keeps an old failure visible without requesting attention after the ending",
+        TEST_OPTIONS,
+        async (): Promise<void> => {
+            expect.assertions(1);
+
+            freezeTime("2026-04-21T10:00:00Z");
+            const fakes = createFakeRotationPorts([ENDED]);
+            const lastRefresh: LastRefresh = {
+                at: new Date("2026-04-21T09:50:00Z"),
+                outcome: "failed",
+                failure: "Reddit is down",
+            };
+            fakes.refreshStatus.read.mockResolvedValue({
+                "daily-thread": {
+                    lastRefresh,
+                    lastSuccessAt: undefined,
+                    nextRefreshAt: undefined,
+                    nextRefreshReason: undefined,
+                },
+            });
+
+            const [status] = (await getThreadStatuses([ENDED], fakes.ports)).threads;
+
+            expect(status).toMatchObject({ kind: "readable", attention: [], refreshStatus: { lastRefresh } });
+        },
+    );
+
     it("counts a one-off thread's age limit as due by time", TEST_OPTIONS, async (): Promise<void> => {
         expect.assertions(1);
 
@@ -62,7 +91,7 @@ describe("getThreadStatuses and the lifecycle", (): void => {
 
 describe("getThreadStatuses and an ending recorded before its thread was paused", (): void => {
     it("finds a paused thread with an unfinished ending needing attention", TEST_OPTIONS, async (): Promise<void> => {
-        expect.assertions(1);
+        expect.assertions(3);
 
         freezeTime("2026-04-21T10:00:00Z");
         const paused: ThreadConfig = { ...DAILY_CONFIG, enabled: false };
@@ -72,6 +101,8 @@ describe("getThreadStatuses and an ending recorded before its thread was paused"
         fakes.posts.get.mockImplementation(findingPostsById([dailyPost("t3_daily").post]));
         const [status] = (await getThreadStatuses([paused], fakes.ports)).threads;
 
+        expect(status?.kind === "readable" ? status.endingPostId : undefined).toBe("t3_daily");
+        expect(fakes.appliedThreadConfigs.matches).not.toHaveBeenCalled();
         expect(status?.kind === "readable" ? status.attention : undefined).toStrictEqual([
             { kind: "check", finding: { kind: "unfinished ending" } },
         ]);

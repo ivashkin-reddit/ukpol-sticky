@@ -55,7 +55,10 @@ describe(layOutEndNow, (): void => {
 
         expect(optionValues(form.fields, "thread")).toStrictEqual([threadToken(FP, "regular-mt")]);
         expect(optionValues(form.fields, "confirm")).toStrictEqual(["end", "keep"]);
-        expect(fieldNamed(form.fields, "confirm")).toMatchObject({ required: true, helpText: THREAD_PROMPTS.confirm });
+        expect(fieldNamed(form.fields, "confirm")).toMatchObject({
+            required: true,
+            helpText: THREAD_PROMPTS.endConfirm,
+        });
     });
 
     it("shows the moderator's final note again, with a problem beside it, and a notice", TEST_OPTIONS, (): void => {

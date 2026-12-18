@@ -15,11 +15,11 @@ A managed thread the app refreshes and rotates. At most ten run at once. A manag
 _Avoid_: enabled, active
 
 **Paused**:
-A managed thread the app keeps but neither refreshes nor rotates; its live post stays as it is, pinned and open, and it keeps its slot.
+A managed thread that keeps its slot and stops rotating. Its live post stays as it is. The only refresh it can need is to finish an ending recorded before it was paused.
 _Avoid_: disabled, inactive
 
 **Ended**:
-A managed thread whose live post was retired with no replacement, by an ending. It stays listed until a moderator deletes it or starts it again, which publishes a new live post, and does not count toward the ten.
+A managed thread marked for retirement without a replacement. It stays listed while its ending finishes and afterwards, until a moderator deletes it or starts it again. It does not count toward the ten. Starting it again publishes a new live post.
 _Avoid_: closed, stopped, deleted
 
 **Sunset**:
@@ -125,7 +125,7 @@ The moderators' read-only view of Sticky Manager: the refresh check's last run, 
 _Avoid_: dashboard, health
 
 **Needs attention**:
-A running thread config whose last refresh failed, whose live post or status cannot be read, or for which the refresh check would request a refresh. The status lists these first; a paused one never needs attention, and an ended one only while its ending is unfinished.
+A running thread config whose last refresh failed, whose live post or status cannot be read, or for which the refresh check would request a refresh. A paused or ended thread can also need attention while an ending is unfinished. The status lists threads needing attention first.
 _Avoid_: unhealthy, broken
 
 ### Pinning posts

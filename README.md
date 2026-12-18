@@ -64,6 +64,8 @@ Open the thread, edit **Title**, leave **Then** on **Save**, and press **Continu
 1. Open the thread, choose **End now… (asks first)** under **Then**, and press **Continue**.
 2. Edit **Final note** if you like, choose **End** _name_ **now: lock and unpin its live post**, and press **Continue**. The live post gets the final note, is unpinned and locked, and the thread stays listed as ended.
 
+If another action is using the live post, the next refresh finishes the ending. Check **Sticky Manager status** before trying again.
+
 ### Rotate a thread now
 
 1. Open the thread, choose **Rotate now… (asks first)** under **Then**, and press **Continue**.
@@ -153,7 +155,7 @@ If the live post has its own text (below) and the body changes, the form asks wh
 
 The delete form says what deleting does and asks to confirm. Deleting is final: Sticky Manager forgets the thread. Its live post stays as it is, pinned and open, and its slot is free for Pin to slot. A thread added later under the same name starts with a new post.
 
-While the thread has a live post, the form also offers **End _name_, then delete it**: the live post gets its final note, is unpinned and locked, and the thread is deleted once that is done. If the ending cannot finish, the thread is kept, ended, and the toast says to delete it once its live post is finished.
+While the thread has a live post, the form also offers **End _name_, then delete it**. The live post gets its final note, is unpinned and locked, and only then is the thread deleted. If the ending cannot finish, the thread stays listed as ended. Delete it once its live post is finished. If another moderator edits or restarts the thread during the ending, deletion stops so you can review the change.
 
 ### Adding a thread
 
@@ -162,15 +164,15 @@ The add form has a **Name** (up to 64 characters, fixed once created, and not on
 ### Running, paused, ended and deleted
 
 - **Running:** the app refreshes and rotates the thread. At most 10 managed threads can run at once: a form that would start an eleventh is refused.
-- **Paused:** the app keeps the thread but neither refreshes nor rotates it. Its live post stays as it is, pinned and open, and the thread keeps its slot. Resuming refreshes it at once, which rotates it if its time has passed.
-- **Ended:** the thread's live post was ended (see below). The thread stays listed, keeping its settings and texts, and does not count toward the 10 running. **Save and start again** publishes a new live post, counted against the 10.
+- **Paused:** the thread keeps its slot and stops rotating. Its live post stays as it is unless an earlier ending still needs to finish. Resuming refreshes it at once, which rotates it if its time has passed.
+- **Ended:** the app retires the live post without replacing it (see below). The thread stays listed, keeping its settings and texts, and does not count toward the 10 running. **Save and start again** publishes a new live post, counted against the 10.
 - **Deleted:** the app forgets the thread and leaves its live post as it is.
 
 ### Ending threads, sunsets and one-off threads
 
 Ending a thread retires its live post with no replacement: the post gets the thread's final note as a pinned, distinguished comment (if it has one), is unpinned wherever it sits, and is locked. The thread is then ended. A thread ends:
 
-- **End now:** Then's **End now… (asks first)** opens the End now form: what ending does, the **Final note** to end with (the thread's own, editable there and saved with the ending), and a choice to end it or keep it. The ending happens straight away.
+- **End now:** Then's **End now… (asks first)** opens the End now form with the **Final note** to end with (the thread's own, editable there and saved with the ending) and a choice to end it or keep it. The ending starts straight away. If the live post is busy, the next refresh finishes it.
 - **At a sunset:** **Save and sunset** gives a recurring thread a sunset: at its next rotation time or comment cap it ends instead of rotating. Its final note is set in the text form (**Save, then open the text form (body, end note, final note)**); when it has none, the save says so. **Save and cancel the sunset** takes it back; it rotates as before.
 - **One-off threads:** a thread with Frequency **One-off: never replaced** has one live post, which ends at the thread's **Age limit (hours)** after it appears, or at its comment cap, whichever comes first. It needs one or both.
 - **End it first**, on the delete form (see [Deleting a thread](#deleting-a-thread)).
@@ -194,7 +196,7 @@ An ending Sticky Manager makes on its own (a sunset, a one-off's limit) is recor
 
 ## The backup page and Import
 
-After every change, the app rewrites the wiki page `stickymgr/backup` with every thread config, as YAML in the format of the [reference](#reference) below. Only moderators can read or edit it. Each revision's reason says who changed what, for example "2026-11-15 10:02 UTC, u/mod_user: changed regular-mt (title, body)".
+After a change, the app updates the wiki page `stickymgr/backup` in the background with every thread config, as YAML in the format of the [reference](#reference) below. Only moderators can read or edit it. Several quick saves can share a revision. Check **Sticky Manager status** to see whether the page is up to date. Each revision's reason names the latest change, for example "2026-11-15 10:02 UTC, u/mod_user: changed regular-mt (title, body)".
 
 **Import thread configs** replaces every thread config at once:
 
@@ -243,8 +245,8 @@ The backup page and Import use YAML. Each thread is a separate document, and doc
 | Option          | Required                      | Type    | Form field                          | Description                                                                                                                                                           |
 | --------------- | ----------------------------- | ------- | ----------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `name`          | Yes                           | string  | Name                                | Identifies the thread, and is fixed once it is created: a new name is a different thread.                                                                             |
-| `enabled`       | Yes                           | boolean | Start, Save and pause / resume      | Whether the thread runs. When `false`, the thread is paused: its live post stays as it is, pinned and open.                                                           |
-| `ended`         | No                            | boolean | End now, Save and start again       | `true` once the thread has ended: its live post was ended, and it stays listed until deleted or started again. Only with `enabled: false`.                            |
+| `enabled`       | Yes                           | boolean | Start, Save and pause / resume      | Whether the thread runs. When `false`, the thread is paused unless `ended` is also `true`.                                                                            |
+| `ended`         | No                            | boolean | End now, Save and start again       | `true` when the thread has ended. The app retires its live post and keeps the thread listed until deleted or started again. Only with `enabled: false`.               |
 | `sunset`        | No                            | boolean | Save and sunset / cancel the sunset | When `true`, a recurring thread ends at its next rotation time or comment cap instead of rotating.                                                                    |
 | `title`         | Yes                           | string  | Title                               | Title for each new post. May contain one date token. A change takes effect at the next rotation.                                                                      |
 | `frequency`     | No                            | string  | Frequency                           | `daily`, or a weekday such as `wednesdays` for one post a week. Omit it together with `postTime` for a thread replaced only at its comment cap.                       |
@@ -335,13 +337,13 @@ It shows:
 - **Thread configs:** how many run, are paused and have ended, anything the thread configs break (such as more than 10 running, after the move), and the backup page: up to date, behind the latest change, or failing (the hourly check retries it). When the stored thread configs cannot be read, it says so, and points to Import.
 - **Latest changes:** the five most recent changes: thread changes (endings, with Sticky Manager's reason for one it made on its own, sunsets set and cancelled, and threads started again among them), Rotate now, imports, restores, the move from the config page, own texts, and Pin to slot, with who and when.
 - One section per thread, those needing attention first, then running ones, then paused ones, and ended ones last:
-    - **Live post:** its title and ID, the slot it is pinned in (and its thread config's slot when that differs), and when it was posted. A paused thread's live post stays as it is until the thread resumes. An ended thread has none ("None: it has ended.") once its ending is finished.
+    - **Live post:** its title and ID, the slot it is pinned in (and its thread config's slot when that differs), and when it was posted. A paused thread's live post stays as it is unless an earlier ending still needs to finish. An ended thread has none ("None: it has ended.") once its ending is finished.
     - **Comments:** its comment count against its comment cap.
     - **Own text:** who set the live post's own text, and when.
-    - **Next refresh:** when the app next looks at the thread, in UTC, and why ("to end it" for a sunset or one-off thread's ending). A paused thread has none, nor does an ended one ("None: it has ended").
+    - **Next refresh:** when the app next looks at the thread, in UTC, and why ("to end it" for a sunset or one-off thread's ending). Paused and ended threads have no next refresh unless an ending needs to finish.
     - **Last refresh:** whether the app's last look at the thread succeeded, and the error if not. **Last success** follows a failure.
     - **Handover:** a rotation that was interrupted part-way; the next refresh finishes it.
-    - **Needs attention:** what is wrong, and what the app does next. A paused thread never needs attention; an ended one only while its ending is unfinished.
+    - **Needs attention:** what is wrong, and what the app does next. A paused or ended thread can need attention while an ending is unfinished.
 
 To open a thread's live post, choose it under **Open a live post** and press **Open**. Leave it empty and press **Open** to reload the status.
 

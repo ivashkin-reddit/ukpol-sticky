@@ -52,7 +52,7 @@ describe(onImportForm, (): void => {
         "summarises a backup revision, named by its reason, with no text to edit",
         TEST_OPTIONS,
         async (): Promise<void> => {
-            expect.assertions(2);
+            expect.assertions(3);
 
             const world = threadsWorld({
                 configuration: {
@@ -66,6 +66,7 @@ describe(onImportForm, (): void => {
 
             expect(optionLabels(form.fields, "summaryOf")).toStrictEqual([REASON]);
             expect(fieldNames(form.fields)).toStrictEqual(["summaryOf", "changes", "next"]);
+            expect(world.configuration.backupPage.revisions).toHaveBeenCalledExactlyOnceWith(25);
         },
     );
 

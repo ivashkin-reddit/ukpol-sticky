@@ -77,21 +77,26 @@ describe(setOwnText, (): void => {
         },
     );
 
-    it("adds the change to the change history and logs it", TEST_OPTIONS, async (): Promise<void> => {
-        expect.assertions(2);
+    it(
+        "reads the post once, adds the change to the change history and logs it",
+        TEST_OPTIONS,
+        async (): Promise<void> => {
+            expect.assertions(3);
 
-        const logSpy = silenceConsole("log");
-        const { fakes } = fakesWithLivePost();
+            const logSpy = silenceConsole("log");
+            const { fakes } = fakesWithLivePost();
 
-        const outcome = await setOwnText(REQUEST, fakes.ports);
+            const outcome = await setOwnText(REQUEST, fakes.ports);
 
-        expect(fakes.changeHistory.add).toHaveBeenCalledExactlyOnceWith(
-            outcome.kind === "set" ? outcome.entry : undefined,
-        );
-        expect(logSpy).toHaveBeenCalledExactlyOnceWith(
-            "u/mod_user set the text of live post t3_live of thread config daily-thread (26 characters); refreshes keep it until it rotates.",
-        );
-    });
+            expect(fakes.posts.get).toHaveBeenCalledExactlyOnceWith("t3_live");
+            expect(fakes.changeHistory.add).toHaveBeenCalledExactlyOnceWith(
+                outcome.kind === "set" ? outcome.entry : undefined,
+            );
+            expect(logSpy).toHaveBeenCalledExactlyOnceWith(
+                "u/mod_user set the text of live post t3_live of thread config daily-thread (26 characters); refreshes keep it until it rotates.",
+            );
+        },
+    );
 
     it(
         "drops the record, and records no change, when Reddit refuses the edit",
@@ -113,6 +118,21 @@ describe(setOwnText, (): void => {
             );
         },
     );
+
+    it("keeps the previous own text when Reddit refuses its replacement", TEST_OPTIONS, async (): Promise<void> => {
+        expect.assertions(4);
+
+        silenceConsole("error");
+        const { fakes, post } = fakesWithLivePost();
+        const previous = { configName: DAILY_CONFIG.name, moderator: "earlier_mod", at: new Date(NOW) };
+        await fakes.livePosts.setOwnText("t3_live", previous);
+        post.edit.mockRejectedValue(new Error("Reddit refused"));
+
+        await expect(setOwnText(REQUEST, fakes.ports)).resolves.toStrictEqual({ kind: "failed" });
+        await expect(fakes.livePosts.getOwnText("t3_live")).resolves.toStrictEqual(previous);
+        expect(fakes.changeHistory.add).not.toHaveBeenCalled();
+        expect(fakes.threadLocks.unlock).toHaveBeenCalledExactlyOnceWith(DAILY_CONFIG.name);
+    });
 
     it("refuses, writing nothing, while a refresh holds the thread's lock", TEST_OPTIONS, async (): Promise<void> => {
         expect.assertions(3);

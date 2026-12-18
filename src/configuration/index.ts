@@ -16,7 +16,7 @@ export { markdownLink, renderEndNote } from "./domain/endNoteTemplate.js";
 export { canonicalJson, fingerprint } from "./domain/fingerprint.js";
 export { listProblems, MAX_RUNNING } from "./domain/listProblems.js";
 export type { ListProblem } from "./domain/listProblems.js";
-export { planChange } from "./domain/threadChange.js";
+export { planChange, versionAfterEnd } from "./domain/threadChange.js";
 export type { ChangePlan, ThreadChange, ThreadSettings, ThreadTexts } from "./domain/threadChange.js";
 export {
     AGE_LIMIT_HOURS,

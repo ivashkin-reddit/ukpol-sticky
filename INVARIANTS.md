@@ -74,7 +74,7 @@ A change is checked against the fingerprint of the thread, or of the list, that 
 
 ### One writer per thread
 
-A thread's live post is published, rotated, ended, given its own text or forgotten only by code holding the thread's lock; code that finds the lock held changes nothing and says so. A moderator's pin of a managed post takes the same lock.
+A thread's live post is published, rotated, ended, given its own text or forgotten only by code holding the thread's lock. Code that finds the lock held leaves the post alone and says so. A moderator's pin of a managed post takes the same lock.
 
 - **Breaks:** two replacements for one thread; a pin interleaved with a rotation.
 - **Kept by:** `withThreadLock` in [lockedRefresh.ts](src/rotation/lockedRefresh.ts) (every refresh, Rotate now and End now); [ownText.ts](src/rotation/ownText.ts); [forgetThreadConfigs.ts](src/rotation/forgetThreadConfigs.ts); `holdLivePostLock` in [managedPosts.ts](src/rotation/managedPosts.ts).
@@ -104,7 +104,7 @@ A recorded ending is finished before anything else acts on its thread's live pos
 
 ### A thread is deleted only once its ending is done
 
-End it first deletes a thread only after End now has ended its live post; an ending left to a refresh, or failed, deletes nothing. End now ends the post in its own request, so an end change requests no refresh that could take the ending from it. A plain delete leaves the live post as it is, so neither the delete form nor its handler takes one for an ended thread whose live post is still to end.
+End it first deletes only the ended version of the thread the moderator confirmed. A concurrent edit or restart stops the deletion. An ending left to a refresh, or failed, deletes nothing. The end change itself requests no refresh that could race End now for the lock. If End now finds the lock held, it requests a refresh unless one is already due at once. A plain delete leaves the live post as it is, so neither the delete form nor its handler takes one for an ended thread whose live post is still to end.
 
 - **Breaks:** a live post half ended, with no thread config left to finish it.
 - **Kept by:** `endThenDelete` in [lifecycle.ts](src/rotation/lifecycle.ts); `effectsOf` in [threadChange.ts](src/configuration/domain/threadChange.ts); `offersPlainDelete` in [deleteForm.ts](src/deleteForm.ts), which `takesPlainDelete` in [deleteThread.ts](src/deleteThread.ts) checks again.
@@ -113,6 +113,8 @@ End it first deletes a thread only after End now has ended its live post; an end
     - [deleteThread.test.ts](src/deleteThread.test.ts): "refuses a plain delete of an ended thread whose live post is still to end, which the form does not offer"
     - [threadChange.end.test.ts](src/configuration/domain/threadChange.end.test.ts): "ends the thread, clears its sunset, saves its final note, and asks for no refresh: its maker ends the live post"
     - [lifecycle.integration.test.ts](tests/lifecycle.integration.test.ts): "ends a thread, then deletes it, once when delivered twice"
+    - [lifecycle.integration.test.ts](tests/lifecycle.integration.test.ts): "keeps a thread another moderator started again during End it first"
+    - [lifecycle.endings.integration.test.ts](tests/lifecycle.endings.integration.test.ts): "leaves one refresh to finish End now when a pin holds the lock"
 
 ### Paused and ended threads stay as they are
 
@@ -151,6 +153,8 @@ A refresh that fails schedules a retry, unless one is already pending, and recor
     - [rotation.postEvents.test.ts](src/rotation/rotation.postEvents.test.ts): "schedules a retry fifteen minutes on when the rotation fails"
     - [rotation.postEvents.test.ts](src/rotation/rotation.postEvents.test.ts): "leaves the retry to an earlier refresh already pending, so failures do not reschedule one by one"
     - [rotation.outcome.test.ts](src/rotation/rotation.outcome.test.ts): "records a failed refresh with its failure"
+    - [rotation.outcome.test.ts](src/rotation/rotation.outcome.test.ts): "schedules the retry even while Reddit cannot read the live post"
+    - [threadRefresh.unfinishedEnding.test.ts](src/rotation/threadRefresh.unfinishedEnding.test.ts): "retries a paused thread's recorded ending after a failure"
 
 ### The hourly refresh check leaves a record
 

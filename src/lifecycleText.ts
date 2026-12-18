@@ -10,13 +10,8 @@ export function alreadyEndedToast(configName: string): string {
     return `${configName} has already ended.`;
 }
 
-/** After End now, when a refresh under way takes on the live post. */
-export function endingLaterToast(configName: string): string {
-    return `Ended ${configName}; its live post is being finished now.`;
-}
-
-/** After End now, when ending the live post failed: the refresh's retry finishes it. */
-export function endingFailedToast(configName: string): string {
+/** A lock or a failure left the live post for the next refresh to finish. */
+export function endingPendingToast(configName: string): string {
     return `Ended ${configName}; the next refresh finishes its live post.`;
 }
 

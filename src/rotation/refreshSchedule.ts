@@ -51,22 +51,25 @@ export function describeThreadConfigs(configNames: readonly string[]): string {
 }
 
 /**
- * What findNextRefresh reads of `config`; its live post is read from Reddit only for when it is due by time, a
- * schedule or a one-off thread's age limit.
+ * A retry, a saved change or an unfinished handover takes precedence over the due time. In particular, scheduling
+ * a retry must still work when Reddit cannot read the post that just failed to refresh.
  */
 async function readRefreshState(
     config: ThreadConfig,
     failed: boolean,
     ports: SchedulePorts,
 ): Promise<ThreadRefreshState> {
+    const applied = await ports.appliedThreadConfigs.matches(config);
     const postId = await ports.livePosts.get(config.name);
+    const hasUnfinishedHandover = Object.hasOwn(await ports.livePosts.handovers(), config.name);
+    const needsDueTime = applied && !failed && !hasUnfinishedHandover && hasDueTime(config);
     return {
-        applied: await ports.appliedThreadConfigs.matches(config),
+        applied,
         failed,
         hasLivePost: postId !== undefined,
-        hasUnfinishedHandover: Object.hasOwn(await ports.livePosts.handovers(), config.name),
+        hasUnfinishedHandover,
         dueTime:
-            postId === undefined || !hasDueTime(config)
+            postId === undefined || !needsDueTime
                 ? undefined
                 : findDueTime((await ports.posts.get(postId)).createdAt, triggersOf(config)),
     };
@@ -96,18 +99,23 @@ async function applyNextRefresh(
     console.log(`Next refresh of thread config ${configName} scheduled for ${next.at.toISOString()}, ${next.reason}.`);
 }
 
-/** An ended thread config's next refresh: one to finish its ending while any is left, else none. */
-async function scheduleEnded(config: ThreadConfig, failed: boolean, ports: SchedulePorts): Promise<void> {
+/** Only a recorded ending can still need a paused thread's refresh. Its live post alone stays as it is. */
+async function scheduleEnding(
+    config: ThreadConfig,
+    state: Readonly<{ lifecycle: "ended" | "paused"; failed: boolean }>,
+    ports: SchedulePorts,
+): Promise<void> {
+    const { lifecycle, failed } = state;
     const endingLeft =
-        (await ports.livePosts.get(config.name)) !== undefined ||
+        (lifecycle === "ended" && (await ports.livePosts.get(config.name)) !== undefined) ||
         Object.hasOwn(await ports.livePosts.endings(), config.name);
     const next = findEndedRefresh({ failed, endingLeft }, new Date());
-    await (next === undefined ? stopRefreshing(config.name, ports, "ended") : applyNextRefresh(config, next, ports));
+    await (next === undefined ? stopRefreshing(config.name, ports, lifecycle) : applyNextRefresh(config, next, ports));
 }
 
 /**
- * Schedules the thread config's next refresh by findNextRefresh; an ended one's while its ending is left to finish;
- * a paused one's refreshes stop, and a deleted one is forgotten.
+ * A running thread follows findNextRefresh. A paused or ended thread only finishes an ending.
+ * A deleted thread is forgotten.
  */
 async function scheduleThread(configName: string, failed: boolean, ports: SchedulePorts): Promise<void> {
     // Read first, so thread configs that cannot be read fail before any pending refresh is replaced.
@@ -117,13 +125,11 @@ async function scheduleThread(configName: string, failed: boolean, ports: Schedu
         return;
     }
 
-    switch (lifecycleOf(config)) {
+    const lifecycle = lifecycleOf(config);
+    switch (lifecycle) {
         case "paused":
-            await stopRefreshing(configName, ports);
-            return;
         case "ended":
-            // Not running either, but its ending may be left to finish.
-            await scheduleEnded(config, failed, ports);
+            await scheduleEnding(config, { lifecycle, failed }, ports);
             return;
         case "running":
             await applyNextRefresh(
@@ -136,7 +142,7 @@ async function scheduleThread(configName: string, failed: boolean, ports: Schedu
 
 /**
  * Schedules the thread config's next refresh, as after a refresh of it succeeded or at the upgrade; see
- * findNextRefresh. A paused thread config's refreshes stop; a deleted one is forgotten.
+ * findNextRefresh and findEndedRefresh.
  */
 export async function scheduleNextRefresh(configName: string, ports: SchedulePorts): Promise<void> {
     await scheduleThread(configName, false, ports);
@@ -167,7 +173,7 @@ export async function requestThreadRefresh(configName: string, ports: SchedulePo
 }
 
 /** Requests a refresh of the thread config soon, unless one of it already pending is due at once. */
-async function requestSoon(
+export async function requestSoon(
     configName: string,
     pending: readonly PendingRefresh[],
     ports: SchedulePorts,

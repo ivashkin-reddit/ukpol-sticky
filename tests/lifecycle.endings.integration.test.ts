@@ -11,6 +11,7 @@ import {
     MANAGED_REGULAR_MT as REGULAR_MT,
     readChanges,
     readStoredThreadConfigs,
+    refreshJobsFor,
     rotateNowBody,
     storedThread as stored,
     threadFormBody,
@@ -110,6 +111,35 @@ describe("endings Sticky Manager makes on its own, on the harness", (): void => 
 });
 
 describe("an ending's recovery, on the harness", (): void => {
+    devvitIt(
+        "leaves one refresh to finish End now when a pin holds the lock",
+        TEST_OPTIONS,
+        async (): Promise<void> => {
+            expect.assertions(5);
+
+            const { world, postId } = await managedWorld([REGULAR_MT]);
+            const { threadLocks } = rotationPorts(world.context);
+            const body = endNowBody(REGULAR_MT, "end");
+            await threadLocks.tryLock(REGULAR_MT.name);
+
+            const first = await world.deliver("/internal/forms/end-now", body);
+            await world.deliver("/internal/forms/end-now", body);
+            const jobs = await refreshJobsFor(REGULAR_MT.name);
+            await threadLocks.unlock(REGULAR_MT.name);
+
+            expect(first.body).toStrictEqual({
+                showToast: "Ended regular-mt; the next refresh finishes its live post.",
+            });
+            expect(jobs).toHaveLength(1);
+            await expect(readHarnessPostState(postId)).resolves.toHaveProperty("locked", false);
+
+            await world.deliver("/internal/jobs/refresh", REFRESH_JOB);
+
+            await expect(readHarnessPostState(postId)).resolves.toHaveProperty("locked", true);
+            await expect(refreshJobsFor(REGULAR_MT.name)).resolves.toHaveLength(0);
+        },
+    );
+
     devvitIt(
         "finishes an ending a failed lock interrupted, adding the final note once",
         TEST_OPTIONS,

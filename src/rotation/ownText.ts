@@ -1,7 +1,7 @@
 import { keptTitle, lastChangeOf } from "../changes/index.js";
 import type { Change, OwnTextEntry } from "../changes/index.js";
 import { fingerprint } from "../configuration/index.js";
-import type { OwnTextRecord, RotationPorts } from "./ports.js";
+import type { ManagedPost, OwnTextRecord, RotationPorts } from "./ports.js";
 
 // A live post's own text: a moderator's text for one live post, set holding the thread config's lock so it never
 // lands mid-rotation, recorded before the post is edited so no refresh can undo it, and kept until the post rotates.
@@ -35,54 +35,75 @@ export type OwnTextOutcome =
     | Readonly<{ kind: "set"; entry: OwnTextEntry }>
     | Readonly<{ kind: "unchanged" }>;
 
-/** The thread config's live post, read from Reddit, with its own text; undefined when it has none. */
-export async function readLivePost(
+/** Keep the Reddit post beside the view so a save edits the very post it checked under the lock. */
+interface EditablePost {
+    readonly post: ManagedPost;
+    readonly view: LivePostView;
+}
+
+async function readEditablePost(
     configName: string,
     ports: Pick<RotationPorts, "livePosts" | "posts">,
-): Promise<LivePostView | undefined> {
+): Promise<EditablePost | undefined> {
     const postId = await ports.livePosts.get(configName);
     if (postId === undefined) {
         return undefined;
     }
 
     const [post, ownText] = await Promise.all([ports.posts.get(postId), ports.livePosts.getOwnText(postId)]);
-    return {
+    const view = {
         postId: post.id,
         title: post.title,
         body: post.body ?? "",
         numberOfComments: post.numberOfComments,
         ownText,
     };
+    return { post, view };
 }
 
-/** Edits the post to the own text; false, logged, when Reddit refuses. */
-async function editPost(request: OwnTextRequest, livePost: LivePostView, ports: OwnTextPorts): Promise<boolean> {
+/** The thread config's live post, read from Reddit, with its own text; undefined when it has none. */
+export async function readLivePost(
+    configName: string,
+    ports: Pick<RotationPorts, "livePosts" | "posts">,
+): Promise<LivePostView | undefined> {
+    return (await readEditablePost(configName, ports))?.view;
+}
+
+/** A refused edit leaves the previous own text in force, so the next refresh still keeps it. */
+async function editPost(request: OwnTextRequest, editable: EditablePost, ports: OwnTextPorts): Promise<boolean> {
+    const { post, view } = editable;
     try {
-        await (await ports.posts.get(livePost.postId)).edit({ text: request.text });
+        await post.edit({ text: request.text });
         return true;
     } catch (error: unknown) {
         console.error(
-            `Reddit refused u/${request.moderator}'s text for live post ${livePost.postId} of thread config ${request.configName}:`,
+            `Reddit refused u/${request.moderator}'s text for live post ${post.id} of thread config ${request.configName}:`,
             error,
         );
+        if (view.ownText === undefined) {
+            await ports.livePosts.forgetOwnText(post.id);
+        } else {
+            await ports.livePosts.setOwnText(post.id, view.ownText);
+        }
+
         return false;
     }
 }
 
-/** Records the own text, then edits the post; a refused edit drops the record again. */
+/** Record before editing, and add to the change history only once Reddit accepts the edit. */
 async function writeOwnText(
     request: OwnTextRequest,
-    livePost: LivePostView,
+    editable: EditablePost,
     ports: OwnTextPorts,
 ): Promise<OwnTextOutcome> {
+    const { view: livePost } = editable;
     const at = new Date();
     await ports.livePosts.setOwnText(livePost.postId, {
         configName: request.configName,
         moderator: request.moderator,
         at,
     });
-    if (!(await editPost(request, livePost, ports))) {
-        await ports.livePosts.forgetOwnText(livePost.postId);
+    if (!(await editPost(request, editable, ports))) {
         return { kind: "failed" };
     }
 
@@ -103,18 +124,19 @@ async function writeOwnText(
 }
 
 async function setHoldingLock(request: OwnTextRequest, ports: OwnTextPorts): Promise<OwnTextOutcome> {
-    const livePost = await readLivePost(request.configName, ports);
-    if (livePost?.postId !== request.postId) {
-        return { kind: "rotated", livePost };
+    const editable = await readEditablePost(request.configName, ports);
+    if (editable?.view.postId !== request.postId) {
+        return { kind: "rotated", livePost: editable?.view };
     }
 
+    const { view: livePost } = editable;
     // The post shows the text already, as when the same form is delivered twice: nothing to set, whoever set it.
     if (livePost.body === request.text) {
         return { kind: "unchanged" };
     }
 
     return fingerprint(livePost.body) === request.expectedFingerprint
-        ? await writeOwnText(request, livePost, ports)
+        ? await writeOwnText(request, editable, ports)
         : {
               kind: "changed",
               livePost,

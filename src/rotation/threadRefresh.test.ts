@@ -27,9 +27,7 @@ describe(refreshThread, (): void => {
 
             await expect(refreshThread(STICKY_CONFIG, fakes.ports)).resolves.toBe("skipped");
             expect(fakes.livePosts.get).not.toHaveBeenCalled();
-            expect(logSpy).toHaveBeenCalledExactlyOnceWith(
-                "Skipping thread config sticky-thread: another refresh of it is under way.",
-            );
+            expect(logSpy).toHaveBeenCalledExactlyOnceWith("Skipping thread config sticky-thread: its lock is held.");
         },
     );
 

@@ -53,7 +53,9 @@ export interface ReadableThreadStatus {
     readonly refreshStatus: RefreshStatus;
     /** Its unfinished handover, if one is unfinished. */
     readonly handover: Handover | undefined;
-    /** Why it needs attention; empty when it does not, as for every paused thread. */
+    /** A recorded ending can still be pending after the thread was paused or started again. */
+    readonly endingPostId?: string;
+    /** Why it needs attention; empty when it does not. */
     readonly attention: readonly AttentionReason[];
 }
 
@@ -169,12 +171,14 @@ async function readLivePost(
 }
 
 /** What the status read of one thread config, before deciding whether it needs attention. */
-type ThreadFacts = Pick<ReadableThreadStatus, "handover" | "hasDueTime" | "livePost" | "refreshStatus"> &
-    Readonly<{ postId: string | undefined }>;
+type ThreadFacts = Pick<
+    ReadableThreadStatus,
+    "endingPostId" | "handover" | "hasDueTime" | "livePost" | "refreshStatus"
+>;
 
 /**
- * Why a running thread config needs attention; a paused one never does, as nothing refreshes it, and an ended one only
- * while its ending is unfinished.
+ * A paused or ended thread can need a refresh only while an ending is unfinished. Only a running thread needs its
+ * applied version checked, as in the hourly check.
  */
 async function attentionOf(
     config: ThreadConfig,
@@ -183,16 +187,17 @@ async function attentionOf(
 ): Promise<readonly AttentionReason[]> {
     const { snapshot } = context;
     const lifecycle = lifecycleOf(config);
-    const hasUnfinishedEnding = Object.hasOwn(snapshot.endings, config.name);
-    if (lifecycle === "paused" && !hasUnfinishedEnding) {
+    const hasUnfinishedEnding = facts.endingPostId !== undefined;
+    const hasLivePost = facts.livePost.kind !== "none";
+    if (!hasUnfinishedEnding && (lifecycle === "paused" || (lifecycle === "ended" && !hasLivePost))) {
         return [];
     }
 
     return findAttentionReasons(
         {
-            applied: await context.ports.appliedThreadConfigs.matches(config),
+            applied: lifecycle === "running" && (await context.ports.appliedThreadConfigs.matches(config)),
             lifecycle,
-            hasLivePost: facts.postId !== undefined,
+            hasLivePost,
             hasUnfinishedHandover: facts.handover !== undefined,
             hasUnfinishedEnding,
             hasDueTime: facts.hasDueTime,
@@ -208,12 +213,13 @@ async function attentionOf(
 
 async function readThread(config: ThreadConfig, snapshot: StatusSnapshot, ports: StatusPorts): Promise<ThreadStatus> {
     const postId = ownValue(snapshot.livePostIds, config.name);
+    const ending = ownValue(snapshot.endings, config.name);
     const [livePost, ownText] = await Promise.all([
         readLivePost(config.name, postId, { ports, highlightOrder: snapshot.highlightOrder }),
         postId === undefined ? undefined : ports.livePosts.getOwnText(postId),
     ]);
     const facts: ThreadFacts = {
-        postId,
+        ...(ending === undefined ? {} : { endingPostId: ending.postId }),
         livePost,
         refreshStatus: ownValue(snapshot.refreshStatuses, config.name) ?? NO_REFRESH_STATUS,
         handover: ownValue(snapshot.handovers, config.name),
@@ -225,12 +231,9 @@ async function readThread(config: ThreadConfig, snapshot: StatusSnapshot, ports:
         lifecycle: lifecycleOf(config),
         sunset: config.sunset === true,
         oneOff: isOneOff(config),
-        hasDueTime: facts.hasDueTime,
         pin: getPin(config),
-        livePost,
         ownText,
-        refreshStatus: facts.refreshStatus,
-        handover: facts.handover,
+        ...facts,
         attention: await attentionOf(config, facts, { snapshot, ports }),
     };
 }

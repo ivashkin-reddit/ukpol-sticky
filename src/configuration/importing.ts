@@ -9,7 +9,7 @@ import type { ThreadConfig } from "./domain/threadConfig.js";
 import { readThreadConfigsText } from "./domain/threadConfigsText.js";
 import type { ConfigPageProblem } from "./domain/threadConfigsText.js";
 import { withoutUnset } from "./domain/withoutUnset.js";
-import type { BackupRevision, ConfigurationPorts } from "./ports.js";
+import type { ConfigurationPorts } from "./ports.js";
 
 // Import: thread configs as YAML in the backup page's format, pasted or from one of the backup page's revisions,
 // summarised against the stored list before anything is replaced. The replacement itself goes through the change path.
@@ -30,6 +30,8 @@ export type ImportSummary =
           listFingerprint: string;
           /** The imported text's fingerprint: "Replace all" is refused if the text changed since. */
           textFingerprint: string;
+          /** The reason from the same listing that admitted the revision. Absent for a paste. */
+          revisionReason?: string;
           replacesUnreadable: boolean;
       }>
     | Readonly<{ kind: "tooLong"; length: number }>
@@ -38,24 +40,28 @@ export type ImportSummary =
 
 export type ImportPorts = Pick<ConfigurationPorts, "backupPage" | "threadConfigStore">;
 
-/** The source's text; a revision only when the backup page lists it, so a request can name no other page or revision. */
-async function readSource(source: ImportSource, ports: ImportPorts): Promise<string | undefined> {
+type ImportContent = Readonly<{ text: string; revisionReason?: string }>;
+
+/** The source's text, from a revision only when the backup page lists it. */
+async function readSource(source: ImportSource, ports: ImportPorts): Promise<ImportContent | undefined> {
     if (source.kind === "paste") {
-        return source.text;
+        return { text: source.text };
     }
 
     const listed = await listBackupRevisions(ports);
-    if (!listed.some((revision: BackupRevision): boolean => revision.revisionId === source.revisionId)) {
+    const revision = listed.find((candidate): boolean => candidate.revisionId === source.revisionId);
+    if (revision === undefined) {
         return undefined;
     }
 
-    return (await ports.backupPage.read(source.revisionId))?.content;
+    const page = await ports.backupPage.read(revision.revisionId);
+    return page === undefined ? undefined : { text: page.content, revisionReason: revision.reason };
 }
 
 /** What replacing the stored list with `configs`, read from `text`, would do, and what would refuse it. */
 async function summarise(
     configs: readonly ThreadConfig[],
-    text: string,
+    content: ImportContent,
     ports: ImportPorts,
 ): Promise<Extract<ImportSummary, Readonly<{ kind: "summary" }>>> {
     const { list, listFingerprint } = await ports.threadConfigStore.read();
@@ -74,7 +80,8 @@ async function summarise(
         changedFields: changedThreads(before, after),
         problems: plan.kind === "refused" ? plan.problems : [],
         listFingerprint,
-        textFingerprint: fingerprint(text),
+        textFingerprint: fingerprint(content.text),
+        ...(content.revisionReason === undefined ? {} : { revisionReason: content.revisionReason }),
         replacesUnreadable: list.kind === "unreadable",
     };
 }
@@ -86,13 +93,13 @@ export async function describeImport(source: ImportSource, ports: ImportPorts): 
         return { kind: "tooLong", length: source.text.length };
     }
 
-    const text = await readSource(source, ports);
-    if (text === undefined) {
+    const content = await readSource(source, ports);
+    if (content === undefined) {
         return { kind: "unknownRevision" };
     }
 
-    const read = readThreadConfigsText(text);
+    const read = readThreadConfigsText(content.text);
     return read.kind === "invalid"
         ? { kind: "unreadableText", problem: read.problem }
-        : await summarise(read.configs, text, ports);
+        : await summarise(read.configs, content, ports);
 }

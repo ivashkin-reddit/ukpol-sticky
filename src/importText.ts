@@ -16,8 +16,6 @@ export const UNKNOWN_REVISION_HELP = "That revision is no longer among the backu
 export const TEXT_CHANGED_NOTICE = "The text changed: this is what it would do now.";
 export const LIST_CHANGED_NOTICE = "The threads changed since this summary: this is what it would do now.";
 export const NOTHING_IMPORTED = "Imported thread configs: nothing changed.";
-/** How the summary names a backup revision the backup page no longer lists. */
-export const EARLIER_BACKUP_LABEL = "An earlier backup";
 
 /** An import's summary, as the summary form shows it. */
 export type SummarisedImport = Extract<ImportSummary, Readonly<{ kind: "summary" }>>;

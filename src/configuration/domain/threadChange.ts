@@ -12,10 +12,7 @@ import { withoutUnset } from "./withoutUnset.js";
 // One change to the stored thread configs, planned: applied to the list, checked, and described for the change history
 // and for what must follow it. Pure: the change path (changePath.ts) reads, commits and follows up.
 
-/**
- * The settings a thread form saves, with whether the thread runs and its lifecycle marks; its texts are saved on their
- * own.
- */
+/** The thread form saves settings and lifecycle marks. The text form saves the texts separately. */
 export type ThreadSettings = Pick<
     ThreadConfig,
     | "ageLimit"
@@ -40,10 +37,7 @@ export type ThreadChange =
     | Readonly<{ kind: "delete"; configName: string }>
     | Readonly<{ kind: "edit"; configName: string; settings: ThreadSettings }>
     | Readonly<{ kind: "editText"; configName: string; texts: ThreadTexts }>
-    /**
-     * Made only by what then ends the live post itself, holding the thread's lock: End now's request, or the refresh
-     * that found the thread due.
-     */
+    /** End now or the refresh that found the thread due then ends its live post under the thread's lock. */
     | Readonly<{
           kind: "end";
           configName: string;
@@ -152,6 +146,15 @@ function applyReplace(configs: readonly ThreadConfig[], replacements: readonly T
     };
 }
 
+function markEnded(config: ThreadConfig, finalNote: string): ThreadConfig {
+    return { ...config, enabled: false, ended: true, sunset: null, finalNote };
+}
+
+/** End it first keeps the stored note. An already ended thread is unchanged, so its stored form stays intact. */
+export function versionAfterEnd(config: ThreadConfig): ThreadConfig {
+    return lifecycleOf(config) === "ended" ? config : withoutUnset(markEnded(config, config.finalNote ?? ""));
+}
+
 function apply(configs: readonly ThreadConfig[], change: ThreadChange): Applied {
     switch (change.kind) {
         case "edit":
@@ -170,13 +173,9 @@ function apply(configs: readonly ThreadConfig[], change: ThreadChange): Applied 
                 finalNote: change.texts.finalNote ?? null,
             }));
         case "end":
-            return applyToThread(configs, change.configName, (config: ThreadConfig): ThreadConfig => ({
-                ...config,
-                enabled: false,
-                ended: true,
-                sunset: null,
-                finalNote: change.finalNote,
-            }));
+            return applyToThread(configs, change.configName, (config: ThreadConfig): ThreadConfig =>
+                markEnded(config, change.finalNote),
+            );
         case "add":
             return applyAdd(configs, change.config);
         case "delete":

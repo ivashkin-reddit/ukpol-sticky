@@ -1,16 +1,9 @@
 import type { UiResponse } from "@devvit/web/shared";
 import { configurationPorts } from "./composition.js";
-import {
-    changeThreadConfigs,
-    describeImport,
-    describeTextProblem,
-    listBackupRevisions,
-    MAX_PASTE_LENGTH,
-} from "./configuration/index.js";
-import type { BackupRevision, ChangeOutcome, ImportSource, ImportSummary } from "./configuration/index.js";
+import { changeThreadConfigs, describeImport, describeTextProblem, MAX_PASTE_LENGTH } from "./configuration/index.js";
+import type { ChangeOutcome, ImportSource, ImportSummary } from "./configuration/index.js";
 import { layOutImportSummary, PASTE_LABEL } from "./importForms.js";
 import {
-    EARLIER_BACKUP_LABEL,
     importedToast,
     LIST_CHANGED_NOTICE,
     NOTHING_IMPORTED,
@@ -60,26 +53,12 @@ function readSource(values: ImportValues): ImportSource | undefined {
     return revisionId === "" ? undefined : { kind: "revision", revisionId };
 }
 
-async function describeSource(source: ImportSource, context: ThreadsContext): Promise<string> {
-    if (source.kind === "paste") {
-        return PASTE_LABEL;
-    }
-
-    const revisions = await listBackupRevisions(configurationPorts(context));
-    const revision = revisions.find((candidate: BackupRevision): boolean => candidate.revisionId === source.revisionId);
-    return revision?.reason ?? EARLIER_BACKUP_LABEL;
-}
-
-async function showSummary(
-    summary: SummarisedImport,
-    submission: ImportSubmission,
-    context: ThreadsContext,
-): Promise<UiResponse> {
+function showSummary(summary: SummarisedImport, submission: ImportSubmission): UiResponse {
     const { values, source } = submission;
     const form = layOutImportSummary({
         summary,
         source: values.source,
-        sourceLabel: await describeSource(source, context),
+        sourceLabel: summary.revisionReason ?? PASTE_LABEL,
         text: source.kind === "paste" ? values.text : undefined,
         notice: submission.notice,
     });
@@ -96,7 +75,7 @@ async function showDescribed(
     const field = submission.source.kind === "paste" ? THREAD_FIELDS.yaml : THREAD_FIELDS.source;
     switch (described.kind) {
         case "summary":
-            return await showSummary(described, submission, context);
+            return showSummary(described, submission);
         case "tooLong":
             return await showImport(
                 { values, help: { [field]: tooLongHelp(described.length, MAX_PASTE_LENGTH) }, notice: undefined },
@@ -208,16 +187,12 @@ interface SummaryChanged {
 }
 
 /** The summary as it stands now, after the one the moderator saw stopped holding; a refused Replace all is warned. */
-async function showChanged(
-    confirmed: Confirmed,
-    changed: SummaryChanged,
-    context: ThreadsContext,
-): Promise<UiResponse> {
+function showChanged(confirmed: Confirmed, changed: SummaryChanged): UiResponse {
     if (changed.next === NEXT.replace) {
         console.warn(`u/${confirmed.moderator.username}'s ${changed.warning}; showed a fresh one.`);
     }
 
-    return await showSummary(confirmed.summary, { ...confirmed.submission, notice: changed.notice }, context);
+    return showSummary(confirmed.summary, { ...confirmed.submission, notice: changed.notice });
 }
 
 /**
@@ -228,17 +203,17 @@ async function confirm(confirmed: Confirmed, next: string | undefined, context: 
     const { token, summary, submission } = confirmed;
     if (submission.source.kind === "paste" && summary.textFingerprint !== token.textFingerprint) {
         const warning = "import summary no longer matches its pasted text";
-        return await showChanged(confirmed, { next, notice: TEXT_CHANGED_NOTICE, warning }, context);
+        return showChanged(confirmed, { next, notice: TEXT_CHANGED_NOTICE, warning });
     }
 
     if (summary.listFingerprint !== token.listFingerprint) {
         const warning = "import met a change to the thread configs since its summary";
-        return await showChanged(confirmed, { next, notice: LIST_CHANGED_NOTICE, warning }, context);
+        return showChanged(confirmed, { next, notice: LIST_CHANGED_NOTICE, warning });
     }
 
     return next === NEXT.replace && summary.problems.length === 0
         ? await replaceAll(confirmed, context)
-        : await showSummary(summary, submission, context);
+        : showSummary(summary, submission);
 }
 
 async function confirmSubmitted(

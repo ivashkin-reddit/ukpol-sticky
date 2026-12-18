@@ -1,7 +1,9 @@
 import { T3 as asPostId } from "@devvit/web/shared";
 import { describe, expect } from "vitest";
 import { rotationPorts } from "../src/composition.js";
+import { fingerprint } from "../src/configuration/index.js";
 import type { ThreadConfig } from "../src/configuration/index.js";
+import { endThenDelete } from "../src/rotation/index.js";
 import { it as devvitIt } from "./support/devvitTest.js";
 import { freezeDate } from "./support/fakeClock.js";
 import { readHarnessHighlights, writeHarnessHighlights } from "./support/harnessHighlights.js";
@@ -123,6 +125,34 @@ describe("rotate now on the harness", (): void => {
 });
 
 describe("end it first on the harness", (): void => {
+    devvitIt(
+        "keeps a thread another moderator started again during End it first",
+        TEST_OPTIONS,
+        async (): Promise<void> => {
+            expect.assertions(3);
+
+            const { world } = await managedWorld([REGULAR_MT]);
+            const ports = rotationPorts(world.context);
+            const ended = { ...REGULAR_MT, enabled: false, ended: true };
+            const request = {
+                configName: REGULAR_MT.name,
+                fingerprint: fingerprint(REGULAR_MT),
+                moderator: "mod_user",
+            };
+            // A second form lands after the ending releases the lock, before the deletion commits.
+            const unlock = async (name: string): Promise<void> => {
+                await ports.threadLocks.unlock(name);
+                await world.deliver("/internal/forms/thread", threadFormBody(ended, { then: ["save-start-again"] }));
+            };
+
+            const outcome = await endThenDelete(request, { ...ports, threadLocks: { ...ports.threadLocks, unlock } });
+
+            expect(outcome).toMatchObject({ kind: "unsaved", outcome: { kind: "conflict" } });
+            await expect(stored(world.context, REGULAR_MT.name)).resolves.toStrictEqual(REGULAR_MT);
+            await expect(readChanges(world.context, "thread").then(actionsOf)).resolves.not.toContain("deleted");
+        },
+    );
+
     devvitIt("ends a thread, then deletes it, once when delivered twice", TEST_OPTIONS, async (): Promise<void> => {
         expect.assertions(4);
 

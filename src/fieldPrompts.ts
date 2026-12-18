@@ -31,10 +31,11 @@ export const THREAD_PROMPTS = {
     finalNote: `The comment pinned on the live post when the thread ends: by End now, a sunset, or a one-off's limit. Leave it empty for none; ending still unpins and locks the post. ${upTo(THREAD_LIMITS.finalNote)}.`,
     name: `${upTo(THREAD_LIMITS.name)}. Fixed once created.`,
     start: `Running publishes its first live post in a few seconds. Paused stores it without posting until you resume it. At most ${String(MAX_RUNNING)} threads run at once.`,
-    // End now's and Rotate now's choice.
+    endConfirm:
+        "End now saves the ending. If the live post is busy, the next refresh finishes it. Keep changes nothing.",
     confirm: "Continue does what you choose. Keep changes nothing.",
     deleteConfirm:
-        "Continue does what you choose. Ending first gives the live post its final note, unpins and locks it. Keep changes nothing.",
+        "Ending first gives the live post its final note, unpins and locks it. An unfinished ending or another edit stops deletion. Keep changes nothing.",
     ownText: "Asked only when the body changes.",
     text: `${upTo(THREAD_LIMITS.body)}, saved as written: {{date …}} is not filled in.`,
     source: `The text pasted below, or one of the backup page's last ${String(LISTED_REVISIONS)} revisions, each named after the change it followed. Choosing a revision undoes every change after it.`,

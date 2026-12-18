@@ -26,7 +26,7 @@ export const GETTING_STARTED: HelpTopic = {
     paragraphs: [
         "Sticky Manager publishes, pins and rotates the subreddit's recurring threads, such as the weekly megathread. Each managed thread has one live post at a time; when it rotates, a new live post replaces it.",
         "In the subreddit's mod menu:\n- Sticky Manager threads: add, change, pause, delete and import threads. It needs the Everything or Posts moderator permission.\n- Sticky Manager status: what each thread is doing, and anything that needs attention.\n- Sticky Manager help: these topics.\nOn each post's mod menu, Pin to slot pins that post into one of the six highlight slots.",
-        "To begin, open Sticky Manager threads and choose Add a thread. Every change is saved to the mod-only wiki page stickymgr/backup, so Import can undo a mistake.",
+        "To begin, open Sticky Manager threads and choose Add a thread. Sticky Manager backs up your threads on the mod-only wiki page stickymgr/backup, so Import can undo a mistake.",
         "Old.reddit shows no app menus: use new Reddit or the Reddit apps.",
     ],
     guideSection: "Getting started",
@@ -86,9 +86,9 @@ const PAUSING: HelpTopic = {
     label: "Pausing, resuming and deleting",
     paragraphs: [
         "Running: Sticky Manager refreshes and rotates the thread. At most 10 threads run at once.",
-        "Paused: it keeps the thread but neither refreshes nor rotates it. Its live post stays as it is, pinned and open, and the thread keeps its slot. Changes saved while it is paused apply when it resumes.",
+        "Paused threads keep their slot and stop rotating. The live post stays as it is unless an earlier ending still needs to finish. Saved changes apply when the thread resumes.",
         "Resuming refreshes the thread at once, which rotates it if its time has passed.",
-        "Deleting is final: Sticky Manager forgets the thread and leaves its live post as it is, pinned and open, with its slot free for Pin to slot. The delete form asks first, and offers End it first, which ends the live post before deleting. A thread added later under the same name starts with a new post. To undo a deletion, Import the backup revision from before it.",
+        "Deleting leaves the live post as it is and frees the slot. The delete form asks first. End it first deletes only if the live post finishes ending and nobody changes the thread in the meantime. A thread added later under the same name starts with a new post. To undo a deletion, Import the backup revision from before it.",
     ],
     guideSection: "Running, paused, ended and deleted",
 };
@@ -98,7 +98,7 @@ const LIFECYCLE: HelpTopic = {
     label: "Ending threads, sunsets and one-off threads",
     paragraphs: [
         "Ending a thread retires its live post with no replacement: the post gets the thread's final note as a pinned comment, if it has one, and is unpinned and locked. The thread stays listed as ended until you delete it or choose Save and start again.",
-        "End now… (asks first), under Then, ends it straight away; its form lets you edit the final note first.",
+        "End now… (asks first), under Then, lets you edit the final note before ending the thread. If the live post is busy, the next refresh finishes the ending.",
         "Save and sunset makes a recurring thread end at its next rotation instead of rotating. Save and cancel the sunset takes that back.",
         "A One-off thread has one live post, which ends at its age limit or its comment cap, whichever comes first.",
         "Rotate now… (asks first) replaces a running thread's live post straight away, as a scheduled rotation would.",
@@ -110,7 +110,7 @@ const IMPORTING: HelpTopic = {
     id: "importing",
     label: "Import and the backup page",
     paragraphs: [
-        "After every change, Sticky Manager rewrites the mod-only wiki page stickymgr/backup with every thread. Each revision's reason says who changed what, and when.",
+        "Sticky Manager updates the mod-only wiki page stickymgr/backup in the background. Quick saves can share a revision. Its reason names the latest change. Status shows whether the backup is up to date.",
         "Import thread configs, under Open on Sticky Manager threads, replaces every thread at once:\n1. Source: one of the backup page's last 25 revisions, or YAML pasted below. Choosing a revision undoes every change after it.\n2. Show what would change lists what it would add, change, delete, pause and resume. Nothing changes yet.\n3. Replace all thread configs makes the change.",
         "If Sticky Manager can't read its stored threads, Import the latest backup revision to restore them. After a reinstall, it restores them from the backup page by itself.",
     ],

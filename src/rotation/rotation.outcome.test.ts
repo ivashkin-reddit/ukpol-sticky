@@ -3,6 +3,7 @@ import { freezeTime } from "../../tests/support/fakeClock.js";
 import { createFakeRotationPorts } from "../../tests/support/fakeRotationPorts.js";
 import type { FakeRotationPorts } from "../../tests/support/fakeRotationPorts.js";
 import {
+    DAILY_CONFIG,
     fullPost,
     LOOSE_CONFIG,
     PUBLISH_ERROR,
@@ -44,6 +45,24 @@ describe("refreshThreadConfig, reporting how it went", (): void => {
             expect(fakes.threadFailureAlert("sticky-thread").release).not.toHaveBeenCalled();
         },
     );
+
+    it("schedules the retry even while Reddit cannot read the live post", TEST_OPTIONS, async (): Promise<void> => {
+        expect.assertions(3);
+
+        freezeTime("2026-04-21T12:30:05Z");
+        silenceConsole("log");
+        silenceConsole("error");
+        const fakes = createFakeRotationPorts([DAILY_CONFIG]);
+        fakes.livePosts.get.mockResolvedValue("t3_daily");
+        fakes.posts.get.mockRejectedValue(PUBLISH_ERROR);
+
+        await expect(refreshThreadConfig("daily-thread", fakes.ports)).rejects.toBe(PUBLISH_ERROR);
+        expect(fakes.refreshJobs.replaceFor).toHaveBeenCalledExactlyOnceWith(
+            "daily-thread",
+            new Date("2026-04-21T12:45:10Z"),
+        );
+        expect(fakes.posts.get).toHaveBeenCalledExactlyOnceWith("t3_daily");
+    });
 
     it("restarts the hourly refresh check when a refresh finds it gone", TEST_OPTIONS, async (): Promise<void> => {
         expect.assertions(1);

@@ -111,7 +111,7 @@ describe(layOutDelete, (): void => {
         const form = layOutDelete({ config: REGULAR_MT, fingerprint: FP, livePost: LIVE_POST, unsavedEdits: false });
 
         expect(fieldNamed(form.fields, "confirm")?.helpText).toBe(
-            "Continue does what you choose. Ending first gives the live post its final note, unpins and locks it. Keep changes nothing.",
+            "Ending first gives the live post its final note, unpins and locks it. An unfinished ending or another edit stops deletion. Keep changes nothing.",
         );
     });
 });

@@ -43,7 +43,13 @@ function endChoice(config: ThreadConfig, help: FieldHelp): FormField {
         { label: `Keep ${config.name} as it is`, value: END_NOW.keep },
     ];
     return choiceField(
-        { name: THREAD_FIELDS.confirm, label: "Choice", options, chosen: undefined, standing: THREAD_PROMPTS.confirm },
+        {
+            name: THREAD_FIELDS.confirm,
+            label: "Choice",
+            options,
+            chosen: undefined,
+            standing: THREAD_PROMPTS.endConfirm,
+        },
         help,
     );
 }

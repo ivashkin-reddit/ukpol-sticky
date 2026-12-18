@@ -83,6 +83,24 @@ describe(endThreadNow, (): void => {
         });
     });
 
+    it(
+        "ends no post if the thread was started again before the ending could run",
+        TEST_OPTIONS,
+        async (): Promise<void> => {
+            expect.assertions(2);
+
+            const fakes = endWorld();
+            fakes.threadConfigChanges.mockResolvedValue({ kind: "repeated" });
+            fakes.threadConfigs.mockResolvedValue([DAILY_CONFIG]);
+
+            await expect(endThreadNow(REQUEST, fakes.ports)).resolves.toMatchObject({
+                kind: "unsaved",
+                outcome: { kind: "conflict", current: DAILY_CONFIG },
+            });
+            expect(fakes.posts.get).not.toHaveBeenCalled();
+        },
+    );
+
     it("answers a change it could not save, ending nothing", TEST_OPTIONS, async (): Promise<void> => {
         expect.assertions(2);
 
@@ -96,19 +114,30 @@ describe(endThreadNow, (): void => {
         expect(fakes.posts.get).not.toHaveBeenCalled();
     });
 
-    it(
-        "leaves the ending to the refresh under way when another holds the lock",
-        TEST_OPTIONS,
-        async (): Promise<void> => {
-            expect.assertions(1);
+    it("requests a refresh to finish the ending when another holds the lock", TEST_OPTIONS, async (): Promise<void> => {
+        expect.assertions(2);
 
-            silenceConsole("log");
-            const fakes = endWorld();
-            fakes.threadLocks.tryLock.mockResolvedValue(false);
+        silenceConsole("log");
+        const fakes = endWorld();
+        fakes.threadLocks.tryLock.mockResolvedValue(false);
 
-            await expect(endThreadNow(REQUEST, fakes.ports)).resolves.toStrictEqual({ kind: "endingLater" });
-        },
-    );
+        await expect(endThreadNow(REQUEST, fakes.ports)).resolves.toStrictEqual({ kind: "endingLater" });
+        expect(fakes.refreshJobs.replaceFor.mock.lastCall?.[0]).toBe("daily-thread");
+    });
+
+    it("keeps the saved ending when reading it back fails", TEST_OPTIONS, async (): Promise<void> => {
+        expect.assertions(2);
+
+        const fakes = endWorld();
+        const failure = new Error("Could not read stored thread configs");
+        fakes.threadConfigs.mockRejectedValueOnce(failure);
+
+        await expect(endThreadNow(REQUEST, fakes.ports)).resolves.toStrictEqual({
+            kind: "endingFailed",
+            error: failure,
+        });
+        expect(fakes.posts.get).not.toHaveBeenCalled();
+    });
 
     it("says the ending failed, after recording the failure as a refresh's", TEST_OPTIONS, async (): Promise<void> => {
         expect.assertions(2);
@@ -128,6 +157,19 @@ describe(endThreadNow, (): void => {
 });
 
 describe(endThenDelete, (): void => {
+    it("refuses a stale deletion even if the thread is now ended", TEST_OPTIONS, async (): Promise<void> => {
+        expect.assertions(2);
+
+        const fakes = endWorld();
+        fakes.threadConfigs.mockResolvedValue([ENDED]);
+
+        await expect(endThenDelete(REQUEST, fakes.ports)).resolves.toMatchObject({
+            kind: "unsaved",
+            outcome: { kind: "conflict", current: ENDED },
+        });
+        expect(fakes.threadConfigChanges).not.toHaveBeenCalled();
+    });
+
     it("ends the thread with its stored final note, then deletes it", TEST_OPTIONS, async (): Promise<void> => {
         expect.assertions(3);
 

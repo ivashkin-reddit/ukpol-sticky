@@ -4,6 +4,7 @@ Sticky Manager is a TypeScript [Devvit Web](https://developers.reddit.com/docs/c
 
 ```sh
 npm ci
+npm audit --audit-level=high
 npm run typecheck
 npm test                   # unit tests
 npm run test:integration   # on Devvit's in-memory test harness

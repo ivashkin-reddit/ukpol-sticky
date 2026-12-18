@@ -1,6 +1,6 @@
 import type { UiResponse } from "@devvit/web/shared";
 import { rotationPorts } from "./composition.js";
-import { endedToast, endingFailedToast, endingLaterToast } from "./lifecycleText.js";
+import { endedToast, endingPendingToast } from "./lifecycleText.js";
 import type { Moderator } from "./moderators.js";
 import { endThreadNow } from "./rotation/index.js";
 import type { EndNowOutcome } from "./rotation/index.js";
@@ -69,13 +69,13 @@ async function answer(
         case "ended":
             return { showToast: endedToast(configName, outcome.livePostEnded) };
         case "endingLater":
-            return { showToast: endingLaterToast(configName) };
+            return { showToast: endingPendingToast(configName) };
         case "endingFailed":
             console.error(
                 `u/${submission.moderator.username} ended thread config ${configName}, but ending its live post failed; the next refresh finishes it:`,
                 outcome.error,
             );
-            return { showToast: endingFailedToast(configName) };
+            return { showToast: endingPendingToast(configName) };
         case "unsaved":
             return await answerUnsaved(outcome.outcome, reshowEnding(submission, context), context);
     }

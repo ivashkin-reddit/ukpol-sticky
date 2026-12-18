@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { BUDGET, endingWorld } from "../../tests/support/endingWorld.js";
+import { freezeTime } from "../../tests/support/fakeClock.js";
 import { createFakePost } from "../../tests/support/fakePosts.js";
 import { silenceConsole } from "../../tests/support/silenceConsole.js";
 import type { ThreadConfig } from "../configuration/index.js";
@@ -56,6 +57,10 @@ describe("an unfinished ending of a thread no longer ended", (): void => {
             const { fakes, live } = endingWorld();
             fakes.threadConfigs.mockResolvedValue([PAUSED]);
             fakes.livePosts.endings.mockResolvedValue(RECORDED);
+            fakes.livePosts.forget.mockImplementation(async (): Promise<void> => {
+                fakes.livePosts.endings.mockResolvedValue({});
+                await Promise.resolve();
+            });
 
             await refreshThreadConfig("budget", fakes.ports);
 
@@ -64,6 +69,25 @@ describe("an unfinished ending of a thread no longer ended", (): void => {
             expect(fakes.refreshJobs.cancelFor).toHaveBeenCalledWith("budget");
         },
     );
+
+    it("retries a paused thread's recorded ending after a failure", TEST_OPTIONS, async (): Promise<void> => {
+        expect.assertions(3);
+
+        freezeTime("2026-12-08T10:00:00Z");
+        silenceConsole("log");
+        silenceConsole("error");
+        const { fakes, live } = endingWorld();
+        fakes.threadConfigs.mockResolvedValue([PAUSED]);
+        fakes.livePosts.endings.mockResolvedValue(RECORDED);
+        live.lock.mockRejectedValue(new Error("Reddit is down"));
+
+        await expect(refreshThreadConfig("budget", fakes.ports)).rejects.toThrow("Reddit is down");
+        expect(fakes.refreshJobs.replaceFor).toHaveBeenCalledExactlyOnceWith(
+            "budget",
+            new Date("2026-12-08T10:15:05Z"),
+        );
+        expect(fakes.posts.publish).not.toHaveBeenCalled();
+    });
 
     it(
         "leaves a paused thread with no recorded ending alone, refreshing nothing",
