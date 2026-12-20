@@ -34,6 +34,7 @@ async function readStatus(redis: RefreshStatusRedis): Promise<RefreshStatus> {
     const fields = await redis.hGetAll(REFRESH_STATUS);
     return {
         lastRefresh: parseLastRefresh(fields),
+        lastCheckAt: parseDate(fields["lastCheckAt"]),
         lastSuccessAt: parseDate(fields["lastSuccessAt"]),
         nextRefreshAt: parseDate(fields["nextRefreshAt"]),
     };
@@ -61,6 +62,9 @@ async function recordNextRefresh(redis: RefreshStatusRedis, at: Date | undefined
 export function redisRefreshStatus(redis: RefreshStatusRedis): RefreshStatusStore {
     return {
         read: async (): Promise<RefreshStatus> => await readStatus(redis),
+        recordCheck: async (at: Date): Promise<void> => {
+            await redis.hSet(REFRESH_STATUS, { lastCheckAt: at.toISOString() });
+        },
         recordSuccess: async (at: Date): Promise<void> => {
             await recordSuccess(redis, at);
         },

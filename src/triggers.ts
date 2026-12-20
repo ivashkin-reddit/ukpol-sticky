@@ -4,6 +4,8 @@ import { applyConfigPageRevision, installConfigPage } from "./configuration/inde
 import {
     ensureRefreshPending,
     forgetDeletedPost,
+    logUpgradeStatus,
+    recordCompletedCheck,
     refreshAllThreads,
     requestRefresh,
     rotateIfCapReached,
@@ -45,11 +47,13 @@ function getRevisingModerator(event: ModActionEvent): string | undefined {
  * thread configs. `moderatorName` is whom a wiki revision event names, if one did.
  */
 async function applyConfigPage(
+    source: "The AppInstall trigger" | "The hourly refresh check" | "The wiki revision ModAction",
     moderatorName: string | undefined,
     context: ConfigurationContext & RotationContext,
 ): Promise<void> {
     if ((await applyConfigPageRevision(moderatorName, configurationPorts(context))) === "stored") {
         await requestRefresh(rotationPorts(context));
+        console.log(`${source} stored new thread configs and requested a refresh.`);
     }
 }
 
@@ -63,7 +67,8 @@ export async function onModAction(
         return;
     }
 
-    await applyConfigPage(moderatorName, context);
+    console.log("Received a wiki revision ModAction. Checking the config page.");
+    await applyConfigPage("The wiki revision ModAction", moderatorName, context);
 }
 
 /** The new comment, or undefined when it cannot count towards a comment cap. */
@@ -97,12 +102,13 @@ export async function onAppInstall(_event: unknown, context: ConfigurationContex
     await startRefreshCheck(rotationPorts(context).refreshJobs);
     await installConfigPage(configurationPorts(context).page);
     // A reinstall finds the moderators' thread configs on the page: they apply now, not at the next save.
-    await applyConfigPage(undefined, context);
+    await applyConfigPage("The AppInstall trigger", undefined, context);
 }
 
 export async function onAppUpgrade(_event: unknown, context: RotationContext): Promise<void> {
     const ports = rotationPorts(context);
     await startRefreshCheck(ports.refreshJobs);
+    await logUpgradeStatus(ports.refreshStatus);
     await scheduleNextRefresh(ports);
 }
 
@@ -116,6 +122,8 @@ export async function onRefreshJob(_event: unknown, context: RotationContext): P
  * cannot stop it.
  */
 export async function onRefreshCheck(_event: unknown, context: ConfigurationContext & RotationContext): Promise<void> {
-    await ensureRefreshPending(rotationPorts(context));
-    await applyConfigPage(undefined, context);
+    const ports = rotationPorts(context);
+    await ensureRefreshPending(ports);
+    await applyConfigPage("The hourly refresh check", undefined, context);
+    await recordCompletedCheck(ports.refreshStatus);
 }

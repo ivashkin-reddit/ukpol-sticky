@@ -52,6 +52,7 @@ export interface FakeRotationPorts {
     }>;
     readonly refreshStatus: Readonly<{
         read: Mock<RefreshStatusStore["read"]>;
+        recordCheck: Mock<RefreshStatusStore["recordCheck"]>;
         recordSuccess: Mock<RefreshStatusStore["recordSuccess"]>;
         recordFailure: Mock<RefreshStatusStore["recordFailure"]>;
         recordNextRefresh: Mock<RefreshStatusStore["recordNextRefresh"]>;
@@ -85,11 +86,13 @@ function createFakeLivePosts(stored: Partial<LivePosts>): FakeLivePosts {
 function createFakeRefreshStatus(): FakeRotationPorts["refreshStatus"] {
     return {
         read: vi.fn<RefreshStatusStore["read"]>().mockResolvedValue({
+            lastCheckAt: undefined,
             lastRefresh: undefined,
             lastSuccessAt: undefined,
             nextRefreshAt: undefined,
         }),
         recordSuccess: vi.fn<RefreshStatusStore["recordSuccess"]>().mockResolvedValue(undefined),
+        recordCheck: vi.fn<RefreshStatusStore["recordCheck"]>().mockResolvedValue(undefined),
         recordFailure: vi.fn<RefreshStatusStore["recordFailure"]>().mockResolvedValue(undefined),
         recordNextRefresh: vi.fn<RefreshStatusStore["recordNextRefresh"]>().mockResolvedValue(undefined),
     };

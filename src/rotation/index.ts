@@ -16,6 +16,7 @@ export type {
     RotationPorts,
     ThreadLocks,
 } from "./ports.js";
+export { logUpgradeStatus, recordCompletedCheck } from "./refreshDiagnostics.js";
 export {
     ensureRefreshPending,
     getRefreshStatus,

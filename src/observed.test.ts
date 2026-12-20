@@ -7,7 +7,7 @@ import { observed } from "./observed.js";
 const TEST_OPTIONS = { timeout: 1000 };
 
 const EVENT = { postId: "t3_alpha" };
-const CONTEXT = { subredditName: "testsub" };
+const CONTEXT = { subredditName: "testsub", appVersion: "1.0.4" };
 
 type TestHandler = (event: Readonly<typeof EVENT>, context: Readonly<typeof CONTEXT>) => Promise<void>;
 
@@ -30,15 +30,22 @@ describe(observed, (): void => {
         expect(handler).toHaveBeenCalledExactlyOnceWith(EVENT, CONTEXT);
     });
 
-    it("logs each successful run, with its duration, when asked to", TEST_OPTIONS, async (): Promise<void> => {
-        expect.assertions(1);
+    it(
+        "logs the version on entry and the duration on completion for infrequent handlers",
+        TEST_OPTIONS,
+        async (): Promise<void> => {
+            expect.assertions(1);
 
-        freezeTime("2026-04-21T10:00:00Z");
-        const logSpy = silenceConsole("log");
-        await observed("Refresh job", "every run", handlerTaking25Ms())(EVENT, CONTEXT);
+            freezeTime("2026-04-21T10:00:00Z");
+            const logSpy = silenceConsole("log");
+            await observed("Refresh job", "every run", handlerTaking25Ms())(EVENT, CONTEXT);
 
-        expect(logSpy).toHaveBeenCalledExactlyOnceWith("Refresh job finished in 25 ms.");
-    });
+            expect(logSpy.mock.calls).toStrictEqual([
+                ["Refresh job started on version 1.0.4."],
+                ["Refresh job finished in 25 ms."],
+            ]);
+        },
+    );
 
     it("stays quiet on success for a high-volume handler", TEST_OPTIONS, async (): Promise<void> => {
         expect.assertions(1);

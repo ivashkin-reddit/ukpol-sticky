@@ -77,12 +77,14 @@ describe(scheduleNextRefresh, (): void => {
             await scheduler.runJob({ name: "keep-me", runAt: new Date("2026-04-22T00:00:00Z") });
 
             await scheduleNextRefresh(rotationPorts(HARNESS_CONTEXT));
+            const [scheduled] = await listRefreshJobs();
 
             await expect(refreshJobTimes()).resolves.toStrictEqual(["2026-04-21T12:30:05.000Z"]);
             await expect(jobNames()).resolves.toContain("keep-me");
-            expect(logSpy).toHaveBeenCalledExactlyOnceWith(
-                "Next refresh scheduled for 2026-04-21T12:30:05.000Z: it rotates thread config daily-thread.",
-            );
+            expect(logSpy.mock.calls).toStrictEqual([
+                [`Devvit accepted refresh job ${String(scheduled?.id)} for 2026-04-21T12:30:05.000Z.`],
+                ["Next refresh scheduled for 2026-04-21T12:30:05.000Z: it rotates thread config daily-thread."],
+            ]);
         },
     );
 

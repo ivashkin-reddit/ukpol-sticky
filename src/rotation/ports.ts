@@ -97,7 +97,7 @@ export interface RefreshJobs {
     readonly cancelAll: () => Promise<void>;
     /** Whether the hourly refresh check is scheduled. */
     readonly hasHourlyCheck: () => Promise<boolean>;
-    /** Starts the hourly refresh check, replacing any earlier one. */
+    /** Starts the hourly refresh check before cancelling earlier checks so a scheduling failure keeps them. */
     readonly startHourlyCheck: () => Promise<void>;
 }
 
@@ -107,6 +107,8 @@ export type LastRefresh =
 
 /** Whether refreshes are running: what the last one did, when one last succeeded, and when the next is due. */
 export interface RefreshStatus {
+    /** Last completed hourly check, undefined until one has been recorded. */
+    readonly lastCheckAt: Date | undefined;
     /** Undefined until the first refresh. */
     readonly lastRefresh: LastRefresh | undefined;
     readonly lastSuccessAt: Date | undefined;
@@ -117,6 +119,7 @@ export interface RefreshStatus {
 /** The refresh status, recorded as refreshes run and are scheduled. */
 export interface RefreshStatusStore {
     readonly read: () => Promise<RefreshStatus>;
+    readonly recordCheck: (at: Date) => Promise<void>;
     readonly recordSuccess: (at: Date) => Promise<void>;
     readonly recordFailure: (at: Date, failure: string) => Promise<void>;
     /** Records when the next refresh is due, or that none is scheduled. */

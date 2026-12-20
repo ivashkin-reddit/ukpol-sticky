@@ -1,12 +1,17 @@
+import { redis } from "@devvit/redis";
 import { scheduler } from "@devvit/scheduler";
 import type { ScheduledCronJob } from "@devvit/scheduler";
 import { describe, expect, vi } from "vitest";
-import { rotationPorts } from "../src/composition.js";
+import { configReadPorts, rotationPorts } from "../src/composition.js";
+import { storeThreadConfigs } from "../src/configuration/index.js";
+import type { ThreadConfig } from "../src/configuration/index.js";
 import { REFRESH_CHECK_JOB_NAME } from "../src/rotation/adapters/schedulerRefreshJobs.js";
 import { ensureRefreshPending, refreshAllThreads, requestRefresh, startRefreshCheck } from "../src/rotation/index.js";
-import { HARNESS_CONTEXT, listRefreshJobs } from "./support/devvitHarness.js";
+import { onAppUpgrade, onModAction, onRefreshCheck } from "../src/triggers.js";
+import { HARNESS_CONTEXT, listRefreshJobs, submitPostAt } from "./support/devvitHarness.js";
 import { it as devvitIt } from "./support/devvitTest.js";
 import { freezeTime } from "./support/fakeClock.js";
+import { createFakeDevvitContext } from "./support/fakeDevvitContext.js";
 import { silenceConsole } from "./support/silenceConsole.js";
 
 // Each test gets a fresh in-memory Devvit world; five seconds covers that setup on a slow machine.
@@ -31,6 +36,81 @@ async function refreshJobIds(): Promise<string[]> {
 }
 
 describe("the refresh check", (): void => {
+    devvitIt(
+        "recovers a missed wiki event once and records the completed check",
+        TEST_OPTIONS,
+        async (): Promise<void> => {
+            expect.assertions(5);
+
+            freezeTime("2026-04-21T10:43:00Z");
+            const logSpy = silenceConsole("log");
+            const { reddit } = createFakeDevvitContext();
+            // The harness supplies real Redis and scheduler adapters. Only the wiki needs a stand-in.
+            const context = { ...HARNESS_CONTEXT, reddit: { ...reddit, ...HARNESS_CONTEXT.reddit } };
+            const ports = rotationPorts(context);
+            await ports.appliedThreadConfigs.record([]);
+            await ports.refreshJobs.replaceWith(new Date("2026-04-22T02:00:05Z"));
+            const config: ThreadConfig = {
+                name: "new-thread",
+                enabled: true,
+                title: "New thread",
+                maxComments: 500,
+                body: "New body",
+            };
+            reddit.getWikiPage.mockResolvedValue({ content: JSON.stringify(config), revisionId: "new-revision" });
+
+            await onRefreshCheck({}, context);
+            const ids = await refreshJobIds();
+            await onModAction({ action: "wikirevise", moderator: { name: "moderator" } }, context);
+
+            await expect(ports.threadConfigs()).resolves.toStrictEqual([config]);
+            await expect(refreshJobRunTimes()).resolves.toStrictEqual(["2026-04-21T10:43:01.000Z"]);
+            await expect(refreshJobIds()).resolves.toStrictEqual(ids);
+            expect((await ports.refreshStatus.read()).lastCheckAt).toStrictEqual(new Date("2026-04-21T10:43:00Z"));
+            expect(logSpy.mock.calls).toContainEqual([
+                "The hourly refresh check stored new thread configs and requested a refresh.",
+            ]);
+        },
+    );
+
+    devvitIt(
+        "recovers one overdue weekly refresh on upgrade and reports its previous due time",
+        TEST_OPTIONS,
+        async (): Promise<void> => {
+            expect.assertions(4);
+
+            freezeTime("2026-04-12T02:00:05Z");
+            const logSpy = silenceConsole("log");
+            const ports = rotationPorts(HARNESS_CONTEXT);
+            const weekly: ThreadConfig = {
+                name: "weekly-thread",
+                enabled: true,
+                title: "Weekly thread",
+                frequency: "sundays",
+                postTime: "02:00",
+                maxComments: 500,
+                body: "Weekly body",
+            };
+            await storeThreadConfigs([weekly], configReadPorts(HARNESS_CONTEXT));
+            await ports.appliedThreadConfigs.record([weekly]);
+            const postId = await submitPostAt("2026-04-12T02:00:05Z", weekly.title, weekly.body);
+            await redis.hSet("StickyPostStore", { [weekly.name]: postId });
+            await ports.refreshStatus.recordSuccess(new Date());
+            await ports.refreshStatus.recordNextRefresh(new Date("2026-04-19T02:00:05Z"));
+            await ports.refreshJobs.replaceWith(new Date("2026-04-19T02:00:05Z"));
+
+            vi.setSystemTime(new Date("2026-04-19T14:00:00Z"));
+            await onAppUpgrade({}, HARNESS_CONTEXT);
+
+            await expect(refreshCheckCrons()).resolves.toStrictEqual(["43 * * * *"]);
+            await expect(refreshJobRunTimes()).resolves.toStrictEqual(["2026-04-19T14:00:05.000Z"]);
+            await expect(ports.livePosts.all()).resolves.toStrictEqual({ [weekly.name]: postId });
+            expect(logSpy.mock.calls).toContainEqual([
+                "Before upgrade rescheduling, last hourly check unknown, last successful refresh 2026-04-12T02:00:05.000Z, next refresh due 2026-04-19T02:00:05.000Z.",
+            ]);
+        },
+    );
+
     devvitIt("is scheduled once, hourly, however often it is started", TEST_OPTIONS, async (): Promise<void> => {
         expect.assertions(1);
 

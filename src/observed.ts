@@ -11,9 +11,13 @@ export function observed<HandlerEvent, HandlerContext>(
     name: string,
     successLogging: SuccessLogging,
     handler: Handler<HandlerEvent, HandlerContext>,
-): Handler<HandlerEvent, HandlerContext> {
-    return async (event: HandlerEvent, context: HandlerContext): Promise<void> => {
+): Handler<HandlerEvent, HandlerContext & Readonly<{ appVersion: string }>> {
+    return async (event, context): Promise<void> => {
         const startedAt = Date.now();
+        // A timeout can kill the invocation before either completion line reaches Devvit.
+        if (successLogging === "every run") {
+            console.log(`${name} started on version ${context.appVersion}.`);
+        }
         try {
             await handler(event, context);
         } catch (error: unknown) {

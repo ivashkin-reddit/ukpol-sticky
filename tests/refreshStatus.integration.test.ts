@@ -40,6 +40,7 @@ describe("the refresh status", (): void => {
         await refreshAllThreads(ports);
 
         await expect(getRefreshStatus(ports.refreshStatus)).resolves.toStrictEqual({
+            lastCheckAt: undefined,
             lastRefresh: { at: new Date("2026-04-21T10:00:00Z"), outcome: "succeeded" },
             lastSuccessAt: new Date("2026-04-21T10:00:00Z"),
             nextRefreshAt: new Date("2026-04-21T12:30:05Z"),

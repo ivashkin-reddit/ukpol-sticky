@@ -13,6 +13,8 @@ import type { ConfigPageOutcome, ConfigurationPorts } from "./configuration/inde
 import {
     ensureRefreshPending,
     forgetDeletedPost,
+    logUpgradeStatus,
+    recordCompletedCheck,
     refreshAllThreads,
     requestRefresh,
     rotateIfCapReached,
@@ -44,6 +46,8 @@ vi.mock(import("./configuration/index.js"), (): Partial<typeof Configuration> =>
 vi.mock(import("./rotation/index.js"), (): Partial<typeof Rotation> => ({
     ensureRefreshPending: vi.fn<typeof ensureRefreshPending>(),
     forgetDeletedPost: vi.fn<typeof forgetDeletedPost>(),
+    logUpgradeStatus: vi.fn<typeof logUpgradeStatus>(),
+    recordCompletedCheck: vi.fn<typeof recordCompletedCheck>(),
     refreshAllThreads: vi.fn<typeof refreshAllThreads>(),
     requestRefresh: vi.fn<typeof requestRefresh>(),
     rotateIfCapReached: vi.fn<typeof rotateIfCapReached>(),
@@ -73,11 +77,25 @@ function wired(): Wiring {
 
 describe(onModAction, (): void => {
     it("ignores mod actions other than wiki revisions", TEST_OPTIONS, async (): Promise<void> => {
-        expect.assertions(1);
+        expect.assertions(2);
 
+        const logSpy = silenceConsole("log");
         await onModAction({ action: "approvelink", moderator: { name: "mod_user" } }, wired().devvit.context);
 
+        expect(logSpy).not.toHaveBeenCalled();
         expect(vi.mocked(applyConfigPageRevision)).not.toHaveBeenCalled();
+    });
+
+    it("logs receipt of a wiki revision even if checking the page fails", TEST_OPTIONS, async (): Promise<void> => {
+        expect.assertions(2);
+
+        const logSpy = silenceConsole("log");
+        const failure = new Error("Wiki unavailable");
+        vi.mocked(applyConfigPageRevision).mockRejectedValueOnce(failure);
+
+        await expect(onModAction(WIKI_REVISION, wired().devvit.context)).rejects.toBe(failure);
+
+        expect(logSpy).toHaveBeenCalledExactlyOnceWith("Received a wiki revision ModAction. Checking the config page.");
     });
 
     it.for<ModActionEvent>([{ action: "wikirevise" }, { action: "wikirevise", moderator: { name: "" } }])(
@@ -210,14 +228,16 @@ describe("lifecycle and job triggers", (): void => {
         "starts the refresh check, then schedules the next refresh, on upgrade",
         TEST_OPTIONS,
         async (): Promise<void> => {
-            expect.assertions(3);
+            expect.assertions(5);
 
             const { devvit, rotation } = wired();
             await onAppUpgrade({}, devvit.context);
 
             expect(vi.mocked(startRefreshCheck)).toHaveBeenCalledExactlyOnceWith(rotation.ports.refreshJobs);
             expect(vi.mocked(scheduleNextRefresh)).toHaveBeenCalledExactlyOnceWith(rotation.ports);
-            expect(vi.mocked(startRefreshCheck)).toHaveBeenCalledBefore(vi.mocked(scheduleNextRefresh));
+            expect(vi.mocked(logUpgradeStatus)).toHaveBeenCalledExactlyOnceWith(rotation.ports.refreshStatus);
+            expect(vi.mocked(startRefreshCheck)).toHaveBeenCalledBefore(vi.mocked(logUpgradeStatus));
+            expect(vi.mocked(logUpgradeStatus)).toHaveBeenCalledBefore(vi.mocked(scheduleNextRefresh));
         },
     );
 
@@ -249,13 +269,27 @@ describe("lifecycle and job triggers", (): void => {
         "requests a refresh when the refresh check stores thread configs no trigger applied",
         TEST_OPTIONS,
         async (): Promise<void> => {
-            expect.assertions(1);
+            expect.assertions(3);
 
             const { devvit, rotation } = wired();
             vi.mocked(applyConfigPageRevision).mockResolvedValue("stored");
             await onRefreshCheck({}, devvit.context);
 
             expect(vi.mocked(requestRefresh)).toHaveBeenCalledExactlyOnceWith(rotation.ports);
+            expect(vi.mocked(recordCompletedCheck)).toHaveBeenCalledExactlyOnceWith(rotation.ports.refreshStatus);
+            expect(vi.mocked(recordCompletedCheck)).toHaveBeenCalledAfter(vi.mocked(requestRefresh));
         },
     );
+
+    it("does not record a completed check after a failed refresh request", TEST_OPTIONS, async (): Promise<void> => {
+        expect.assertions(2);
+
+        const failure = new Error("Scheduling failed");
+        vi.mocked(applyConfigPageRevision).mockResolvedValueOnce("stored");
+        vi.mocked(requestRefresh).mockRejectedValueOnce(failure);
+
+        await expect(onRefreshCheck({}, wired().devvit.context)).rejects.toBe(failure);
+
+        expect(vi.mocked(recordCompletedCheck)).not.toHaveBeenCalled();
+    });
 });

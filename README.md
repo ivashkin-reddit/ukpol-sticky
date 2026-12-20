@@ -14,7 +14,7 @@ Sticky Manager publishes, stickies and rotates recurring discussion threads for 
 2. Open the wiki page `stickymgr/config`. The app creates it on install with a commented example. If the page already has content, the app keeps it. Either way, the app restricts editing to moderators.
 3. Add one YAML document per thread, separated by `---` (see [Configuration](#configuration)), and save the page.
 
-The app checks every save. A valid page takes effect straight away: new threads are published and existing ones updated. An invalid page is rejected with one modmail explaining the problem, and the previous configuration stays in force. If a save is ever missed, the app picks it up within the hour.
+The app checks each save. A valid page prompts a refresh to publish new threads and update existing ones. An invalid page is rejected with one modmail explaining the problem, and the previous configuration stays in force. The next hourly check picks up a missed save.
 
 ## How it works
 
@@ -192,6 +192,8 @@ The app reports problems to the subreddit's moderators by modmail. A rejected sa
 | Sticky Manager could not refresh its threads         | A refresh failed, for example because Reddit was unavailable.              | Nothing, usually: the app retries on its own. If the failure persists, check the threads named in the modmail. |
 
 Until a rejected page is fixed, the previously accepted configuration stays in force.
+
+If a thread is overdue and a config save also has no effect, check for a replacement among the newest posts. If there is none, tell the app maintainer which post is still pinned, when it was due to rotate and when you saved the page (UTC). If Reddit stops delivering jobs and events, the app cannot send a failure alert. A pending rotation can still run when service resumes.
 
 A rotation interrupted part-way leaves its thread part-way through until the retry finishes it, within 15 minutes if Reddit is back by then. Meanwhile the old post may be unstickied with no replacement yet, or the new post published but not yet stickied, and the old post not yet locked. The failure modmail is sent once per outage; no further one follows until a refresh succeeds.
 

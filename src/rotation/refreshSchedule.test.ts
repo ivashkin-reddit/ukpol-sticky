@@ -264,6 +264,7 @@ describe(getRefreshStatus, (): void => {
 
         const fakes = createFakeRotationPorts();
         const status: RefreshStatus = {
+            lastCheckAt: undefined,
             lastRefresh: { at: new Date("2026-04-21T12:30:05Z"), outcome: "failed", failure: "Reddit is down" },
             lastSuccessAt: new Date("2026-04-20T12:30:05Z"),
             nextRefreshAt: new Date("2026-04-21T12:30:05Z"),
