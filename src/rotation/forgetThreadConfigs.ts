@@ -5,6 +5,7 @@ export type ForgetPorts = Pick<
     RotationPorts,
     | "appliedThreadConfigs"
     | "highlights"
+    | "journal"
     | "livePosts"
     | "posts"
     | "refreshJobs"

@@ -13,11 +13,9 @@ const TEST_OPTIONS = { timeout: 1000 };
 
 type FailingStep =
     | "distinguish"
-    | "endNote"
     | "endNoteDistinguish"
     | "lock"
     | "pin"
-    | "publish"
     | "recordEndNote"
     | "recordHandover"
     | "recordLivePost"
@@ -32,17 +30,13 @@ interface FaultCase {
 
 const FAULT_CASES: readonly FaultCase[] = [
     { failing: "unpin", publishedPosts: 1, endNotes: 1 },
-    { failing: "publish", publishedPosts: 1, endNotes: 1 },
-    // Reddit has the post, but nothing recorded it: the retry publishes another. The first is left as it is.
-    { failing: "recordHandover", publishedPosts: 2, endNotes: 1 },
+    { failing: "recordHandover", publishedPosts: 1, endNotes: 1 },
     { failing: "recordLivePost", publishedPosts: 1, endNotes: 1 },
     { failing: "distinguish", publishedPosts: 1, endNotes: 1 },
     { failing: "pin", publishedPosts: 1, endNotes: 1 },
     // Reddit pinned the new post first, but did not move it: the retry only reorders.
     { failing: "reorder", publishedPosts: 1, endNotes: 1 },
-    { failing: "endNote", publishedPosts: 1, endNotes: 1 },
-    // Reddit has the end note, but its ID was not recorded: the retry adds another.
-    { failing: "recordEndNote", publishedPosts: 1, endNotes: 2 },
+    { failing: "recordEndNote", publishedPosts: 1, endNotes: 1 },
     { failing: "endNoteDistinguish", publishedPosts: 1, endNotes: 1 },
     { failing: "lock", publishedPosts: 1, endNotes: 1 },
 ];
@@ -67,9 +61,6 @@ describe("a rotation retried after one of its steps fails", (): void => {
                 case "unpin":
                     fakes.highlights.unpin.mockRejectedValueOnce(STEP_FAILURE);
                     break;
-                case "publish":
-                    fakes.posts.publish.mockRejectedValueOnce(STEP_FAILURE);
-                    break;
                 case "recordHandover":
                     fakes.livePosts.saveHandover.mockRejectedValueOnce(STEP_FAILURE);
                     break;
@@ -84,9 +75,6 @@ describe("a rotation retried after one of its steps fails", (): void => {
                     break;
                 case "reorder":
                     fakes.highlights.reorder.mockRejectedValueOnce(STEP_FAILURE);
-                    break;
-                case "endNote":
-                    oldPost.addComment.mockRejectedValueOnce(STEP_FAILURE);
                     break;
                 case "recordEndNote":
                     // The first save records the handover; the second would record the end note's ID.
@@ -244,4 +232,24 @@ describe("a rotation whose handover keeps failing", (): void => {
         expect([published.length, store.handovers.size, oldPost.post.locked]).toStrictEqual([1, 0, true]);
         expect(fakes.highlights.current().map((entry): string => entry.postId)).toStrictEqual([...moved, "t3_new1"]);
     });
+
+    it.for(["post", "note"])(
+        "leaves an unacknowledged %s for moderator review",
+        TEST_OPTIONS,
+        async (kind: string): Promise<void> => {
+            expect.assertions(3);
+
+            silenceConsole("log");
+            silenceConsole("error");
+            const { fakes, oldPost } = threadDueForRotation();
+            const send = kind === "post" ? fakes.posts.publish : oldPost.addComment;
+            send.mockRejectedValueOnce(STEP_FAILURE);
+
+            await expect(refreshThreadConfig(DUE_THREAD_NAME, fakes.ports)).rejects.toThrow(STEP_FAILURE.message);
+            await expect(refreshThreadConfig(DUE_THREAD_NAME, fakes.ports)).rejects.toThrow("Check Reddit");
+            expect(send).toHaveBeenCalledExactlyOnceWith(
+                kind === "post" ? { title: "Megathread", body: "Body" } : { text: "Moved on" },
+            );
+        },
+    );
 });

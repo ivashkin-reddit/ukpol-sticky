@@ -55,7 +55,7 @@ export function threadFailureAlert(
         subject: `Sticky Manager could not refresh thread config ${configName}`,
         bodyMarkdown: [
             `A refresh of thread config ${configName} failed. If it interrupted a rotation, the thread is part-way through it: its old post may be unpinned and not yet replaced, or its new post not yet pinned and the old one not yet locked. If it interrupted an ending, the live post may still lack its final note, or be pinned or unlocked.`,
-            "Sticky Manager tries again within 15 minutes and finishes any interrupted rotation or ending. It sends no further alert about this thread config until it refreshes successfully.",
+            "Check Reddit before retrying. If the result of a post or note is uncertain, open Sticky Manager threads to review it. Other failures retry within 15 minutes. It sends no further alert about this thread config until it refreshes successfully.",
             `Details: ${details}`,
         ].join("\n\n"),
     };

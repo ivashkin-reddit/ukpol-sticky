@@ -15,6 +15,8 @@ export type {
     ManagedPost,
     OwnTextRecord,
     PendingRefresh,
+    PendingWrite,
+    WriteJournal,
     Posts,
     RefreshCheckRuns,
     RefreshJobs,
@@ -52,11 +54,12 @@ export type {
 } from "./lifecycle.js";
 export { forgetDeletedPost, refreshThreadConfig, rotateIfCapReached } from "./rotation.js";
 export type { NewComment } from "./rotation.js";
-export { findLivePostLink, getThreadStatuses, needsAttention } from "./threadStatus.js";
+export { findLivePostLink } from "./livePostLink.js";
+export type { LivePostLink } from "./livePostLink.js";
+export { getThreadStatuses, needsAttention } from "./threadStatus.js";
 export type {
     CheckRunsRecord,
     HourlyCheckStatus,
-    LivePostLink,
     LivePostStatus,
     ReadableThreadStatus,
     StatusPorts,

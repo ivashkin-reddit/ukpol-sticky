@@ -4,11 +4,12 @@ import { fingerprint } from "../configuration/index.js";
 import type { ThreadConfig } from "../configuration/index.js";
 import { unpinPost } from "../highlights/index.js";
 import type { Ending, ManagedComment, ManagedPost, RotationPorts } from "./ports.js";
+import { noteOnce } from "./redditWrite.js";
 
 // An ending: a managed thread's live post retired with no replacement. Recorded first, so a refresh after a failure
 // finishes it without repeating a step (AGENTS.md, "Rotations finish after failures").
 
-export type EndingPorts = Pick<RotationPorts, "highlights" | "livePosts" | "posts">;
+export type EndingPorts = Pick<RotationPorts, "journal" | "highlights" | "livePosts" | "posts">;
 
 /** What an ending Sticky Manager makes on its own uses: the ending's ports, and the change path to store it. */
 export type OwnEndingPorts = EndingPorts & Pick<RotationPorts, "threadConfigChanges">;
@@ -22,14 +23,19 @@ interface EndingContext {
 /** The final note's comment: the one the ending records, or a new one, recorded before it is distinguished. */
 async function getFinalNote(post: ManagedPost, context: EndingContext): Promise<ManagedComment> {
     const { configName, ending, ports } = context;
-    if (ending.finalNoteId !== undefined) {
-        return await ports.posts.getComment(ending.finalNoteId);
-    }
-
-    const comment = await post.addComment({ text: ending.finalNote });
-    // Recorded before anything else can fail, so finishing again distinguishes this comment rather than adding another.
-    await ports.livePosts.saveEnding(configName, { ...ending, finalNoteId: comment.id });
-    return comment;
+    return await noteOnce(
+        {
+            name: configName,
+            kind: "finalNote",
+            post,
+            text: ending.finalNote,
+            recorded: ending.finalNoteId,
+            save: async (id: string): Promise<void> => {
+                await ports.livePosts.saveEnding(configName, { ...ending, finalNoteId: id });
+            },
+        },
+        ports,
+    );
 }
 
 /** Gives the post its final note, distinguished and pinned, if the ending has one; what it did, for the log. */

@@ -48,6 +48,7 @@ import { redisRetiredRefreshRecords } from "./rotation/adapters/redisRetiredRefr
 import type { RetiredRefreshRecordsRedis } from "./rotation/adapters/redisRetiredRefreshRecords.js";
 import { redisThreadLocks } from "./rotation/adapters/redisThreadLocks.js";
 import type { ThreadLocksRedis } from "./rotation/adapters/redisThreadLocks.js";
+import { redisWriteJournal } from "./rotation/adapters/redisWriteJournal.js";
 import { schedulerRefreshJobs } from "./rotation/adapters/schedulerRefreshJobs.js";
 import type { RefreshScheduler } from "./rotation/adapters/schedulerRefreshJobs.js";
 import {
@@ -166,6 +167,7 @@ export function rotationPorts(context: RotationContext): RotationPorts {
         changeHistory: changesPorts(context),
         highlights: redditHighlights(context),
         livePosts: redisLivePosts(context.redis),
+        journal: redisWriteJournal(context.redis),
         notifyModerators: configRead.notifyModerators,
         posts: redditPosts(context),
         refreshCheckRuns: redisRefreshCheckRuns(context.redis),

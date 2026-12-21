@@ -150,6 +150,8 @@ function describeFinding(finding: CheckFinding): string {
 /** One reason a thread config needs attention, saying what happens next. */
 export function describeAttention(reason: AttentionReason): string {
     switch (reason.kind) {
+        case "reviewWrite":
+            return "Check Reddit before retrying. Open Sticky Manager threads to review the result.";
         case "failed":
             return "Its last refresh failed; it is retried within 15 minutes.";
         case "check":

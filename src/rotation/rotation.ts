@@ -127,7 +127,12 @@ export async function refreshThreadConfig(configName: string, ports: RotationPor
     }
 
     // A paused thread is refreshed only to finish an ending recorded before it was paused.
-    if (lifecycleOf(config) === "paused" && !Object.hasOwn(await ports.livePosts.endings(), configName)) {
+    if (
+        lifecycleOf(config) === "paused" &&
+        !Object.hasOwn(await ports.livePosts.endings(), configName) &&
+        !Object.hasOwn(await ports.livePosts.handovers(), configName) &&
+        (await ports.journal.read(configName)) === undefined
+    ) {
         await stopRefreshing(configName, ports);
         return;
     }

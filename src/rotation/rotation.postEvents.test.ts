@@ -154,8 +154,7 @@ describe("rotateIfCapReached, beyond the comment cap itself", (): void => {
         fakes.livePosts.getCommentCap.mockResolvedValue(100);
         fakes.livePosts.all.mockResolvedValue({ "sticky-thread": "t3_full" });
         fakes.livePosts.get.mockResolvedValue("t3_full");
-        fakes.posts.get.mockResolvedValue(fullPost("t3_full", 100).post);
-        fakes.posts.publish.mockRejectedValue(PUBLISH_ERROR);
+        fakes.posts.get.mockResolvedValueOnce(fullPost("t3_full", 100).post).mockRejectedValue(PUBLISH_ERROR);
 
         await expect(rotateIfCapReached(commentOn("t3_full"), fakes.ports)).rejects.toBe(PUBLISH_ERROR);
         expect(fakes.refreshJobs.replaceFor).toHaveBeenCalledExactlyOnceWith(
@@ -176,8 +175,7 @@ describe("rotateIfCapReached, beyond the comment cap itself", (): void => {
             fakes.livePosts.getCommentCap.mockResolvedValue(100);
             fakes.livePosts.all.mockResolvedValue({ "sticky-thread": "t3_full" });
             fakes.livePosts.get.mockResolvedValue("t3_full");
-            fakes.posts.get.mockResolvedValue(fullPost("t3_full", 100).post);
-            fakes.posts.publish.mockRejectedValue(PUBLISH_ERROR);
+            fakes.posts.get.mockResolvedValueOnce(fullPost("t3_full", 100).post).mockRejectedValue(PUBLISH_ERROR);
             fakes.refreshJobs.pending.mockResolvedValue([
                 { configName: "sticky-thread", runAt: new Date("2026-04-21T10:15:05Z") },
             ]);

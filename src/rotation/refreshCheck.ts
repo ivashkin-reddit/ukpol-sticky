@@ -5,6 +5,7 @@ import { CHECK_RUNS_KEPT_DAYS, findMissedChecks, findSubjectCheckFinding } from 
 import type { CheckFinding, CheckSubject } from "./domain/refreshRules.js";
 import { forgetRemovedThreadConfigs } from "./forgetThreadConfigs.js";
 import type { Ending, Handover, PendingRefresh, RotationPorts } from "./ports.js";
+import { uncertain } from "./redditWrite.js";
 import { alertingOnRefreshFailure, describeFailure } from "./refreshFailures.js";
 import { describeThreadConfigs, requestThreadRefresh } from "./refreshSchedule.js";
 import type { RequestPorts } from "./refreshSchedule.js";
@@ -99,6 +100,9 @@ async function findFinding(
 }
 
 async function checkThread(config: ThreadConfig, snapshot: CheckSnapshot, ports: CheckPorts): Promise<void> {
+    if (uncertain(await ports.journal.read(config.name))) {
+        return;
+    }
     const finding = await findFinding(config, snapshot, ports);
     if (finding === undefined) {
         return;

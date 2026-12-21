@@ -180,6 +180,8 @@ function briefFinding(finding: CheckFinding): string {
 
 function briefReason(reason: AttentionReason): string {
     switch (reason.kind) {
+        case "reviewWrite":
+            return "Check Reddit before retrying. Open Sticky Manager threads to review the result.";
         case "failed":
             return "its last refresh failed";
         case "check":

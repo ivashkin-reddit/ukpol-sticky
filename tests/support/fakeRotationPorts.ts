@@ -12,6 +12,7 @@ import type {
     RefreshStatusStore,
     RetiredRefreshRecords,
     RotationPorts,
+    PendingWrite,
     ThreadConfigChanges,
 } from "../../src/rotation/index.js";
 import { createFakeAlertLatch } from "./fakeAlertLatch.js";
@@ -30,6 +31,7 @@ import type { CalledMock, Writes } from "./writes.js";
 
 export interface FakeRotationPorts {
     readonly ports: RotationPorts;
+    readonly journal: RotationPorts["journal"];
     readonly appliedThreadConfigs: FakeAppliedThreadConfigs;
     readonly changeHistory: FakeChangeHistory;
     readonly highlights: FakeHighlights;
@@ -175,6 +177,29 @@ function createFakeRefreshJobs(configs: readonly ThreadConfig[]): FakeRotationPo
     };
 }
 
+function fakeJournal(): RotationPorts["journal"] {
+    const writes = new Map<string, PendingWrite>();
+    return {
+        read: async (name: string): Promise<PendingWrite | undefined> => await Promise.resolve(writes.get(name)),
+        claim: async (name: string, value: PendingWrite): Promise<boolean> => {
+            if (writes.has(name)) {
+                return false;
+            }
+            writes.set(name, value);
+            return await Promise.resolve(true);
+        },
+        store: async (name: string, value: PendingWrite): Promise<void> => {
+            writes.set(name, value);
+            await Promise.resolve();
+        },
+        clear: async (name: string): Promise<void> => {
+            writes.delete(name);
+            await Promise.resolve();
+        },
+        all: async (): Promise<Readonly<Record<string, PendingWrite>>> =>
+            await Promise.resolve(Object.fromEntries(writes)),
+    };
+}
 /**
  * Rotation ports whose every method is a typed mock: no live posts (unless `livePosts` implements them), a refresh of
  * each enabled thread config pending and the hourly check scheduled, alert latches that can be claimed, working thread
@@ -191,6 +216,7 @@ export function createFakeRotationPorts(
         changeHistory: createFakeChangeHistory(),
         highlights: createFakeHighlights(highlights),
         livePosts: createFakeLivePosts(livePosts),
+        journal: fakeJournal(),
         notifyModerators: vi.fn<NotifyModerators>().mockResolvedValue(undefined),
         posts: createFakePosts(),
         refreshCheckRuns: createFakeRefreshCheckRuns([]),
@@ -211,19 +237,10 @@ export function createFakeRotationPorts(
 
     return {
         ports: {
-            appliedThreadConfigs: fakes.appliedThreadConfigs,
+            ...fakes,
             changeHistory: fakes.changeHistory.store,
             highlights: fakes.highlights.highlights,
-            livePosts: fakes.livePosts,
-            notifyModerators: fakes.notifyModerators,
-            posts: fakes.posts,
-            refreshCheckRuns: fakes.refreshCheckRuns,
             refreshFailureAlert: fakes.refreshFailureAlert.latch,
-            refreshJobs: fakes.refreshJobs,
-            refreshStatus: fakes.refreshStatus,
-            retiredRefreshRecords: fakes.retiredRefreshRecords,
-            threadConfigChanges: fakes.threadConfigChanges,
-            threadConfigs: fakes.threadConfigs,
             threadFailureAlert: (configName: string): AlertLatch => fakes.threadFailureAlert(configName).latch,
             threadLocks: fakes.threadLocks,
         },

@@ -68,4 +68,20 @@ describe("endLivePost after a failure", (): void => {
             expect(logSpy).toHaveBeenCalledWith("Finishing the ending of thread config budget's live post t3_live.");
         },
     );
+
+    it("reuses a final note whose ending record failed", TEST_OPTIONS, async (): Promise<void> => {
+        expect.assertions(2);
+
+        silenceConsole("log");
+        const { fakes, live } = endingWorld();
+        fakes.livePosts.endings.mockResolvedValue({ budget: { postId: "t3_live", finalNote: "Goodbye" } });
+        fakes.livePosts.saveEnding.mockRejectedValueOnce(new Error("write failed"));
+        fakes.posts.getComment.mockResolvedValue(live.comment);
+
+        await expect(endLivePost(BUDGET, "ended", fakes.ports)).rejects.toThrow("write failed");
+
+        await endLivePost(BUDGET, "ended", fakes.ports);
+
+        expect(live.addComment).toHaveBeenCalledExactlyOnceWith({ text: "Goodbye" });
+    });
 });

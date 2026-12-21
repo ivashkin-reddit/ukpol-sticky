@@ -6,12 +6,20 @@ import { findMissedChecks } from "./domain/refreshRules.js";
 import { findAttentionReasons, putFirst } from "./domain/statusRules.js";
 import type { AttentionReason } from "./domain/statusRules.js";
 import type { Ending, Handover, OwnTextRecord, PendingRefresh, RefreshStatus, RotationPorts } from "./ports.js";
+import { uncertain } from "./redditWrite.js";
 import { inRefreshOrder } from "./threadConfigOrder.js";
 import { hasDueTime } from "./triggers.js";
 
 export type StatusPorts = Pick<
     RotationPorts,
-    "appliedThreadConfigs" | "highlights" | "livePosts" | "posts" | "refreshCheckRuns" | "refreshJobs" | "refreshStatus"
+    | "journal"
+    | "appliedThreadConfigs"
+    | "highlights"
+    | "livePosts"
+    | "posts"
+    | "refreshCheckRuns"
+    | "refreshJobs"
+    | "refreshStatus"
 >;
 
 /** A thread config's live post as the status shows it. */
@@ -84,9 +92,6 @@ export interface ThreadStatuses {
     readonly threads: readonly ThreadStatus[];
     readonly hourlyCheck: HourlyCheckStatus;
 }
-
-/** The thread config's live post, for opening it. */
-export type LivePostLink = Readonly<{ postId: string; permalink: string }>;
 
 /** What the status reads once, for every thread config. */
 interface StatusSnapshot {
@@ -192,6 +197,9 @@ async function attentionOf(
     context: Readonly<{ snapshot: StatusSnapshot; ports: StatusPorts }>,
 ): Promise<readonly AttentionReason[]> {
     const { snapshot } = context;
+    if (uncertain(await context.ports.journal.read(config.name))) {
+        return [{ kind: "reviewWrite" }];
+    }
     const lifecycle = lifecycleOf(config);
     const hasUnfinishedEnding = facts.endingPostId !== undefined;
     const hasLivePost = facts.livePost.kind !== "none";
@@ -280,18 +288,4 @@ export async function getThreadStatuses(configs: readonly ThreadConfig[], ports:
         ),
     );
     return { threads: putFirst(threads, needsAttention), hourlyCheck: snapshot.hourlyCheck };
-}
-
-/** The thread config's live post, for opening it: its ID and permalink; undefined when it has none. */
-export async function findLivePostLink(
-    configName: string,
-    ports: Pick<RotationPorts, "livePosts" | "posts">,
-): Promise<LivePostLink | undefined> {
-    const postId = await ports.livePosts.get(configName);
-    if (postId === undefined) {
-        return undefined;
-    }
-
-    const post = await ports.posts.get(postId);
-    return { postId: post.id, permalink: post.permalink };
 }

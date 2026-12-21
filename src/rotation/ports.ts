@@ -240,7 +240,27 @@ export interface RetiredRefreshRecords {
  */
 export type ThreadConfigChanges = (request: ChangeRequest) => Promise<ChangeOutcome>;
 
+export interface PendingWrite {
+    readonly attempt: string;
+    readonly kind: "post" | "endNote" | "finalNote";
+    readonly version: string;
+    readonly started: number;
+    readonly parent?: string;
+    readonly slot?: number;
+    readonly result?: string;
+    readonly manual: boolean;
+}
+
+export interface WriteJournal {
+    readonly read: (name: string) => Promise<PendingWrite | undefined>;
+    readonly all: () => Promise<Readonly<Record<string, PendingWrite>>>;
+    readonly claim: (name: string, value: PendingWrite) => Promise<boolean>;
+    readonly store: (name: string, value: PendingWrite) => Promise<void>;
+    readonly clear: (name: string) => Promise<void>;
+}
+
 export interface RotationPorts {
+    readonly journal: WriteJournal;
     readonly appliedThreadConfigs: AppliedThreadConfigs;
     /** Where own text changes are recorded. */
     readonly changeHistory: ChangeHistoryStore;

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { findingPostsById } from "../../tests/support/fakePosts.js";
 import { createFakeRotationPorts } from "../../tests/support/fakeRotationPorts.js";
 import { DAILY_CONFIG, dailyPost } from "../../tests/support/rotationFixtures.js";
-import { findLivePostLink } from "./threadStatus.js";
+import { findLivePostLink } from "./livePostLink.js";
 
 // Opening a thread config's live post from the status.
 

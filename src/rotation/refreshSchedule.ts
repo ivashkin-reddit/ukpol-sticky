@@ -7,6 +7,7 @@ import { findDueTime } from "./domain/rotationRules.js";
 import { forgetRemovedThreadConfigs, forgetThreadConfigs } from "./forgetThreadConfigs.js";
 import type { ForgetPorts } from "./forgetThreadConfigs.js";
 import type { PendingRefresh, RefreshJobs, RefreshStatus, RefreshStatusStore, RotationPorts } from "./ports.js";
+import { uncertain } from "./redditWrite.js";
 import { alertingOnRefreshFailure } from "./refreshFailures.js";
 import type { RefreshFailureAlertPorts } from "./refreshFailures.js";
 import { inRefreshOrder } from "./threadConfigOrder.js";
@@ -36,12 +37,12 @@ export function findRunningThreadConfig(
 export async function stopRefreshing(
     configName: string,
     ports: Pick<RotationPorts, "refreshJobs" | "refreshStatus">,
-    state: "ended" | "paused" = "paused",
+    state: "ended" | "paused" | "review" = "paused",
 ): Promise<void> {
     await ports.refreshJobs.cancelFor(configName);
     await ports.refreshStatus.recordNextRefresh(configName, undefined);
     console.log(
-        `Thread config ${configName} ${state === "ended" ? "has ended" : "is paused"}, so no refresh of it is scheduled.`,
+        `Thread config ${configName} ${{ ended: "has ended", review: "needs moderator review", paused: "is paused" }[state]}, so no refresh of it is scheduled.`,
     );
 }
 
@@ -118,6 +119,10 @@ async function scheduleEnding(
  * A deleted thread is forgotten.
  */
 async function scheduleThread(configName: string, failed: boolean, ports: SchedulePorts): Promise<void> {
+    if (uncertain(await ports.journal.read(configName))) {
+        await stopRefreshing(configName, ports, "review");
+        return;
+    }
     // Read first, so thread configs that cannot be read fail before any pending refresh is replaced.
     const config = findThreadConfig(await ports.threadConfigs(), configName);
     if (config === undefined) {
@@ -167,6 +172,9 @@ export async function scheduleRetry(configName: string, ports: SchedulePorts): P
 
 /** Requests a refresh of the thread config a second from now, replacing its pending ones, and records it. */
 export async function requestThreadRefresh(configName: string, ports: SchedulePorts): Promise<void> {
+    if (uncertain(await ports.journal.read(configName))) {
+        return;
+    }
     const refreshAt = addSeconds(new Date(), REQUESTED_REFRESH_DELAY_SECONDS);
     await ports.refreshJobs.replaceFor(configName, refreshAt);
     await ports.refreshStatus.recordNextRefresh(configName, { at: refreshAt, reason: "requested" });

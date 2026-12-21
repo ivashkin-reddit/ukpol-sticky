@@ -4,6 +4,7 @@ import type { CheckFinding, ThreadCheckState } from "./refreshRules.js";
 
 /** Why the status shows a thread config as needing attention. */
 export type AttentionReason =
+    | Readonly<{ kind: "reviewWrite" }>
     | Readonly<{ kind: "check"; finding: CheckFinding }>
     | Readonly<{ kind: "failed" }>
     | Readonly<{ kind: "postUnreadable" }>;

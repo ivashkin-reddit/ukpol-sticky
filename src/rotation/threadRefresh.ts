@@ -8,6 +8,7 @@ import type { RotationReason } from "./domain/rotationRules.js";
 import { endLivePost, endOnItsOwn, finishRecordedEnding } from "./ending.js";
 import { applyPinChange, placeLivePost } from "./livePostPins.js";
 import type { Handover, ManagedComment, ManagedPost, RotationPorts } from "./ports.js";
+import { noteOnce, keepPost, postWrite, resumePost, submitOnce } from "./redditWrite.js";
 import { triggersOf } from "./triggers.js";
 
 /** What a refresh did for one thread config. */
@@ -15,7 +16,13 @@ export type ThreadOutcome = "ended" | "published" | "resumed" | "rotated" | "ski
 
 export type PublishPorts = Pick<
     RotationPorts,
-    "appliedThreadConfigs" | "highlights" | "livePosts" | "notifyModerators" | "posts" | "threadConfigChanges"
+    | "journal"
+    | "appliedThreadConfigs"
+    | "highlights"
+    | "livePosts"
+    | "notifyModerators"
+    | "posts"
+    | "threadConfigChanges"
 >;
 
 /** Keeps a live post's comment cap for the comment trigger; a thread without one has none kept. */
@@ -68,14 +75,19 @@ async function establishNewPost({ config, handover, ports }: HandoverContext): P
 /** The old post's end note: the one recorded in the handover, or a new one, recorded before it is distinguished. */
 async function getEndNote(post: ManagedPost, endNote: string, context: HandoverContext): Promise<ManagedComment> {
     const { config, handover, ports } = context;
-    if (handover.endNoteId !== undefined) {
-        return await ports.posts.getComment(handover.endNoteId);
-    }
-
-    const comment = await post.addComment({ text: endNote });
-    // Recorded before anything else can fail, so finishing again distinguishes this comment rather than adding another.
-    await ports.livePosts.saveHandover(config.name, { ...handover, endNoteId: comment.id });
-    return comment;
+    return await noteOnce(
+        {
+            name: config.name,
+            kind: "endNote",
+            post,
+            text: endNote,
+            recorded: handover.endNoteId,
+            save: async (id: string): Promise<void> => {
+                await ports.livePosts.saveHandover(config.name, { ...handover, endNoteId: id });
+            },
+        },
+        ports,
+    );
 }
 
 /**
@@ -122,7 +134,7 @@ async function finishHandover(context: HandoverContext): Promise<void> {
 export async function rotateLivePost(
     previousPost: ManagedPost | undefined,
     config: ThreadConfig,
-    ports: PublishPorts,
+    ports: PublishPorts & Readonly<{ manual?: boolean }>,
 ): Promise<void> {
     const title = publicationTitle(config.title, new Date());
     const oldSlot =
@@ -132,15 +144,17 @@ export async function rotateLivePost(
                   (await ports.highlights.list()).map((entry: Highlight): string => entry.postId),
                   previousPost.id,
               );
-    const newPost = await ports.posts.publish({ title, body: config.body });
-    const slot = rotationSlot(getPin(config), oldSlot);
-    const handover: Handover = {
-        newPostId: newPost.id,
-        ...(previousPost === undefined ? {} : { oldPostId: previousPost.id }),
-        ...(slot === undefined ? {} : { slot }),
-    };
-    await ports.livePosts.saveHandover(config.name, handover);
-    console.log(`Published live post ${newPost.id} for thread config ${config.name}.`);
+    const attempt = postWrite(previousPost?.id, rotationSlot(getPin(config), oldSlot), {
+        config,
+        manual: ports.manual === true,
+    });
+    const { write, entity } = await submitOnce(
+        { name: config.name, details: attempt },
+        async (): Promise<ManagedPost> => await ports.posts.publish({ title, body: config.body }),
+        ports.journal,
+    );
+    const handover = await keepPost(config.name, write, ports);
+    console.log(`Published live post ${entity.id} for thread config ${config.name}.`);
     await finishHandover({ config, handover, ports });
 }
 
@@ -194,6 +208,7 @@ async function refreshLivePost(post: ManagedPost, config: ThreadConfig, ports: P
 
 /** Finishes the thread config's handover if a rotation left one unfinished; true when there was one. */
 export async function resumeHandover(config: ThreadConfig, ports: PublishPorts): Promise<boolean> {
+    await resumePost(config.name, ports);
     const handover = (await ports.livePosts.handovers())[config.name];
     if (handover === undefined) {
         return false;
