@@ -301,9 +301,9 @@ Record the failed attempt and keep the last success visible. Request a retry abo
 
 ### The hourly refresh check leaves a record
 
-Record each hourly run before repairs. Keep an eight-day window and derive gaps **between** runs. An old most-recent timestamp can signal a stall before a later run exposes a gap. Attempt migrations, thread repairs, backup catch-up and the running count check independently. A recorded run proves entry. Check each outcome separately.
+Record each hourly run before repairs. Keep an eight-day window and derive gaps **between** runs. An old most-recent timestamp can signal a stall before a later run exposes a gap. Attempt migrations, thread repairs, backup catch-up and the running count check independently. A recorded run proves entry. Only advance `RefreshCheckLastCompleted` after all steps succeed. Preserve the previous completion on failure.
 
-**Delivery boundary.** This Web adapter cancels prior hourly registrations before registering the new one. A rejection can leave no hourly check. A subsequent refresh can restart it, provided a refresh runs. Verify the next real minute-43 run after an upgrade. A successful scheduling call alone is insufficient.
+**Delivery boundary.** Snapshot prior hourly IDs, register the replacement and only then cancel superseded IDs. Rejection leaves the old registration intact. A subsequent refresh can restart it, provided a refresh runs. Verify the next real minute-43 run after an upgrade. A successful scheduling call alone is insufficient.
 
 **Implementation** · [redisRefreshCheckRuns.ts](src/rotation/adapters/redisRefreshCheckRuns.ts) · [refreshCheck.ts](src/rotation/refreshCheck.ts) · [triggers.ts](src/triggers.ts)
 

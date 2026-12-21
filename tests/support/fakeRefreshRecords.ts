@@ -16,6 +16,8 @@ export type FakeAppliedThreadConfigs = Readonly<{
 }>;
 
 export type FakeRefreshCheckRuns = Readonly<{
+    complete: Mock<RefreshCheckRuns["complete"]>;
+    lastCompleted: Mock<RefreshCheckRuns["lastCompleted"]>;
     record: Mock<RefreshCheckRuns["record"]>;
     list: Mock<RefreshCheckRuns["list"]>;
 }>;
@@ -102,6 +104,8 @@ export function createFakeAppliedThreadConfigs(configs: readonly ThreadConfig[])
 export function createFakeRefreshCheckRuns(runs: readonly Date[]): FakeRefreshCheckRuns {
     let recorded = [...runs];
     return {
+        complete: vi.fn<RefreshCheckRuns["complete"]>().mockResolvedValue(undefined),
+        lastCompleted: vi.fn<RefreshCheckRuns["lastCompleted"]>().mockResolvedValue(undefined),
         record: vi
             .fn<RefreshCheckRuns["record"]>()
             .mockImplementation(async (at: Date, keepSince: Date): Promise<void> => {

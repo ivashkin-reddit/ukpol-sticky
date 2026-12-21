@@ -10,6 +10,7 @@ import {
     requestEveryThreadRefresh,
     startRefreshCheck,
 } from "../src/rotation/index.js";
+import { onRefreshCheck } from "../src/triggers.js";
 import { HARNESS_CONTEXT, listRefreshCheckCrons, listRefreshJobs, submitPostAt } from "./support/devvitHarness.js";
 import { it as devvitIt } from "./support/devvitTest.js";
 import { freezeTime } from "./support/fakeClock.js";
@@ -123,6 +124,21 @@ describe("the refresh check", (): void => {
 });
 
 describe("the refresh check's record of its runs", (): void => {
+    devvitIt("keeps the last completion separate from the latest start", TEST_OPTIONS, async (): Promise<void> => {
+        expect.assertions(2);
+
+        freezeTime("2026-12-21T10:43:00Z");
+        silenceConsole("log");
+        await onRefreshCheck({}, HARNESS_CONTEXT);
+        vi.setSystemTime(new Date("2026-12-21T11:43:00Z"));
+        const ports = rotationPorts(HARNESS_CONTEXT);
+        await recordRefreshCheckRun(ports, new Date());
+        const { hourlyCheck } = await getThreadStatuses([], ports);
+
+        expect(hourlyCheck.lastCompleted).toStrictEqual(new Date("2026-12-21T10:43:00Z"));
+        expect(hourlyCheck.runs?.last).toStrictEqual(new Date("2026-12-21T11:43:00Z"));
+    });
+
     devvitIt(
         "keeps eight days of runs, so the status shows each hourly run missed, and the next run warns of it",
         TEST_OPTIONS,

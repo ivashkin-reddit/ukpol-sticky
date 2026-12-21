@@ -15,7 +15,7 @@ describe(describeHourlyCheck, (): void => {
         expect.assertions(1);
 
         expect(describeHourlyCheck({ scheduled: true, runs: { first: FIRST, last: LAST, missed: [] } }, NOW)).toBe(
-            "Last ran 2026-12-07 16:43 UTC (17 minutes ago). No hourly run missed since 2026-12-07 13:43 UTC.",
+            "Last started 2026-12-07 16:43 UTC (17 minutes ago). No completed check recorded yet. No missed starts between 2026-12-07 13:43 UTC and 2026-12-07 16:43 UTC.",
         );
     });
 
@@ -28,10 +28,10 @@ describe(describeHourlyCheck, (): void => {
         expect(
             describeHourlyCheck({ scheduled: true, runs: { first: FIRST, last: LAST, missed: [latest] } }, NOW),
         ).toBe(
-            "Last ran 2026-12-07 16:43 UTC (17 minutes ago). 1 hourly run missed since 2026-12-07 13:43 UTC, the latest due about 2026-12-07 15:43 UTC.",
+            "Last started 2026-12-07 16:43 UTC (17 minutes ago). No completed check recorded yet. 1 hourly run missed since 2026-12-07 13:43 UTC, the latest due about 2026-12-07 15:43 UTC.",
         );
         expect(describeHourlyCheck({ scheduled: true, runs: { first: FIRST, last: LAST, missed } }, NOW)).toBe(
-            "Last ran 2026-12-07 16:43 UTC (17 minutes ago). 2 hourly runs missed since 2026-12-07 13:43 UTC, the latest due about 2026-12-07 15:43 UTC.",
+            "Last started 2026-12-07 16:43 UTC (17 minutes ago). No completed check recorded yet. 2 hourly runs missed since 2026-12-07 13:43 UTC, the latest due about 2026-12-07 15:43 UTC.",
         );
     });
 
@@ -40,7 +40,19 @@ describe(describeHourlyCheck, (): void => {
 
         expect(describeHourlyCheck({ scheduled: true, runs: undefined }, NOW)).toBe("No run recorded yet.");
         expect(describeHourlyCheck({ scheduled: false, runs: { first: FIRST, last: LAST, missed: [] } }, NOW)).toBe(
-            "Not scheduled; the next refresh starts it again. Last ran 2026-12-07 16:43 UTC (17 minutes ago). No hourly run missed since 2026-12-07 13:43 UTC.",
+            "Not scheduled; the next refresh starts it again. Last started 2026-12-07 16:43 UTC (17 minutes ago). No completed check recorded yet. No missed starts between 2026-12-07 13:43 UTC and 2026-12-07 16:43 UTC.",
         );
+    });
+
+    it("reports a stalled check even before another start arrives", TEST_OPTIONS, (): void => {
+        expect.assertions(2);
+
+        const text = describeHourlyCheck(
+            { scheduled: true, runs: { first: FIRST, last: LAST, missed: [] }, lastCompleted: FIRST },
+            new Date("2026-12-07T18:43:00Z"),
+        );
+
+        expect(text).toContain("Last completed 2026-12-07 13:43 UTC");
+        expect(text).toContain("overdue");
     });
 });

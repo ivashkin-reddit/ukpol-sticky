@@ -43,6 +43,7 @@ const LIVE_NAMES: readonly LiveName[] = [
     // A key made per post or per thread config: its prefix, as its template literal opens.
     [LIVE_POSTS, "`CommentCap:"],
     ["src/rotation/adapters/redisRefreshCheckRuns.ts", '"RefreshCheckRuns"'],
+    ["src/rotation/adapters/redisRefreshCheckRuns.ts", '"RefreshCheckLastCompleted"'],
     [REFRESH_STATUS, '"RefreshStatus:"'],
     ...REASON_CODES.map((code: string): LiveName => [REFRESH_STATUS, `case "${code}":`]),
     [RETIRED_RECORDS, '"AppliedThreadConfigs"'],

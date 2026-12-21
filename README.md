@@ -202,6 +202,8 @@ body: "Use this thread for live discussion."
 
 Open **Sticky Manager status** to see what needs attention first. Select **Open a live post** and press **Open** to check it on Reddit. Leave the selection blank and press **Open** to reload. Checking Status changes nothing.
 
+Status separates the last hourly start from the last successful completion. If a check is overdue by more than 90 minutes since the last success, verify the schedule and live posts.
+
 Status shows running, paused and ended threads, backup progress and the five latest changes. Each entry shows the post ID and actual slot, comments against the cap, who set any own text, the last refresh result and what’s due next. After a failure, compare the last success with the last attempt. An unfinished handover means the replacement may already exist.
 
 When Reddit reports a post deletion, **Latest changes** keeps the action, moderator and time. The title becomes `regular-mt (t3_123)` for a post Sticky Manager can match to a thread it published, or `[deleted post t3_456]` for anyone else’s post or an unknown author. This also applies to a post displaced by a pin.

@@ -204,11 +204,11 @@ describe("refresh jobs and the refresh check", (): void => {
         "runs every step of the refresh check when one fails, then fails, logging which",
         TEST_OPTIONS,
         async (): Promise<void> => {
-            expect.assertions(4);
+            expect.assertions(5);
 
             freezeTime("2026-11-20T03:00:00Z");
             const errorSpy = silenceConsole("error");
-            const { devvit, configuration } = wired();
+            const { devvit, configuration, rotation } = wired();
             const unavailable = new Error("scheduler unavailable");
             vi.mocked(checkRefreshes).mockRejectedValue(unavailable);
 
@@ -220,6 +220,7 @@ describe("refresh jobs and the refresh check", (): void => {
                 new Date("2026-11-20T03:00:00Z"),
             );
             expect(vi.mocked(checkRunningCount)).toHaveBeenCalledExactlyOnceWith(configuration);
+            expect(rotation.refreshCheckRuns.complete).not.toHaveBeenCalled();
             expect(errorSpy).toHaveBeenCalledExactlyOnceWith(
                 "The refresh check could not check the refreshes:",
                 unavailable,

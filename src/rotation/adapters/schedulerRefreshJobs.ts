@@ -59,6 +59,9 @@ export function schedulerRefreshJobs(scheduler: RefreshScheduler): RefreshJobs {
         pending: async (): Promise<readonly PendingRefresh[]> => await listPending(scheduler),
         replaceFor: async (configName: string, runAt: Date): Promise<void> => {
             const jobId = await scheduler.runJob({ name: REFRESH_JOB_NAME, runAt, data: { configName } });
+            console.log(
+                `Scheduler accepted refresh ${jobId} for thread config ${configName} due at ${runAt.toISOString()}.`,
+            );
             const isOwn = isRefreshOf(configName);
             await cancelJobs(scheduler, (job: ListedJob): boolean => isOwn(job) && job.id !== jobId);
         },

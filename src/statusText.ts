@@ -21,6 +21,7 @@ import type {
 // soon.
 
 // An ISO time to the minute, "2026-04-21T10:00", is its first 16 characters.
+const OVERDUE_AFTER_MS = 5_400_000;
 const MINUTE_ISO_LENGTH = 16;
 /**
  * The most one config problem or failure shows: either can run long, and the log or modmail has it whole. A list is
@@ -90,9 +91,20 @@ export function describeHourlyCheck(check: HourlyCheckStatus, now: Date): string
     const latestMissed = runs.missed.at(-1);
     const missed =
         latestMissed === undefined
-            ? `No hourly run missed since ${since}.`
+            ? `No missed starts between ${since} and ${formatUtc(runs.last)}.`
             : `${count(runs.missed.length, "hourly run", "hourly runs")} missed since ${since}, the latest due about ${formatUtc(latestMissed)}.`;
-    return [...notScheduled, `Last ran ${formatTime(runs.last, now)}.`, missed].join(" ");
+    const completed =
+        check.lastCompleted === undefined
+            ? "No completed check recorded yet."
+            : `Last completed ${formatTime(check.lastCompleted, now)}.`;
+    const overdue = now.getTime() - (check.lastCompleted ?? runs.last).getTime() > OVERDUE_AFTER_MS;
+    return [
+        ...notScheduled,
+        `Last started ${formatTime(runs.last, now)}.`,
+        completed,
+        ...(overdue ? ["Hourly check overdue. Check the schedule and live posts."] : []),
+        missed,
+    ].join(" ");
 }
 
 /** How many threads run, against the limit, and how many are paused and ended: "8 of 10 running, 3 paused, 2 ended." */

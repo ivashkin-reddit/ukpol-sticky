@@ -72,6 +72,7 @@ export interface CheckRunsRecord {
 
 /** The hourly refresh check, as the status shows it. */
 export interface HourlyCheckStatus {
+    readonly lastCompleted?: Date;
     readonly scheduled: boolean;
     /** Undefined before its first recorded run. */
     readonly runs: CheckRunsRecord | undefined;
@@ -125,7 +126,7 @@ function describeCheckRuns(runs: readonly Date[]): CheckRunsRecord | undefined {
 }
 
 async function takeSnapshot(configNames: readonly string[], ports: StatusPorts): Promise<StatusSnapshot> {
-    const [pending, livePostIds, handovers, endings, refreshStatuses, scheduled, checkRuns, highlights] =
+    const [pending, livePostIds, handovers, endings, refreshStatuses, scheduled, checkRuns, lastCompleted, highlights] =
         await Promise.all([
             ports.refreshJobs.pending(),
             ports.livePosts.all(),
@@ -134,10 +135,15 @@ async function takeSnapshot(configNames: readonly string[], ports: StatusPorts):
             ports.refreshStatus.read(configNames),
             ports.refreshJobs.hasHourlyCheck(),
             ports.refreshCheckRuns.list(),
+            ports.refreshCheckRuns.lastCompleted(),
             ports.highlights.list(),
         ]);
     const highlightOrder = highlights.map((entry: Highlight): string => entry.postId);
-    const hourlyCheck = { scheduled, runs: describeCheckRuns(checkRuns) };
+    const hourlyCheck = {
+        ...(lastCompleted === undefined ? {} : { lastCompleted }),
+        scheduled,
+        runs: describeCheckRuns(checkRuns),
+    };
     return { now: new Date(), pending, livePostIds, handovers, endings, refreshStatuses, hourlyCheck, highlightOrder };
 }
 

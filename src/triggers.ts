@@ -64,7 +64,10 @@ type CheckStep = readonly [string, () => Promise<unknown>];
 /** Runs `step`; its failure, logged, or undefined when it succeeded. */
 async function attemptStep([what, step]: CheckStep): Promise<Readonly<{ error: unknown }> | undefined> {
     try {
-        await step();
+        const result = await step();
+        if (result === "failed" || result === "unreadable") {
+            throw new Error(`Hourly step could not ${what} (${result}).`);
+        }
         return undefined;
     } catch (error: unknown) {
         console.error(`The refresh check could not ${what}:`, error);
@@ -196,4 +199,5 @@ export async function onRefreshCheck(_event: unknown, context: ManagementContext
     if (failures.length > 0) {
         throw new AggregateError(failures, `The refresh check failed in ${String(failures.length)} of its steps.`);
     }
+    await rotationPorts(context).refreshCheckRuns.complete(new Date());
 }

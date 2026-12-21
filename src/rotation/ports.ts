@@ -214,6 +214,8 @@ export interface AppliedThreadConfigs {
  * lines, so a missing line is checked against this.
  */
 export interface RefreshCheckRuns {
+    readonly complete: (at: Date) => Promise<void>;
+    readonly lastCompleted: () => Promise<Date | undefined>;
     /** Records a run at `at`, and forgets the runs before `keepSince`. */
     readonly record: (at: Date, keepSince: Date) => Promise<void>;
     /** The runs recorded, oldest first. */

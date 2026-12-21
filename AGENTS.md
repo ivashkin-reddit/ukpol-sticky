@@ -51,7 +51,7 @@ For a changed field or action, update the form, [prompts](src/fieldPrompts.ts), 
 
 Use [the thread lock](src/rotation/lockedRefresh.ts) when changing a managed live post. A failed lock acquisition must leave the post alone. After publishing, put new steps in `finishHandover` in [threadRefresh.ts](src/rotation/threadRefresh.ts). Check the recorded progress or Reddit state first. Follow [ending.ts](src/rotation/ending.ts) for retirement without a replacement. Test a retry after each new side effect.
 
-When changing scheduling, distinguish per-thread jobs from the hourly registration. Read [refresh rules](src/rotation/domain/refreshRules.ts) and [the Web adapter](src/rotation/adapters/schedulerRefreshJobs.ts). The adapter currently replaces per-thread jobs by scheduling first, but cancels the hourly check first. Test rejected replacements separately. Preserve the fallback for a legacy job with no `configName`.
+When changing scheduling, distinguish per-thread jobs from the hourly registration. Read [refresh rules](src/rotation/domain/refreshRules.ts) and [the Web adapter](src/rotation/adapters/schedulerRefreshJobs.ts). Both job types schedule first. Snapshot previous hourly IDs before registering a replacement and never cancel the accepted ID. Test rejected replacements separately. Preserve the fallback for a legacy job with no `configName`.
 
 ## Live state
 
