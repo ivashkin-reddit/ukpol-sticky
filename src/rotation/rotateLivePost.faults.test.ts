@@ -160,17 +160,23 @@ describe("a rotation whose handover keeps failing", (): void => {
         },
     );
 
-    it("keeps the old highlight when publication fails", TEST_OPTIONS, async (): Promise<void> => {
+    it("keeps all six highlights when publication fails", TEST_OPTIONS, async (): Promise<void> => {
         expect.assertions(3);
 
         silenceConsole("log");
         silenceConsole("error");
         const { fakes, store } = threadDueForRotation();
+        await Promise.all(
+            ["t3_a", "t3_b", "t3_c", "t3_d"].map(async (id: string): Promise<void> => {
+                await fakes.highlights.pin(id, undefined);
+            }),
+        );
+        const allSix = fakes.highlights.current();
         fakes.posts.publish.mockRejectedValueOnce(STEP_FAILURE);
 
         await expect(refreshThreadConfig(DUE_THREAD_NAME, fakes.ports)).rejects.toThrow(STEP_FAILURE.message);
         expect(store.livePostIds.get(DUE_THREAD_NAME)).toBe("t3_old");
-        expect(fakes.highlights.current()).toStrictEqual(unlabelled("t3_other", "t3_old"));
+        expect(fakes.highlights.current()).toStrictEqual(allSix);
     });
 
     it(
@@ -227,13 +233,15 @@ describe("a rotation whose handover keeps failing", (): void => {
             store.handovers.size,
         ]).toStrictEqual([full, 1, false, 1, 1]);
 
+        const moved = full
+            .filter((entry): boolean => entry.postId !== "t3_c")
+            .map((entry): string => entry.postId)
+            .reverse();
         await fakes.highlights.unpin("t3_c");
+        await fakes.highlights.reorder(moved);
         await refreshThreadConfig(DUE_THREAD_NAME, fakes.ports);
 
         expect([published.length, store.handovers.size, oldPost.post.locked]).toStrictEqual([1, 0, true]);
-        expect(fakes.highlights.current().map((entry): string => entry.postId)).toStrictEqual([
-            ...full.filter((entry): boolean => entry.postId !== "t3_c").map((entry): string => entry.postId),
-            "t3_new1",
-        ]);
+        expect(fakes.highlights.current().map((entry): string => entry.postId)).toStrictEqual([...moved, "t3_new1"]);
     });
 });
