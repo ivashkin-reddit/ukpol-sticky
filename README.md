@@ -23,12 +23,12 @@ Open the subreddit’s mod menu on Reddit’s current website or in the Reddit a
 
 ### Add a weekly megathread
 
-1. Open **Sticky Manager threads**. Under **Open**, choose **Add a thread** and press **Open**.
+1. Open **Sticky Manager threads**. Under **Open**, choose **Create a draft** on an empty installation or **Add a thread** on an existing one. You can also open **Choose a template** or **Template or duplicate**. The four examples cover daily, weekly, breaking news and one-off events. A copy takes the saved text and schedule, starts paused and unpinned, and needs a new name.
 2. Give it a permanent **Name**, such as `weekly-chat`. Set **Title** to `Weekly chat — {{date d MMMM yyyy}}` and write the welcome message in **Body**.
 3. Choose **Sundays**, enter `16:00` for **Post time (UTC)** and set **Comment cap** to `1000`. This gives you a Sunday rotation and an earlier replacement if the post fills up.
 4. Choose **Not pinned** for a trial or pick a free slot. For a link to the next discussion, put `Please continue in {{new post}}.` in **End note**. Choose whether to lock the outgoing post.
-5. Set **Start** to **Paused** to review the settings, or **Running now** to publish. Press **Add**.
-6. For a paused draft, reopen it and choose **Save and resume** when ready. Open **Sticky Manager status** and check the live post, slot and next refresh.
+5. Press **Add** to save a paused draft. To publish straight away, choose **Running now** instead and review the example.
+6. To start a draft, reopen it and choose **Save and resume**. Check the posting account, title, text, notes, UTC dates and pin effects before **Confirm and start**. The first post can appear within seconds. Check **Sticky Manager status** afterwards.
 
 ## How it works
 
@@ -40,8 +40,11 @@ A **refresh** checks one thread. It might publish its first post, apply an edit,
 | ----------------------- | --------------------------------------------------------------------------------------------------------- |
 | Daily                   | Rotate at the first scheduled time at least six hours after publication.                                  |
 | A weekday               | Rotate on that weekday at the chosen UTC time. A post created on that weekday runs to the following week. |
+| Monthly                 | Use a day number, the last day or a named weekday occurrence. Short months use the last available day.    |
 | Only at the comment cap | Wait until the post reaches the cap. There may be no timed job.                                           |
 | One-off                 | End at the age limit or comment cap, whichever comes first.                                               |
+
+For example, **Monthly** with **Monthly rule** set to `31` at 08:00 UTC rotates on 31 January, 28 February (29 in a leap year) and 31 March. An early rotation on 30 March still leaves 31 March due. A late refresh replaces an overdue post once.
 
 For recurring threads the comment cap can trigger a rotation before the scheduled time. The six-hour rule applies only to daily scheduled rotations. For example, if a post fills up at 14:00 and the daily time is 16:00, the replacement skips today’s 16:00 rotation. Times stay in UTC throughout the year. In the UK, 16:00 UTC is 16:00 in winter and 17:00 during British Summer Time.
 
@@ -51,22 +54,24 @@ At rotation the app publishes, records and distinguishes the replacement before 
 
 In **Sticky Manager threads**, select a thread by name under **Open** and press **Open**. Review its live post and settings. The **Then** choice determines what **Continue** does.
 
-- **Save** and the **Save and…** or **Save, then…** choices commit the settings on this form. Opening a text form this way saves the settings even if you later cancel the text edit.
+- **Preview changes without saving** shows the result if this thread runs, including up to three scheduled dates. A cap, pause or sunset can change what happens.
+- **Save** applies settings. Starting, resuming or restarting opens a review first. Check it again if a setting, live post or highlight changed. Opening a text form this way saves the settings even if you later cancel the text edit.
 - **Rotate now…**, **End now…** and **Delete…** open a confirmation. They discard unsaved settings on the first form. Save those separately if you want them to take effect.
 
 If another mod saved first, review the returned form. Fields you left alone pick up their changes. Fields you edited keep your values, including where you both edited the same field. Read the notes beside those fields before saving again. If a post rotated while you were editing it, reopen the thread and check the new post.
 
 ### A thread's settings
 
-| Setting                           | How to choose                                                                                                             |
-| --------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
-| Name                              | A unique name, up to 64 characters. Set it when adding the thread. A different name in Import creates a different thread. |
-| Title                             | Up to 300 characters. A changed title appears on the **next** post. Reddit can’t rename the one already published.        |
-| Frequency and Post time (UTC)     | Choose a daily or weekly time in 24-hour `HH:mm`. Leave the time out for cap-only and one-off threads.                    |
-| Comment cap                       | A positive whole number for recurring threads. A one-off can use just an age limit.                                       |
-| Age limit (hours)                 | For a one-off only, 1–720 hours from publication. In the form, 0 means no limit of that kind.                             |
-| Pin                               | No pin, the previous post’s slot, or a fixed slot from 1 to 6. See [Pin to slot](#pin-to-slot).                           |
-| Lock the old post when it rotates | Prevent new comments on the outgoing post. Ending a thread always locks it.                                               |
+| Setting                           | How to choose                                                                                                                                                                             |
+| --------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Name                              | A unique name, up to 64 characters. Set it when adding the thread. A different name in Import creates a different thread.                                                                 |
+| Title                             | Up to 300 characters. A changed title appears on the **next** post. Reddit can’t rename the one already published.                                                                        |
+| Frequency and Post time (UTC)     | Choose a daily, weekly or monthly time in 24-hour `HH:mm`. Leave the time out for cap-only and one-off threads.                                                                           |
+| Monthly rule                      | Use `1` through `31`, `last`, or an ordinal and a weekday joined with a hyphen. Examples include `first-monday`, `second-friday`, `third-sunday`, `fourth-thursday` and `last-wednesday`. |
+| Comment cap                       | A positive whole number for recurring threads. A one-off can use just an age limit.                                                                                                       |
+| Age limit (hours)                 | For a one-off only, 1–720 hours from publication. In the form, 0 means no limit of that kind.                                                                                             |
+| Pin                               | No pin, the previous post’s slot, or a fixed slot from 1 to 6. See [Pin to slot](#pin-to-slot).                                                                                           |
+| Lock the old post when it rotates | Prevent new comments on the outgoing post. Ending a thread always locks it.                                                                                                               |
 
 ### A thread's text
 
@@ -93,6 +98,8 @@ Use one `{{date …}}` token in a **title**. It uses the publication date and a 
 | Close the discussion                    | **End now…**                           | Retires the live post and keeps the settings. **Save and start again** starts with a new post.                                               |
 | Stop managing a post but leave it alone | **Delete…** and confirm plain deletion | Drops the settings and releases the configured slot. The post keeps its actual pin and lock state. Adding the same name later starts afresh. |
 
+**Pause all running threads** lists affected threads and any recorded work in progress. Posts or Everything moderators can confirm the list. A changed list needs a new review. Existing posts and pins stay where they are. Reddit actions already under way can finish. Resume threads individually.
+
 Up to **10** threads can run at once. Paused and ended threads don’t count towards ten. Their saved pin settings still count towards the six configured pins. The slot picker marks their slots as reserved. Choose **Not pinned** on the paused or ended thread and save to free its slot.
 
 ### Ending threads, sunsets and one-off threads
@@ -108,7 +115,7 @@ To **replace** a running recurring post early, choose **Rotate now…** and conf
 
 ## The backup page and Import
 
-The app saves changes in its own storage, then updates the mod-only wiki page `stickymgr/backup` in the background. The page holds **every thread config**, including paused and ended threads. Quick saves can share a revision. The revision reason names the latest change and can include the moderator’s username. Check **Status** for backup lag before relying on a revision.
+The app saves changes in its own storage, then updates the mod-only wiki page `stickymgr/backup` in the background. The page holds **every thread config**, including paused and ended threads. Quick saves can share a revision. New revision reasons describe the change without naming the moderator. Older wiki revisions can include usernames. Check **Status** for backup lag before relying on a revision.
 
 A backup covers settings and templates. It can’t undo a post, restore a comment, recover a one-post edit or reconnect an old live post after a reinstall. Editing the backup page directly won’t update the running app.
 
@@ -138,23 +145,24 @@ You only need YAML for Import or to read a backup. Use one document per thread, 
 
 ### Reference
 
-| YAML key        | What to enter                                                                                                                          |
-| --------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
-| `name`          | Required. A unique, non-blank string of up to 64 characters. Names such as `toString` and `__proto__` are reserved.                    |
-| `enabled`       | Required. `true` runs the thread. `false` pauses it unless `ended` is true.                                                            |
-| `ended`         | Use `true` only with `enabled: false`. Importing an ended state can retire an existing live post.                                      |
-| `sunset`        | `true` ends a recurring thread at its next trigger. Only for running or paused recurring threads.                                      |
-| `title`         | Required. Non-blank, up to 300 characters before and after filling in the [date token](#date-tokens).                                  |
-| `frequency`     | `daily`, `mondays`, `tuesdays`, `wednesdays`, `thursdays`, `fridays`, `saturdays`, `sundays` or `one-off`. Omit for cap-only rotation. |
-| `postTime`      | Required with daily or weekly frequency. UTC time such as `"08:05"`. Omit for cap-only and one-off threads.                            |
-| `ageLimit`      | One-off only. Whole hours from 1 to 720. A one-off needs this, `maxComments` or both.                                                  |
-| `sticky`        | `true` without a slot reuses the previous position, falling back to last. With neither setting, the app leaves the new post unpinned.  |
-| `slot`          | A unique number from 1 to 6. Implies pinning. Incompatible with `sticky: false`.                                                       |
-| `maxComments`   | Positive whole number. Required for recurring threads. Omit an unused one-off limit in YAML instead of writing 0.                      |
-| `lockOnRefresh` | `true` locks the old post when it rotates.                                                                                             |
-| `endNote`       | Optional rotation comment. Can include `{{new post}}`.                                                                                 |
-| `finalNote`     | Optional ending comment. Each note is limited to 10,000 characters.                                                                    |
-| `body`          | Required. Post text, up to 40,000 characters.                                                                                          |
+| YAML key        | What to enter                                                                                                                                                       |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `name`          | Required. A unique, non-blank string of up to 64 characters. Names such as `toString` and `__proto__` are reserved.                                                 |
+| `enabled`       | Required. `true` runs the thread. `false` pauses it unless `ended` is true.                                                                                         |
+| `ended`         | Use `true` only with `enabled: false`. Importing an ended state can retire an existing live post.                                                                   |
+| `sunset`        | `true` ends a recurring thread at its next trigger. Only for running or paused recurring threads.                                                                   |
+| `title`         | Required. Non-blank, up to 300 characters before and after filling in the [date token](#date-tokens).                                                               |
+| `frequency`     | `daily`, `mondays`, `tuesdays`, `wednesdays`, `thursdays`, `fridays`, `saturdays`, `sundays`, `monthly` or `one-off`. Omit for cap-only rotation.                   |
+| `monthly`       | Required for `frequency: monthly` only. Quote numeric days in YAML, for example `monthly: "31"`. Other examples include `monthly: last` or `monthly: first-monday`. |
+| `postTime`      | Required with daily, weekly or monthly frequency. UTC time such as `"08:05"`. Omit for cap-only and one-off threads.                                                |
+| `ageLimit`      | One-off only. Whole hours from 1 to 720. A one-off needs this, `maxComments` or both.                                                                               |
+| `sticky`        | `true` without a slot reuses the previous position, falling back to last. With neither setting, the app leaves the new post unpinned.                               |
+| `slot`          | A unique number from 1 to 6. Implies pinning. Incompatible with `sticky: false`.                                                                                    |
+| `maxComments`   | Positive whole number. Required for recurring threads. Omit an unused one-off limit in YAML instead of writing 0.                                                   |
+| `lockOnRefresh` | `true` locks the old post when it rotates.                                                                                                                          |
+| `endNote`       | Optional rotation comment. Can include `{{new post}}`.                                                                                                              |
+| `finalNote`     | Optional ending comment. Each note is limited to 10,000 characters.                                                                                                 |
+| `body`          | Required. Post text, up to 40,000 characters.                                                                                                                       |
 
 The paste limit is 500,000 characters. The saved list must also fit the backup after formatting, with 1,000 characters reserved for its header. Keep within ten running threads, six pin settings and one thread per numbered slot across the whole list.
 
@@ -208,7 +216,7 @@ Open **Sticky Manager status** to see what needs attention first. Select **Open 
 
 Status separates the last hourly start from the last successful completion. If a check is overdue by more than 90 minutes since the last success, verify the schedule and live posts.
 
-Status shows running, paused and ended threads, backup progress and the five latest changes. Each entry shows the post ID and actual slot, comments against the cap, who set any own text, the last refresh result and what’s due next. After a failure, compare the last success with the last attempt. An unfinished handover means the replacement may already exist.
+Status shows running, paused and ended threads, backup progress and the five latest changes. Each entry shows the post ID and actual slot, comments against the cap, who set recent own text, the last refresh result and what’s due next. After a failure, compare the last success with the last attempt. An unfinished handover means the replacement may already exist.
 
 When Reddit reports a post deletion, **Latest changes** keeps the action, moderator and time. The title becomes `regular-mt (t3_123)` for a post Sticky Manager can match to a thread it published, or `[deleted post t3_456]` for anyone else’s post or an unknown author. This also applies to a post displaced by a pin.
 
@@ -216,7 +224,7 @@ When Reddit reports a post deletion, **Latest changes** keeps the action, modera
 
 1. **Check the posts.** Look in New as well as the highlights. Compare the post ID with Status. A new post can exist before it’s pinned. Check the old post for the note, link and lock.
 2. **Check the reason and time.** Is the thread running? Check UTC, the daily six-hour rule and the weekly publication day. A cap-only post may simply be waiting for comments.
-3. **Check the last refresh.** A failed refresh normally gets a retry about 15 minutes later. An earlier pending refresh can do that work. Avoid pressing Rotate now while a handover or ending is pending.
+3. **Check the last refresh.** A safe retry normally runs about 15 minutes later. **Check Reddit before retrying** needs a moderator instead. An earlier pending refresh can do that work. Avoid pressing Rotate now while a handover or ending is pending.
 4. **Check the hourly run.** At minute 43 UTC the app looks for missing or stuck jobs, unapplied changes, missing live posts and unfinished work. It also retries a lagging backup. Status shows the latest recorded run and gaps between runs over eight days. An old last run matters even if no gap is shown yet.
 5. **If it’s still stuck**, note the thread name, UTC times and any error. Contact the maintainer before reinstalling or creating a replacement. If a mod takes over manually, pause the thread and check New again to avoid two live discussions.
 
@@ -244,7 +252,14 @@ Check modmail alongside Status. The app suppresses repeat alerts for ongoing fai
 | Could not finish upgrading or a config page edit was missed | The hourly check retries unfinished upgrade steps. Compare the old wiki revision with the forms and reapply missing edits there. |
 | A post lost its pin                                         | Check all six highlights and agree which post should give way before repinning.                                                  |
 
-A rare failure between publishing a replacement and recording its ID can produce a duplicate. Confirm which post the app tracks before removing anything.
+**Automatic posting on hold** means the thread has already published three times in 15 minutes. The fourth automatic post waits until the oldest leaves that window. Check the cap and removals. The app rechecks what’s due at the time shown in Status. It doesn’t replay missed posts. A confirmed **Rotate now** bypasses this limit once.
+
+**Check Reddit before retrying** means Reddit might have accepted a post or note without returning a usable ID. Automatic submission stops for this thread.
+
+1. Open **Sticky Manager threads** and select **Check Reddit for** the named thread. Look at the app account’s posts or comments around the UTC time shown. For notes, check the parent post too.
+2. If exactly one item matches, choose the verified result and enter the full ID, such as `t3_abc123` for a post or `t1_def456` for a note. Confirm. Sticky Manager checks the account, community, time and content before attaching it.
+3. Only if you have checked that nothing appeared, leave the ID empty and explicitly allow one retry. If several items could match, cancel and investigate. A matching title alone is insufficient. Don’t delete a suspected duplicate as a test.
+4. Reopen Status. Check the replacement, outgoing pin and note. Another uncertain attempt requires a fresh decision.
 
 ## Support and project information
 

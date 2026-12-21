@@ -26,7 +26,10 @@ export function showPreview(response: UiResponse, data: Preview, inspect = false
                     ? "Nothing saved. The example assumes the thread runs. Choose Save to apply these settings or cancel to discard."
                     : "Nothing saved. Check the preview, then confirm. Changed settings require a fresh review.",
                 fields: [
-                    identityField("review", "Review", { label: "Confirm these settings", value: data.token }),
+                    identityField("review", "Review", {
+                        label: inspect ? "Preview only" : "Confirm these settings",
+                        value: data.token,
+                    }),
                     shownText("preview", "What will happen", data.text),
                     ...form.fields,
                 ],

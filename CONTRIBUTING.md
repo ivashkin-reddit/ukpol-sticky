@@ -42,6 +42,10 @@ While iterating, run a single file with `npx vitest --run tests/threadConflicts.
 
 For a bug, reproduce it with a failing test before fixing it. Unit tests live beside the code. Integration tests in `tests/` use Devvit’s in-memory harness. The [highlight](tests/support/harnessHighlights.ts) and [moderation](tests/support/harnessModeration.ts) substitutes let tests check our decisions. Reddit still controls how actions and forms appear in the client.
 
+## Check a risky change
+
+Use the in-memory Devvit harness for fresh installation, reinstall and failure injection. Exercise a repeated request and a conflicting moderator change. For publication, interrupt before sending, after Reddit accepts and after recording the ID. For dates, include a leap year, a short month and an early cap. For deletion, check retained history and logs as well as the displayed result.
+
 ## When a test needs Reddit
 
 Use a separate app and test subreddit you control. Check the app name and target first, including any `DEVVIT_SUBREDDIT` override. A playtest uploads code, can replace the installed build and can create real posts, locks, pins, wiki revisions and modmail. Coordinate before touching a shared test installation.

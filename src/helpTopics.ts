@@ -26,7 +26,7 @@ export const GETTING_STARTED: HelpTopic = {
     paragraphs: [
         "Sticky Manager publishes, pins and rotates the subreddit's recurring threads, such as the weekly megathread. Each managed thread has one live post at a time; when it rotates, a new live post replaces it.",
         "In the subreddit's mod menu:\n- Sticky Manager threads: add, change, pause, delete and import threads. It needs the Everything or Posts moderator permission.\n- Sticky Manager status: what each thread is doing, and anything that needs attention.\n- Sticky Manager help: these topics.\nOn each post's mod menu, Pin to slot pins that post into one of the six highlight slots.",
-        "To begin, open Sticky Manager threads and choose Add a thread. Sticky Manager backs up your threads on the mod-only wiki page stickymgr/backup, so Import can undo a mistake.",
+        "Open Sticky Manager threads. Create a draft or choose a template. A draft starts paused and unpinned. Review the settings, then confirm a start when ready. Import can restore saved settings from the mod-only stickymgr/backup page.",
         "Old.reddit shows no app menus: use new Reddit or the Reddit apps.",
     ],
     guideSection: "Getting started",
@@ -40,7 +40,7 @@ const ROTATION: HelpTopic = {
         "Sticky Manager publishes, records and distinguishes the new post before releasing the old pin. If six other posts are pinned, free a slot so the app can finish the handover. It then adds any end note and locks the old post if requested.",
         "The six-hour rule: a daily post less than six hours old at its scheduled time stays up until the next day's time. This happens after a comment-cap rotation shortly before a scheduled one.",
         "Times are UTC. A saved body or pin reaches the live post within seconds; a new title shows from the next rotation, as Reddit can't change titles.",
-        "If a rotation fails, while Reddit is down say, the app retries within 15 minutes and finishes it without repeating a step. Once an hour it also checks every running thread.",
+        "After three automatic posts in 15 minutes the thread waits. Status shows when it will check again. A confirmed Rotate now bypasses this hold once. An uncertain post or note needs a moderator to check Reddit first.",
     ],
     guideSection: "How it works",
 };
@@ -49,8 +49,8 @@ export const MANAGING_THREADS: HelpTopic = {
     id: "managing-threads",
     label: "Managing threads",
     paragraphs: [
-        "Sticky Manager threads lists every thread with its state, schedule and pin. Under Open, choose a thread, Add a thread, Import thread configs or Help, then press Open.",
-        "A thread's form shows its live post, then its settings. Change any of them, then choose under Then what Continue does:\n- Save: saves the settings.\n- Save, then open the text form: saves, then opens the body, end note and final note.\n- Save, then open this live post's text form: saves, then opens the current live post's text alone.\n- Save and pause, or Save and resume; Save and sunset, or Save and cancel the sunset; Save and start again, for an ended thread.\n- Rotate now…, End now… and Delete… (asks first): each opens a form that asks before doing anything.",
+        "Sticky Manager threads lists every thread with its state, schedule and pin. Choose a thread to edit, or start with a template or an unsaved copy. Pause all running threads keeps posts and pins in place. Check the list before confirming. Resume each thread separately.",
+        "A thread's form shows its live post, then its settings. Change any of them, then choose under Then what Continue does:\n- Preview changes without saving shows the title, post, notes, UTC dates and pin effects.\n- Save applies the settings. A start or resume asks for confirmation.\n- Save, then open the text form: saves, then opens the body, end note and final note.\n- Save, then open this live post's text form: saves, then opens the current live post's text alone.\n- Save and pause, or Save and resume; Save and sunset, or Save and cancel the sunset; Save and start again, for an ended thread.\n- Rotate now…, End now… and Delete… (asks first): each opens a form that asks before doing anything.",
         "If another moderator changed the thread while your form was open, it comes back showing their change with yours kept, and says who changed it and when. Save again to apply it. A problem with a value is shown beside its field.",
     ],
     guideSection: "Managing threads",
@@ -61,7 +61,7 @@ const SETTINGS: HelpTopic = {
     label: "A thread's settings",
     paragraphs: [
         "Title: up to 300 characters. {{date d MMMM yyyy}} becomes the date the post is published. A new title shows from the next rotation.",
-        "Frequency: Daily, one day a week, Only at the comment cap, or One-off: never replaced, for a thread with one live post that ends (see Ending threads, sunsets and one-off threads).",
+        "Choose Daily, a weekday, Monthly, Only at the comment cap or One-off. For Monthly enter 1–31, last, or an ordinal weekday such as first-monday or last-sunday. Short months use their last day. An early rotation keeps the next calendar date.",
         "Post time (UTC): the scheduled time, HH:mm, 24-hour. 16:00 UTC is 4pm in winter and 5pm in British Summer Time.",
         "Comment cap: the live post rotates when it has this many comments, whatever its schedule. A one-off thread ends at it instead. Age limit (hours): a one-off thread ends this many hours after its live post appears. Reddit shows an empty number as 0, which means none.",
         "Pin: Not pinned; Same slot as the last live post (each new live post takes the slot the last one held); or Slot 1 to 6. Slots 1 and 2 are old.reddit's stickies, and each slot holds one thread. A saved pin moves the live post at once. Paused and ended threads reserve their slots. Set a thread to Not pinned to free its slot.",
@@ -122,7 +122,7 @@ const STATUS: HelpTopic = {
     label: "The status",
     paragraphs: [
         "Sticky Manager status shows any moderator, without changing anything:\n- a summary, and how many threads run, are paused and have ended;\n- whether the backup page is up to date;\n- the five latest changes, with who and when;\n- each thread: its live post, comments against its cap, its next and last refresh, and anything that needs attention.",
-        "Most problems that need attention fix themselves: a failed refresh is retried within 15 minutes, and the hourly check repairs the rest. If one is still there after an hour, check the thread on Reddit.",
+        "Safe retries usually run within 15 minutes. If Status says Check Reddit, open Threads and select the affected review. Check the app account, time and parent post. Attach only a verified full post or comment ID. Allow one retry only if nothing appeared. Cancel if unsure.",
         "To go to a thread's live post, choose it under Open a live post and press Open. Leave it empty to reload the status.",
     ],
     guideSection: "Status",
@@ -145,7 +145,7 @@ const ALERTS: HelpTopic = {
     id: "alerts",
     label: "Moderator alerts",
     paragraphs: [
-        "Sticky Manager tells moderators about problems by modmail, once per problem. The common ones:\n- Could not refresh a thread: usually nothing to do; it retries within 15 minutes.\n- Could not update its backup page: the threads are saved; it retries every hour.\n- Cannot read its stored thread configs: open Sticky Manager threads and Import the latest backup revision.\n- Running more than 10 managed threads: pause or delete threads until 10 run.\n- Unpinned a post to pin a thread: pin it again with Pin to slot if it should stay.\n- An edit to stickymgr/config was not applied: that page is no longer read; make the change in Sticky Manager threads.",
+        "Sticky Manager tells moderators about problems by modmail, once per problem. The common ones:\n- Could not refresh a thread. Read Status for a retry time or a request to check Reddit.\n- Could not update its backup page: the threads are saved; it retries every hour.\n- Cannot read its stored thread configs: open Sticky Manager threads and Import the latest backup revision.\n- Running more than 10 managed threads: pause or delete threads until 10 run.\n- Unpinned a post to pin a thread: pin it again with Pin to slot if it should stay.\n- An edit to stickymgr/config was not applied: that page is no longer read; make the change in Sticky Manager threads.",
         "Each alert says what happened and what to do.",
     ],
     guideSection: "Moderator alerts",

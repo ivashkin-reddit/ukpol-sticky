@@ -169,7 +169,7 @@ describe("the thread form's Then by state", (): void => {
             THREAD_PROMPTS.then,
         );
         expect(THREAD_PROMPTS.then).toBe(
-            "Choices that ask first open a form to confirm and save nothing here. Every other choice saves your changes first; the text choices then open the next form.",
+            "Preview saves nothing. Starting, resuming and choices marked asks first require confirmation. The text choices save settings before opening the next form.",
         );
     });
 });

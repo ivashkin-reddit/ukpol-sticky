@@ -8,12 +8,12 @@ I maintain Sticky Manager (`ukpol-megabot`) in my spare time. The app posts and 
 
 Use the app only where you have permission. Follow the [Reddit Rules](https://redditinc.com/policies/reddit-rules), [User Agreement](https://redditinc.com/policies/user-agreement) and your community’s rules. Your team is responsible for the text, schedules and actions it chooses.
 
-Starting a thread can publish it immediately. The app can edit posts, displace highlights, pin comments and lock discussions. Import can replace every thread setting. Check the preview before confirming.
+Confirming a start or resume can publish a post immediately. Only approve another attempt after checking that Reddit didn’t already create the post or note. The app can edit posts, displace highlights, pin comments and lock discussions. Import can replace every thread setting. Check the preview before confirming.
 
 ## What to expect
 
 Posts can be late, missed or duplicated. I can’t guarantee uptime or a support response time. For a time-sensitive event, have a mod check the subreddit and be ready to take over.
 
-Pause a thread to stop rotations or uninstall the app to stop it across the subreddit. Uninstalling won’t undo earlier moderation actions.
+Pause one thread or use Pause all to stop new rotations. Actions already in progress can finish. Resume threads individually. Uninstalling won’t undo earlier moderation actions.
 
 See the [privacy policy](PRIVACY.md) for data and deletion requests. Report bugs at [GitHub Issues](https://github.com/ivashkin-reddit/ukpol-sticky/issues) without posting private details.

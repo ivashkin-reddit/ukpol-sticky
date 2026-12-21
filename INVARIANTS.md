@@ -169,7 +169,9 @@ Render and validate the title before publication. Keep the outgoing pin until th
 
 For an ending, `endLivePost` records the target before retirement starts and records a final note’s ID once added. Finish a recorded ending before refresh, Rotate now or cleanup can reuse the thread. Clear the live mapping only if it still points to the post being ended. A later restart must survive an old retry.
 
-**Failure boundary.** A Reddit write and its Redis record cannot be committed together. If publication succeeds and recording fails, a retry can publish a duplicate. Check the live ID and actual posts before removing one.
+**Failure boundary.** Persist the intent before submitting a post or note and the ID immediately afterwards. Reuse a known ID on restart. Without one, stop automatic submission until an authorised moderator verifies an exact result or explicitly permits a retry. A new timeout requires another review. Never infer ownership from title alone.
+
+An automatic publication spends one allowance per attempt with a confirmed result. Defer a fourth within 15 minutes and re-evaluate when the oldest expires. Pause all checks the list version and leaves existing posts and pins in place. Recheck the config after claiming the write.
 
 **Implementation** · [threadRefresh.ts](src/rotation/threadRefresh.ts) · [ending.ts](src/rotation/ending.ts) · [lifecycle.ts](src/rotation/lifecycle.ts) · [forgetThreadConfigs.ts](src/rotation/forgetThreadConfigs.ts)
 
@@ -244,7 +246,7 @@ For automatic placement, refuse to add a seventh highlight. Keep the handover pe
 
 ### Publication time determines the next trigger
 
-Compute daily and weekly times in UTC from the live post’s creation time. Allow at least six hours for daily scheduled replacement. On the configured weekday, a weekly post runs to that weekday next week. The comment cap can act earlier. A one-off ends on the first applicable limit. A sunset changes the automatic action to an ending.
+Compute daily, weekly and monthly times in UTC from the live post’s creation time. Allow at least six hours for daily scheduled replacement. On the configured weekday, a weekly post runs to that weekday next week. Clamp missing month days and keep the next calendar occurrence after early or manual rotations. Retain cap lookups until retirement. The comment cap can act earlier. A one-off ends on the first applicable limit. A sunset changes the automatic action to an ending.
 
 **Implementation** · [rotationRules.ts](src/rotation/domain/rotationRules.ts) · [triggers.ts](src/rotation/triggers.ts)
 
@@ -282,7 +284,7 @@ The hourly check and Status use the same rules. Replace stuck jobs at least ten 
 
 ### A failed refresh is retried
 
-Record the failed attempt and keep the last success visible. Request a retry about 15 minutes later, preserving an earlier suitable job. A newer saved version takes priority. Repeated failures must not keep pushing a retry back or create a rapid loop around an overdue rotation. Failure to reread Reddit must not prevent requesting a retry.
+Record the failed attempt and keep the last success visible. For safe failures request a retry about 15 minutes later, preserving an earlier suitable job. A newer saved version takes priority. Repeated failures must not keep pushing a retry back or create a rapid loop around an overdue rotation. Failure to reread Reddit must not prevent requesting a retry.
 
 **Implementation** · [rotation.ts](src/rotation/rotation.ts) · [refreshSchedule.ts](src/rotation/refreshSchedule.ts)
 
@@ -454,7 +456,7 @@ On a replay, compare the intended effect with current state. Recognise a complet
 
 ### Deleting a post removes its title from change history
 
-Change history reads at most 50 entries from the past 30 days. The next write trims the sorted set. Text edits record lengths. Pin changes can include titles, including a displaced post’s title.
+Change history reads at most 50 entries from the past 30 days. Both a new write and the hourly check trim the sorted set. Failed deletion cleanup queues only IDs. A deleted note cannot be resubmitted to finish an interrupted retirement. Text edits record lengths. Pin changes can include titles, including a displaced post’s title.
 
 On a post deletion, release its live mapping, comment cap and affected handover or ending work. Remove the copied title from every matching post reference in stored history, including displaced posts, both sides of a rotation and one-post edits. Keep the moderator, time, action and post ID. Leave unrelated titles and moderator-written templates alone.
 

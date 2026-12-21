@@ -27,7 +27,7 @@ Suppose `weekly-chat` is set to run on Sundays. A moderator changes this week’
 
 Say **running**, **paused** and **ended** to moderators. Keep `enabled` for the actual field. An ended thread can still have an unfinished ending.
 
-- A **schedule** pairs a daily or weekly frequency with a UTC post time. It determines replacement times. A running thread can publish its first post immediately.
+- A **schedule** pairs a daily, weekly or monthly frequency with a UTC post time. It determines replacement times. A running thread can publish its first post immediately.
 - A **comment cap** is the threshold for replacing or ending the live post. A recurring thread always has a cap and may have no schedule.
 - A **sunset** turns the next automatic rotation trigger into an ending. It can be cancelled. A manual **Rotate now** carries the sunset forward.
 - A **one-off thread** ends when its **age limit** (1–720 whole hours since publication) or comment cap is reached. At least one limit is required. It has no recurring schedule.
@@ -51,7 +51,11 @@ An **end note** accompanies rotation. `{{new post}}` links to the replacement. A
 
 A thread’s **pin setting** determines where new posts go. A fixed slot and “same slot as the last live post” are different policies. **Pin to slot** changes a specific post’s position or label. A **displaced post** is the highlight that loses its place when another post enters a full list. Always distinguish the configured slot from the actual slot.
 
+A **publication hold** defers a fourth automatic post in a rolling 15 minutes for one thread. At release, a refresh checks the current post again. A **pending write** records the attempt to submit a post, end note or final note. A known result can be finished. An uncertain result needs **Check Reddit** and an explicit decision by a manager.
+
 ## Saved changes and recovery
+
+A **draft** is a paused thread config. A template or duplicate starts as unsaved input with no live post, name or slot. A **preview** is a read-only description of what the settings would do. A **start review** binds the confirmation to the proposed settings, current list, moderator, installation, live post and highlights.
 
 - The **change path** accepts a proposed change, checks the version the moderator saw, plans the result and commits the list with its history entry. A **config problem** explains a rule the proposed settings break.
 - A **fingerprint** identifies the contents a form or job saw. A **conflict** means the thread changed while a form was open. A **stale preview** means the import needs another review. A **repeated** submission already had its intended effect.

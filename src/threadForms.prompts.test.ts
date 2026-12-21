@@ -77,7 +77,7 @@ describe(layOutThread, (): void => {
         const problem = "At most 10 managed threads can run at once.";
 
         expect(fieldNamed(layOutThread(threadView()).fields, "then")?.helpText).toBe(
-            "Choices that ask first open a form to confirm and save nothing here. Every other choice saves your changes first; the text choices then open the next form.",
+            "Preview saves nothing. Starting, resuming and choices marked asks first require confirmation. The text choices save settings before opening the next form.",
         );
         expect(fieldNamed(layOutThread(threadView({ help: { then: problem } })).fields, "then")?.helpText).toBe(
             problem,
@@ -101,7 +101,7 @@ describe(layOutAdd, (): void => {
 
         expect(form.description).toBe("A new managed thread: its settings, its text, and whether it starts now.");
         expect(fieldNamed(form.fields, "start")?.helpText).toBe(
-            "Running publishes its first live post in a few seconds. Paused stores it without posting until you resume it. At most 10 threads run at once.",
+            "Paused saves a draft. Running opens a review first. Confirming can publish within seconds. At most 10 threads run at once.",
         );
     });
 });

@@ -49,7 +49,11 @@ For a changed field or action, update the form, [prompts](src/fieldPrompts.ts), 
 
 ## Rotations finish after failures
 
+For previews and saves use the same change plan. Compute dates with the rotation rules. Keep month rules calendar-based and title formatting in UTC. Test the live comment cap beyond 28 days.
+
 Use [the thread lock](src/rotation/lockedRefresh.ts) when changing a managed live post. A failed lock acquisition must leave the post alone. After publishing, put new steps in `finishHandover` in [threadRefresh.ts](src/rotation/threadRefresh.ts). Check the recorded progress or Reddit state first. Follow [ending.ts](src/rotation/ending.ts) for retirement without a replacement. Test a retry after each new side effect.
+
+Claim a pending write in [redditWrite.ts](src/rotation/redditWrite.ts) before submitting any new post or note. Keep the returned ID until the handover or ending stores it. Missing acknowledgements require [moderator review](src/rotation/reconcileWrite.ts). Never guess by title. A pause can stop an unsubmitted post. Preserve in-flight work and distinguish the automatic three-post limit from a manual rotation.
 
 When changing scheduling, distinguish per-thread jobs from the hourly registration. Read [refresh rules](src/rotation/domain/refreshRules.ts) and [the Web adapter](src/rotation/adapters/schedulerRefreshJobs.ts). Both job types schedule first. Snapshot previous hourly IDs before registering a replacement and never cancel the accepted ID. Test rejected replacements separately. Preserve the fallback for a legacy job with no `configName`.
 
@@ -59,6 +63,7 @@ When changing scheduling, distinguish per-thread jobs from the hourly registrati
 
 - Settings, backup state and migration progress live in [configuration adapters](src/configuration/adapters/). The original `stickymgr/config` and its revision markers still matter to upgrades. `stickymgr/backup` holds the mod-only YAML history.
 - [Rotation adapters](src/rotation/adapters/) own applied versions, pins, live posts, own-text markers, pending work, locks, refresh records and old records still needed for upgrade.
+- Keep `PendingRedditWrites`, `PublicationWindow:`, `PendingDeletionIds`, `DeletedPost:` and the `hold` refresh reason in the live-state inventory. Exercise cleanup on an idle installation and keep raw records out of errors.
 - [Change history](src/changes/adapters/redisChangeHistory.ts) uses a sorted set. Route new post references through [deletion cleanup](src/changes/domain/deletedPost.ts). Test that the stored title disappears and Status retains only the appropriate thread name or deletion label and ID. [Composition](src/composition.ts) names the alert latches.
 
 A rename or incompatible schema needs a migration. Append a stable ID to `migrationsFor` in [triggers.ts](src/triggers.ts). Keep previous IDs in order. Exercise an old installation, a failure and retry, and a fresh install. Check [earlier release fixtures](tests/earlierReleases.integration.test.ts). Never change the inventory alone to silence a failure.
