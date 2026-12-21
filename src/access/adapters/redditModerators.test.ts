@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { createFakeDevvitContext, listingOf, userIdOf } from "../../../tests/support/fakeDevvitContext.js";
-import { accessPorts } from "../../composition/index.js";
+import { accessPorts } from "../../composition/ports.js";
 import { authoriseManager } from "../index.js";
 
 // Unit tests run in milliseconds; a second is far beyond any legitimate run.

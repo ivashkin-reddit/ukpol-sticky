@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import type { UiResponse } from "@devvit/web/shared";
 import { describe, expect, it, vi } from "vitest";
-import type { DevvitContext } from "../src/composition/index.js";
+import type { DevvitContext } from "../src/composition/ports.js";
 import { BACKUP_JOB_NAME } from "../src/configuration/adapters/schedulerBackupJobs.js";
 import { REFRESH_CHECK_JOB_NAME, REFRESH_JOB_NAME } from "../src/rotation/adapters/schedulerRefreshJobs.js";
 import { createApp } from "../src/server/app.js";

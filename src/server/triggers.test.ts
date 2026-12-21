@@ -4,14 +4,14 @@ import type { FakeDevvitContext } from "../../tests/support/fakeDevvitContext.js
 import { createFakeRotationPorts } from "../../tests/support/fakeRotationPorts.js";
 import type { FakeRotationPorts } from "../../tests/support/fakeRotationPorts.js";
 import { silenceConsole } from "../../tests/support/silenceConsole.js";
-import { rotationPorts } from "../composition/index.js";
-import type * as Composition from "../composition/index.js";
+import { rotationPorts } from "../composition/ports.js";
+import type * as Composition from "../composition/ports.js";
 import { cleanDeleted, rotateIfCapReached } from "../rotation/index.js";
 import type * as Rotation from "../rotation/index.js";
 import { onCommentCreate, onPostDelete } from "./triggers.js";
 import type { CommentCreateEvent, PostDeleteEvent } from "./triggers.js";
 
-vi.mock(import("../composition/index.js"), (): Partial<typeof Composition> => ({
+vi.mock(import("../composition/ports.js"), (): Partial<typeof Composition> => ({
     rotationPorts: vi.fn<typeof rotationPorts>(),
 }));
 

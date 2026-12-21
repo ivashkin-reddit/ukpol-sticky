@@ -1,5 +1,6 @@
 import type { Form, FormField } from "@devvit/web/shared";
-import type { ThreadConfig } from "../../../configuration/index.js";
+import { THREAD_INTENTS, offeredIntents } from "../../../configuration/index.js";
+import type { ThreadConfig, ThreadIntent } from "../../../configuration/index.js";
 import type { LivePostView } from "../../../rotation/index.js";
 import { THREAD_PROMPTS } from "../../shared/fieldPrompts.js";
 import { describeRunning } from "../../shared/runningCounts.js";
@@ -7,7 +8,7 @@ import { choiceField, describe, identityField } from "../../shared/selectFields.
 import type { FieldHelp } from "../../shared/selectFields.js";
 import { shownText } from "../../shared/shownText.js";
 import { nameField, settingsFields, textFields } from "../fields/threadFieldLayouts.js";
-import { FREQUENCY_ONLY_CAP, OPEN, PIN, settingsValuesOf, START, THEN, THREAD_FIELDS } from "../fields/threadFields.js";
+import { FREQUENCY_ONLY_CAP, OPEN, PIN, settingsValuesOf, START, THREAD_FIELDS } from "../fields/threadFields.js";
 import type { AddValues, SettingsValues, SlotHolder } from "../fields/threadFields.js";
 import { settingsFieldFingerprints } from "../fields/threadMerge.js";
 import {
@@ -17,8 +18,6 @@ import {
     TEXT_FORM_CHOICE,
     UNREADABLE_NOTICE,
 } from "../fields/threadText.js";
-import { thenChoices } from "../fields/threadThen.js";
-import type { Then } from "../fields/threadThen.js";
 import { threadToken } from "../fields/threadTokens.js";
 
 // The threads forms that manage threads: the list, a thread's settings, deleting it, and adding one. A form that edits
@@ -148,36 +147,36 @@ export interface ThreadView {
     /** The moderator's values, when the form is shown again; undefined shows the stored ones. */
     readonly values: SettingsValues | undefined;
     /** The moderator's Then, when the form is shown again: chosen again while the thread offers it. */
-    readonly then?: Then | undefined;
+    readonly then?: ThreadIntent | undefined;
     readonly help: FieldHelp;
     readonly notice: string | undefined;
 }
 
 /** Each Then choice's label. */
-const THEN_LABELS: Readonly<Record<Then, string>> = {
-    [THEN.save]: "Save",
-    [THEN.preview]: "Preview changes without saving",
-    [THEN.saveThenText]: TEXT_FORM_CHOICE,
-    [THEN.saveThenLivePostText]: "Save, then open this live post's text form",
-    [THEN.saveAndPause]: "Save and pause",
-    [THEN.saveAndResume]: "Save and resume",
-    [THEN.saveAndSunset]: "Save and sunset",
-    [THEN.saveAndCancelSunset]: "Save and cancel the sunset",
-    [THEN.saveAndStartAgain]: "Save and start again",
-    [THEN.rotateNow]: "Rotate now… (asks first)",
-    [THEN.endNow]: "End now… (asks first)",
-    [THEN.delete]: "Delete… (asks first)",
+const THEN_LABELS: Readonly<Record<ThreadIntent, string>> = {
+    [THREAD_INTENTS.save]: "Save",
+    [THREAD_INTENTS.preview]: "Preview changes without saving",
+    [THREAD_INTENTS.saveThenText]: TEXT_FORM_CHOICE,
+    [THREAD_INTENTS.saveThenLivePostText]: "Save, then open this live post's text form",
+    [THREAD_INTENTS.saveAndPause]: "Save and pause",
+    [THREAD_INTENTS.saveAndResume]: "Save and resume",
+    [THREAD_INTENTS.saveAndSunset]: "Save and sunset",
+    [THREAD_INTENTS.saveAndCancelSunset]: "Save and cancel the sunset",
+    [THREAD_INTENTS.saveAndStartAgain]: "Save and start again",
+    [THREAD_INTENTS.rotateNow]: "Rotate now… (asks first)",
+    [THREAD_INTENTS.endNow]: "End now… (asks first)",
+    [THREAD_INTENTS.delete]: "Delete… (asks first)",
 };
 
 /** The thread form: the thread, its settings, and what to do after saving them. */
 export function layOutThread(view: ThreadView): Form {
     const { config } = view;
-    const choices = thenChoices(config, view.livePost !== undefined);
+    const choices = offeredIntents(config, view.livePost !== undefined);
     const then = {
         name: THREAD_FIELDS.then,
         label: "Then",
-        options: choices.map((value: Then): Option => ({ label: THEN_LABELS[value], value })),
-        chosen: view.then !== undefined && choices.includes(view.then) ? view.then : THEN.save,
+        options: choices.map((value: ThreadIntent): Option => ({ label: THEN_LABELS[value], value })),
+        chosen: view.then !== undefined && choices.includes(view.then) ? view.then : THREAD_INTENTS.save,
         standing: THREAD_PROMPTS.then,
     };
     return {

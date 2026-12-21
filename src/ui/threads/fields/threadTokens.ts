@@ -69,3 +69,19 @@ export function readSummaryToken(value: string | undefined): SummaryToken | unde
         ? undefined
         : { listFingerprint: outer.fingerprint, textFingerprint: inner.fingerprint, source: inner.rest };
 }
+
+type ConfirmationKind = "pause" | "resolve" | "review";
+export function confirmationToken(kind: ConfirmationKind, value: string): string {
+    return `${kind}:${value}`;
+}
+export function confirmationValue(raw: string | undefined, kind: ConfirmationKind): string | undefined {
+    const prefix = confirmationToken(kind, "");
+    if (raw?.startsWith(prefix) !== true) {
+        return undefined;
+    }
+    const value = raw.slice(prefix.length);
+    return value !== "" && !value.includes(":") ? value : undefined;
+}
+export function needsDecision(raw: string | undefined): boolean {
+    return confirmationValue(raw, "pause") !== undefined || confirmationValue(raw, "resolve") !== undefined;
+}

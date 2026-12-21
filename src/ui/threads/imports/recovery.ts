@@ -1,14 +1,9 @@
 import type { UiResponse } from "@devvit/web/shared";
-import { configurationPorts } from "../../../composition/index.js";
 import {
-    changeThreadConfigs,
-    describeImport,
     describeListProblem,
     describeTextProblem,
     fingerprint,
-    inspectRecovery,
     lifecycleOf,
-    listBackupRevisions,
     planChange,
 } from "../../../configuration/index.js";
 import type { ImportSource, RecoveryState, ThreadConfig } from "../../../configuration/index.js";
@@ -41,7 +36,7 @@ function blocked(state: RecoveryState): UiResponse | undefined {
 }
 
 async function chooseSource(state: Review, context: ThreadsContext, notice?: string): Promise<UiResponse> {
-    const revisions = await listBackupRevisions(configurationPorts(context));
+    const revisions = await context.listBackupRevisions();
     const form = layOutImport({
         revisions,
         source: REVISION_PREFIX + state.revisionId,
@@ -55,7 +50,7 @@ async function chooseSource(state: Review, context: ThreadsContext, notice?: str
 
 /** The menu and a stale Add submission must both respect a surviving backup. */
 export async function offerRecovery(context: ThreadsContext): Promise<UiResponse | undefined> {
-    const state = await inspectRecovery(configurationPorts(context));
+    const state = await context.inspectRecovery();
     return state.kind === "review" ? await chooseSource(state, context) : blocked(state);
 }
 
@@ -103,26 +98,22 @@ function tokenFor(preview: Preview, step: string): string {
 
 async function save(preview: Preview, configs: readonly ThreadConfig[], context: ThreadsContext): Promise<UiResponse> {
     const { request, state } = preview;
-    const ports = configurationPorts(context);
-    const current = await inspectRecovery(ports);
+    const current = await context.inspectRecovery();
     if (current.kind !== "review" || current.revisionId !== state.revisionId) {
         return { showToast: STALE };
     }
     const source = importSource(request);
-    const outcome = await changeThreadConfigs(
-        {
-            expected: { kind: "absent" },
-            change: {
-                kind: "replace",
-                source: "import",
-                configs,
-                revisionId: source?.kind === "revision" ? source.revisionId : undefined,
-            },
-            dropOwnText: false,
-            moderator: request.moderator,
+    const outcome = await context.changeThreadConfigs({
+        expected: { kind: "absent" },
+        change: {
+            kind: "replace",
+            source: "import",
+            configs,
+            revisionId: source?.kind === "revision" ? source.revisionId : undefined,
         },
-        ports,
-    );
+        dropOwnText: false,
+        moderator: request.moderator,
+    });
     return {
         showToast: outcome.kind === "saved" ? "Saved the reviewed settings. Check Sticky Manager status." : STALE,
     };
@@ -189,7 +180,7 @@ async function review(request: RecoveryRequest, state: Review, context: ThreadsC
     if (source === undefined) {
         return { showToast: STALE };
     }
-    const summary = await describeImport(source, configurationPorts(context));
+    const summary = await context.describeImport(source);
     if (summary.kind !== "summary") {
         const notice =
             summary.kind === "unreadableText"
@@ -208,7 +199,7 @@ async function review(request: RecoveryRequest, state: Review, context: ThreadsC
 
 /** Run only after the same moderator permission check as ordinary Import. */
 export async function recover(request: RecoveryRequest, context: ThreadsContext): Promise<UiResponse | undefined> {
-    const state = await inspectRecovery(configurationPorts(context));
+    const state = await context.inspectRecovery();
     const step = [REVIEW, RESTART].find((prefix: string): boolean => request.source.startsWith(prefix));
     if (state.kind !== "review") {
         return blocked(state) ?? (step === undefined ? undefined : { showToast: STALE });

@@ -1,6 +1,6 @@
 import { redis } from "@devvit/web/server";
 import { describe, expect, vi } from "vitest";
-import { rotationPorts } from "../src/composition/index.js";
+import { rotationPorts } from "../src/composition/ports.js";
 import type { ThreadConfig } from "../src/configuration/index.js";
 import {
     checkRefreshes,

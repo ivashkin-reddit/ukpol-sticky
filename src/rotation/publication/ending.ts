@@ -9,7 +9,7 @@ import { noteOnce } from "./redditWrite.js";
 // An ending: a managed thread's live post retired with no replacement. Recorded first, so a refresh after a failure
 // finishes it without repeating a step (AGENTS.md, "Rotations finish after failures").
 
-export type EndingPorts = Pick<RotationPorts, "journal" | "highlights" | "livePosts" | "posts">;
+export type EndingPorts = Pick<RotationPorts, "journal" | "now" | "nextAttempt" | "highlights" | "livePosts" | "posts">;
 
 /** What an ending Sticky Manager makes on its own uses: the ending's ports, and the change path to store it. */
 export type OwnEndingPorts = EndingPorts & Pick<RotationPorts, "threadConfigChanges">;

@@ -3,14 +3,15 @@ import { backupRevisionId } from "../../../../tests/support/fakeBackup.js";
 import { fieldNamed, fieldNames, optionLabels, optionValues } from "../../../../tests/support/formFields.js";
 import { silenceConsole } from "../../../../tests/support/silenceConsole.js";
 import { REGULAR_MT, shown, threadsWorld, WC_01 } from "../../../../tests/support/threadsWorld.js";
-import type { configurationPorts, rotationPorts } from "../../../composition/index.js";
-import type * as Composition from "../../../composition/index.js";
+import { bindThreads } from "../../../composition/index.js";
+import type { configurationPorts, rotationPorts } from "../../../composition/ports.js";
+import type * as Composition from "../../../composition/ports.js";
 import { fingerprint } from "../../../configuration/index.js";
 import type { ThreadConfig } from "../../../configuration/index.js";
 import { summaryToken } from "../fields/threadTokens.js";
 import { onImportForm, onImportSummaryForm } from "./importThreads.js";
 
-vi.mock(import("../../../composition/index.js"), async (importOriginal): Promise<Partial<typeof Composition>> => ({
+vi.mock(import("../../../composition/ports.js"), async (importOriginal): Promise<Partial<typeof Composition>> => ({
     accessPorts: (await importOriginal()).accessPorts,
     configurationPorts: vi.fn<typeof configurationPorts>(),
     rotationPorts: vi.fn<typeof rotationPorts>(),
@@ -33,7 +34,7 @@ describe(onImportForm, (): void => {
 
         const world = threadsWorld();
 
-        const form = shown(await onImportForm({ source: "paste", yaml: PASTE }, world.context));
+        const form = shown(await onImportForm({ source: "paste", yaml: PASTE }, bindThreads(world.context)));
 
         expect(form.form).toBe("importSummaryForm");
         expect(optionValues(form.fields, "summaryOf")).toStrictEqual([
@@ -62,7 +63,10 @@ describe(onImportForm, (): void => {
             });
 
             const form = shown(
-                await onImportForm({ source: `rev:${backupRevisionId(1)}`, yaml: undefined }, world.context),
+                await onImportForm(
+                    { source: `rev:${backupRevisionId(1)}`, yaml: undefined },
+                    bindThreads(world.context),
+                ),
             );
 
             expect(optionLabels(form.fields, "summaryOf")).toStrictEqual([REASON]);
@@ -96,7 +100,7 @@ describe(onImportForm, (): void => {
 
         const world = threadsWorld();
 
-        const form = shown(await onImportForm(event, world.context));
+        const form = shown(await onImportForm(event, bindThreads(world.context)));
 
         expect(form.form).toBe("importForm");
         expect(fieldNamed(form.fields, field)?.helpText).toContain(help);
@@ -116,7 +120,7 @@ describe(onImportSummaryForm, (): void => {
         const token = summarised(world.configuration.listFingerprint());
 
         await expect(
-            onImportSummaryForm({ summaryOf: token, yaml: PASTE, next: "replace" }, world.context),
+            onImportSummaryForm({ summaryOf: token, yaml: PASTE, next: "replace" }, bindThreads(world.context)),
         ).resolves.toStrictEqual({ showToast: "Imported thread configs: added 1, deleted 2." });
         expect(storedNames(world.configuration.storedConfigs())).toStrictEqual(["wc-12"]);
     });
@@ -132,7 +136,10 @@ describe(onImportSummaryForm, (): void => {
             const token = summarised(world.configuration.listFingerprint());
 
             const form = shown(
-                await onImportSummaryForm({ summaryOf: token, yaml: `${PASTE}\n`, next: "replace" }, world.context),
+                await onImportSummaryForm(
+                    { summaryOf: token, yaml: `${PASTE}\n`, next: "replace" },
+                    bindThreads(world.context),
+                ),
             );
 
             expect(form.description).toContain("The text changed: this is what it would do now.");
@@ -154,7 +161,10 @@ describe(onImportSummaryForm, (): void => {
             const token = summarised(fingerprint("the list as it was"));
 
             const form = shown(
-                await onImportSummaryForm({ summaryOf: token, yaml: PASTE, next: "replace" }, world.context),
+                await onImportSummaryForm(
+                    { summaryOf: token, yaml: PASTE, next: "replace" },
+                    bindThreads(world.context),
+                ),
             );
 
             expect(form.description).toContain("The threads changed since this summary: this is what it would do now.");
@@ -176,7 +186,7 @@ describe(onImportSummaryForm, (): void => {
             const token = summarised(fingerprint("the list as it was"));
 
             const form = shown(
-                await onImportSummaryForm({ summaryOf: token, yaml: PASTE, next: "again" }, world.context),
+                await onImportSummaryForm({ summaryOf: token, yaml: PASTE, next: "again" }, bindThreads(world.context)),
             );
 
             expect(form.description).toContain("The threads changed since this summary: this is what it would do now.");
@@ -192,7 +202,9 @@ describe(onImportSummaryForm, (): void => {
         const token = summarised(world.configuration.listFingerprint());
 
         await expect(
-            onImportSummaryForm({ summaryOf: token, yaml: PASTE, next: "again" }, world.context).then(shown),
+            onImportSummaryForm({ summaryOf: token, yaml: PASTE, next: "again" }, bindThreads(world.context)).then(
+                shown,
+            ),
         ).resolves.toMatchObject({ form: "importSummaryForm" });
         expect(world.configuration.threadConfigStore.begin).not.toHaveBeenCalled();
     });
@@ -207,7 +219,7 @@ describe(onImportSummaryForm, (): void => {
         const token = summaryToken(world.configuration.listFingerprint(), fingerprint(eleven), "paste");
 
         const form = shown(
-            await onImportSummaryForm({ summaryOf: token, yaml: eleven, next: "replace" }, world.context),
+            await onImportSummaryForm({ summaryOf: token, yaml: eleven, next: "replace" }, bindThreads(world.context)),
         );
 
         expect(optionValues(form.fields, "next")).toStrictEqual(["again"]);
@@ -221,7 +233,7 @@ describe(onImportSummaryForm, (): void => {
         const world = threadsWorld();
 
         const form = shown(
-            await onImportSummaryForm({ summaryOf: "paste", yaml: PASTE, next: "replace" }, world.context),
+            await onImportSummaryForm({ summaryOf: "paste", yaml: PASTE, next: "replace" }, bindThreads(world.context)),
         );
 
         expect(form.description).toContain("Sticky Manager could not read that form.");

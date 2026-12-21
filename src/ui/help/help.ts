@@ -1,7 +1,6 @@
 import type { UiResponse } from "@devvit/web/shared";
 import type { NotAModerator } from "../../access/index.js";
-import { accessPorts } from "../../composition/index.js";
-import type { ModeratorsContext } from "../../composition/index.js";
+import type { HelpContext } from "../../composition/index.js";
 import { FORM_UNREADABLE_NOTICE } from "../shared/displayText.js";
 import { HELP_FORM_NAME, layOutHelp } from "./helpForm.js";
 import { findTopic, FULL_GUIDE, FULL_GUIDE_URL, GETTING_STARTED } from "./helpTopics.js";
@@ -36,13 +35,13 @@ function answer(topicId: string | undefined): UiResponse {
 }
 
 /** The subreddit menu item: help on Getting started, for a moderator. */
-export async function onHelpMenu(_event: unknown, context: ModeratorsContext): Promise<UiResponse> {
-    const caller = await accessPorts(context).identifyCaller();
+export async function onHelpMenu(_event: unknown, context: HelpContext): Promise<UiResponse> {
+    const caller = await context.identifyCaller();
     return caller.kind === "moderator" ? showHelp(GETTING_STARTED, undefined) : refuse(caller, context.subredditName);
 }
 
 /** The help form's submission: the topic chosen, or the full guide. */
-export async function onHelpForm(event: HelpFormEvent, context: ModeratorsContext): Promise<UiResponse> {
-    const caller = await accessPorts(context).identifyCaller();
+export async function onHelpForm(event: HelpFormEvent, context: HelpContext): Promise<UiResponse> {
+    const caller = await context.identifyCaller();
     return caller.kind === "moderator" ? answer(event.topic) : refuse(caller, context.subredditName);
 }

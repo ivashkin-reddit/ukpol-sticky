@@ -1,6 +1,6 @@
 import { describe, expect, vi } from "vitest";
 import type { Change } from "../src/changes/index.js";
-import { rotationPorts } from "../src/composition/index.js";
+import { rotationPorts } from "../src/composition/ports.js";
 import type { ThreadConfig } from "../src/configuration/index.js";
 import { rotateIfCapReached } from "../src/rotation/index.js";
 import { it as devvitIt } from "./support/devvitTest.js";

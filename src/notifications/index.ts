@@ -2,3 +2,4 @@
 // The composition root (src/composition/index.ts) picks the channel: adapters/modmail.ts today.
 
 export type { AlertLatch, ModeratorAlert, NotifyModerators } from "./ports.js";
+export { alertOnce } from "./alertOnce.js";

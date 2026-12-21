@@ -1,5 +1,6 @@
 import { Ajv } from "ajv";
 import type { JSONSchemaType } from "ajv";
+import { MAX_HIGHLIGHTS as MAX_SLOT } from "../../highlights/limits.js";
 import { requiredMonthRule } from "./monthly.js";
 import type { MonthRule } from "./monthly.js";
 
@@ -30,9 +31,7 @@ export const AGE_LIMIT_HOURS = { min: 1, max: MAX_AGE_LIMIT_HOURS } as const;
 
 /** HH:mm, 24-hour, interpreted as UTC. */
 export const POST_TIME = /^(?<hours>[01]\d|2[0-3]):(?<minutes>[0-5]\d)$/v;
-
-/** Reddit's community highlights hold six posts, so a thread config's slot is 1 to 6. */
-export const MAX_SLOT = 6;
+export { MAX_SLOT };
 
 /**
  * One moderator-written definition of a managed thread: a YAML document on the config page.

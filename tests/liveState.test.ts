@@ -21,7 +21,7 @@ const LIVE_POSTS = "src/rotation/adapters/redisLivePosts.ts";
 const REFRESH_STATUS = "src/rotation/adapters/redisRefreshStatus.ts";
 const RETIRED_RECORDS = "src/rotation/adapters/redisRetiredRefreshRecords.ts";
 const REFRESH_JOBS = "src/rotation/adapters/schedulerRefreshJobs.ts";
-const COMPOSITION = "src/composition/index.ts";
+const COMPOSITION = "src/composition/ports.ts";
 
 /** The refresh status's reason codes, as its reader reads them back from Redis. */
 const REASON_CODES = ["apply", "hold", "retry", "publish", "handover", "rotate", "end", "ending", "requested"];

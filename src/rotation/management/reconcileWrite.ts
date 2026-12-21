@@ -1,6 +1,7 @@
 import { fingerprint, lifecycleOf } from "../../configuration/index.js";
 import type { ThreadConfig } from "../../configuration/index.js";
-import type { PendingWrite, RotationPorts, ManagedPost, ManagedComment } from "../ports.js";
+import { matches, conflicts } from "../domain/recoveryRules.js";
+import type { PendingWrite, RotationPorts } from "../ports.js";
 import { refreshUnlocked, rotateLivePost } from "../publication/threadRefresh.js";
 import type { ThreadOutcome } from "../publication/threadRefresh.js";
 import { recordedRefresh } from "../rotation.js";
@@ -14,19 +15,6 @@ interface Decision {
     readonly id: string | undefined;
 }
 type Result = "resolved" | "refused";
-const CLOCK_ROUNDING = 1000;
-const ACCEPTANCE_WINDOW = 120_000;
-function matches(item: ManagedPost | ManagedComment, op: PendingWrite, request: Decision): boolean {
-    const time = item.createdAt.getTime();
-    return (
-        item.id === request.id &&
-        !item.removed &&
-        item.authorName.toLowerCase() === request.appSlug.toLowerCase() &&
-        item.subredditId === request.subredditId &&
-        time >= op.started - CLOCK_ROUNDING &&
-        time <= Math.min(Date.now() + CLOCK_ROUNDING, op.started + ACCEPTANCE_WINDOW)
-    );
-}
 async function readResult<T>(id: string, read: (thingId: string) => Promise<T>): Promise<T | undefined> {
     try {
         return await read(id);
@@ -47,21 +35,15 @@ async function verifyPost(op: PendingWrite, request: Decision, ports: RotationPo
         return false;
     }
     const claims = Object.values(await ports.journal.all());
-    if (
-        claims.some(
-            (other: PendingWrite): boolean =>
-                other.result === id ||
-                (other.kind === "post" &&
-                    other.attempt !== op.attempt &&
-                    other.result === undefined &&
-                    Math.abs(other.started - op.started) <= ACCEPTANCE_WINDOW &&
-                    other.content === op.content),
-        )
-    ) {
+    if (conflicts(op, id, claims)) {
         return false;
     }
     const post = await readResult(id, ports.posts.get);
-    return post !== undefined && matches(post, op, request) && fingerprint([post.title, post.body]) === op.content;
+    return (
+        post !== undefined &&
+        matches(post, op, { ...request, now: ports.now() }) &&
+        fingerprint([post.title, post.body]) === op.content
+    );
 }
 async function verify(op: PendingWrite, request: Decision, ports: RotationPorts): Promise<boolean> {
     if (request.id === undefined) {
@@ -76,7 +58,7 @@ async function verify(op: PendingWrite, request: Decision, ports: RotationPorts)
     const comment = await readResult(request.id, ports.posts.getComment);
     return (
         comment !== undefined &&
-        matches(comment, op, request) &&
+        matches(comment, op, { ...request, now: ports.now() }) &&
         comment.postId === op.parent &&
         comment.parentId === op.parent &&
         fingerprint([op.kind, op.parent, comment.body]) === op.version

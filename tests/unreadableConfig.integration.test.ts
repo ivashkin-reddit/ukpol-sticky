@@ -1,6 +1,6 @@
 import { redis } from "@devvit/web/server";
 import { describe, expect, vi } from "vitest";
-import { configReadPorts } from "../src/composition/index.js";
+import { configReadPorts } from "../src/composition/ports.js";
 import { getThreadConfigs, UnreadableConfigError } from "../src/configuration/index.js";
 import type { ConfigReadPorts } from "../src/configuration/index.js";
 import { redisAlertLatch } from "../src/notifications/adapters/redisAlertLatch.js";

@@ -1,5 +1,6 @@
 import type { UiResponse } from "@devvit/web/shared";
 import { describe, expect } from "vitest";
+import { bindThreads } from "../src/composition/index.js";
 import { onImportForm, onImportSummaryForm } from "../src/ui/threads/imports/importThreads.js";
 import { it as devvitIt } from "./support/devvitTest.js";
 import { fieldNamed } from "./support/formFields.js";
@@ -47,7 +48,7 @@ async function open(
     silenceConsole("log");
     world.wiki.write(BACKUP, YAML, AUTHOR);
     await world.deliver("/internal/triggers/app-install", { type: "AppInstall" });
-    return await onImportForm({ source, yaml: undefined }, world.context);
+    return await onImportForm({ source, yaml: undefined }, bindThreads(world.context));
 }
 
 describe("reinstall recovery", (): void => {
@@ -64,7 +65,7 @@ describe("reinstall recovery", (): void => {
                 "restorePaused",
             ]);
 
-            await onImportSummaryForm(decision(preview, "restorePaused"), world.context);
+            await onImportSummaryForm(decision(preview, "restorePaused"), bindThreads(world.context));
 
             await expect(readStoredThreadConfigs(world.context)).resolves.toMatchObject([
                 { name: "weekly", enabled: false, sunset: true, slot: 2 },
@@ -82,14 +83,14 @@ describe("reinstall recovery", (): void => {
 
             const world = createHarnessWorld(undefined);
             const preview = await open(world);
-            const review = await onImportSummaryForm(decision(preview, "reviewRestart"), world.context);
+            const review = await onImportSummaryForm(decision(preview, "reviewRestart"), bindThreads(world.context));
 
             await expect(readStoredThreadConfigs(world.context)).resolves.toStrictEqual([]);
             expect(review.showForm?.form.description).toContain("weekly");
 
             const confirm = decision(review, "confirmRestart");
-            await onImportSummaryForm(confirm, world.context);
-            await onImportSummaryForm(confirm, world.context);
+            await onImportSummaryForm(confirm, bindThreads(world.context));
+            await onImportSummaryForm(confirm, bindThreads(world.context));
 
             await expect(readStoredThreadConfigs(world.context)).resolves.toMatchObject([
                 { name: "weekly", enabled: true },
@@ -108,13 +109,13 @@ describe("reinstall recovery", (): void => {
 
             const world = createHarnessWorld(undefined);
             const preview = await open(world);
-            await onImportSummaryForm(decision(preview, "confirmRestart"), world.context);
+            await onImportSummaryForm(decision(preview, "confirmRestart"), bindThreads(world.context));
 
             await expect(readStoredThreadConfigs(world.context)).resolves.toStrictEqual([]);
 
-            const review = await onImportSummaryForm(decision(preview, "reviewRestart"), world.context);
+            const review = await onImportSummaryForm(decision(preview, "reviewRestart"), bindThreads(world.context));
             world.wiki.write(BACKUP, `${YAML}\n# changed`, AUTHOR);
-            await onImportSummaryForm(decision(review, "confirmRestart"), world.context);
+            await onImportSummaryForm(decision(review, "confirmRestart"), bindThreads(world.context));
 
             await expect(readStoredThreadConfigs(world.context)).resolves.toStrictEqual([]);
         },
@@ -132,8 +133,8 @@ describe("reinstall recovery", (): void => {
             await expect(readChanges(world.context, "replace")).resolves.toHaveLength(0);
 
             const confirm = decision(preview, "confirmFresh");
-            await onImportSummaryForm(confirm, world.context);
-            await onImportSummaryForm(confirm, world.context);
+            await onImportSummaryForm(confirm, bindThreads(world.context));
+            await onImportSummaryForm(confirm, bindThreads(world.context));
             await world.deliver("/internal/jobs/backup-page", { name: "WriteBackupPage" });
 
             await expect(readChanges(world.context, "replace")).resolves.toHaveLength(1);
@@ -153,13 +154,13 @@ describe("reinstall recovery", (): void => {
                     `name: t${String(index)}\nenabled: true\ntitle: Thread\nmaxComments: 20\nbody: Body`,
             );
             world.wiki.write(BACKUP, [HEADER, ...docs].join("\n---\n"), AUTHOR);
-            const preview = await onImportForm({ source: SOURCE, yaml: undefined }, world.context);
-            const review = await onImportSummaryForm(decision(preview, "reviewRestart"), world.context);
-            await onImportSummaryForm(decision(review, "confirmRestart"), world.context);
+            const preview = await onImportForm({ source: SOURCE, yaml: undefined }, bindThreads(world.context));
+            const review = await onImportSummaryForm(decision(preview, "reviewRestart"), bindThreads(world.context));
+            await onImportSummaryForm(decision(review, "confirmRestart"), bindThreads(world.context));
 
             await expect(readStoredThreadConfigs(world.context)).resolves.toHaveLength(0);
 
-            await onImportSummaryForm(decision(preview, "restorePaused"), world.context);
+            await onImportSummaryForm(decision(preview, "restorePaused"), bindThreads(world.context));
             const saved = await readStoredThreadConfigs(world.context);
 
             expect(saved).toHaveLength(11);
@@ -172,9 +173,9 @@ describe("reinstall recovery", (): void => {
 
         const world = createHarnessWorld(undefined);
         const preview = await open(world);
-        const review = await onImportSummaryForm(decision(preview, "reviewRestart"), world.context);
-        await onImportSummaryForm(decision(preview, "restorePaused"), world.context);
-        await onImportSummaryForm(decision(review, "confirmRestart"), world.context);
+        const review = await onImportSummaryForm(decision(preview, "reviewRestart"), bindThreads(world.context));
+        await onImportSummaryForm(decision(preview, "restorePaused"), bindThreads(world.context));
+        await onImportSummaryForm(decision(review, "confirmRestart"), bindThreads(world.context));
 
         await expect(refreshJobsFor("weekly")).resolves.toHaveLength(0);
         await expect(readChanges(world.context, "replace")).resolves.toHaveLength(1);

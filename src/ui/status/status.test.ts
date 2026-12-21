@@ -10,9 +10,10 @@ import { DAILY_CONFIG } from "../../../tests/support/rotationFixtures.js";
 import { silenceConsole } from "../../../tests/support/silenceConsole.js";
 import type { Caller } from "../../access/index.js";
 import type { Change } from "../../changes/index.js";
-import { changesPorts, configurationPorts, rotationPorts } from "../../composition/index.js";
-import type * as Composition from "../../composition/index.js";
-import type { DevvitContext } from "../../composition/index.js";
+import { bindStatus } from "../../composition/index.js";
+import { changesPorts, configurationPorts, rotationPorts } from "../../composition/ports.js";
+import type * as Composition from "../../composition/ports.js";
+import type { DevvitContext } from "../../composition/ports.js";
 import { getThreadConfigsStatus } from "../../configuration/index.js";
 import type * as Configuration from "../../configuration/index.js";
 import type { ThreadConfigsStatus } from "../../configuration/index.js";
@@ -23,7 +24,7 @@ import { onStatusForm, onStatusMenu } from "./status.js";
 import { layOutStatus } from "./statusForm.js";
 import type { StatusView } from "./statusForm.js";
 
-vi.mock(import("../../composition/index.js"), async (importOriginal): Promise<Partial<typeof Composition>> => ({
+vi.mock(import("../../composition/ports.js"), async (importOriginal): Promise<Partial<typeof Composition>> => ({
     accessPorts: (await importOriginal()).accessPorts,
     changesPorts: vi.fn<typeof changesPorts>(),
     configurationPorts: vi.fn<typeof configurationPorts>(),
@@ -102,7 +103,7 @@ describe(onStatusMenu, (): void => {
             const warnSpy = silenceConsole("warn");
             const { context } = wired({ kind: "other", username });
 
-            await expect(onStatusMenu({}, context)).resolves.toStrictEqual({
+            await expect(onStatusMenu({}, bindStatus(context))).resolves.toStrictEqual({
                 showToast: "Only moderators of r/testsub can see Sticky Manager's status.",
             });
             expect(warnSpy).toHaveBeenCalledExactlyOnceWith(line);
@@ -119,7 +120,7 @@ describe(onStatusMenu, (): void => {
             const logSpy = silenceConsole("log");
             const { context, rotation } = wired();
 
-            await expect(onStatusMenu({}, context)).resolves.toStrictEqual(
+            await expect(onStatusMenu({}, bindStatus(context))).resolves.toStrictEqual(
                 statusShown({ changes: [], threadConfigs: CONFIG, threads: THREADS, notice: undefined }),
             );
             expect(vi.mocked(getThreadStatuses)).toHaveBeenCalledExactlyOnceWith([DAILY_CONFIG], rotation.ports);
@@ -145,7 +146,7 @@ describe(onStatusMenu, (): void => {
 
             vi.mocked(getThreadConfigsStatus).mockResolvedValue(unreadable);
 
-            await expect(onStatusMenu({}, context)).resolves.toStrictEqual(
+            await expect(onStatusMenu({}, bindStatus(context))).resolves.toStrictEqual(
                 statusShown({ changes: [], threadConfigs: unreadable, threads: undefined, notice: undefined }),
             );
             expect(vi.mocked(getThreadStatuses)).not.toHaveBeenCalled();
@@ -160,7 +161,7 @@ describe(onStatusMenu, (): void => {
         const older: Change = { ...CHANGE, at: new Date("2026-04-20T10:00:00Z") };
         vi.mocked(changesPorts).mockReturnValue(createFakeChangeHistory([older, CHANGE]).store);
 
-        await expect(onStatusMenu({}, context)).resolves.toStrictEqual(
+        await expect(onStatusMenu({}, bindStatus(context))).resolves.toStrictEqual(
             statusShown({ changes: [CHANGE, older], threadConfigs: CONFIG, threads: THREADS, notice: undefined }),
         );
     });
@@ -179,7 +180,7 @@ describe(onStatusMenu, (): void => {
             history.all.mockRejectedValue(readError);
             vi.mocked(changesPorts).mockReturnValue(history.store);
 
-            await expect(onStatusMenu({}, context)).resolves.toStrictEqual(
+            await expect(onStatusMenu({}, bindStatus(context))).resolves.toStrictEqual(
                 statusShown({ changes: "unreadable", threadConfigs: CONFIG, threads: THREADS, notice: undefined }),
             );
             expect(errorSpy).toHaveBeenCalledExactlyOnceWith(
@@ -197,7 +198,7 @@ describe(onStatusForm, (): void => {
         silenceConsole("warn");
         const { context } = wired({ kind: "other", username: "someone" });
 
-        await expect(onStatusForm({ configName: "daily-thread" }, context)).resolves.toStrictEqual({
+        await expect(onStatusForm({ configName: "daily-thread" }, bindStatus(context))).resolves.toStrictEqual({
             showToast: "Only moderators of r/testsub can see Sticky Manager's status.",
         });
         expect(vi.mocked(findLivePostLink)).not.toHaveBeenCalled();
@@ -209,7 +210,7 @@ describe(onStatusForm, (): void => {
         silenceConsole("log");
         const { context } = wired();
 
-        await expect(onStatusForm({ configName: undefined }, context)).resolves.toStrictEqual(
+        await expect(onStatusForm({ configName: undefined }, bindStatus(context))).resolves.toStrictEqual(
             statusShown({ changes: [], threadConfigs: CONFIG, threads: THREADS, notice: undefined }),
         );
     });
@@ -222,7 +223,7 @@ describe(onStatusForm, (): void => {
 
         vi.mocked(findLivePostLink).mockResolvedValue({ postId: "t3_daily", permalink: "/r/testsub/comments/daily/" });
 
-        await expect(onStatusForm({ configName: "daily-thread" }, context)).resolves.toStrictEqual({
+        await expect(onStatusForm({ configName: "daily-thread" }, bindStatus(context))).resolves.toStrictEqual({
             navigateTo: "https://www.reddit.com/r/testsub/comments/daily/",
         });
         expect(vi.mocked(findLivePostLink)).toHaveBeenCalledExactlyOnceWith("daily-thread", rotation.ports);
@@ -242,7 +243,7 @@ describe(onStatusForm, (): void => {
 
             vi.mocked(findLivePostLink).mockResolvedValue(undefined);
 
-            await expect(onStatusForm({ configName: "<script>" }, context)).resolves.toStrictEqual(
+            await expect(onStatusForm({ configName: "<script>" }, bindStatus(context))).resolves.toStrictEqual(
                 statusShown({
                     changes: [],
                     threadConfigs: CONFIG,
@@ -262,7 +263,7 @@ describe(onStatusForm, (): void => {
 
         vi.mocked(findLivePostLink).mockRejectedValue(failure);
 
-        await expect(onStatusForm({ configName: "daily-thread" }, context)).resolves.toStrictEqual({
+        await expect(onStatusForm({ configName: "daily-thread" }, bindStatus(context))).resolves.toStrictEqual({
             showToast: "Could not open that live post. Try again shortly.",
         });
         expect(errorSpy).toHaveBeenCalledExactlyOnceWith(

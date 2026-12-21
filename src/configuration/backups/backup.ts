@@ -1,11 +1,11 @@
 import { describeThreadAction } from "../../changes/index.js";
 import type { Change, ReplaceEntry, ThreadEntry } from "../../changes/index.js";
+import { alertOnce } from "../../notifications/index.js";
 import { BACKUP_PAGE, backupReason, formatSavedAt, writeBackupPage } from "../domain/backupFormat.js";
 import type { BackupHeader } from "../domain/backupFormat.js";
 import { fingerprint } from "../domain/fingerprint.js";
 import type { ThreadConfig } from "../domain/threadConfig.js";
 import { describeFields } from "../fieldNames.js";
-import { alertOnce } from "../latchedAlert.js";
 import type { BackupRevision, ConfigurationPorts } from "../ports.js";
 
 // The backup page: after every change, and hourly while it is behind, the whole stored list is written to the wiki.

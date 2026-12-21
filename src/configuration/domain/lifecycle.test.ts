@@ -1,16 +1,16 @@
 import { describe, expect, it } from "vitest";
-import { REGULAR_MT } from "../../../../tests/support/threadsWorld.js";
-import type { ThreadConfig } from "../../../configuration/index.js";
-import { thenChoices } from "./threadThen.js";
-import type { Then } from "./threadThen.js";
+import { REGULAR_MT } from "../../../tests/support/threadsWorld.js";
+import { offeredIntents } from "./lifecycle.js";
+import type { ThreadIntent } from "./lifecycle.js";
+import type { ThreadConfig } from "./threadConfig.js";
 
 // Unit tests run in milliseconds; a second is far beyond any legitimate run.
 const TEST_OPTIONS = { timeout: 1000 };
 
 const ONE_OFF: ThreadConfig = { ...REGULAR_MT, frequency: "one-off", postTime: null, ageLimit: 48 };
 
-describe(thenChoices, (): void => {
-    it.for<readonly [string, ThreadConfig, boolean, readonly Then[]]>([
+describe(offeredIntents, (): void => {
+    it.for<readonly [string, ThreadConfig, boolean, readonly ThreadIntent[]]>([
         [
             "a running recurring thread with a live post",
             REGULAR_MT,
@@ -70,6 +70,6 @@ describe(thenChoices, (): void => {
     ])("offers %s these choices", TEST_OPTIONS, ([, config, hasLivePost, choices]): void => {
         expect.assertions(1);
 
-        expect(thenChoices(config, hasLivePost)).toStrictEqual(choices);
+        expect(offeredIntents(config, hasLivePost)).toStrictEqual(choices);
     });
 });

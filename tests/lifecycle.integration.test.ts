@@ -1,6 +1,6 @@
 import { T3 as asPostId } from "@devvit/web/shared";
 import { describe, expect } from "vitest";
-import { rotationPorts } from "../src/composition/index.js";
+import { rotationPorts } from "../src/composition/ports.js";
 import { fingerprint } from "../src/configuration/index.js";
 import type { ThreadConfig } from "../src/configuration/index.js";
 import { endThenDelete } from "../src/rotation/index.js";

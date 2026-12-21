@@ -4,7 +4,8 @@
 
 export { HIGHLIGHT_LABELS, isHighlightLabel, labelName } from "./domain/labels.js";
 export type { HighlightLabel } from "./domain/labels.js";
-export { MAX_HIGHLIGHTS, OLD_REDDIT_SLOTS, slotOf } from "./domain/slotRules.js";
+export { MAX_HIGHLIGHTS } from "./limits.js";
+export { OLD_REDDIT_SLOTS, slotOf } from "./domain/slotRules.js";
 export { placePost, unpinPost } from "./placement.js";
 export type { Placement, PlaceTarget } from "./placement.js";
 export type { Highlight, Highlights, HighlightsPorts, ManagedPostLock, ThreadNameOf } from "./ports.js";

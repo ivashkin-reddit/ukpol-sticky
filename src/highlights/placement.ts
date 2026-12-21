@@ -1,5 +1,6 @@
 import type { HighlightLabel } from "./domain/labels.js";
-import { MAX_HIGHLIGHTS, placeInSlot, sameOrder, slotOf } from "./domain/slotRules.js";
+import { placeInSlot, sameOrder, slotOf } from "./domain/slotRules.js";
+import { MAX_HIGHLIGHTS } from "./limits.js";
 import type { Highlight, Highlights } from "./ports.js";
 
 /** Where to place a post: its slot, and the label it carries there (undefined for none). */

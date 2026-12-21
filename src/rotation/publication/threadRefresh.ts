@@ -20,6 +20,8 @@ export type PublishPorts = Pick<
     RotationPorts,
     | "threadConfigs"
     | "journal"
+    | "now"
+    | "nextAttempt"
     | "appliedThreadConfigs"
     | "highlights"
     | "livePosts"
@@ -139,7 +141,7 @@ async function publishReplacement(
     config: ThreadConfig,
     ports: PublishPorts & Readonly<{ manual?: boolean }>,
 ): Promise<void> {
-    const title = publicationTitle(config.title, new Date());
+    const title = publicationTitle(config.title, new Date(ports.now()));
     const oldSlot =
         previousPost === undefined
             ? undefined
@@ -165,7 +167,7 @@ async function publishReplacement(
             details: { ...attempt, content: fingerprint([title, config.body]) },
         },
         async (): Promise<ManagedPost> => await ports.posts.publish({ title, body: config.body }),
-        ports.journal,
+        ports,
     );
     const handover = await keepPost(config.name, write, ports);
     console.log(`Published live post ${entity.id} for thread config ${config.name}.`);
@@ -217,7 +219,7 @@ async function updateLivePost(post: ManagedPost, config: ThreadConfig, ports: Pu
  * thread); otherwise brings it up to date.
  */
 async function refreshLivePost(post: ManagedPost, config: ThreadConfig, ports: PublishPorts): Promise<ThreadOutcome> {
-    const due = findDueAction(post, triggersOf(config), Date.now());
+    const due = findDueAction(post, triggersOf(config), ports.now());
     if (due === undefined) {
         return await updateLivePost(post, config, ports);
     }
@@ -271,7 +273,7 @@ async function refreshRunning(config: ThreadConfig, finished: boolean, ports: Pu
 
     const outcome = await refreshLivePost(await ports.posts.get(postId), config, ports);
     if (outcome === "unchanged" || outcome === "updated") {
-        await finishRecheck(config.name, ports.journal);
+        await finishRecheck(config.name, ports);
     }
     return finished && outcome === "unchanged" ? "resumed" : outcome;
 }

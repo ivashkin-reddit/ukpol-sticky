@@ -3,8 +3,9 @@ import { fieldNamed } from "../../../../tests/support/formFields.js";
 import { previewToken } from "../../../../tests/support/preview.js";
 import { silenceConsole } from "../../../../tests/support/silenceConsole.js";
 import { REGULAR_MT, shown, threadsWorld, WC_01 } from "../../../../tests/support/threadsWorld.js";
-import type { configurationPorts, rotationPorts } from "../../../composition/index.js";
-import type * as Composition from "../../../composition/index.js";
+import { bindThreads } from "../../../composition/index.js";
+import type { configurationPorts, rotationPorts } from "../../../composition/ports.js";
+import type * as Composition from "../../../composition/ports.js";
 import { fingerprint } from "../../../configuration/index.js";
 import type { ThreadConfig } from "../../../configuration/index.js";
 import { settingsFieldFingerprints } from "../fields/threadMerge.js";
@@ -13,7 +14,7 @@ import { threadToken } from "../fields/threadTokens.js";
 import type { ThreadFormEvent } from "./editThread.js";
 import { onThreadForm } from "./editThread.js";
 
-vi.mock(import("../../../composition/index.js"), async (importOriginal): Promise<Partial<typeof Composition>> => ({
+vi.mock(import("../../../composition/ports.js"), async (importOriginal): Promise<Partial<typeof Composition>> => ({
     accessPorts: (await importOriginal()).accessPorts,
     configurationPorts: vi.fn<typeof configurationPorts>(),
     rotationPorts: vi.fn<typeof rotationPorts>(),
@@ -49,7 +50,7 @@ describe("onThreadForm and the lifecycle", (): void => {
         silenceConsole("log");
         const world = threadsWorld({ configuration: { storedConfigs: [SUNSET_MT, WC_01] } });
 
-        await onThreadForm(submittedFor(SUNSET_MT, { title: "New title" }), world.context);
+        await onThreadForm(submittedFor(SUNSET_MT, { title: "New title" }), bindThreads(world.context));
 
         expect(world.configuration.storedConfigs()?.[0]).toStrictEqual({ ...SUNSET_MT, title: "New title" });
     });
@@ -61,7 +62,7 @@ describe("onThreadForm and the lifecycle", (): void => {
         const world = threadsWorld();
 
         await expect(
-            onThreadForm(submittedFor(REGULAR_MT, { then: "save-sunset" }), world.context),
+            onThreadForm(submittedFor(REGULAR_MT, { then: "save-sunset" }), bindThreads(world.context)),
         ).resolves.toStrictEqual({
             showToast:
                 'Saved regular-mt: it ends at its next rotation instead of rotating. It has no final note; to add one, open it again and choose "Save, then open the text form (body, end note, final note)".',
@@ -80,7 +81,7 @@ describe("onThreadForm and the lifecycle", (): void => {
             const world = threadsWorld({ configuration: { storedConfigs: [noted, WC_01] } });
 
             await expect(
-                onThreadForm(submittedFor(noted, { then: "save-sunset" }), world.context),
+                onThreadForm(submittedFor(noted, { then: "save-sunset" }), bindThreads(world.context)),
             ).resolves.toStrictEqual({
                 showToast: "Saved regular-mt: it ends at its next rotation instead of rotating.",
             });
@@ -94,7 +95,7 @@ describe("onThreadForm and the lifecycle", (): void => {
         const world = threadsWorld({ configuration: { storedConfigs: [SUNSET_MT, WC_01] } });
 
         await expect(
-            onThreadForm(submittedFor(SUNSET_MT, { then: "save-cancel-sunset" }), world.context),
+            onThreadForm(submittedFor(SUNSET_MT, { then: "save-cancel-sunset" }), bindThreads(world.context)),
         ).resolves.toStrictEqual({ showToast: "Cancelled regular-mt's sunset: it rotates as before." });
         expect(world.configuration.storedConfigs()?.[0]).toStrictEqual(REGULAR_MT);
     });
@@ -107,9 +108,9 @@ describe("onThreadForm and the lifecycle", (): void => {
         const world = threadsWorld({ configuration: { storedConfigs: [REGULAR_MT, ended] } });
         const event = submittedFor(ended, { then: "save-start-again", pin: "3", title: WC_01.title });
 
-        const review = previewToken(await onThreadForm(event, world.context));
+        const review = previewToken(await onThreadForm(event, bindThreads(world.context)));
 
-        await expect(onThreadForm({ ...event, review }, world.context)).resolves.toStrictEqual({
+        await expect(onThreadForm({ ...event, review }, bindThreads(world.context))).resolves.toStrictEqual({
             showToast: "Started wc-01 again: its new live post appears in a few seconds.",
         });
         expect(world.configuration.storedConfigs()?.[1]).toStrictEqual({ ...WC_01, enabled: true });
@@ -128,7 +129,7 @@ describe("onThreadForm and the lifecycle", (): void => {
         const world = threadsWorld({ configuration: { storedConfigs: [ended, ...running] } });
         const event = submittedFor(ended, { then: "save-start-again", pin: "3", title: WC_01.title });
 
-        const form = shown(await onThreadForm(event, world.context));
+        const form = shown(await onThreadForm(event, bindThreads(world.context)));
 
         expect(fieldNamed(form.fields, "then")?.helpText).toBe(
             "11 managed threads would run. At most 10 managed threads can run at once.",
@@ -157,7 +158,7 @@ describe("onThreadForm and the lifecycle", (): void => {
             silenceConsole("warn");
             const world = threadsWorld({ configuration: { storedConfigs: [config, WC_01] } });
 
-            const form = shown(await onThreadForm(submittedFor(config, { then }), world.context));
+            const form = shown(await onThreadForm(submittedFor(config, { then }), bindThreads(world.context)));
 
             expect(form.form).toBe("threadForm");
             expect(form.description).toContain(NOT_OFFERED_NOTICE);
@@ -177,7 +178,7 @@ describe("onThreadForm and the lifecycle", (): void => {
             const form = shown(
                 await onThreadForm(
                     submittedFor(REGULAR_MT, { then: "save-pause", maxComments: undefined }),
-                    world.context,
+                    bindThreads(world.context),
                 ),
             );
 
@@ -196,7 +197,9 @@ describe("onThreadForm and the lifecycle", (): void => {
 
             const world = threadsWorld();
 
-            const form = shown(await onThreadForm(submittedFor(REGULAR_MT, { then, title: "Unsaved" }), world.context));
+            const form = shown(
+                await onThreadForm(submittedFor(REGULAR_MT, { then, title: "Unsaved" }), bindThreads(world.context)),
+            );
 
             expect(form.form).toBe(formName);
             expect(form.description?.endsWith("Your changes in the thread form were not saved.")).toBe(true);

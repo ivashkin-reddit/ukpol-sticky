@@ -4,6 +4,7 @@ import { draft } from "./creation/drafts.js";
 import { OPEN } from "./fields/threadFields.js";
 import type { ThreadsFormEvent } from "./fields/threadFields.js";
 import { CHOOSE_NOTICE } from "./fields/threadText.js";
+import { confirmationValue } from "./fields/threadTokens.js";
 import { authorise } from "./forms/threadAccess.js";
 import type { ThreadsContext } from "./forms/threadAccess.js";
 import { FRESH, showAdd, showThread, showThreads } from "./forms/threadViews.js";
@@ -52,10 +53,10 @@ async function management(
     moderator: string,
 ): Promise<UiResponse | undefined> {
     const { open } = event;
-    if (open === "action:pauseAll" || open?.startsWith("pause:") === true) {
+    if (open === "action:pauseAll" || confirmationValue(open, "pause") !== undefined) {
         return await pauseAll(event, context, moderator);
     }
-    if (open?.startsWith("review:") === true || open?.startsWith("resolve:") === true) {
+    if (confirmationValue(open, "review") !== undefined || confirmationValue(open, "resolve") !== undefined) {
         return await reviewWrite(event, context, moderator);
     }
     return await openAction(open, context);

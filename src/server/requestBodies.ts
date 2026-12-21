@@ -17,7 +17,7 @@ import type {
     SettingsEvent,
     ThreadsFormEvent,
 } from "../ui/threads/index.js";
-import { THREAD_FIELDS } from "../ui/threads/index.js";
+import { needsDecision, THREAD_FIELDS } from "../ui/threads/index.js";
 import type { CommentCreateEvent, PostDeleteEvent, RefreshJobEvent } from "./triggers.js";
 
 // Devvit Web delivers each trigger and task as a JSON body, which the server treats as untrusted input: each route
@@ -144,7 +144,7 @@ export function readPinFormEvent(body: JsonObject): PinFormEvent {
 
 export function readThreadsFormEvent(body: JsonObject): ThreadsFormEvent {
     const open = onlyString(body[THREAD_FIELDS.open]);
-    return open?.startsWith("resolve:") === true || open?.startsWith("pause:") === true
+    return needsDecision(open)
         ? { open, decision: onlyString(body["decision"]), resultId: stringField(body, "resultId") }
         : { open };
 }

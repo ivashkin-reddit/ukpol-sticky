@@ -112,7 +112,7 @@ async function scheduleEnding(
         Object.hasOwn(await ports.livePosts.handovers(), config.name) ||
         (lifecycle === "ended" && (await ports.livePosts.get(config.name)) !== undefined) ||
         Object.hasOwn(await ports.livePosts.endings(), config.name);
-    const next = findEndedRefresh({ failed, endingLeft }, new Date());
+    const next = findEndedRefresh({ failed, endingLeft }, new Date(ports.now()));
     await (next === undefined ? stopRefreshing(config.name, ports, lifecycle) : applyNextRefresh(config, next, ports));
 }
 
@@ -131,7 +131,11 @@ async function scheduleRunning(config: ThreadConfig, failed: boolean, ports: Sch
         );
         return;
     }
-    await applyNextRefresh(config, findNextRefresh(await readRefreshState(config, failed, ports), new Date()), ports);
+    await applyNextRefresh(
+        config,
+        findNextRefresh(await readRefreshState(config, failed, ports), new Date(ports.now())),
+        ports,
+    );
 }
 
 async function scheduleThread(configName: string, failed: boolean, ports: SchedulePorts): Promise<void> {
@@ -172,7 +176,7 @@ export async function scheduleNextRefresh(configName: string, ports: SchedulePor
  * does not count: the failed refresh's own job is still listed while it runs.
  */
 export async function scheduleRetry(configName: string, ports: SchedulePorts): Promise<void> {
-    const now = new Date();
+    const now = new Date(ports.now());
     const pending = await ports.refreshJobs.pending();
     const retryPending = pending.some(
         (refresh: PendingRefresh): boolean => refresh.configName === configName && isRetryToCome(refresh.runAt, now),
@@ -187,7 +191,7 @@ export async function requestThreadRefresh(configName: string, ports: SchedulePo
     if (uncertain(await ports.journal.read(configName))) {
         return;
     }
-    const refreshAt = addSeconds(new Date(), REQUESTED_REFRESH_DELAY_SECONDS);
+    const refreshAt = addSeconds(new Date(ports.now()), REQUESTED_REFRESH_DELAY_SECONDS);
     await ports.refreshJobs.replaceFor(configName, refreshAt);
     await ports.refreshStatus.recordNextRefresh(configName, { at: refreshAt, reason: "requested" });
 }
@@ -198,7 +202,7 @@ export async function requestSoon(
     pending: readonly PendingRefresh[],
     ports: SchedulePorts,
 ): Promise<void> {
-    const now = new Date();
+    const now = new Date(ports.now());
     const dueAtOnce = pending.some(
         (refresh: PendingRefresh): boolean => refresh.configName === configName && isDueAtOnce(refresh.runAt, now),
     );

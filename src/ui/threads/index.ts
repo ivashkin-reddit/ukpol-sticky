@@ -19,3 +19,4 @@ export { onEndNowForm } from "./lifecycle/endNow.js";
 export { onImportForm, onImportSummaryForm } from "./imports/importThreads.js";
 export { onRotateNowForm } from "./lifecycle/rotateNow.js";
 export { onThreadsForm, onThreadsMenu } from "./threads.js";
+export { needsDecision } from "./fields/threadTokens.js";

@@ -1,8 +1,6 @@
 import type { UiResponse } from "@devvit/web/shared";
-import { rotationPorts } from "../../../composition/index.js";
 import { fingerprint, lifecycleOf } from "../../../configuration/index.js";
 import type { ThreadConfig } from "../../../configuration/index.js";
-import { heldUntil } from "../../../rotation/index.js";
 import type { FieldHelp } from "../../shared/selectFields.js";
 import { THREAD_FORM_NAMES } from "../fields/threadFields.js";
 import { noLivePostNotice } from "../fields/threadText.js";
@@ -65,7 +63,7 @@ export async function showRotateNow(
     }
 
     const form = layOutRotateNow({
-        hold: await heldUntil(config.name, rotationPorts(context)),
+        hold: await context.heldUntil(config.name),
         config,
         fingerprint: fingerprint(config),
         livePost,

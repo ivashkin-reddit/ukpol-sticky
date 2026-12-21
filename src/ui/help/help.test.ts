@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { createCallerContext } from "../../../tests/support/fakeDevvitContext.js";
 import { silenceConsole } from "../../../tests/support/silenceConsole.js";
 import type { Caller } from "../../access/index.js";
+import { bindHelp } from "../../composition/index.js";
 import { FORM_UNREADABLE_NOTICE } from "../shared/displayText.js";
 import { onHelpForm, onHelpMenu } from "./help.js";
 import { HELP_FORM_NAME, layOutHelp } from "./helpForm.js";
@@ -29,9 +30,9 @@ describe(onHelpMenu, (): void => {
 
         const warnSpy = silenceConsole("warn");
 
-        await expect(onHelpMenu({}, createCallerContext({ kind: "other", username }).context)).resolves.toStrictEqual(
-            REFUSAL,
-        );
+        await expect(
+            onHelpMenu({}, bindHelp(createCallerContext({ kind: "other", username }).context)),
+        ).resolves.toStrictEqual(REFUSAL);
         expect(warnSpy).toHaveBeenCalledExactlyOnceWith(line);
     });
 
@@ -40,7 +41,7 @@ describe(onHelpMenu, (): void => {
 
         const logSpy = silenceConsole("log");
 
-        await expect(onHelpMenu({}, createCallerContext(MODERATOR).context)).resolves.toStrictEqual(
+        await expect(onHelpMenu({}, bindHelp(createCallerContext(MODERATOR).context))).resolves.toStrictEqual(
             helpShown(GETTING_STARTED, undefined),
         );
         expect(logSpy).not.toHaveBeenCalled();
@@ -51,16 +52,16 @@ describe(onHelpForm, (): void => {
     it.for(HELP_TOPICS)("shows the $label topic chosen", TEST_OPTIONS, async (topic: HelpTopic): Promise<void> => {
         expect.assertions(1);
 
-        await expect(onHelpForm({ topic: topic.id }, createCallerContext(MODERATOR).context)).resolves.toStrictEqual(
-            helpShown(topic, undefined),
-        );
+        await expect(
+            onHelpForm({ topic: topic.id }, bindHelp(createCallerContext(MODERATOR).context)),
+        ).resolves.toStrictEqual(helpShown(topic, undefined));
     });
 
     it("navigates to the full guide's fixed URL", TEST_OPTIONS, async (): Promise<void> => {
         expect.assertions(1);
 
         await expect(
-            onHelpForm({ topic: FULL_GUIDE.id }, createCallerContext(MODERATOR).context),
+            onHelpForm({ topic: FULL_GUIDE.id }, bindHelp(createCallerContext(MODERATOR).context)),
         ).resolves.toStrictEqual({
             navigateTo: FULL_GUIDE_URL,
         });
@@ -75,9 +76,9 @@ describe(onHelpForm, (): void => {
         async ([, topic]): Promise<void> => {
             expect.assertions(1);
 
-            await expect(onHelpForm({ topic }, createCallerContext(MODERATOR).context)).resolves.toStrictEqual(
-                helpShown(GETTING_STARTED, FORM_UNREADABLE_NOTICE),
-            );
+            await expect(
+                onHelpForm({ topic }, bindHelp(createCallerContext(MODERATOR).context)),
+            ).resolves.toStrictEqual(helpShown(GETTING_STARTED, FORM_UNREADABLE_NOTICE));
         },
     );
 
@@ -87,7 +88,10 @@ describe(onHelpForm, (): void => {
         silenceConsole("warn");
 
         await expect(
-            onHelpForm({ topic: FULL_GUIDE.id }, createCallerContext({ kind: "other", username: "someone" }).context),
+            onHelpForm(
+                { topic: FULL_GUIDE.id },
+                bindHelp(createCallerContext({ kind: "other", username: "someone" }).context),
+            ),
         ).resolves.toStrictEqual(REFUSAL);
     });
 });

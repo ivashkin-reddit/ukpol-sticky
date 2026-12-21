@@ -1,8 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
 import { silenceConsole } from "../../../../tests/support/silenceConsole.js";
 import { REGULAR_MT, threadsWorld } from "../../../../tests/support/threadsWorld.js";
-import type { configurationPorts, rotationPorts } from "../../../composition/index.js";
-import type * as Composition from "../../../composition/index.js";
+import { bindThreads } from "../../../composition/index.js";
+import type { configurationPorts, rotationPorts } from "../../../composition/ports.js";
+import type * as Composition from "../../../composition/ports.js";
 import { fingerprint } from "../../../configuration/index.js";
 import type { ThreadConfig } from "../../../configuration/index.js";
 import { textFieldFingerprints } from "../fields/threadMerge.js";
@@ -10,7 +11,7 @@ import { threadToken } from "../fields/threadTokens.js";
 import { onTextForm } from "./editTexts.js";
 import type { TextFormEvent } from "./editTexts.js";
 
-vi.mock(import("../../../composition/index.js"), async (importOriginal): Promise<Partial<typeof Composition>> => ({
+vi.mock(import("../../../composition/ports.js"), async (importOriginal): Promise<Partial<typeof Composition>> => ({
     accessPorts: (await importOriginal()).accessPorts,
     configurationPorts: vi.fn<typeof configurationPorts>(),
     rotationPorts: vi.fn<typeof rotationPorts>(),
@@ -46,7 +47,7 @@ describe("onTextForm and the final note", (): void => {
             const world = threadsWorld();
 
             await expect(
-                onTextForm(submittedFor(REGULAR_MT, { finalNote: "Thanks." }), world.context),
+                onTextForm(submittedFor(REGULAR_MT, { finalNote: "Thanks." }), bindThreads(world.context)),
             ).resolves.toStrictEqual({
                 showToast: "Saved regular-mt: final note. Its live post updates in a few seconds.",
             });
@@ -60,7 +61,7 @@ describe("onTextForm and the final note", (): void => {
         silenceConsole("log");
         const world = threadsWorld({ configuration: { storedConfigs: [WITH_NOTE] } });
 
-        await onTextForm(submittedFor(WITH_NOTE, { body: "New body" }), world.context);
+        await onTextForm(submittedFor(WITH_NOTE, { body: "New body" }), bindThreads(world.context));
 
         expect(world.configuration.storedConfigs()?.[0]).toStrictEqual({ ...WITH_NOTE, body: "New body" });
     });

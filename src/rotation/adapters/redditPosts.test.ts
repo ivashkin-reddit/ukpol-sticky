@@ -15,12 +15,20 @@ const POST = createFakePost({
 
 describe(redditPosts, (): void => {
     it("publishes to the subreddit the context names", TEST_OPTIONS, async (): Promise<void> => {
-        expect.assertions(2);
+        expect.assertions(3);
 
         const fakes = createFakeDevvitContext("ukpolitics");
         fakes.reddit.submitPost.mockResolvedValue(POST);
 
-        await expect(redditPosts(fakes.context).publish({ title: "Title", body: "Body" })).resolves.toBe(POST);
+        const result = await redditPosts(fakes.context).publish({ title: "Title", body: "Body" });
+
+        expect(result).not.toBe(POST);
+        expect(result).toMatchObject({
+            id: POST.id,
+            body: POST.body,
+            authorName: POST.authorName,
+            createdAt: POST.createdAt,
+        });
         expect(fakes.reddit.submitPost).toHaveBeenCalledExactlyOnceWith({
             title: "Title",
             text: "Body",
@@ -46,17 +54,25 @@ describe(redditPosts, (): void => {
     );
 
     it("gets a post by its ID", TEST_OPTIONS, async (): Promise<void> => {
-        expect.assertions(2);
+        expect.assertions(3);
 
         const fakes = createFakeDevvitContext();
         fakes.reddit.getPostById.mockResolvedValue(POST);
 
-        await expect(redditPosts(fakes.context).get("t3_alpha")).resolves.toBe(POST);
+        const result = await redditPosts(fakes.context).get("t3_alpha");
+
+        expect(result).not.toBe(POST);
+        expect(result).toMatchObject({
+            id: POST.id,
+            body: POST.body,
+            authorName: POST.authorName,
+            createdAt: POST.createdAt,
+        });
         expect(fakes.reddit.getPostById).toHaveBeenCalledExactlyOnceWith("t3_alpha");
     });
 
     it("reads a comment by its ID", TEST_OPTIONS, async (): Promise<void> => {
-        expect.assertions(2);
+        expect.assertions(3);
 
         const fakes = createFakeDevvitContext();
         const { comment } = createFakePost({
@@ -67,7 +83,15 @@ describe(redditPosts, (): void => {
         });
         fakes.reddit.getCommentById.mockResolvedValue(comment);
 
-        await expect(redditPosts(fakes.context).getComment("t1_alpha")).resolves.toBe(comment);
+        const result = await redditPosts(fakes.context).getComment("t1_alpha");
+
+        expect(result).not.toBe(comment);
+        expect(result).toMatchObject({
+            id: comment.id,
+            body: comment.body,
+            authorName: comment.authorName,
+            createdAt: comment.createdAt,
+        });
         expect(fakes.reddit.getCommentById).toHaveBeenCalledExactlyOnceWith("t1_alpha");
     });
 });

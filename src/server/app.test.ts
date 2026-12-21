@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { freezeDate } from "../../tests/support/fakeClock.js";
 import { createFakeDevvitContext } from "../../tests/support/fakeDevvitContext.js";
 import { silenceConsole } from "../../tests/support/silenceConsole.js";
-import type { DevvitContext } from "../composition/index.js";
+import type { DevvitContext } from "../composition/ports.js";
 import { createApp } from "./app.js";
 import {
     onAppInstall,

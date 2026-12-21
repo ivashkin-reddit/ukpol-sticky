@@ -3,8 +3,8 @@ import { fieldNamed, optionValues } from "../../../../tests/support/formFields.j
 import { silenceConsole } from "../../../../tests/support/silenceConsole.js";
 import { REGULAR_MT, shown, threadsWorld, WC_01 } from "../../../../tests/support/threadsWorld.js";
 import type { ThreadEntry } from "../../../changes/index.js";
-import type { configurationPorts, rotationPorts } from "../../../composition/index.js";
-import type * as Composition from "../../../composition/index.js";
+import type { configurationPorts, rotationPorts } from "../../../composition/ports.js";
+import type * as Composition from "../../../composition/ports.js";
 import { fingerprint } from "../../../configuration/index.js";
 import type { ThreadConfig } from "../../../configuration/index.js";
 import { settingsFieldFingerprints } from "../fields/threadMerge.js";
@@ -12,7 +12,7 @@ import { threadToken } from "../fields/threadTokens.js";
 import { onThreadForm } from "./editThread.js";
 import type { ThreadFormEvent } from "./editThread.js";
 
-vi.mock(import("../../../composition/index.js"), async (importOriginal): Promise<Partial<typeof Composition>> => ({
+vi.mock(import("../../../composition/ports.js"), async (importOriginal): Promise<Partial<typeof Composition>> => ({
     accessPorts: (await importOriginal()).accessPorts,
     configurationPorts: vi.fn<typeof configurationPorts>(),
     rotationPorts: vi.fn<typeof rotationPorts>(),
@@ -62,7 +62,7 @@ describe(onThreadForm, (): void => {
         silenceConsole("log");
         const world = threadsWorld();
 
-        await expect(onThreadForm(submitted({ title: "New title" }), world.context)).resolves.toStrictEqual({
+        await expect(onThreadForm(submitted({ title: "New title" }), world.actions)).resolves.toStrictEqual({
             showToast: "Saved regular-mt: title. Its live post updates in a few seconds.",
         });
         expect(storedNamed(world.configuration.storedConfigs(), "regular-mt")?.title).toBe("New title");
@@ -78,7 +78,7 @@ describe(onThreadForm, (): void => {
         silenceConsole("log");
         const world = threadsWorld();
 
-        const form = shown(await onThreadForm(submitted({ title: "New title", then: "save-text" }), world.context));
+        const form = shown(await onThreadForm(submitted({ title: "New title", then: "save-text" }), world.actions));
 
         expect(form.form).toBe("threadTextForm");
         expect(form.description).toContain("Saved regular-mt: title. Its live post updates in a few seconds.");
@@ -90,7 +90,7 @@ describe(onThreadForm, (): void => {
         silenceConsole("log");
         const world = threadsWorld();
 
-        await expect(onThreadForm(submitted({ then: "save-pause" }), world.context)).resolves.toStrictEqual({
+        await expect(onThreadForm(submitted({ then: "save-pause" }), world.actions)).resolves.toStrictEqual({
             showToast: "Paused regular-mt. Its live post stays pinned and open.",
         });
         expect(storedNamed(world.configuration.storedConfigs(), "regular-mt")?.enabled).toBe(false);
@@ -101,7 +101,7 @@ describe(onThreadForm, (): void => {
 
         const world = threadsWorld();
 
-        await expect(onThreadForm(submitted(), world.context)).resolves.toStrictEqual({
+        await expect(onThreadForm(submitted(), world.actions)).resolves.toStrictEqual({
             showToast: "Nothing to change.",
         });
         expect(world.configuration.threadConfigStore.commit).not.toHaveBeenCalled();
@@ -115,7 +115,7 @@ describe(onThreadForm, (): void => {
 
             const world = threadsWorld();
 
-            const form = shown(await onThreadForm(submitted({ title: "Unsaved", then: "delete" }), world.context));
+            const form = shown(await onThreadForm(submitted({ title: "Unsaved", then: "delete" }), world.actions));
 
             expect(form.form).toBe("deleteThreadForm");
             expect(form.description).toContain("Your changes in the thread form were not saved.");
@@ -132,7 +132,7 @@ describe(onThreadForm, (): void => {
             silenceConsole("warn");
             const world = threadsWorld({ configuration: { storedConfigs: [THEIRS, WC_01], changes: [THEIR_ENTRY] } });
 
-            const form = shown(await onThreadForm(submitted({ title: "Mine" }), world.context));
+            const form = shown(await onThreadForm(submitted({ title: "Mine" }), world.actions));
 
             expect(
                 form.description?.startsWith(
@@ -163,7 +163,7 @@ describe(onThreadForm, (): void => {
             silenceConsole("warn");
             const world = threadsWorld({ configuration: { storedConfigs: [THEIRS, WC_01], changes: [THEIR_ENTRY] } });
 
-            const form = shown(await onThreadForm(submitted({ maxComments: 1000 }), world.context));
+            const form = shown(await onThreadForm(submitted({ maxComments: 1000 }), world.actions));
 
             expect(fieldNamed(form.fields, "title")).toMatchObject({
                 defaultValue: "Theirs",
@@ -185,7 +185,7 @@ describe(onThreadForm, (): void => {
             const unfingerprinted = threadToken(fingerprint(REGULAR_MT), "regular-mt");
 
             const form = shown(
-                await onThreadForm(submitted({ thread: unfingerprinted, maxComments: 1000 }), world.context),
+                await onThreadForm(submitted({ thread: unfingerprinted, maxComments: 1000 }), world.actions),
             );
 
             expect(
@@ -205,7 +205,7 @@ describe(onThreadForm, (): void => {
         silenceConsole("warn");
         const world = threadsWorld();
 
-        const form = shown(await onThreadForm(submitted({ title: "  " }), world.context));
+        const form = shown(await onThreadForm(submitted({ title: "  " }), world.actions));
 
         expect(fieldNamed(form.fields, "title")).toMatchObject({
             defaultValue: "  ",
@@ -229,7 +229,7 @@ describe(onThreadForm, (): void => {
             thread: threadToken(fingerprint(WC_01), "wc-01"),
         };
 
-        const form = shown(await onThreadForm({ ...event, title: WC_01.title }, world.context));
+        const form = shown(await onThreadForm({ ...event, title: WC_01.title }, world.actions));
 
         expect(fieldNamed(form.fields, "then")?.helpText).toBe(
             "11 managed threads would run. At most 10 managed threads can run at once.",
@@ -266,7 +266,7 @@ describe(onThreadForm, (): void => {
             silenceConsole("warn");
             const world = threadsWorld();
 
-            const form = shown(await onThreadForm(submitted(fields), world.context));
+            const form = shown(await onThreadForm(submitted(fields), world.actions));
 
             expect(
                 where === "notice"
@@ -283,7 +283,7 @@ describe(onThreadForm, (): void => {
         const warnSpy = silenceConsole("warn");
         const world = threadsWorld();
 
-        const form = shown(await onThreadForm(submitted({ thread: "regular-mt" }), world.context));
+        const form = shown(await onThreadForm(submitted({ thread: "regular-mt" }), world.actions));
 
         expect(form.description).toContain("Sticky Manager could not read that form. Open it again from here.");
         expect(warnSpy).toHaveBeenCalledExactlyOnceWith("u/mod_user submitted a threads form that names no thread.");

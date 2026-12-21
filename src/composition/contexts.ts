@@ -56,5 +56,8 @@ export type DevvitContext = ChangesContext &
 /** What a change to the thread configs uses: configuration's adapters, and rotation's for what follows it. */
 export type ManagementContext = ConfigurationContext & RotationContext;
 
-/** What "Pin to slot" uses: the highlights, the change history, and rotation's locks; RotationContext carries them all. */
-export type HighlightsContext = RotationContext;
+/** Pinning only needs highlights, history, configuration reads and managed post locks. */
+export type HighlightsContext = RedditHighlightsContext &
+    ChangesContext &
+    ConfigReadContext &
+    Readonly<{ redis: LivePostsRedis & ThreadLocksRedis }>;

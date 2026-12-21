@@ -1,4 +1,5 @@
 import type { UiResponse } from "@devvit/web/shared";
+import { bindStatus, bindHelp, bindPin, bindThreads } from "../composition/index.js";
 import type { DevvitContext } from "../composition/index.js";
 import { onHelpForm, onHelpMenu } from "../ui/help/index.js";
 import { onPinForm, onPinMenu } from "../ui/pins/index.js";
@@ -71,21 +72,37 @@ function formRoute<Event>(
     };
 }
 
+function withMenu<Event, Menu>(
+    bind: (context: DevvitContext) => Menu,
+    handle: (event: Event, context: Menu) => Promise<UiResponse>,
+): (event: Event, context: DevvitContext) => Promise<UiResponse> {
+    return async (event: Event, context: DevvitContext): Promise<UiResponse> => await handle(event, bind(context));
+}
 const STATUS_ROUTES: readonly UiRoute[] = [
-    { path: "/internal/menu/status", name: "Status menu", failureToast: STATUS_FAILURE, handle: onStatusMenu },
+    {
+        path: "/internal/menu/status",
+        name: "Status menu",
+        failureToast: STATUS_FAILURE,
+        handle: withMenu(bindStatus, onStatusMenu),
+    },
     formRoute(
         { path: "/internal/forms/status", name: "Status form", failureToast: STATUS_FAILURE },
         readStatusFormEvent,
-        onStatusForm,
+        withMenu(bindStatus, onStatusForm),
     ),
 ];
 
 const HELP_ROUTES: readonly UiRoute[] = [
-    { path: "/internal/menu/help", name: "Help menu", failureToast: HELP_FAILURE, handle: onHelpMenu },
+    {
+        path: "/internal/menu/help",
+        name: "Help menu",
+        failureToast: HELP_FAILURE,
+        handle: withMenu(bindHelp, onHelpMenu),
+    },
     formRoute(
         { path: "/internal/forms/help", name: "Help form", failureToast: HELP_FAILURE },
         readHelpFormEvent,
-        onHelpForm,
+        withMenu(bindHelp, onHelpForm),
     ),
 ];
 
@@ -93,66 +110,71 @@ const PIN_ROUTES: readonly UiRoute[] = [
     formRoute(
         { path: "/internal/menu/pin", name: "Pin menu", failureToast: PIN_MENU_FAILURE },
         readPinMenuEvent,
-        onPinMenu,
+        withMenu(bindPin, onPinMenu),
     ),
     formRoute(
         { path: "/internal/forms/pin", name: "Pin form", failureToast: PIN_FORM_FAILURE },
         readPinFormEvent,
-        onPinForm,
+        withMenu(bindPin, onPinForm),
     ),
 ];
 
 const THREADS_ROUTES: readonly UiRoute[] = [
-    { path: "/internal/menu/threads", name: "Threads menu", failureToast: THREADS_FAILURE, handle: onThreadsMenu },
+    {
+        path: "/internal/menu/threads",
+        name: "Threads menu",
+        failureToast: THREADS_FAILURE,
+        handle: withMenu(bindThreads, onThreadsMenu),
+    },
     formRoute(
         { path: "/internal/forms/threads", name: "Threads form", failureToast: THREADS_FAILURE },
         readThreadsFormEvent,
-        onThreadsForm,
+        withMenu(bindThreads, onThreadsForm),
     ),
     formRoute(
         { path: "/internal/forms/thread", name: "Thread form", failureToast: SAVE_FAILURE },
         readThreadFormEvent,
-        onThreadForm,
+        withMenu(bindThreads, onThreadForm),
     ),
     formRoute(
         { path: "/internal/forms/thread-text", name: "Text form", failureToast: SAVE_FAILURE },
         readTextFormEvent,
-        onTextForm,
+        withMenu(bindThreads, onTextForm),
     ),
     formRoute(
         { path: "/internal/forms/live-post-text", name: "Live post text form", failureToast: SAVE_FAILURE },
         readLivePostTextFormEvent,
-        onLivePostTextForm,
+        withMenu(bindThreads, onLivePostTextForm),
     ),
     formRoute(
         { path: "/internal/forms/delete-thread", name: "Delete form", failureToast: SAVE_FAILURE },
         readDeleteFormEvent,
-        onDeleteForm,
+        withMenu(bindThreads, onDeleteForm),
     ),
     formRoute(
         { path: "/internal/forms/end-now", name: "End now form", failureToast: SAVE_FAILURE },
         readEndNowFormEvent,
-        onEndNowForm,
+        withMenu(bindThreads, onEndNowForm),
     ),
     formRoute(
         { path: "/internal/forms/rotate-now", name: "Rotate now form", failureToast: SAVE_FAILURE },
         readRotateNowFormEvent,
-        onRotateNowForm,
+        withMenu(bindThreads, onRotateNowForm),
     ),
     formRoute(
         { path: "/internal/forms/add-thread", name: "Add form", failureToast: SAVE_FAILURE },
         readAddFormEvent,
-        onAddForm,
+        withMenu(bindThreads, onAddForm),
     ),
     formRoute(
         { path: "/internal/forms/import", name: "Import form", failureToast: IMPORT_FAILURE },
         readImportFormEvent,
-        onImportForm,
+        withMenu(bindThreads, onImportForm),
     ),
     formRoute(
         { path: "/internal/forms/import-summary", name: "Import summary form", failureToast: IMPORT_FAILURE },
         readImportSummaryFormEvent,
-        onImportSummaryForm,
+        withMenu(bindThreads, onImportSummaryForm),
     ),
 ];
 

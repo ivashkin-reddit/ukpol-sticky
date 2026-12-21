@@ -1,15 +1,16 @@
 import { describe, expect, it, vi } from "vitest";
 import { silenceConsole } from "../../../../tests/support/silenceConsole.js";
 import { REGULAR_MT, shown, threadsWorld } from "../../../../tests/support/threadsWorld.js";
-import type { configurationPorts, rotationPorts } from "../../../composition/index.js";
-import type * as Composition from "../../../composition/index.js";
+import { bindThreads } from "../../../composition/index.js";
+import type { configurationPorts, rotationPorts } from "../../../composition/ports.js";
+import type * as Composition from "../../../composition/ports.js";
 import { fingerprint } from "../../../configuration/index.js";
 import { endThenDelete } from "../../../rotation/index.js";
 import type * as Rotation from "../../../rotation/index.js";
 import { threadToken } from "../fields/threadTokens.js";
 import { onDeleteForm } from "./deleteThread.js";
 
-vi.mock(import("../../../composition/index.js"), async (importOriginal): Promise<Partial<typeof Composition>> => ({
+vi.mock(import("../../../composition/ports.js"), async (importOriginal): Promise<Partial<typeof Composition>> => ({
     accessPorts: (await importOriginal()).accessPorts,
     configurationPorts: vi.fn<typeof configurationPorts>(),
     rotationPorts: vi.fn<typeof rotationPorts>(),
@@ -34,7 +35,7 @@ describe("onDeleteForm's End it first", (): void => {
         const world = threadsWorld();
         vi.mocked(endThenDelete).mockResolvedValue({ kind: "deleted" });
 
-        await expect(onDeleteForm(END_FIRST, world.context)).resolves.toStrictEqual({
+        await expect(onDeleteForm(END_FIRST, bindThreads(world.context))).resolves.toStrictEqual({
             showToast: "Ended and deleted regular-mt.",
         });
         expect(vi.mocked(endThenDelete).mock.lastCall?.[0]).toStrictEqual({
@@ -50,7 +51,7 @@ describe("onDeleteForm's End it first", (): void => {
         const world = threadsWorld();
         vi.mocked(endThenDelete).mockResolvedValue({ kind: "notDeleted", ending: { kind: "endingLater" } });
 
-        await expect(onDeleteForm(END_FIRST, world.context)).resolves.toStrictEqual({
+        await expect(onDeleteForm(END_FIRST, bindThreads(world.context))).resolves.toStrictEqual({
             showToast: "Ended regular-mt, but did not delete it: delete it once its live post is finished.",
         });
     });
@@ -66,7 +67,7 @@ describe("onDeleteForm's End it first", (): void => {
             ending: { kind: "endingFailed", error: failure },
         });
 
-        await expect(onDeleteForm(END_FIRST, world.context)).resolves.toStrictEqual({
+        await expect(onDeleteForm(END_FIRST, bindThreads(world.context))).resolves.toStrictEqual({
             showToast: "Ended regular-mt, but did not delete it: delete it once its live post is finished.",
         });
         expect(errorSpy).toHaveBeenCalledExactlyOnceWith(
@@ -85,7 +86,7 @@ describe("onDeleteForm's End it first", (): void => {
             outcome: { kind: "conflict", current: REGULAR_MT, lastChange: undefined },
         });
 
-        const form = shown(await onDeleteForm(END_FIRST, world.context));
+        const form = shown(await onDeleteForm(END_FIRST, bindThreads(world.context)));
 
         expect(form.form).toBe("threadForm");
         expect(warnSpy).toHaveBeenCalledExactlyOnceWith(

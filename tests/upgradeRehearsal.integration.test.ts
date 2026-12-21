@@ -1,7 +1,7 @@
 import { redis } from "@devvit/web/server";
 import { T3 as asPostId } from "@devvit/web/shared";
 import { describe, expect, vi } from "vitest";
-import { rotationPorts } from "../src/composition/index.js";
+import { rotationPorts } from "../src/composition/ports.js";
 import type { ThreadConfig } from "../src/configuration/index.js";
 import { getThreadStatuses } from "../src/rotation/index.js";
 import { onAppInstall, onAppUpgrade, onRefreshCheck, onRefreshJob } from "../src/server/triggers.js";

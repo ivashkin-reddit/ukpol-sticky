@@ -1,4 +1,5 @@
 import { UnreadableConfigError } from "../../configuration/index.js";
+import { alertOnce } from "../../notifications/index.js";
 import type { AlertLatch } from "../../notifications/index.js";
 import type { RotationPorts } from "../ports.js";
 
@@ -26,31 +27,16 @@ async function alertModerators(
     error: unknown,
 ): Promise<void> {
     // Configuration alerts moderators to unreadable thread configs itself.
-    if (error instanceof UnreadableConfigError || !(await alert.latch.claim())) {
+    if (error instanceof UnreadableConfigError) {
         return;
     }
 
     const reason = describeFailure(error);
-    try {
-        await notifyModerators({
-            subject: alert.subject,
-            bodyMarkdown: [...alert.explanation, `Details: ${reason}`].join("\n\n"),
-        });
-    } catch (sendError: unknown) {
-        // Release the claim, so the next failure retries the alert.
-        await alert.latch.release();
-        throw new Error(`Could not alert moderators that a refresh failed (${reason})`, { cause: sendError });
-    }
-
-    try {
-        await alert.latch.confirm();
-    } catch (confirmError: unknown) {
-        // The claim lapses on its own; releasing it now would send a second alert at the next failure.
-        throw new Error(
-            `Moderators were alerted that a refresh failed (${reason}), but the alert could not be recorded as sent`,
-            { cause: confirmError },
-        );
-    }
+    await alertOnce(
+        { latch: alert.latch, notifyModerators },
+        { subject: alert.subject, bodyMarkdown: [...alert.explanation, `Details: ${reason}`].join("\n\n") },
+        `that a refresh failed (${reason})`,
+    );
 }
 
 /**

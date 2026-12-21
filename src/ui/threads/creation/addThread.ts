@@ -7,7 +7,7 @@ import type { AddValues } from "../fields/threadFields.js";
 import { readSettings, submittedSettings } from "../fields/threadSettings.js";
 import type { SettingsEvent } from "../fields/threadSettings.js";
 import { EMPTY_TEXT_HELP, NOT_OFFERED_NOTICE, repeatedToast, savedToast } from "../fields/threadText.js";
-import { saveOrReview, showPreview } from "../forms/reviewStart.js";
+import { showPreview } from "../forms/reviewStart.js";
 import type { ThreadsContext } from "../forms/threadAccess.js";
 import { authorise } from "../forms/threadAccess.js";
 import { answerUnsaved } from "../forms/threadAnswers.js";
@@ -113,7 +113,7 @@ async function commitAdd(
     if (recovery !== undefined) {
         return recovery;
     }
-    const outcome = await saveOrReview(
+    const outcome = await context.saveOrReview(
         {
             change: { kind: "add", config: submitted.config },
             expected: { kind: "none" },
@@ -121,7 +121,6 @@ async function commitAdd(
             dropOwnText: false,
         },
         { review: submitted.review, mode: submitted.config.enabled ? "start" : "save" },
-        context,
     );
     if (outcome.kind === "preview") {
         return showPreview(

@@ -10,7 +10,7 @@ import type {
     DevvitContext,
     RotationContext,
     ModeratorsContext,
-} from "../../src/composition/index.js";
+} from "../../src/composition/ports.js";
 import type { ConfigTransaction } from "../../src/configuration/adapters/redisConfigStore.js";
 import type { LockReleaseTransaction } from "../../src/rotation/adapters/redisThreadLocks.js";
 import type { FakeRedditPost } from "./fakePosts.js";

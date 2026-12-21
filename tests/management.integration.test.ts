@@ -1,7 +1,7 @@
 import { reddit, redis } from "@devvit/web/server";
 import { T3 as asPostId } from "@devvit/web/shared";
 import { describe, expect } from "vitest";
-import { configurationPorts, rotationPorts } from "../src/composition/index.js";
+import { configurationPorts, rotationPorts } from "../src/composition/ports.js";
 import { fingerprint } from "../src/configuration/index.js";
 import type { ThreadConfig } from "../src/configuration/index.js";
 import { livePostToken, summaryToken } from "../src/ui/threads/fields/threadTokens.js";

@@ -219,6 +219,7 @@ export function createFakeRotationPorts(
     livePosts: Partial<LivePosts> = {},
     highlights: readonly Highlight[] = [],
 ): FakeRotationPorts {
+    let sequence = 0;
     const fakes: Omit<FakeRotationPorts, "ports" | "writes"> = {
         appliedThreadConfigs: createFakeAppliedThreadConfigs(configs),
         changeHistory: createFakeChangeHistory(),
@@ -246,6 +247,11 @@ export function createFakeRotationPorts(
     return {
         ports: {
             ...fakes,
+            now: (): number => Date.now(),
+            nextAttempt: (): string => {
+                sequence += 1;
+                return `attempt-${String(sequence)}`;
+            },
             changeHistory: fakes.changeHistory.store,
             highlights: fakes.highlights.highlights,
             refreshFailureAlert: fakes.refreshFailureAlert.latch,

@@ -1,5 +1,5 @@
 import type { WikiPageRevisionId } from "@devvit/web/server";
-import type { DevvitContext } from "../../src/composition/index.js";
+import type { DevvitContext } from "../../src/composition/ports.js";
 import type { WikiRevisionListing } from "../../src/configuration/adapters/wikiBackupPage.js";
 
 // The subreddit wiki, which Devvit's harness does not implement, as an in-memory stand-in that keeps every revision.

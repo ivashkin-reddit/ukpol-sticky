@@ -1,8 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
 import { silenceConsole } from "../../../../tests/support/silenceConsole.js";
 import { REGULAR_MT, shown, threadsWorld } from "../../../../tests/support/threadsWorld.js";
-import type { configurationPorts, rotationPorts } from "../../../composition/index.js";
-import type * as Composition from "../../../composition/index.js";
+import { bindThreads } from "../../../composition/index.js";
+import type { configurationPorts, rotationPorts } from "../../../composition/ports.js";
+import type * as Composition from "../../../composition/ports.js";
 import { fingerprint } from "../../../configuration/index.js";
 import { rotateThreadNow } from "../../../rotation/index.js";
 import type * as Rotation from "../../../rotation/index.js";
@@ -11,7 +12,7 @@ import { livePostToken } from "../fields/threadTokens.js";
 import type { RotateNowFormEvent } from "./rotateNow.js";
 import { onRotateNowForm } from "./rotateNow.js";
 
-vi.mock(import("../../../composition/index.js"), async (importOriginal): Promise<Partial<typeof Composition>> => ({
+vi.mock(import("../../../composition/ports.js"), async (importOriginal): Promise<Partial<typeof Composition>> => ({
     accessPorts: (await importOriginal()).accessPorts,
     configurationPorts: vi.fn<typeof configurationPorts>(),
     rotationPorts: vi.fn<typeof rotationPorts>(),
@@ -40,7 +41,7 @@ describe(onRotateNowForm, (): void => {
             published: { id: "t3_new", title: "Weekly megathread 22 November" },
         });
 
-        await expect(onRotateNowForm(submitted(), world.context)).resolves.toStrictEqual({
+        await expect(onRotateNowForm(submitted(), bindThreads(world.context))).resolves.toStrictEqual({
             showToast: 'Rotated regular-mt: its new live post "Weekly megathread 22 November" is up.',
         });
         expect(vi.mocked(rotateThreadNow).mock.lastCall?.[0]).toStrictEqual({
@@ -62,7 +63,9 @@ describe(onRotateNowForm, (): void => {
         const world = threadsWorld();
         vi.mocked(rotateThreadNow).mockResolvedValue(outcome);
 
-        await expect(onRotateNowForm(submitted(), world.context)).resolves.toStrictEqual({ showToast: toast });
+        await expect(onRotateNowForm(submitted(), bindThreads(world.context))).resolves.toStrictEqual({
+            showToast: toast,
+        });
     });
 
     it("words and logs a rotation that failed", TEST_OPTIONS, async (): Promise<void> => {
@@ -73,7 +76,7 @@ describe(onRotateNowForm, (): void => {
         const failure = new Error("Reddit is down");
         vi.mocked(rotateThreadNow).mockResolvedValue({ kind: "failed", error: failure });
 
-        await expect(onRotateNowForm(submitted(), world.context)).resolves.toStrictEqual({
+        await expect(onRotateNowForm(submitted(), bindThreads(world.context))).resolves.toStrictEqual({
             showToast: "Could not finish rotating regular-mt; the next refresh finishes it.",
         });
         expect(errorSpy).toHaveBeenCalledExactlyOnceWith(
@@ -88,7 +91,9 @@ describe(onRotateNowForm, (): void => {
         const logSpy = silenceConsole("log");
         const world = threadsWorld();
 
-        await expect(onRotateNowForm(submitted({ confirm: "keep" }), world.context)).resolves.toStrictEqual({
+        await expect(
+            onRotateNowForm(submitted({ confirm: "keep" }), bindThreads(world.context)),
+        ).resolves.toStrictEqual({
             showToast: "Kept regular-mt's live post.",
         });
         expect(rotateThreadNow).not.toHaveBeenCalled();
@@ -103,7 +108,7 @@ describe(onRotateNowForm, (): void => {
         const warnSpy = silenceConsole("warn");
         const world = threadsWorld();
 
-        const form = shown(await onRotateNowForm(submitted({ confirm: "explode" }), world.context));
+        const form = shown(await onRotateNowForm(submitted({ confirm: "explode" }), bindThreads(world.context)));
 
         expect(form.form).toBe("rotateNowForm");
         expect(warnSpy).toHaveBeenCalledExactlyOnceWith(
@@ -117,7 +122,7 @@ describe(onRotateNowForm, (): void => {
         const warnSpy = silenceConsole("warn");
         const world = threadsWorld();
 
-        const form = shown(await onRotateNowForm(submitted({ livePost: "t3_live" }), world.context));
+        const form = shown(await onRotateNowForm(submitted({ livePost: "t3_live" }), bindThreads(world.context)));
 
         expect(form.description).toContain("Sticky Manager could not read that form.");
         expect(warnSpy).toHaveBeenCalledExactlyOnceWith(

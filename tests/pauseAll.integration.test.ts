@@ -1,5 +1,5 @@
 import { describe, expect } from "vitest";
-import { configurationPorts, rotationPorts } from "../src/composition/index.js";
+import { configurationPorts, rotationPorts } from "../src/composition/ports.js";
 import { it as devvitIt } from "./support/devvitTest.js";
 import {
     managedWorld,

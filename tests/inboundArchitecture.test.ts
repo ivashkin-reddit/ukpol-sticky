@@ -3,6 +3,10 @@ import { architectureFindings, TEST_OPTIONS } from "./support/architecture.js";
 
 type Direction = readonly [string, string, string];
 const BLOCKED: readonly Direction[] = [
+    ["UI has no runtime binding access", "src/ui/status/status.ts", "../../composition/index.js"],
+    ["UI cannot construct a writable port", "src/ui/threads/threads.ts", "../../composition/ports.js"],
+    ["HTTP cannot reach port factories", "src/server/triggers.ts", "../composition/ports.js"],
+    ["HTTP cannot run application commands", "src/server/triggers.ts", "../rotation/index.js"],
     ["HTTP cannot build Redis adapters", "src/server/app.ts", "../rotation/adapters/redisLivePosts.js"],
     ["domain cannot use SDK subpaths", "src/rotation/domain/rotationRules.ts", "@devvit/web/server"],
     ["application cannot use SDK subpaths", "src/configuration/changePath.ts", "@devvit/web/shared"],
@@ -60,6 +64,17 @@ const ALLOWED: readonly Direction[] = [
 ];
 
 describe("inbound adapters and composition", (): void => {
+    it.for(["Date.now()", "new Date()", "Math.random()", "console.error(1)", "process.env"])(
+        "rejects ambient domain input %s",
+        TEST_OPTIONS,
+        async (source): Promise<void> => {
+            expect.assertions(1);
+            await expect(
+                architectureFindings({ rule: "domain", file: "src/rotation/domain/rotationRules.ts", source }),
+            ).resolves.toContain("no-restricted-syntax");
+        },
+    );
+
     it("allows type-only imports of Devvit form types", TEST_OPTIONS, async (): Promise<void> => {
         expect.assertions(1);
         await expect(

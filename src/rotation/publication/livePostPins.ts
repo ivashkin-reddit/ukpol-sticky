@@ -1,8 +1,8 @@
 import { getPin, markdownLink } from "../../configuration/index.js";
 import type { ThreadConfig } from "../../configuration/index.js";
-import { placePost, unpinPost } from "../../highlights/index.js";
 import type { Highlight } from "../../highlights/index.js";
-import { LAST_SLOT, pinChange } from "../domain/pinRules.js";
+import { placePost, unpinPost, MAX_HIGHLIGHTS } from "../../highlights/index.js";
+import { pinChange } from "../domain/pinRules.js";
 import type { ManagedPost, RotationPorts } from "../ports.js";
 
 // A managed thread's live post in the highlights: placed in its slot with the Megathread label, moved when its thread
@@ -78,7 +78,7 @@ export async function placeLivePost(placing: LivePostPlacement, ports: PinPorts)
 /** Pins the live post last, unless it is pinned already; true if it was pinned. */
 async function pinUnlessPinned(post: ManagedPost, config: ThreadConfig, ports: PinPorts): Promise<boolean> {
     const pinned = (await ports.highlights.list()).some((entry: Highlight): boolean => entry.postId === post.id);
-    return pinned ? false : await placeLivePost({ config, post, slot: LAST_SLOT }, ports);
+    return pinned ? false : await placeLivePost({ config, post, slot: MAX_HIGHLIGHTS }, ports);
 }
 
 /** Unpins the live post if it is pinned; true if it was. */

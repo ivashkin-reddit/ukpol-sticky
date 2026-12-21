@@ -29,3 +29,7 @@ export async function threadsInProgress(ports: RecoveryPorts): Promise<readonly 
     ]);
     return [...new Set([...Object.keys(handovers), ...Object.keys(endings), ...Object.keys(writes)])];
 }
+
+export async function pendingWriteNames({ journal }: Pick<RotationPorts, "journal">): Promise<readonly string[]> {
+    return Object.keys(await journal.all());
+}

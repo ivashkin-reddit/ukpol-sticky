@@ -1,14 +1,15 @@
 import { describe, expect, it, vi } from "vitest";
 import { silenceConsole } from "../../../../tests/support/silenceConsole.js";
 import { REGULAR_MT, shown, threadsWorld, WC_01 } from "../../../../tests/support/threadsWorld.js";
-import type { configurationPorts, rotationPorts } from "../../../composition/index.js";
-import type * as Composition from "../../../composition/index.js";
+import { bindThreads } from "../../../composition/index.js";
+import type { configurationPorts, rotationPorts } from "../../../composition/ports.js";
+import type * as Composition from "../../../composition/ports.js";
 import { fingerprint } from "../../../configuration/index.js";
 import type { ThreadConfig } from "../../../configuration/index.js";
 import { threadToken } from "../fields/threadTokens.js";
 import { onDeleteForm } from "./deleteThread.js";
 
-vi.mock(import("../../../composition/index.js"), async (importOriginal): Promise<Partial<typeof Composition>> => ({
+vi.mock(import("../../../composition/ports.js"), async (importOriginal): Promise<Partial<typeof Composition>> => ({
     accessPorts: (await importOriginal()).accessPorts,
     configurationPorts: vi.fn<typeof configurationPorts>(),
     rotationPorts: vi.fn<typeof rotationPorts>(),
@@ -33,7 +34,9 @@ describe(onDeleteForm, (): void => {
         silenceConsole("log");
         const world = threadsWorld();
 
-        await expect(onDeleteForm({ thread: OPENED, confirm: "delete" }, world.context)).resolves.toStrictEqual({
+        await expect(
+            onDeleteForm({ thread: OPENED, confirm: "delete" }, bindThreads(world.context)),
+        ).resolves.toStrictEqual({
             showToast: "Deleted regular-mt. Its live post stays pinned and open.",
         });
         expect(storedNames(world.configuration.storedConfigs())).toStrictEqual(["wc-01"]);
@@ -46,7 +49,9 @@ describe(onDeleteForm, (): void => {
         silenceConsole("log");
         const world = threadsWorld();
 
-        await expect(onDeleteForm({ thread: OPENED, confirm: "keep" }, world.context)).resolves.toStrictEqual({
+        await expect(
+            onDeleteForm({ thread: OPENED, confirm: "keep" }, bindThreads(world.context)),
+        ).resolves.toStrictEqual({
             showToast: "Kept regular-mt.",
         });
         expect(world.configuration.threadConfigStore.begin).not.toHaveBeenCalled();
@@ -59,7 +64,7 @@ describe(onDeleteForm, (): void => {
         const world = threadsWorld();
 
         await expect(
-            onDeleteForm({ thread: OPENED, confirm: undefined }, world.context).then(shown),
+            onDeleteForm({ thread: OPENED, confirm: undefined }, bindThreads(world.context)).then(shown),
         ).resolves.toMatchObject({ form: "deleteThreadForm" });
         expect(world.configuration.threadConfigStore.begin).not.toHaveBeenCalled();
     });
@@ -74,7 +79,7 @@ describe(onDeleteForm, (): void => {
             const world = threadsWorld({ configuration: { storedConfigs: [ENDED, WC_01] } });
 
             await expect(
-                onDeleteForm({ thread: ENDED_OPENED, confirm: "delete" }, world.context).then(shown),
+                onDeleteForm({ thread: ENDED_OPENED, confirm: "delete" }, bindThreads(world.context)).then(shown),
             ).resolves.toMatchObject({ form: "deleteThreadForm" });
             expect(world.configuration.threadConfigStore.begin).not.toHaveBeenCalled();
             expect(warnSpy).toHaveBeenCalledExactlyOnceWith(
@@ -93,7 +98,7 @@ describe(onDeleteForm, (): void => {
             // Opened while regular-mt ran; another moderator has ended it since, its live post still to end.
             const world = threadsWorld({ configuration: { storedConfigs: [ENDED, WC_01] } });
 
-            const form = shown(await onDeleteForm({ thread: OPENED, confirm: "delete" }, world.context));
+            const form = shown(await onDeleteForm({ thread: OPENED, confirm: "delete" }, bindThreads(world.context)));
 
             expect(form.form).toBe("threadForm");
             expect(storedNames(world.configuration.storedConfigs())).toStrictEqual(["regular-mt", "wc-01"]);
@@ -107,7 +112,9 @@ describe(onDeleteForm, (): void => {
         const world = threadsWorld({ configuration: { storedConfigs: [ENDED, WC_01] } });
         world.rotation.livePosts.get.mockResolvedValue(undefined);
 
-        await expect(onDeleteForm({ thread: ENDED_OPENED, confirm: "delete" }, world.context)).resolves.toStrictEqual({
+        await expect(
+            onDeleteForm({ thread: ENDED_OPENED, confirm: "delete" }, bindThreads(world.context)),
+        ).resolves.toStrictEqual({
             showToast: "Deleted regular-mt. Its live post stays pinned and open.",
         });
         expect(storedNames(world.configuration.storedConfigs())).toStrictEqual(["wc-01"]);
@@ -124,7 +131,7 @@ describe(onDeleteForm, (): void => {
                 configuration: { storedConfigs: [{ ...REGULAR_MT, title: "Theirs" }, WC_01] },
             });
 
-            const form = shown(await onDeleteForm({ thread: OPENED, confirm: "delete" }, world.context));
+            const form = shown(await onDeleteForm({ thread: OPENED, confirm: "delete" }, bindThreads(world.context)));
 
             expect(form.form).toBe("threadForm");
             expect(storedNames(world.configuration.storedConfigs())).toStrictEqual(["regular-mt", "wc-01"]);
@@ -140,7 +147,7 @@ describe(onDeleteForm, (): void => {
             const world = threadsWorld({ configuration: { storedConfigs: [WC_01] } });
 
             await expect(
-                onDeleteForm({ thread: OPENED, confirm: "delete" }, world.context).then(shown),
+                onDeleteForm({ thread: OPENED, confirm: "delete" }, bindThreads(world.context)).then(shown),
             ).resolves.toMatchObject({
                 form: "threadsForm",
                 description:

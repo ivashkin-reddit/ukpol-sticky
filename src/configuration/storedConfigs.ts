@@ -1,5 +1,5 @@
+import { alertOnce } from "../notifications/index.js";
 import type { ThreadConfig } from "./domain/threadConfig.js";
-import { alertOnce } from "./latchedAlert.js";
 import { UnreadableConfigError } from "./ports.js";
 import type { ConfigurationPorts, ConfigReadPorts } from "./ports.js";
 

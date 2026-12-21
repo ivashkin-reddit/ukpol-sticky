@@ -63,7 +63,7 @@ async function recordRotation(request: RotateNowRequest, retired: PostRef, ports
     const published = await postRef((await ports.livePosts.get(request.configName)) ?? request.livePostId, ports);
     await ports.changeHistory.add({
         kind: "rotation",
-        at: new Date(),
+        at: new Date(ports.now()),
         moderator: request.moderator,
         configName: request.configName,
         retired,

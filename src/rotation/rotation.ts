@@ -84,7 +84,7 @@ async function refreshAndRecord(
     ports: RotationPorts,
     refresh: ThreadRefresher,
 ): Promise<ThreadOutcome> {
-    const startedAt = new Date();
+    const startedAt = new Date(ports.now());
     try {
         const outcome = await withThreadLock(config, ports, refresh);
         if (outcome !== "skipped") {

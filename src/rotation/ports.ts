@@ -3,28 +3,21 @@ import type { ChangeOutcome, ChangeRequest, Pin, ThreadConfig } from "../configu
 import type { Highlights } from "../highlights/index.js";
 import type { AlertLatch, NotifyModerators } from "../notifications/index.js";
 import type { PublicationWindow } from "./domain/publicationRules.js";
+import type { PendingWrite, RedditIdentity } from "./domain/recoveryRules.js";
 import type { NextRefreshReason } from "./domain/refreshRules.js";
 
 // What the rotation use cases need from outside the module. Adapters (adapters/) implement these, and the
 // composition root (src/composition/index.ts) wires them.
 
-interface Ownership {
-    readonly authorName: string;
-    readonly subredditId: string;
-    readonly removed: boolean;
-    readonly createdAt: Date;
-}
-export interface ManagedComment extends Ownership {
+export interface ManagedComment extends RedditIdentity {
     readonly parentId: string;
     readonly postId: string;
     readonly body: string;
-    readonly id: string;
     readonly distinguish: (makeSticky?: boolean) => Promise<void>;
 }
 
 /** The parts of a Reddit post that rotation reads and calls. */
-export interface ManagedPost extends Ownership {
-    readonly id: string;
+export interface ManagedPost extends RedditIdentity {
     readonly title: string;
     /** Its path on Reddit, such as /r/ukpolitics/comments/abc123/daily_thread/. */
     readonly permalink: string;
@@ -253,18 +246,7 @@ export interface RetiredRefreshRecords {
  */
 export type ThreadConfigChanges = (request: ChangeRequest) => Promise<ChangeOutcome>;
 
-export interface PendingWrite {
-    readonly attempt: string;
-    readonly content?: string;
-    readonly kind: "post" | "endNote" | "finalNote";
-    readonly version: string;
-    readonly started: number;
-    readonly parent?: string;
-    readonly slot?: number;
-    readonly result?: string;
-    readonly manual: boolean;
-}
-
+export type { PendingWrite };
 export type { PublicationWindow };
 export interface WriteJournal {
     readonly window: (name: string) => Promise<PublicationWindow>;
@@ -277,6 +259,8 @@ export interface WriteJournal {
 }
 
 export interface RotationPorts {
+    readonly now: () => number;
+    readonly nextAttempt: () => string;
     readonly journal: WriteJournal;
     readonly appliedThreadConfigs: AppliedThreadConfigs;
     /** Where own text changes are recorded. */

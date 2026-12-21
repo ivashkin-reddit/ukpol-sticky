@@ -1,17 +1,8 @@
 import type { UiResponse } from "@devvit/web/shared";
 import type { Moderator, NotAModerator } from "../../access/index.js";
-import { readLatestChanges } from "../../changes/index.js";
 import type { Change } from "../../changes/index.js";
-import { accessPorts, changesPorts, configurationPorts, rotationPorts } from "../../composition/index.js";
-import type {
-    ChangesContext,
-    ConfigurationContext,
-    RotationContext,
-    ModeratorsContext,
-} from "../../composition/index.js";
-import { getThreadConfigsStatus } from "../../configuration/index.js";
+import type { StatusContext } from "../../composition/index.js";
 import type { ThreadConfigsStatus } from "../../configuration/index.js";
-import { findLivePostLink, getThreadStatuses } from "../../rotation/index.js";
 import type { LivePostLink, ThreadStatuses } from "../../rotation/index.js";
 import { layOutStatus, STATUS_FORM_NAME } from "./statusForm.js";
 import { describeShownStatus } from "./statusText.js";
@@ -22,8 +13,7 @@ import { describeShownStatus } from "./statusText.js";
 
 /** What a status form submission asks for: the thread config whose live post to open, or none. */
 export type StatusFormEvent = Readonly<{ configName?: string | undefined }>;
-
-export type StatusContext = ChangesContext & ConfigurationContext & ModeratorsContext & RotationContext;
+export type { StatusContext };
 
 // A live post opens at Reddit's web origin followed by its permalink, never at a URL from the request.
 const REDDIT_ORIGIN = "https://www.reddit.com";
@@ -37,9 +27,9 @@ function refuse(caller: NotAModerator, subredditName: string): UiResponse {
 }
 
 /** The latest changes; a history that cannot be read is logged and shown as such, never hiding the rest. */
-async function readChanges(now: Date, context: ChangesContext): Promise<readonly Change[] | "unreadable"> {
+async function readChanges(now: Date, context: StatusContext): Promise<readonly Change[] | "unreadable"> {
     try {
-        return await readLatestChanges(LATEST_CHANGES, now, changesPorts(context));
+        return await context.readLatestChanges(LATEST_CHANGES, now);
     } catch (error: unknown) {
         console.error("The status could not read the change history:", error);
         return "unreadable";
@@ -56,7 +46,7 @@ async function readThreads(
         return undefined;
     }
 
-    return await getThreadStatuses(list.kind === "readable" ? list.configs : [], rotationPorts(context));
+    return await context.getThreadStatuses(list.kind === "readable" ? list.configs : []);
 }
 
 async function showStatus(
@@ -65,10 +55,7 @@ async function showStatus(
     notice: string | undefined,
 ): Promise<UiResponse> {
     const now = new Date();
-    const [threadConfigs, changes] = await Promise.all([
-        getThreadConfigsStatus(configurationPorts(context)),
-        readChanges(now, context),
-    ]);
+    const [threadConfigs, changes] = await Promise.all([context.getThreadConfigsStatus(), readChanges(now, context)]);
     const threads = await readThreads(threadConfigs, context);
     console.log(describeShownStatus(moderator.username, threads));
     const form = layOutStatus({ now, threadConfigs, threads, notice, changes });
@@ -81,7 +68,7 @@ function navigateTo(link: LivePostLink, configName: string, moderator: Moderator
 }
 
 async function openLivePost(configName: string, moderator: Moderator, context: StatusContext): Promise<UiResponse> {
-    const link = await findLivePostLink(configName, rotationPorts(context)).catch((error: unknown): "unreadable" => {
+    const link = await context.findLivePostLink(configName).catch((error: unknown): "unreadable" => {
         console.error(
             `Could not open the live post of thread config ${configName} for u/${moderator.username}:`,
             error,
@@ -99,7 +86,7 @@ async function openLivePost(configName: string, moderator: Moderator, context: S
 
 /** The mod-only menu item: the status, for a moderator. */
 export async function onStatusMenu(_event: unknown, context: StatusContext): Promise<UiResponse> {
-    const caller = await accessPorts(context).identifyCaller();
+    const caller = await context.identifyCaller();
     return caller.kind === "moderator"
         ? await showStatus(caller.moderator, context, undefined)
         : refuse(caller, context.subredditName);
@@ -107,7 +94,7 @@ export async function onStatusMenu(_event: unknown, context: StatusContext): Pro
 
 /** The status form's submission: opens the chosen thread config's live post, or shows the status again. */
 export async function onStatusForm(event: StatusFormEvent, context: StatusContext): Promise<UiResponse> {
-    const caller = await accessPorts(context).identifyCaller();
+    const caller = await context.identifyCaller();
     if (caller.kind !== "moderator") {
         return refuse(caller, context.subredditName);
     }

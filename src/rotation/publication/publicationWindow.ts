@@ -1,34 +1,35 @@
 import { publicationDeadline, recentPublications, recordPublication } from "../domain/publicationRules.js";
-import type { PendingWrite, WriteJournal, RotationPorts } from "../ports.js";
+import type { PendingWrite, RotationPorts } from "../ports.js";
 
-export async function finishRecheck(name: string, journal: WriteJournal): Promise<void> {
-    const state = await journal.window(name);
-    const now = Date.now();
+type WindowPorts = Pick<RotationPorts, "journal" | "now">;
+export async function finishRecheck(name: string, ports: WindowPorts): Promise<void> {
+    const state = await ports.journal.window(name);
+    const now = ports.now();
     if (state.held && publicationDeadline(state, now) === undefined) {
-        await journal.saveWindow(name, { posts: recentPublications(state, now), held: false });
+        await ports.journal.saveWindow(name, { posts: recentPublications(state, now), held: false });
     }
 }
 
-export async function heldUntil(name: string, { journal }: Pick<RotationPorts, "journal">): Promise<Date | undefined> {
-    const state = await journal.window(name);
-    return state.held ? publicationDeadline(state, Date.now()) : undefined;
+export async function heldUntil(name: string, ports: WindowPorts): Promise<Date | undefined> {
+    const state = await ports.journal.window(name);
+    return state.held ? publicationDeadline(state, ports.now()) : undefined;
 }
 
-export async function rememberPublication(name: string, write: PendingWrite, journal: WriteJournal): Promise<void> {
+export async function rememberPublication(name: string, write: PendingWrite, ports: WindowPorts): Promise<void> {
     if (write.manual) {
         return;
     }
-    const state = await journal.window(name);
+    const state = await ports.journal.window(name);
     const post = { attempt: write.attempt, started: write.started };
-    await journal.saveWindow(name, recordPublication(state, post, Date.now()));
+    await ports.journal.saveWindow(name, recordPublication(state, post, ports.now()));
 }
 
 export async function guardPublication(
     name: string,
-    ports: Pick<RotationPorts, "journal" | "notifyModerators">,
+    ports: Pick<RotationPorts, "journal" | "notifyModerators" | "now">,
 ): Promise<"publish" | "held" | "skipped"> {
     const state = await ports.journal.window(name);
-    const until = publicationDeadline(state, Date.now());
+    const until = publicationDeadline(state, ports.now());
     if (until === undefined) {
         return "publish";
     }

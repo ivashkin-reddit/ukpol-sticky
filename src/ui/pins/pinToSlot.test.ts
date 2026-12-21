@@ -11,19 +11,20 @@ import { fieldNamed } from "../../../tests/support/formFields.js";
 import { STICKY_CONFIG } from "../../../tests/support/rotationFixtures.js";
 import { silenceConsole } from "../../../tests/support/silenceConsole.js";
 import type { Caller } from "../../access/index.js";
-import { highlightsPorts, rotationPorts } from "../../composition/index.js";
-import type * as Composition from "../../composition/index.js";
-import type { DevvitContext } from "../../composition/index.js";
+import { bindPin } from "../../composition/index.js";
+import { highlightsPorts, managedLookup } from "../../composition/ports.js";
+import type * as Composition from "../../composition/ports.js";
+import type { DevvitContext } from "../../composition/ports.js";
 import type { Highlight } from "../../highlights/index.js";
 import { layOutPinForm } from "./pinForm.js";
 import type { PinView } from "./pinForm.js";
 import { onPinForm, onPinMenu } from "./pinToSlot.js";
 import type { PinFormEvent } from "./pinToSlot.js";
 
-vi.mock(import("../../composition/index.js"), async (importOriginal): Promise<Partial<typeof Composition>> => ({
+vi.mock(import("../../composition/ports.js"), async (importOriginal): Promise<Partial<typeof Composition>> => ({
     accessPorts: (await importOriginal()).accessPorts,
     highlightsPorts: vi.fn<typeof highlightsPorts>(),
-    rotationPorts: vi.fn<typeof rotationPorts>(),
+    managedLookup: vi.fn<typeof managedLookup>(),
 }));
 
 // Unit tests run in milliseconds; a second is far beyond any legitimate run.
@@ -54,7 +55,7 @@ function pinWorld(caller: Caller, initial: readonly Highlight[] = unlabelled("t3
         managedPostLock: fakeManagedPostLock(busy),
         changeHistory: history.store,
     });
-    vi.mocked(rotationPorts).mockReturnValue(rotation.ports);
+    vi.mocked(managedLookup).mockReturnValue(rotation.ports);
     return { context, highlights, history };
 }
 
@@ -83,7 +84,7 @@ describe(onPinMenu, (): void => {
         const warnSpy = silenceConsole("warn");
         const world = pinWorld({ kind: "other", username: "someone" });
 
-        await expect(onPinMenu({ postId: "t3_ama" }, world.context)).resolves.toStrictEqual({
+        await expect(onPinMenu({ postId: "t3_ama" }, bindPin(world.context))).resolves.toStrictEqual({
             showToast: "Only moderators of r/testsub can pin with Sticky Manager.",
         });
         expect(warnSpy).toHaveBeenCalledExactlyOnceWith(
@@ -101,7 +102,7 @@ describe(onPinMenu, (): void => {
             const warnSpy = silenceConsole("warn");
             const world = pinWorld({ kind: "moderator", moderator: { username: "wiki_mod", permissions: ["wiki"] } });
 
-            await expect(onPinMenu({ postId: "t3_ama" }, world.context)).resolves.toStrictEqual({
+            await expect(onPinMenu({ postId: "t3_ama" }, bindPin(world.context))).resolves.toStrictEqual({
                 showToast: "Pinning with Sticky Manager needs the Everything or Posts moderator permission.",
             });
             expect(warnSpy).toHaveBeenCalledExactlyOnceWith(
@@ -119,7 +120,7 @@ describe(onPinMenu, (): void => {
 
             const world = pinWorld(POSTER);
 
-            await expect(onPinMenu({ postId }, world.context)).resolves.toStrictEqual({
+            await expect(onPinMenu({ postId }, bindPin(world.context))).resolves.toStrictEqual({
                 showToast: "That post is not in r/testsub.",
             });
         },
@@ -130,7 +131,7 @@ describe(onPinMenu, (): void => {
 
         const world = pinWorld(POSTER);
 
-        await expect(onPinMenu({ postId: "t3_ama" }, world.context)).resolves.toStrictEqual(formFor({}));
+        await expect(onPinMenu({ postId: "t3_ama" }, bindPin(world.context))).resolves.toStrictEqual(formFor({}));
     });
 
     it("notes a managed thread's live post", TEST_OPTIONS, async (): Promise<void> => {
@@ -138,7 +139,7 @@ describe(onPinMenu, (): void => {
 
         const world = pinWorld(POSTER);
 
-        await expect(onPinMenu({ postId: "t3_live" }, world.context)).resolves.toStrictEqual(
+        await expect(onPinMenu({ postId: "t3_live" }, bindPin(world.context))).resolves.toStrictEqual(
             formFor({
                 post: { id: "t3_live", title: "Title of t3_live" },
                 managedBy: { configName: "sticky-thread", pin: { kind: "keepSlot" } },
@@ -154,7 +155,7 @@ describe(onPinForm, (): void => {
         const logSpy = silenceConsole("log");
         const world = pinWorld(POSTER);
 
-        await expect(onPinForm(FORM, world.context)).resolves.toStrictEqual({
+        await expect(onPinForm(FORM, bindPin(world.context))).resolves.toStrictEqual({
             showToast: 'Pinned "Title of t3_ama" to slot 2.',
         });
         expect(logSpy).toHaveBeenCalledExactlyOnceWith("u/mod_user pinned post t3_ama to slot 2 (Event).");
@@ -180,7 +181,9 @@ describe(onPinForm, (): void => {
             const logSpy = silenceConsole("log");
             const world = pinWorld(POSTER, [...unlabelled("t3_w"), { postId: "t3_ama", label: "event" }]);
 
-            await expect(onPinForm(FORM, world.context)).resolves.toStrictEqual({ showToast: "Nothing to change." });
+            await expect(onPinForm(FORM, bindPin(world.context))).resolves.toStrictEqual({
+                showToast: "Nothing to change.",
+            });
             expect(world.history.add).not.toHaveBeenCalled();
             expect(logSpy).toHaveBeenCalledExactlyOnceWith(
                 "u/mod_user chose what post t3_ama already had, so Pin to slot changed nothing.",
@@ -203,7 +206,7 @@ describe(onPinForm, (): void => {
             const logSpy = silenceConsole("log");
             const world = pinWorld(POSTER);
 
-            await expect(onPinForm({ ...FORM, ...choice }, world.context)).resolves.toStrictEqual(formFor({}));
+            await expect(onPinForm({ ...FORM, ...choice }, bindPin(world.context))).resolves.toStrictEqual(formFor({}));
             expect(world.highlights.pin).not.toHaveBeenCalled();
             expect(logSpy).toHaveBeenCalledExactlyOnceWith(
                 "Showed the pin form for post t3_ama to u/mod_user again: its slot or label is not one the form offers.",
@@ -217,7 +220,9 @@ describe(onPinForm, (): void => {
         silenceConsole("log");
         const world = pinWorld(POSTER, unlabelled("t3_ama"));
 
-        await expect(onPinForm({ ...FORM, slot: "none", label: "none" }, world.context)).resolves.toStrictEqual({
+        await expect(
+            onPinForm({ ...FORM, slot: "none", label: "none" }, bindPin(world.context)),
+        ).resolves.toStrictEqual({
             showToast: 'Unpinned "Title of t3_ama".',
         });
     });
@@ -234,7 +239,7 @@ describe(onPinForm, (): void => {
             const logSpy = silenceConsole("log");
             const six = unlabelled("t3_a", "t3_b", "t3_c", "t3_d", "t3_e", "t3_f");
             const world = pinWorld(POSTER, six);
-            const response = await onPinForm({ ...FORM, confirmUnpin }, world.context);
+            const response = await onPinForm({ ...FORM, confirmUnpin }, bindPin(world.context));
 
             expect(response.showForm?.form.description).toBe(
                 'Pin this post into one of the subreddit\'s six highlight slots, or unpin it. Pinning this post unpins "Title of t3_f": choose below what to do.',
@@ -257,7 +262,7 @@ describe(onPinForm, (): void => {
             const logSpy = silenceConsole("log");
             const world = pinWorld(POSTER, unlabelled("t3_a", "t3_b", "t3_c", "t3_d", "t3_e", "t3_f"));
 
-            await expect(onPinForm({ ...FORM, confirmUnpin: "keep" }, world.context)).resolves.toStrictEqual({
+            await expect(onPinForm({ ...FORM, confirmUnpin: "keep" }, bindPin(world.context))).resolves.toStrictEqual({
                 showToast: 'Nothing pinned: "Title of t3_f" stays pinned.',
             });
             expect(world.highlights.pin).not.toHaveBeenCalled();
@@ -273,7 +278,7 @@ describe(onPinForm, (): void => {
         const logSpy = silenceConsole("log");
         const world = pinWorld(POSTER, unlabelled("t3_w"), true);
 
-        await expect(onPinForm(FORM, world.context)).resolves.toStrictEqual({
+        await expect(onPinForm(FORM, bindPin(world.context))).resolves.toStrictEqual({
             showToast: "That thread is being refreshed. Try again in a minute.",
         });
         expect(logSpy).toHaveBeenCalledExactlyOnceWith(
@@ -286,7 +291,7 @@ describe(onPinForm, (): void => {
 
         const world = pinWorld(POSTER);
 
-        await expect(onPinForm({ ...FORM, postId: "t3_foreign" }, world.context)).resolves.toStrictEqual({
+        await expect(onPinForm({ ...FORM, postId: "t3_foreign" }, bindPin(world.context))).resolves.toStrictEqual({
             showToast: "That post is not in r/testsub.",
         });
     });

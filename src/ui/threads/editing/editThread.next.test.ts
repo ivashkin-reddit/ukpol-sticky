@@ -1,8 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
 import { silenceConsole } from "../../../../tests/support/silenceConsole.js";
 import { REGULAR_MT, shown, threadsWorld } from "../../../../tests/support/threadsWorld.js";
-import type { configurationPorts, rotationPorts } from "../../../composition/index.js";
-import type * as Composition from "../../../composition/index.js";
+import { bindThreads } from "../../../composition/index.js";
+import type { configurationPorts, rotationPorts } from "../../../composition/ports.js";
+import type * as Composition from "../../../composition/ports.js";
 import { fingerprint } from "../../../configuration/index.js";
 import type { ThreadConfig } from "../../../configuration/index.js";
 import { settingsFieldFingerprints } from "../fields/threadMerge.js";
@@ -13,7 +14,7 @@ import type { ThreadFormEvent } from "./editThread.js";
 // What follows a thread form's save when Reddit cannot show the form its Then opens: the save stands, so the answer
 // says so, rather than the route's "could not save that change".
 
-vi.mock(import("../../../composition/index.js"), async (importOriginal): Promise<Partial<typeof Composition>> => ({
+vi.mock(import("../../../composition/ports.js"), async (importOriginal): Promise<Partial<typeof Composition>> => ({
     accessPorts: (await importOriginal()).accessPorts,
     configurationPorts: vi.fn<typeof configurationPorts>(),
     rotationPorts: vi.fn<typeof rotationPorts>(),
@@ -60,7 +61,7 @@ describe("a thread form whose next form cannot open", (): void => {
             const world = threadsWorld();
             world.rotation.posts.get.mockRejectedValue(REDDIT_FAILURE);
 
-            await expect(onThreadForm(submitted(then), world.context)).resolves.toStrictEqual({
+            await expect(onThreadForm(submitted(then), bindThreads(world.context))).resolves.toStrictEqual({
                 showToast: `${SAVED} Sticky Manager could not open ${form}; open regular-mt again from Sticky Manager threads.`,
             });
             expect(storedNamed(world.configuration.storedConfigs(), "regular-mt")?.title).toBe("New title");
@@ -82,7 +83,9 @@ describe("a thread form whose next form cannot open", (): void => {
             silenceConsole("log");
             const world = threadsWorld();
 
-            const form = shown(await onThreadForm({ ...submitted(then), title: REGULAR_MT.title }, world.context));
+            const form = shown(
+                await onThreadForm({ ...submitted(then), title: REGULAR_MT.title }, bindThreads(world.context)),
+            );
 
             expect(form.form).toBe(name);
             expect(form.description).toContain("Nothing to change.");
@@ -99,7 +102,7 @@ describe("a thread form whose next form cannot open", (): void => {
             const world = threadsWorld();
             world.configuration.threadConfigStore.begin.mockRejectedValue(REDDIT_FAILURE);
 
-            await expect(onThreadForm(submitted("save-text"), world.context)).rejects.toBe(REDDIT_FAILURE);
+            await expect(onThreadForm(submitted("save-text"), bindThreads(world.context))).rejects.toBe(REDDIT_FAILURE);
             expect(storedNamed(world.configuration.storedConfigs(), "regular-mt")?.title).toBe(REGULAR_MT.title);
         },
     );

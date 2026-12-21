@@ -1,7 +1,5 @@
 import type { UiResponse } from "@devvit/web/shared";
 import type { Moderator } from "../../../access/index.js";
-import { rotationPorts } from "../../../composition/index.js";
-import { rotateThreadNow } from "../../../rotation/index.js";
 import type { RotateNowOutcome } from "../../../rotation/index.js";
 import { FORM_UNREADABLE_NOTICE } from "../../shared/displayText.js";
 import { ROTATE_NOW } from "../fields/threadFields.js";
@@ -68,7 +66,7 @@ async function decide(
     const { confirm, moderator } = submission;
     if (confirm === ROTATE_NOW.rotate) {
         const request = { configName: token.configName, livePostId: token.postId, moderator: moderator.username };
-        return answer(await rotateThreadNow(request, rotationPorts(context)), token, moderator);
+        return answer(await context.rotateThreadNow(request), token, moderator);
     }
 
     if (confirm === ROTATE_NOW.keep) {

@@ -1,10 +1,10 @@
 import type { UiResponse } from "@devvit/web/shared";
 import { isEqual } from "lodash";
 import type { Moderator } from "../../../access/index.js";
-import type { ChangeOutcome, ThreadConfig, ThreadSettings } from "../../../configuration/index.js";
-import { fingerprint } from "../../../configuration/index.js";
+import { fingerprint, THREAD_INTENTS, reviewMode, lifecycleAfter, chosenIntent } from "../../../configuration/index.js";
+import type { ChangeOutcome, ThreadConfig, ThreadSettings, ThreadIntent } from "../../../configuration/index.js";
 import type { FieldHelp } from "../../shared/selectFields.js";
-import { settingsValuesOf, THEN, THREAD_FORM_PLACES, THREAD_FORM_SETTINGS } from "../fields/threadFields.js";
+import { settingsValuesOf, THREAD_FORM_PLACES, THREAD_FORM_SETTINGS } from "../fields/threadFields.js";
 import type { SettingsValues } from "../fields/threadFields.js";
 import { mergeOver } from "../fields/threadMerge.js";
 import { readSettings, submittedSettings } from "../fields/threadSettings.js";
@@ -18,10 +18,8 @@ import {
     repeatedToast,
     savedToast,
 } from "../fields/threadText.js";
-import { reviewMode, lifecycleAfter, thenChoices } from "../fields/threadThen.js";
-import type { Then } from "../fields/threadThen.js";
 import type { ThreadToken } from "../fields/threadTokens.js";
-import { saveOrReview, showPreview } from "../forms/reviewStart.js";
+import { showPreview } from "../forms/reviewStart.js";
 import type { ThreadsContext } from "../forms/threadAccess.js";
 import { authorise } from "../forms/threadAccess.js";
 import type { MergedReshow, Reshow } from "../forms/threadAnswers.js";
@@ -42,7 +40,7 @@ interface SettingsSave {
     readonly review: string | undefined;
     readonly moderator: Moderator;
     readonly configName: string;
-    readonly then: Then;
+    readonly then: ThreadIntent;
     readonly values: SettingsValues;
     /** The fields' fingerprints as the form opened, which a form shown again after a conflict merges by. */
     readonly opened: readonly string[];
@@ -76,28 +74,28 @@ async function openAfterSave(
 async function next(submitted: SettingsSave, toast: string, context: ThreadsContext): Promise<UiResponse> {
     const { configName } = submitted;
     switch (submitted.then) {
-        case THEN.saveThenText:
+        case THREAD_INTENTS.saveThenText:
             return await openAfterSave(submitted, {
                 form: NEXT_FORMS.text,
                 toast,
                 open: async (): Promise<UiResponse> => await showText(configName, noticed(toast), context),
             });
-        case THEN.saveThenLivePostText:
+        case THREAD_INTENTS.saveThenLivePostText:
             return await openAfterSave(submitted, {
                 form: NEXT_FORMS.livePostText,
                 toast,
                 open: async (): Promise<UiResponse> => await showLivePostText(configName, noticed(toast), context),
             });
-        case THEN.preview:
-        case THEN.save:
-        case THEN.saveAndPause:
-        case THEN.saveAndResume:
-        case THEN.saveAndSunset:
-        case THEN.saveAndCancelSunset:
-        case THEN.saveAndStartAgain:
-        case THEN.rotateNow:
-        case THEN.endNow:
-        case THEN.delete:
+        case THREAD_INTENTS.preview:
+        case THREAD_INTENTS.save:
+        case THREAD_INTENTS.saveAndPause:
+        case THREAD_INTENTS.saveAndResume:
+        case THREAD_INTENTS.saveAndSunset:
+        case THREAD_INTENTS.saveAndCancelSunset:
+        case THREAD_INTENTS.saveAndStartAgain:
+        case THREAD_INTENTS.rotateNow:
+        case THREAD_INTENTS.endNow:
+        case THREAD_INTENTS.delete:
             return { showToast: toast };
     }
 }
@@ -158,7 +156,7 @@ async function commitSettings(
     context: ThreadsContext,
 ): Promise<UiResponse> {
     const { configName } = request.token;
-    const outcome = await saveOrReview(
+    const outcome = await context.saveOrReview(
         {
             change: { kind: "edit", configName, settings: request.settings },
             expected: { kind: "thread", configName, fingerprint: request.token.fingerprint },
@@ -166,7 +164,6 @@ async function commitSettings(
             dropOwnText: false,
         },
         { review: submitted.review, mode: reviewMode(submitted.then) },
-        context,
     );
     if (outcome.kind === "preview") {
         return showPreview(
@@ -176,7 +173,7 @@ async function commitSettings(
                 context,
             ),
             outcome.data,
-            submitted.then === THEN.preview,
+            submitted.then === THREAD_INTENTS.preview,
         );
     }
     return await answer(outcome, submitted, context);
@@ -188,7 +185,7 @@ async function commitSettings(
  */
 async function showInvalid(
     submission: ThreadSubmission,
-    again: Readonly<{ help: FieldHelp; notice: string | undefined; then: Then | undefined }>,
+    again: Readonly<{ help: FieldHelp; notice: string | undefined; then: ThreadIntent | undefined }>,
     context: ThreadsContext,
 ): Promise<UiResponse> {
     const { moderator, token, event } = submission;
@@ -199,7 +196,11 @@ async function showInvalid(
 }
 
 /** Reads the submitted settings and saves them, with what `then` does to the thread's lifecycle. */
-async function saveSettings(submission: ThreadSubmission, then: Then, context: ThreadsContext): Promise<UiResponse> {
+async function saveSettings(
+    submission: ThreadSubmission,
+    then: ThreadIntent,
+    context: ThreadsContext,
+): Promise<UiResponse> {
     const { event, token, moderator } = submission;
     const read = readSettings(event);
     if (read.kind === "invalid") {
@@ -228,27 +229,19 @@ type ThreadSubmission = Readonly<{
     moderator: Moderator;
 }>;
 
-/**
- * The Then chosen, if the form may submit it. A form opened on the thread as it stands may submit only what the thread
- * offers now (a live post's own choices whether or not it has one now: their forms answer for one gone since). A form
- * opened before a change since may submit any choice: the change path's fingerprint check answers its save, as a
- * repeat of its own delivery or a conflict, and a form it opens shows the thread as it stands.
- */
-function chosenThen(submission: ThreadSubmission): Then | undefined {
-    const { event, token, current } = submission;
-    const offered = token.fingerprint === fingerprint(current) ? thenChoices(current, true) : Object.values(THEN);
-    return offered.find((choice: Then): boolean => choice === event.then);
-}
-
 /** Opens the delete, End now or Rotate now form, saying whether the thread form held unsaved changes; else saves. */
-async function openOrSave(submission: ThreadSubmission, then: Then, context: ThreadsContext): Promise<UiResponse> {
+async function openOrSave(
+    submission: ThreadSubmission,
+    then: ThreadIntent,
+    context: ThreadsContext,
+): Promise<UiResponse> {
     const { event, current } = submission;
     const unsaved = !isEqual(submittedSettings(event), settingsValuesOf(current));
-    if (then === THEN.delete) {
+    if (then === THREAD_INTENTS.delete) {
         return await showDelete(current, unsaved, context);
     }
 
-    if (then === THEN.endNow) {
+    if (then === THREAD_INTENTS.endNow) {
         return await showEndNow(
             current,
             { unsavedEdits: unsaved, finalNote: undefined, help: {}, notice: undefined },
@@ -256,7 +249,7 @@ async function openOrSave(submission: ThreadSubmission, then: Then, context: Thr
         );
     }
 
-    if (then === THEN.rotateNow) {
+    if (then === THREAD_INTENTS.rotateNow) {
         return await showRotateNow(current, unsaved, context);
     }
 
@@ -268,7 +261,11 @@ async function openOrSave(submission: ThreadSubmission, then: Then, context: Thr
  * other choice; a choice the form may not submit shows it again.
  */
 async function actOn(submission: ThreadSubmission, context: ThreadsContext): Promise<UiResponse> {
-    const then = chosenThen(submission);
+    const then = chosenIntent(
+        submission.current,
+        submission.token.fingerprint === fingerprint(submission.current),
+        submission.event.then,
+    );
     return then === undefined
         ? await showInvalid(submission, { help: {}, notice: NOT_OFFERED_NOTICE, then: undefined }, context)
         : await openOrSave(submission, then, context);

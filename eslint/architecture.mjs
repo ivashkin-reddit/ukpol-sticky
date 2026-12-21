@@ -6,12 +6,18 @@ import { inboundElements, inboundPolicies, UI } from "./inbound.mjs";
 // Architecture, as AGENTS.md ("Architecture") describes it, enforced by eslint-plugin-boundaries: every file under
 // src and tests belongs to an element, and an import between elements is an error unless a policy below allows it.
 
-// The capability modules under src, in dependency order: each may import only modules before it, through their
-// index.ts. A new module joins this list.
-const MODULE_ORDER = ["notifications", "changes", "highlights", "configuration", "rotation"];
-
-// Access is independent of the ordered managed-thread modules. Unregistered folders and loose files fail lint.
-const CAPABILITY = `src/@(access|${MODULE_ORDER.join("|")})`;
+// A dependency is a deliberate business relationship. Independent capabilities stay independent.
+const DEPENDENCIES = {
+    access: [],
+    changes: [],
+    notifications: [],
+    highlights: ["changes"],
+    configuration: ["changes", "notifications"],
+    rotation: ["configuration", "changes", "highlights", "notifications"],
+    moderation: ["configuration", "rotation"],
+    maintenance: ["configuration", "rotation"],
+};
+const CAPABILITY = `src/@(${Object.keys(DEPENDENCIES).join("|")})`;
 /** @type {import("eslint-plugin-boundaries").ElementDescriptors} */
 const ELEMENTS = [
     // Devvit's context types, for adapters and the edge only.
@@ -55,17 +61,37 @@ const policies = [
             ],
         },
     },
+    { from: { element: { type: "domain" } }, disallow: { to: { module: { origin: ["external", "core"] } } } },
+    {
+        from: { element: { type: "domain" } },
+        allow: { to: { module: { source: ["date-fns", "date-fns/*", "@date-fns/utc", "lodash", "ajv", "yaml"] } } },
+    },
+    {
+        from: {
+            element: { type: "domain", captured: { module: "configuration" }, fileInternalPath: "fingerprint.ts" },
+        },
+        allow: { to: { module: { source: "node:crypto" } } },
+    },
+    {
+        from: { element: { type: "domain", captured: { module: ["configuration", "rotation", "highlights"] } } },
+        allow: {
+            to: { element: { type: "module", captured: { module: "highlights" }, fileInternalPath: "limits.ts" } },
+        },
+    },
+    {
+        from: { element: { type: "module", captured: { module: "highlights" }, fileInternalPath: "limits.ts" } },
+        disallow: { to: { module: { origin: ["local", "external", "core"] } } },
+    },
     ...inboundPolicies,
 ];
 
-// Between modules, imports point one way, to the index.ts of a module earlier in MODULE_ORDER. Domain code takes
-// only types from them; values reach it as arguments.
-for (const [index, moduleName] of MODULE_ORDER.entries()) {
-    if (index > 0) {
+// A domain can use types from a declared dependency. Values arrive through application code.
+for (const [moduleName, dependencies] of Object.entries(DEPENDENCIES)) {
+    if (dependencies.length > 0) {
         const earlierInterfaces = {
             element: {
                 type: "module",
-                captured: { module: MODULE_ORDER.slice(0, index) },
+                captured: { module: dependencies },
                 fileInternalPath: INTERFACE,
             },
         };
@@ -202,6 +228,22 @@ export const architecture = defineConfig(
     {
         files: [SHOWN_TEXT],
         rules: { "no-restricted-syntax": ["error", CHANGE_PATH_RESTRICTION, UI_STORAGE_RESTRICTION] },
+    },
+    {
+        files: ["src/*/domain/**/*.ts"],
+        ignores: ["**/*.test.ts"],
+        rules: {
+            "no-restricted-syntax": [
+                "error",
+                CHANGE_PATH_RESTRICTION,
+                SHOWN_TEXT_RESTRICTION,
+                {
+                    selector:
+                        ":matches(CallExpression[callee.object.name='Date'][callee.property.name='now'], CallExpression[callee.object.name='Math'][callee.property.name='random'], NewExpression[callee.name='Date'][arguments.length=0], MemberExpression[object.name=/^(console|globalThis|process|crypto|performance)$/])",
+                    message: "Pass time, identity and external observations to domain rules explicitly.",
+                },
+            ],
+        },
     },
     {
         files: ARCHITECTURE_FILES,

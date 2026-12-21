@@ -6,6 +6,8 @@ export type ForgetPorts = Pick<
     | "appliedThreadConfigs"
     | "highlights"
     | "journal"
+    | "now"
+    | "nextAttempt"
     | "livePosts"
     | "posts"
     | "refreshJobs"

@@ -1,6 +1,6 @@
 import { redis } from "@devvit/web/server";
 import { describe, expect } from "vitest";
-import { changesPorts, rotationPorts } from "../src/composition/index.js";
+import { changesPorts, rotationPorts } from "../src/composition/ports.js";
 import { forgetDeletedPost } from "../src/rotation/index.js";
 import { onPostDelete } from "../src/server/triggers.js";
 import { describeChanges } from "../src/ui/status/changeText.js";

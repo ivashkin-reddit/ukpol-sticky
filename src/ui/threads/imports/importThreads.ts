@@ -1,12 +1,6 @@
 import type { UiResponse } from "@devvit/web/shared";
 import type { Moderator } from "../../../access/index.js";
-import { configurationPorts } from "../../../composition/index.js";
-import {
-    changeThreadConfigs,
-    describeImport,
-    describeTextProblem,
-    MAX_PASTE_LENGTH,
-} from "../../../configuration/index.js";
+import { describeTextProblem, MAX_PASTE_LENGTH } from "../../../configuration/index.js";
 import type { ChangeOutcome, ImportSource, ImportSummary } from "../../../configuration/index.js";
 import { FORM_UNREADABLE_NOTICE } from "../../shared/displayText.js";
 import { NEXT, REVISION_PREFIX, SOURCE_PASTE, THREAD_FIELDS, THREAD_FORM_NAMES } from "../fields/threadFields.js";
@@ -113,7 +107,7 @@ async function summariseSubmitted(values: ImportValues, context: ThreadsContext)
         );
     }
 
-    const described = await describeImport(source, configurationPorts(context));
+    const described = await context.describeImport(source);
     return await showDescribed(described, { values, source, notice: undefined }, context);
 }
 
@@ -143,7 +137,7 @@ async function describeAgain(
     context: ThreadsContext,
 ): Promise<UiResponse> {
     const submission = { ...confirmed.submission, notice };
-    const described = await describeImport(submission.source, configurationPorts(context));
+    const described = await context.describeImport(submission.source);
     return await showDescribed(described, submission, context);
 }
 
@@ -173,20 +167,17 @@ async function answer(outcome: ChangeOutcome, confirmed: Confirmed, context: Thr
 
 async function replaceAll(confirmed: Confirmed, context: ThreadsContext): Promise<UiResponse> {
     const { source } = confirmed.submission;
-    const outcome = await changeThreadConfigs(
-        {
-            change: {
-                kind: "replace",
-                configs: confirmed.summary.configs,
-                source: "import",
-                revisionId: source.kind === "revision" ? source.revisionId : undefined,
-            },
-            expected: { kind: "list", fingerprint: confirmed.token.listFingerprint },
-            moderator: confirmed.moderator.username,
-            dropOwnText: false,
+    const outcome = await context.changeThreadConfigs({
+        change: {
+            kind: "replace",
+            configs: confirmed.summary.configs,
+            source: "import",
+            revisionId: source.kind === "revision" ? source.revisionId : undefined,
         },
-        configurationPorts(context),
-    );
+        expected: { kind: "list", fingerprint: confirmed.token.listFingerprint },
+        moderator: confirmed.moderator.username,
+        dropOwnText: false,
+    });
     return await answer(outcome, confirmed, context);
 }
 
@@ -238,7 +229,7 @@ async function confirmSubmitted(
     }
 
     const submission = { values, source, notice: undefined };
-    const summary = await describeImport(source, configurationPorts(context));
+    const summary = await context.describeImport(source);
     return summary.kind === "summary"
         ? await confirm({ ...request, submission, summary }, request.event.next, context)
         : await showDescribed(summary, submission, context);

@@ -2,7 +2,7 @@
 // pinned posts. Pinning a post puts it first; past six, Reddit drops the last. old.reddit shows the first two as its
 // stickies.
 
-export const MAX_HIGHLIGHTS = 6;
+import { MAX_HIGHLIGHTS } from "../limits.js";
 /** Slots 1 and 2: the two stickies old.reddit shows. */
 export const OLD_REDDIT_SLOTS = 2;
 

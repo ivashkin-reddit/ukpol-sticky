@@ -28,7 +28,7 @@ type ThreadCheckFailure = Readonly<{ configName: string; error: unknown }>;
 
 async function takeSnapshot(ports: CheckPorts): Promise<CheckSnapshot> {
     return {
-        now: new Date(),
+        now: new Date(ports.now()),
         pending: await ports.refreshJobs.pending(),
         livePostIds: await ports.livePosts.all(),
         handovers: await ports.livePosts.handovers(),
@@ -145,7 +145,7 @@ async function checkHeld(name: string, snapshot: CheckSnapshot, ports: CheckPort
     if (!state.held) {
         return false;
     }
-    const until = publicationDeadline(state, Date.now());
+    const until = publicationDeadline(state, ports.now());
     if (until === undefined) {
         await requestThreadRefresh(name, ports);
     } else if (!pendingRunTimesOf(name, snapshot).some((at: Date): boolean => at.getTime() === until.getTime())) {

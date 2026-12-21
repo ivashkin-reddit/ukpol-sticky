@@ -1,7 +1,7 @@
+import { alertOnce } from "../notifications/index.js";
 import { MAX_RUNNING } from "./domain/listProblems.js";
 import { lifecycleOf } from "./domain/threadConfig.js";
 import type { ThreadConfig } from "./domain/threadConfig.js";
-import { alertOnce } from "./latchedAlert.js";
 import type { ConfigurationPorts } from "./ports.js";
 
 // At most ten threads run at once. The upgrade can leave more running; moderators are alerted until they are ten.

@@ -1,7 +1,5 @@
 import type { UiResponse } from "@devvit/web/shared";
 import type { Moderator } from "../../../access/index.js";
-import { rotationPorts } from "../../../composition/index.js";
-import { endThreadNow } from "../../../rotation/index.js";
 import type { EndNowOutcome } from "../../../rotation/index.js";
 import type { FieldHelp } from "../../shared/selectFields.js";
 import { END_NOW, THREAD_FIELDS } from "../fields/threadFields.js";
@@ -95,7 +93,7 @@ async function decide(
             fingerprint: token.fingerprint,
             finalNote: submission.finalNote,
         };
-        const outcome = await endThreadNow({ ...request, moderator: moderator.username }, rotationPorts(context));
+        const outcome = await context.endThreadNow({ ...request, moderator: moderator.username });
         return await answer(outcome, submission, context);
     }
 

@@ -3,7 +3,8 @@ import { describe, expect, it, vi } from "vitest";
 import { freezeDate } from "../../tests/support/fakeClock.js";
 import { createFakeDevvitContext } from "../../tests/support/fakeDevvitContext.js";
 import { silenceConsole } from "../../tests/support/silenceConsole.js";
-import type { DevvitContext } from "../composition/index.js";
+import { bindHelp, bindStatus, bindPin } from "../composition/index.js";
+import type { DevvitContext } from "../composition/ports.js";
 import { onHelpForm, onHelpMenu } from "../ui/help/help.js";
 import type * as Help from "../ui/help/help.js";
 import { onPinForm, onPinMenu } from "../ui/pins/pinToSlot.js";
@@ -13,6 +14,8 @@ import { onStatusForm, onStatusMenu } from "../ui/status/status.js";
 import type * as Status from "../ui/status/status.js";
 import { createApp } from "./app.js";
 import { USER_AGENT_HEADER } from "./clientLayout.js";
+
+vi.mock(import("../composition/index.js"), { spy: true });
 
 // The routes for moderators' actions in Reddit's UI: the status's, help's and Pin to slot's menu items and forms.
 
@@ -64,6 +67,7 @@ interface UiRouteCase {
     readonly fail: (failure: Readonly<Error>) => void;
     /** The fixed toast a failure of the route answers. */
     readonly failureToast: string;
+    readonly binder: typeof bindHelp | typeof bindStatus | typeof bindPin;
     readonly handlerCalls: () => readonly unknown[];
 }
 
@@ -80,6 +84,7 @@ const UI_ROUTE_CASES: readonly UiRouteCase[] = [
             vi.mocked(onStatusMenu).mockRejectedValue(failure);
         },
         failureToast: "Sticky Manager could not show its status. Try again shortly.",
+        binder: bindStatus,
         handlerCalls: (): readonly unknown[] => vi.mocked(onStatusMenu).mock.calls,
     },
     {
@@ -94,6 +99,7 @@ const UI_ROUTE_CASES: readonly UiRouteCase[] = [
             vi.mocked(onStatusForm).mockRejectedValue(failure);
         },
         failureToast: "Sticky Manager could not show its status. Try again shortly.",
+        binder: bindStatus,
         handlerCalls: (): readonly unknown[] => vi.mocked(onStatusForm).mock.calls,
     },
     {
@@ -108,6 +114,7 @@ const UI_ROUTE_CASES: readonly UiRouteCase[] = [
             vi.mocked(onHelpMenu).mockRejectedValue(failure);
         },
         failureToast: "Sticky Manager could not show its help. Try again shortly.",
+        binder: bindHelp,
         handlerCalls: (): readonly unknown[] => vi.mocked(onHelpMenu).mock.calls,
     },
     {
@@ -122,6 +129,7 @@ const UI_ROUTE_CASES: readonly UiRouteCase[] = [
             vi.mocked(onHelpForm).mockRejectedValue(failure);
         },
         failureToast: "Sticky Manager could not show its help. Try again shortly.",
+        binder: bindHelp,
         handlerCalls: (): readonly unknown[] => vi.mocked(onHelpForm).mock.calls,
     },
     {
@@ -136,6 +144,7 @@ const UI_ROUTE_CASES: readonly UiRouteCase[] = [
             vi.mocked(onPinMenu).mockRejectedValue(failure);
         },
         failureToast: "Sticky Manager could not open Pin to slot. Try again shortly.",
+        binder: bindPin,
         handlerCalls: (): readonly unknown[] => vi.mocked(onPinMenu).mock.calls,
     },
     {
@@ -150,6 +159,7 @@ const UI_ROUTE_CASES: readonly UiRouteCase[] = [
             vi.mocked(onPinForm).mockRejectedValue(failure);
         },
         failureToast: "Sticky Manager could not pin that post. Try again shortly.",
+        binder: bindPin,
         handlerCalls: (): readonly unknown[] => vi.mocked(onPinForm).mock.calls,
     },
 ];
@@ -159,7 +169,7 @@ describe("the UI routes", (): void => {
         "answers $path with what its handler answers, run with its event and the request's context, and logs the run",
         TEST_OPTIONS,
         async (routeCase: UiRouteCase): Promise<void> => {
-            expect.assertions(3);
+            expect.assertions(4);
 
             freezeDate("2026-04-21T10:00:00Z");
             const logSpy = silenceConsole("log");
@@ -169,7 +179,10 @@ describe("the UI routes", (): void => {
             const reply = await post(context, routeCase.path, JSON.stringify(routeCase.body));
 
             expect(reply).toStrictEqual({ status: 200, body: { showToast: "shown" } });
-            expect(routeCase.handlerCalls()).toStrictEqual([[routeCase.event, context]]);
+            expect(routeCase.binder).toHaveBeenCalledExactlyOnceWith(context);
+            expect(routeCase.handlerCalls()).toStrictEqual([
+                [routeCase.event, vi.mocked(routeCase.binder).mock.results[0]?.value],
+            ]);
             expect(logSpy.mock.calls).toStrictEqual([[`${routeCase.name} finished in 0 ms.`]]);
         },
     );

@@ -32,7 +32,6 @@ export const inboundPolicies = [
         allow: {
             to: [
                 wiring,
-                modules,
                 menuEntries,
                 { element: { type: "server" } },
                 { element: { type: "shared", fileInternalPath: "shownText.ts" } },
@@ -49,7 +48,10 @@ export const inboundPolicies = [
         },
     },
     { from: { element: { type: UI } }, allow: { to: [modules, common] } },
-    { from: { element: { type: [...MENUS, ...ACTIVITIES, "forms"] } }, allow: { to: wiring } },
+    {
+        from: { element: { type: [...MENUS, ...ACTIVITIES, "forms"] } },
+        allow: { to: wiring, dependency: { kind: "type" } },
+    },
     {
         from: { element: { type: "threads" } },
         allow: {

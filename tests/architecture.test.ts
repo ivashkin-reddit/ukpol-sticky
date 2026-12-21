@@ -7,6 +7,17 @@ function edge(rule: string, file: string, target: string): ImportCase {
 }
 
 const FORBIDDEN_IMPORTS: readonly ImportCase[] = [
+    edge("changes does not depend on delivery", "changes/changeHistory", "../notifications/index"),
+    edge(
+        "maintenance does not orchestrate moderator commands",
+        "maintenance/application/jobs",
+        "../../moderation/index",
+    ),
+    {
+        rule: "domain cannot read files",
+        file: "src/rotation/domain/rotationRules.ts",
+        source: 'export { readFileSync } from "node:fs";',
+    },
     edge("publication cannot schedule", "rotation/publication/threadRefresh", "../scheduling/refreshSchedule"),
     edge("jobs cannot invoke management", "rotation/scheduling/refreshCheck", "../management/lifecycle"),
     edge("refresh cannot call management", "rotation/rotation", "./management/lifecycle"),

@@ -1,9 +1,6 @@
 import type { UiResponse } from "@devvit/web/shared";
 import type { Moderator } from "../../../access/index.js";
-import { configurationPorts, rotationPorts } from "../../../composition/index.js";
-import { changeThreadConfigs } from "../../../configuration/index.js";
 import type { ChangeOutcome, ThreadConfig } from "../../../configuration/index.js";
-import { readLivePost } from "../../../rotation/index.js";
 import type { OwnTextRecord } from "../../../rotation/index.js";
 import type { FieldHelp } from "../../shared/selectFields.js";
 import { OWN_TEXT, TEXT_FORM_PLACES, TEXT_FORM_TEXTS, textValuesOf, THREAD_FIELDS } from "../fields/threadFields.js";
@@ -123,15 +120,12 @@ async function answer(outcome: ChangeOutcome, submitted: TextSave, context: Thre
 
 async function commitTexts(token: ThreadToken, submitted: TextSave, context: ThreadsContext): Promise<UiResponse> {
     const { configName, fingerprint } = token;
-    const outcome = await changeThreadConfigs(
-        {
-            change: { kind: "editText", configName, texts: submitted.values },
-            expected: { kind: "thread", configName, fingerprint },
-            moderator: submitted.moderator.username,
-            dropOwnText: submitted.ownText === "replace",
-        },
-        configurationPorts(context),
-    );
+    const outcome = await context.changeThreadConfigs({
+        change: { kind: "editText", configName, texts: submitted.values },
+        expected: { kind: "thread", configName, fingerprint },
+        moderator: submitted.moderator.username,
+        dropOwnText: submitted.ownText === "replace",
+    });
     return await answer(outcome, submitted, context);
 }
 
@@ -149,7 +143,7 @@ async function saveWithBody(
     context: ThreadsContext,
 ): Promise<UiResponse> {
     const { event, token, current, moderator } = submission;
-    const livePost = await readLivePost(token.configName, rotationPorts(context));
+    const livePost = await context.readLivePost(token.configName);
     const ownText = decideOwnText(values.body !== current.body, livePost?.ownText, event.ownText);
     if (ownText === "ask") {
         console.log(

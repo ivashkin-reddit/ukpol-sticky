@@ -1,7 +1,9 @@
 import { vi } from "vitest";
 import type { Caller, Moderator } from "../../src/access/index.js";
-import { configurationPorts, rotationPorts } from "../../src/composition/index.js";
-import type { DevvitContext } from "../../src/composition/index.js";
+import { bindThreads } from "../../src/composition/index.js";
+import type { ThreadsContext } from "../../src/composition/index.js";
+import { configurationPorts, rotationPorts } from "../../src/composition/ports.js";
+import type { DevvitContext } from "../../src/composition/ports.js";
 import type { ThreadConfig } from "../../src/configuration/index.js";
 import type { Posts } from "../../src/rotation/index.js";
 import { freezeTime } from "./fakeClock.js";
@@ -43,6 +45,7 @@ export const WC_01: ThreadConfig = { ...REGULAR_MT, name: "wc-01", enabled: fals
 
 export interface ThreadsWorld {
     readonly context: DevvitContext;
+    readonly actions: ThreadsContext;
     readonly configuration: FakeConfigurationPorts;
     readonly rotation: FakeRotationPorts;
     /** regular-mt's live post. */
@@ -86,7 +89,15 @@ export function threadsWorld(options: ThreadsWorldOptions = {}): ThreadsWorld {
     const rotation = rotationWith(findingPostsById([livePost.post]));
     vi.mocked(configurationPorts).mockReturnValue(configuration.ports);
     vi.mocked(rotationPorts).mockReturnValue(rotation.ports);
-    return { context, configuration, rotation, livePost };
+    return {
+        context,
+        configuration,
+        rotation,
+        livePost,
+        get actions(): ThreadsContext {
+            return bindThreads(context);
+        },
+    };
 }
 
 /** A UI response, as far as the tests read it. Every response a handler gives is one. */

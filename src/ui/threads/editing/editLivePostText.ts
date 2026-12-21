@@ -1,8 +1,6 @@
 import type { UiResponse } from "@devvit/web/shared";
 import type { Moderator } from "../../../access/index.js";
-import { rotationPorts } from "../../../composition/index.js";
 import { THREAD_LIMITS } from "../../../configuration/index.js";
-import { setOwnText } from "../../../rotation/index.js";
 import type { OwnTextOutcome } from "../../../rotation/index.js";
 import { FORM_UNREADABLE_NOTICE } from "../../shared/displayText.js";
 import { THREAD_FIELDS } from "../fields/threadFields.js";
@@ -115,16 +113,13 @@ async function saveOwnText(submitted: OwnTextSubmission, context: ThreadsContext
         return await showLivePostText(token.configName, again, context);
     }
 
-    const outcome = await setOwnText(
-        {
-            configName: token.configName,
-            postId: token.postId,
-            expectedFingerprint: token.fingerprint,
-            text,
-            moderator: submitted.moderator.username,
-        },
-        rotationPorts(context),
-    );
+    const outcome = await context.setOwnText({
+        configName: token.configName,
+        postId: token.postId,
+        expectedFingerprint: token.fingerprint,
+        text,
+        moderator: submitted.moderator.username,
+    });
     return await answer(outcome, submitted, context);
 }
 

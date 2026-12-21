@@ -1,24 +1,14 @@
 import type { UiResponse } from "@devvit/web/shared";
 import type { Moderator } from "../../../access/index.js";
-import { configurationPorts, rotationPorts } from "../../../composition/index.js";
-import {
-    readForManagement,
-    describeListProblem,
-    fingerprint,
-    getPin,
-    lifecycleOf,
-    listProblems,
-} from "../../../configuration/index.js";
-import type { Pin, ThreadConfig } from "../../../configuration/index.js";
-import { readLivePost, pendingReviews } from "../../../rotation/index.js";
+import { describeListProblem, fingerprint, getPin, lifecycleOf, listProblems } from "../../../configuration/index.js";
+import type { Pin, ThreadConfig, ThreadIntent } from "../../../configuration/index.js";
 import type { WriteReview, LivePostView } from "../../../rotation/index.js";
 import { FORM_UNREADABLE_NOTICE } from "../../shared/displayText.js";
 import type { FieldHelp } from "../../shared/selectFields.js";
 import type { AddValues, SettingsValues, SlotHolder } from "../fields/threadFields.js";
 import { THREAD_FORM_NAMES } from "../fields/threadFields.js";
 import { deletedNotice, UNREADABLE_NOTICE } from "../fields/threadText.js";
-import type { Then } from "../fields/threadThen.js";
-import { readThreadToken } from "../fields/threadTokens.js";
+import { confirmationToken, readThreadToken } from "../fields/threadTokens.js";
 import type { ThreadToken } from "../fields/threadTokens.js";
 import type { ThreadsContext } from "./threadAccess.js";
 import { layOutAdd, layOutThread, layOutThreads } from "./threadForms.js";
@@ -58,7 +48,7 @@ export type StoredThreads = readonly ThreadConfig[] | "unreadable";
 
 /** The stored thread configs; none when there are none yet, "unreadable" when they cannot be read. */
 export async function readThreads(context: ThreadsContext): Promise<StoredThreads> {
-    const list = await readForManagement(configurationPorts(context));
+    const list = await context.readForManagement();
     return list.kind === "unreadable" ? "unreadable" : list.configs;
 }
 
@@ -82,10 +72,10 @@ function slotHolders(threads: StoredThreads, except: string | undefined): SlotHo
 export async function showThreads(context: ThreadsContext, notice: string | undefined): Promise<UiResponse> {
     const configs = await readThreads(context);
     const problems = configs === "unreadable" ? [] : listProblems(configs).map(describeListProblem);
-    const reviews = (await pendingReviews(rotationPorts(context))).map(
+    const reviews = (await context.pendingReviews()).map(
         ({ name, attempt }: WriteReview): Readonly<{ label: string; value: string }> => ({
             label: `Check Reddit for ${name}`,
-            value: `review:${attempt}`,
+            value: confirmationToken("review", attempt),
         }),
     );
     return {
@@ -127,11 +117,11 @@ export async function readSubmittedThread(
 }
 
 export async function livePostOf(configName: string, context: ThreadsContext): Promise<LivePostView | undefined> {
-    return await readLivePost(configName, rotationPorts(context));
+    return await context.readLivePost(configName);
 }
 
 /** The thread form shown again: as any form, and with the moderator's Then, kept when the thread still offers it. */
-export type ThreadAgain = Again<SettingsValues> & Readonly<{ then?: Then | undefined }>;
+export type ThreadAgain = Again<SettingsValues> & Readonly<{ then?: ThreadIntent | undefined }>;
 
 /** The thread form for `configName`, as it is stored now. */
 export async function showThread(configName: string, again: ThreadAgain, context: ThreadsContext): Promise<UiResponse> {

@@ -2,8 +2,9 @@ import { describe, expect, it, vi } from "vitest";
 import { fieldNamed } from "../../../../tests/support/formFields.js";
 import { silenceConsole } from "../../../../tests/support/silenceConsole.js";
 import { REGULAR_MT, shown, threadsWorld } from "../../../../tests/support/threadsWorld.js";
-import type { configurationPorts, rotationPorts } from "../../../composition/index.js";
-import type * as Composition from "../../../composition/index.js";
+import { bindThreads } from "../../../composition/index.js";
+import type { configurationPorts, rotationPorts } from "../../../composition/ports.js";
+import type * as Composition from "../../../composition/ports.js";
 import { fingerprint } from "../../../configuration/index.js";
 import { endThreadNow } from "../../../rotation/index.js";
 import type * as Rotation from "../../../rotation/index.js";
@@ -12,7 +13,7 @@ import { threadToken } from "../fields/threadTokens.js";
 import type { EndNowFormEvent } from "./endNow.js";
 import { onEndNowForm } from "./endNow.js";
 
-vi.mock(import("../../../composition/index.js"), async (importOriginal): Promise<Partial<typeof Composition>> => ({
+vi.mock(import("../../../composition/ports.js"), async (importOriginal): Promise<Partial<typeof Composition>> => ({
     accessPorts: (await importOriginal()).accessPorts,
     configurationPorts: vi.fn<typeof configurationPorts>(),
     rotationPorts: vi.fn<typeof rotationPorts>(),
@@ -40,7 +41,7 @@ describe(onEndNowForm, (): void => {
         const world = threadsWorld();
         vi.mocked(endThreadNow).mockResolvedValue({ kind: "ended", livePostEnded: true });
 
-        await expect(onEndNowForm(submitted(), world.context)).resolves.toStrictEqual({
+        await expect(onEndNowForm(submitted(), bindThreads(world.context))).resolves.toStrictEqual({
             showToast: "Ended regular-mt: its live post is unpinned and locked.",
         });
         expect(vi.mocked(endThreadNow).mock.lastCall?.[0]).toStrictEqual({
@@ -64,7 +65,9 @@ describe(onEndNowForm, (): void => {
         const world = threadsWorld();
         vi.mocked(endThreadNow).mockResolvedValue(outcome);
 
-        await expect(onEndNowForm(submitted(), world.context)).resolves.toStrictEqual({ showToast: toast });
+        await expect(onEndNowForm(submitted(), bindThreads(world.context))).resolves.toStrictEqual({
+            showToast: toast,
+        });
     });
 
     it("words and logs an ending whose live post failed to end", TEST_OPTIONS, async (): Promise<void> => {
@@ -75,7 +78,7 @@ describe(onEndNowForm, (): void => {
         const failure = new Error("Reddit is down");
         vi.mocked(endThreadNow).mockResolvedValue({ kind: "endingFailed", error: failure });
 
-        await expect(onEndNowForm(submitted(), world.context)).resolves.toStrictEqual({
+        await expect(onEndNowForm(submitted(), bindThreads(world.context))).resolves.toStrictEqual({
             showToast: "Ended regular-mt; the next refresh finishes its live post.",
         });
         expect(errorSpy).toHaveBeenCalledExactlyOnceWith(
@@ -90,7 +93,7 @@ describe(onEndNowForm, (): void => {
         const world = threadsWorld();
         vi.mocked(endThreadNow).mockResolvedValue({ kind: "ended", livePostEnded: true });
 
-        await onEndNowForm(submitted({ finalNote: undefined }), world.context);
+        await onEndNowForm(submitted({ finalNote: undefined }), bindThreads(world.context));
 
         expect(vi.mocked(endThreadNow).mock.lastCall?.[0].finalNote).toBe("");
     });
@@ -114,7 +117,9 @@ describe(onEndNowForm, (): void => {
             },
         });
 
-        const form = shown(await onEndNowForm(submitted({ finalNote: "See {{new post}}" }), world.context));
+        const form = shown(
+            await onEndNowForm(submitted({ finalNote: "See {{new post}}" }), bindThreads(world.context)),
+        );
 
         expect(form.form).toBe("endNowForm");
         expect(fieldNamed(form.fields, "finalNote")?.defaultValue).toBe("See {{new post}}");
@@ -126,7 +131,7 @@ describe(onEndNowForm, (): void => {
         const logSpy = silenceConsole("log");
         const world = threadsWorld();
 
-        await expect(onEndNowForm(submitted({ confirm: "keep" }), world.context)).resolves.toStrictEqual({
+        await expect(onEndNowForm(submitted({ confirm: "keep" }), bindThreads(world.context))).resolves.toStrictEqual({
             showToast: "Kept regular-mt.",
         });
         expect(endThreadNow).not.toHaveBeenCalled();
@@ -139,7 +144,7 @@ describe(onEndNowForm, (): void => {
         const warnSpy = silenceConsole("warn");
         const world = threadsWorld();
 
-        const form = shown(await onEndNowForm(submitted({ confirm: "explode" }), world.context));
+        const form = shown(await onEndNowForm(submitted({ confirm: "explode" }), bindThreads(world.context)));
 
         expect(form.description).toContain("Some choices were not ones this form offers.");
         expect(warnSpy).toHaveBeenCalledExactlyOnceWith(
@@ -153,7 +158,7 @@ describe(onEndNowForm, (): void => {
         const warnSpy = silenceConsole("warn");
         const world = threadsWorld();
 
-        const form = shown(await onEndNowForm(submitted({ thread: "nonsense" }), world.context));
+        const form = shown(await onEndNowForm(submitted({ thread: "nonsense" }), bindThreads(world.context)));
 
         expect(form.description).toContain("Sticky Manager could not read that form.");
         expect(warnSpy).toHaveBeenCalledExactlyOnceWith("u/mod_user submitted a threads form that names no thread.");

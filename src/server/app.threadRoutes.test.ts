@@ -4,7 +4,9 @@ import type { Mock } from "vitest";
 import { freezeDate } from "../../tests/support/fakeClock.js";
 import { createFakeDevvitContext } from "../../tests/support/fakeDevvitContext.js";
 import { silenceConsole } from "../../tests/support/silenceConsole.js";
-import type { DevvitContext } from "../composition/index.js";
+import type { ThreadsContext } from "../composition/index.js";
+import { bindThreads } from "../composition/index.js";
+import type { DevvitContext } from "../composition/ports.js";
 import type * as AddThread from "../ui/threads/creation/addThread.js";
 import { onAddForm } from "../ui/threads/creation/addThread.js";
 import { onLivePostTextForm } from "../ui/threads/editing/editLivePostText.js";
@@ -24,6 +26,8 @@ import type * as RotateNow from "../ui/threads/lifecycle/rotateNow.js";
 import { onThreadsForm, onThreadsMenu } from "../ui/threads/threads.js";
 import type * as Threads from "../ui/threads/threads.js";
 import { createApp } from "./app.js";
+
+vi.mock(import("../composition/index.js"), { spy: true });
 
 // The routes for the threads menu and its forms.
 
@@ -78,7 +82,7 @@ async function post(context: DevvitContext, path: string, body: string): Promise
 }
 
 /** A UI route's handler, as far as these tests drive it. */
-type UiHandler = Mock<(event: never, context: DevvitContext) => Promise<UiResponse>>;
+type UiHandler = Mock<(event: never, context: ThreadsContext) => Promise<UiResponse>>;
 
 interface ThreadRouteCase {
     readonly path: string;
@@ -228,7 +232,7 @@ describe("the threads routes", (): void => {
         "answers $path with what its handler answers, run with its event and the request's context, and logs the run",
         TEST_OPTIONS,
         async (routeCase: ThreadRouteCase): Promise<void> => {
-            expect.assertions(3);
+            expect.assertions(4);
 
             freezeDate("2026-11-15T10:00:00Z");
             const logSpy = silenceConsole("log");
@@ -238,7 +242,10 @@ describe("the threads routes", (): void => {
             const reply = await post(context, routeCase.path, JSON.stringify(routeCase.body));
 
             expect(reply).toStrictEqual({ status: 200, body: { showToast: "shown" } });
-            expect(routeCase.handler().mock.calls).toStrictEqual([[routeCase.event, context]]);
+            expect(bindThreads).toHaveBeenCalledExactlyOnceWith(context);
+            expect(routeCase.handler().mock.calls).toStrictEqual([
+                [routeCase.event, vi.mocked(bindThreads).mock.results[0]?.value],
+            ]);
             expect(logSpy.mock.calls).toStrictEqual([[`${routeCase.name} finished in 0 ms.`]]);
         },
     );

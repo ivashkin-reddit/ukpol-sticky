@@ -3,8 +3,9 @@ import { optionValues } from "../../../../tests/support/formFields.js";
 import { silenceConsole } from "../../../../tests/support/silenceConsole.js";
 import { LIVE_POST_ID, REGULAR_MT, shown, threadsWorld, WC_01 } from "../../../../tests/support/threadsWorld.js";
 import type { ThreadEntry } from "../../../changes/index.js";
-import type { configurationPorts, rotationPorts } from "../../../composition/index.js";
-import type * as Composition from "../../../composition/index.js";
+import { bindThreads } from "../../../composition/index.js";
+import type { configurationPorts, rotationPorts } from "../../../composition/ports.js";
+import type * as Composition from "../../../composition/ports.js";
 import { fingerprint } from "../../../configuration/index.js";
 import type { ThreadConfig } from "../../../configuration/index.js";
 import type { OwnTextRecord } from "../../../rotation/index.js";
@@ -21,7 +22,7 @@ import { onEndNowForm } from "../lifecycle/endNow.js";
 // would pass the change path's check and silently undo whatever another moderator saved in between (INVARIANTS.md,
 // "A form acts on what its moderator saw").
 
-vi.mock(import("../../../composition/index.js"), async (importOriginal): Promise<Partial<typeof Composition>> => ({
+vi.mock(import("../../../composition/ports.js"), async (importOriginal): Promise<Partial<typeof Composition>> => ({
     accessPorts: (await importOriginal()).accessPorts,
     configurationPorts: vi.fn<typeof configurationPorts>(),
     rotationPorts: vi.fn<typeof rotationPorts>(),
@@ -79,9 +80,11 @@ describe("a form shown again before its change is checked", (): void => {
             silenceConsole("warn");
             const world = changedSince();
 
-            const reshown = shown(await onThreadForm(settingsSubmitted({ maxComments: undefined }), world.context));
+            const reshown = shown(
+                await onThreadForm(settingsSubmitted({ maxComments: undefined }), bindThreads(world.context)),
+            );
             const [token] = optionValues(reshown.fields, "thread");
-            await onThreadForm(settingsSubmitted({ thread: token }), world.context);
+            await onThreadForm(settingsSubmitted({ thread: token }), bindThreads(world.context));
 
             expect(token).toBe(SETTINGS_OPENED);
             expect(world.configuration.threadConfigStore.commit).not.toHaveBeenCalled();
@@ -103,7 +106,7 @@ describe("a form shown again before its change is checked", (): void => {
         const reshown = shown(
             await onTextForm(
                 { thread: opened, body, endNote: undefined, finalNote: undefined, ownText: undefined },
-                world.context,
+                bindThreads(world.context),
             ),
         );
 
@@ -118,7 +121,10 @@ describe("a form shown again before its change is checked", (): void => {
         const opened = threadToken(fingerprint(REGULAR_MT), "regular-mt");
 
         const reshown = shown(
-            await onEndNowForm({ thread: opened, finalNote: undefined, confirm: undefined }, world.context),
+            await onEndNowForm(
+                { thread: opened, finalNote: undefined, confirm: undefined },
+                bindThreads(world.context),
+            ),
         );
 
         expect(optionValues(reshown.fields, "thread")).toStrictEqual([opened]);
@@ -130,7 +136,9 @@ describe("a form shown again before its change is checked", (): void => {
         const world = threadsWorld({ liveBody: "Their own text" });
         const opened = livePostToken(fingerprint("Body"), LIVE_POST_ID, "regular-mt");
 
-        const reshown = shown(await onLivePostTextForm({ livePost: opened, text: undefined }, world.context));
+        const reshown = shown(
+            await onLivePostTextForm({ livePost: opened, text: undefined }, bindThreads(world.context)),
+        );
 
         expect(optionValues(reshown.fields, "livePost")).toStrictEqual([opened]);
     });

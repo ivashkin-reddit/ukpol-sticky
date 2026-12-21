@@ -2,13 +2,14 @@ import { describe, expect, it, vi } from "vitest";
 import { previewToken } from "../../../../tests/support/preview.js";
 import { silenceConsole } from "../../../../tests/support/silenceConsole.js";
 import { threadsWorld } from "../../../../tests/support/threadsWorld.js";
-import type { configurationPorts, rotationPorts } from "../../../composition/index.js";
-import type * as Composition from "../../../composition/index.js";
+import { bindThreads } from "../../../composition/index.js";
+import type { configurationPorts, rotationPorts } from "../../../composition/ports.js";
+import type * as Composition from "../../../composition/ports.js";
 import type { ThreadConfig } from "../../../configuration/index.js";
 import type { AddFormEvent } from "./addThread.js";
 import { onAddForm } from "./addThread.js";
 
-vi.mock(import("../../../composition/index.js"), async (importOriginal): Promise<Partial<typeof Composition>> => ({
+vi.mock(import("../../../composition/ports.js"), async (importOriginal): Promise<Partial<typeof Composition>> => ({
     accessPorts: (await importOriginal()).accessPorts,
     configurationPorts: vi.fn<typeof configurationPorts>(),
     rotationPorts: vi.fn<typeof rotationPorts>(),
@@ -44,8 +45,8 @@ describe("onAddForm and one-off threads", (): void => {
             silenceConsole("log");
             const world = threadsWorld();
 
-            const review = previewToken(await onAddForm(BUDGET_DAY, world.context));
-            await onAddForm({ ...BUDGET_DAY, review }, world.context);
+            const review = previewToken(await onAddForm(BUDGET_DAY, bindThreads(world.context)));
+            await onAddForm({ ...BUDGET_DAY, review }, bindThreads(world.context));
 
             expect(
                 world.configuration.storedConfigs()?.find((config: ThreadConfig): boolean => config.name === "budget"),

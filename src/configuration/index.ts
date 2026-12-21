@@ -70,3 +70,13 @@ export { checkRunningCount } from "./runningCount.js";
 export { getThreadConfigs, readForManagement } from "./storedConfigs.js";
 export { getThreadConfigsStatus } from "./threadConfigsStatus.js";
 export type { BackupStatus, ThreadConfigsStatus } from "./threadConfigsStatus.js";
+
+export {
+    lifecycleAfter,
+    offersPlainDelete,
+    reviewMode,
+    THREAD_INTENTS,
+    offeredIntents,
+    chosenIntent,
+} from "./domain/lifecycle.js";
+export type { ThreadIntent } from "./domain/lifecycle.js";

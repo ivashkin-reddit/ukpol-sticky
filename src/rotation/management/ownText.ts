@@ -6,7 +6,7 @@ import type { ManagedPost, OwnTextRecord, RotationPorts } from "../ports.js";
 // A live post's own text: a moderator's text for one live post, set holding the thread config's lock so it never
 // lands mid-rotation, recorded before the post is edited so no refresh can undo it, and kept until the post rotates.
 
-export type OwnTextPorts = Pick<RotationPorts, "changeHistory" | "livePosts" | "posts" | "threadLocks">;
+export type OwnTextPorts = Pick<RotationPorts, "now" | "changeHistory" | "livePosts" | "posts" | "threadLocks">;
 
 /** A thread config's live post as the forms show it. */
 export interface LivePostView {
@@ -97,7 +97,7 @@ async function writeOwnText(
     ports: OwnTextPorts,
 ): Promise<OwnTextOutcome> {
     const { view: livePost } = editable;
-    const at = new Date();
+    const at = new Date(ports.now());
     await ports.livePosts.setOwnText(livePost.postId, {
         configName: request.configName,
         moderator: request.moderator,

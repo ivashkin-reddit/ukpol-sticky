@@ -3,8 +3,9 @@ import { fieldNamed, optionValues } from "../../../../tests/support/formFields.j
 import { silenceConsole } from "../../../../tests/support/silenceConsole.js";
 import { LIVE_POST_ID, REGULAR_MT, shown, threadsWorld } from "../../../../tests/support/threadsWorld.js";
 import type { ThreadsWorld } from "../../../../tests/support/threadsWorld.js";
-import type { configurationPorts, rotationPorts } from "../../../composition/index.js";
-import type * as Composition from "../../../composition/index.js";
+import { bindThreads } from "../../../composition/index.js";
+import type { configurationPorts, rotationPorts } from "../../../composition/ports.js";
+import type * as Composition from "../../../composition/ports.js";
 import { fingerprint } from "../../../configuration/index.js";
 import type { ThreadConfig } from "../../../configuration/index.js";
 import { textFieldFingerprints } from "../fields/threadMerge.js";
@@ -12,7 +13,7 @@ import { threadToken } from "../fields/threadTokens.js";
 import { onTextForm } from "./editTexts.js";
 import type { TextFormEvent } from "./editTexts.js";
 
-vi.mock(import("../../../composition/index.js"), async (importOriginal): Promise<Partial<typeof Composition>> => ({
+vi.mock(import("../../../composition/ports.js"), async (importOriginal): Promise<Partial<typeof Composition>> => ({
     accessPorts: (await importOriginal()).accessPorts,
     configurationPorts: vi.fn<typeof configurationPorts>(),
     rotationPorts: vi.fn<typeof rotationPorts>(),
@@ -56,7 +57,7 @@ describe(onTextForm, (): void => {
         silenceConsole("log");
         const world = threadsWorld();
 
-        await expect(onTextForm(submitted(), world.context)).resolves.toStrictEqual({
+        await expect(onTextForm(submitted(), bindThreads(world.context))).resolves.toStrictEqual({
             showToast: "Saved regular-mt: body. Its live post updates in a few seconds.",
         });
         expect(storedBody(world.configuration.storedConfigs())).toBe("New body");
@@ -71,7 +72,7 @@ describe(onTextForm, (): void => {
             silenceConsole("log");
             const world = await worldWithOwnText();
 
-            const form = shown(await onTextForm(submitted(), world.context));
+            const form = shown(await onTextForm(submitted(), bindThreads(world.context)));
 
             expect(form.description).toContain(
                 "This live post has its own text: choose below whether the new body replaces it.",
@@ -87,7 +88,7 @@ describe(onTextForm, (): void => {
         silenceConsole("log");
         const world = await worldWithOwnText();
 
-        await expect(onTextForm(submitted({ ownText: "replace" }), world.context)).resolves.toStrictEqual({
+        await expect(onTextForm(submitted({ ownText: "replace" }), bindThreads(world.context))).resolves.toStrictEqual({
             showToast: "Saved regular-mt: body. Its live post updates in a few seconds.",
         });
         expect(world.configuration.threadRefreshes.dropOwnText).toHaveBeenCalledExactlyOnceWith("regular-mt");
@@ -99,7 +100,7 @@ describe(onTextForm, (): void => {
         silenceConsole("log");
         const world = await worldWithOwnText();
 
-        await expect(onTextForm(submitted({ ownText: "keep" }), world.context)).resolves.toStrictEqual({
+        await expect(onTextForm(submitted({ ownText: "keep" }), bindThreads(world.context))).resolves.toStrictEqual({
             showToast: "Saved regular-mt: body. Its live post keeps its own text until it rotates.",
         });
         expect(world.configuration.threadRefreshes.dropOwnText).not.toHaveBeenCalled();
@@ -112,7 +113,10 @@ describe(onTextForm, (): void => {
         const world = await worldWithOwnText();
 
         await expect(
-            onTextForm(submitted({ body: REGULAR_MT.body, endNote: "Continued in {{new post}}." }), world.context),
+            onTextForm(
+                submitted({ body: REGULAR_MT.body, endNote: "Continued in {{new post}}." }),
+                bindThreads(world.context),
+            ),
         ).resolves.toStrictEqual({ showToast: "Saved regular-mt: end note. Its live post updates in a few seconds." });
     });
 
@@ -121,7 +125,7 @@ describe(onTextForm, (): void => {
 
         const world = threadsWorld();
 
-        const form = shown(await onTextForm(submitted({ body: undefined }), world.context));
+        const form = shown(await onTextForm(submitted({ body: undefined }), bindThreads(world.context)));
 
         expect(fieldNamed(form.fields, "body")?.helpText).toBe("This can't be empty.");
         expect(world.configuration.threadConfigStore.begin).not.toHaveBeenCalled();
@@ -133,7 +137,7 @@ describe(onTextForm, (): void => {
         silenceConsole("warn");
         const world = threadsWorld();
 
-        const form = shown(await onTextForm(submitted({ body: "x".repeat(40_001) }), world.context));
+        const form = shown(await onTextForm(submitted({ body: "x".repeat(40_001) }), bindThreads(world.context)));
 
         expect(fieldNamed(form.fields, "body")?.helpText).toBe(
             "regular-mt: its body is longer than Reddit's limit of 40,000 characters.",
@@ -150,7 +154,7 @@ describe(onTextForm, (): void => {
             const theirs: ThreadConfig = { ...REGULAR_MT, endNote: "Their note" };
             const world = threadsWorld({ configuration: { storedConfigs: [theirs] } });
 
-            const form = shown(await onTextForm(submitted({ body: "New body" }), world.context));
+            const form = shown(await onTextForm(submitted({ body: "New body" }), bindThreads(world.context)));
 
             expect(fieldNamed(form.fields, "body")).toMatchObject({ defaultValue: "New body" });
             expect(fieldNamed(form.fields, "endNote")).toMatchObject({ defaultValue: "Their note" });

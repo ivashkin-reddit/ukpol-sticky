@@ -1,10 +1,9 @@
-import { randomUUID } from "node:crypto";
 import type { ThreadConfig } from "../../configuration/index.js";
 import { fingerprint } from "../../configuration/index.js";
 import type { ManagedPost, ManagedComment, Handover, PendingWrite, RotationPorts, WriteJournal } from "../ports.js";
 import { rememberPublication } from "./publicationWindow.js";
 
-type WritePorts = Pick<RotationPorts, "journal" | "livePosts">;
+type WritePorts = Pick<RotationPorts, "journal" | "livePosts" | "now">;
 export const CHECK_REDDIT =
     "A Reddit write may already have succeeded. Check Reddit before retrying in Sticky Manager threads.";
 
@@ -23,10 +22,10 @@ async function checkBeforeSending(check: () => Promise<void>, name: string, jour
 export async function submitOnce<T extends Readonly<{ id: string }>>(
     target: Readonly<{ name: string; details: Details; check?: () => Promise<void> }>,
     send: () => Promise<T>,
-    journal: WriteJournal,
+    { journal, now, nextAttempt }: Pick<RotationPorts, "journal" | "now" | "nextAttempt">,
 ): Promise<Readonly<{ write: PendingWrite; entity: T }>> {
     const { name, details } = target;
-    const pending: PendingWrite = { ...details, attempt: randomUUID(), started: Date.now() };
+    const pending: PendingWrite = { ...details, attempt: nextAttempt(), started: now() };
     if (!(await journal.claim(name, pending))) {
         throw new Error(CHECK_REDDIT);
     }
@@ -48,7 +47,7 @@ export async function keepPost(name: string, pending: PendingWrite, ports: Write
         ...(pending.parent === undefined ? {} : { oldPostId: pending.parent }),
         ...(pending.slot === undefined ? {} : { slot: pending.slot }),
     };
-    await rememberPublication(name, pending, ports.journal);
+    await rememberPublication(name, pending, ports);
     await ports.livePosts.saveHandover(name, handover);
     await ports.journal.clear(name);
     return handover;
@@ -84,7 +83,7 @@ interface Note {
     readonly save: (id: string) => Promise<void>;
 }
 
-type NotePorts = Pick<RotationPorts, "posts" | "journal">;
+type NotePorts = Pick<RotationPorts, "posts" | "journal" | "now" | "nextAttempt">;
 async function resumeNote(note: Note, pending: PendingWrite, ports: NotePorts): Promise<ManagedComment> {
     if (
         pending.kind !== note.kind ||
@@ -113,7 +112,7 @@ export async function noteOnce(note: Note, ports: NotePorts): Promise<ManagedCom
     const { entity } = await submitOnce(
         { name, details: { kind, parent: post.id, manual: false, version: fingerprint([kind, post.id, text]) } },
         async (): Promise<ManagedComment> => await post.addComment({ text }),
-        ports.journal,
+        ports,
     );
     await note.save(entity.id);
     await ports.journal.clear(name);

@@ -1,4 +1,4 @@
-import { alertOnce } from "../latchedAlert.js";
+import { alertOnce } from "../../notifications/index.js";
 import type { ConfigurationPorts } from "../ports.js";
 
 // Upgrades that change stored state run once each, in order, from onAppUpgrade and, after a failure, the hourly check.

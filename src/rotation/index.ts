@@ -58,18 +58,11 @@ export { refreshThreadConfig, rotateIfCapReached } from "./rotation.js";
 export type { NewComment } from "./rotation.js";
 export { findLivePostLink } from "./status/livePostLink.js";
 export type { LivePostLink } from "./status/livePostLink.js";
+export type { HourlyCheckStatus } from "./status/statusSnapshot.js";
 export { getThreadStatuses, needsAttention } from "./status/threadStatus.js";
-export type {
-    CheckRunsRecord,
-    HourlyCheckStatus,
-    LivePostStatus,
-    ReadableThreadStatus,
-    StatusPorts,
-    ThreadStatus,
-    ThreadStatuses,
-} from "./status/threadStatus.js";
+export type { LivePostStatus, ReadableThreadStatus, ThreadStatus, ThreadStatuses } from "./status/threadStatus.js";
 
-export { pendingReviews, threadsInProgress } from "./status/recoveryStatus.js";
+export { pendingWriteNames, pendingReviews, threadsInProgress } from "./status/recoveryStatus.js";
 export type { WriteReview } from "./status/recoveryStatus.js";
 export { reconcileWrite } from "./management/reconcileWrite.js";
 

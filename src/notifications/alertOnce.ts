@@ -1,4 +1,4 @@
-import type { AlertLatch, ModeratorAlert, NotifyModerators } from "../notifications/index.js";
+import type { AlertLatch, ModeratorAlert, NotifyModerators } from "./ports.js";
 
 /** Who an alert goes to, and the latch that keeps it to one. */
 export type AlertPorts = Readonly<{ latch: AlertLatch; notifyModerators: NotifyModerators }>;

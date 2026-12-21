@@ -1,5 +1,5 @@
 import { describe, expect } from "vitest";
-import { rotationPorts } from "../src/composition/index.js";
+import { rotationPorts } from "../src/composition/ports.js";
 import { cleanDeleted } from "../src/rotation/index.js";
 import { HARNESS_CONTEXT } from "./support/devvitHarness.js";
 import { it as devvitIt } from "./support/devvitTest.js";

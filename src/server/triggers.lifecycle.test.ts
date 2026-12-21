@@ -6,8 +6,8 @@ import type { FakeDevvitContext } from "../../tests/support/fakeDevvitContext.js
 import { createFakeRotationPorts } from "../../tests/support/fakeRotationPorts.js";
 import type { FakeRotationPorts } from "../../tests/support/fakeRotationPorts.js";
 import { silenceConsole } from "../../tests/support/silenceConsole.js";
-import { configurationPorts, rotationPorts } from "../composition/index.js";
-import type * as Composition from "../composition/index.js";
+import { configurationPorts, rotationPorts } from "../composition/ports.js";
+import type * as Composition from "../composition/ports.js";
 import {
     catchUpBackup,
     checkRunningCount,
@@ -32,7 +32,7 @@ import { onAppInstall, onAppUpgrade, onRefreshCheck, onRefreshJob } from "./trig
 
 // The triggers and jobs that keep refreshes going: install, upgrade, each refresh job and the hourly check.
 
-vi.mock(import("../composition/index.js"), (): Partial<typeof Composition> => ({
+vi.mock(import("../composition/ports.js"), (): Partial<typeof Composition> => ({
     configurationPorts: vi.fn<typeof configurationPorts>(),
     rotationPorts: vi.fn<typeof rotationPorts>(),
 }));

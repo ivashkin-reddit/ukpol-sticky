@@ -1,9 +1,5 @@
 import type { Pin } from "../../configuration/index.js";
-
-// Where a rotation pins its new live post.
-
-/** "Last": a slot past the end of the highlights is placed last, and Reddit holds no more than six. */
-export const LAST_SLOT = 6;
+import { MAX_HIGHLIGHTS } from "../../highlights/limits.js";
 
 /**
  * The slot a rotation's new live post takes: its thread config's slot; else, with `sticky: true` alone, the slot the
@@ -14,7 +10,7 @@ export function rotationSlot(pin: Pin, oldSlot: number | undefined): number | un
         case "slot":
             return pin.slot;
         case "keepSlot":
-            return oldSlot ?? LAST_SLOT;
+            return oldSlot ?? MAX_HIGHLIGHTS;
         case "none":
             return undefined;
     }

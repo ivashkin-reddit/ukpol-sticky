@@ -1,5 +1,5 @@
 import type { Form } from "@devvit/web/shared";
-import { getPin, lifecycleOf } from "../../../configuration/index.js";
+import { getPin, offersPlainDelete } from "../../../configuration/index.js";
 import type { ThreadConfig } from "../../../configuration/index.js";
 import type { LivePostView } from "../../../rotation/index.js";
 import { THREAD_PROMPTS } from "../../shared/fieldPrompts.js";
@@ -21,25 +21,12 @@ export interface DeleteView {
     readonly unsavedEdits: boolean;
 }
 
-/** Whether the thread has ended but its live post is still to end: its ending was interrupted, or left to a refresh. */
-function endingUnfinished(config: ThreadConfig, hasLivePost: boolean): boolean {
-    return lifecycleOf(config) === "ended" && hasLivePost;
-}
-
-/**
- * Whether the delete form offers a plain delete: not to an ended thread whose ending is unfinished, which a plain delete
- * would leave half ended with no thread to finish it. The form's handler takes a plain delete only where this holds.
- */
-export function offersPlainDelete(config: ThreadConfig, hasLivePost: boolean): boolean {
-    return !endingUnfinished(config, hasLivePost);
-}
-
 function describeKeptPost(view: DeleteView): string {
     if (view.livePost === undefined) {
         return "It has no live post.";
     }
 
-    if (endingUnfinished(view.config, true)) {
+    if (!offersPlainDelete(view.config, true)) {
         return `Its ending is not finished: its live post "${view.livePost.title}" still has to get its final note and be unpinned and locked.`;
     }
 
