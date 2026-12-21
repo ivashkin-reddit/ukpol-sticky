@@ -141,4 +141,56 @@ describe(schedulerRefreshJobs, (): void => {
             expect(scheduler.runJob).toHaveBeenCalledExactlyOnceWith({ name: "RefreshCheck", cron: "43 * * * *" });
         },
     );
+
+    it("keeps the hourly check when Devvit rejects its replacement", TEST_OPTIONS, async (): Promise<void> => {
+        expect.assertions(2);
+
+        const { scheduler } = createFakeDevvitContext();
+        scheduler.listJobs.mockResolvedValue([CHECK_JOB]);
+        scheduler.runJob.mockRejectedValueOnce(new Error("scheduler unavailable"));
+
+        await expect(schedulerRefreshJobs(scheduler).startHourlyCheck()).rejects.toThrow("scheduler unavailable");
+        expect(scheduler.cancelJob).not.toHaveBeenCalled();
+    });
+
+    it("cancels only superseded IDs from the original listing", TEST_OPTIONS, async (): Promise<void> => {
+        expect.assertions(2);
+
+        const { scheduler } = createFakeDevvitContext();
+        scheduler.listJobs
+            .mockResolvedValueOnce([
+                CHECK_JOB,
+                { ...CHECK_JOB, id: "kept" },
+                { ...CHECK_JOB, id: "backup", name: "WriteBackupPage" },
+            ])
+            .mockResolvedValue([{ ...CHECK_JOB, id: "concurrent" }]);
+        scheduler.runJob.mockResolvedValueOnce("kept");
+        await schedulerRefreshJobs(scheduler).startHourlyCheck();
+
+        expect(scheduler.cancelJob).toHaveBeenCalledExactlyOnceWith("check-1");
+        expect(scheduler.runJob).toHaveBeenCalledBefore(scheduler.cancelJob);
+    });
+
+    it("leaves the replacement alone when cleanup fails", TEST_OPTIONS, async (): Promise<void> => {
+        expect.assertions(2);
+
+        const { scheduler } = createFakeDevvitContext();
+        scheduler.listJobs.mockResolvedValue([CHECK_JOB]);
+        scheduler.runJob.mockResolvedValueOnce("new");
+        scheduler.cancelJob.mockRejectedValueOnce(new Error("cleanup failed"));
+
+        await expect(schedulerRefreshJobs(scheduler).startHourlyCheck()).rejects.toThrow("cleanup failed");
+        expect(scheduler.cancelJob).toHaveBeenCalledExactlyOnceWith("check-1");
+    });
+
+    it("does nothing when the registration list cannot be read", TEST_OPTIONS, async (): Promise<void> => {
+        expect.assertions(3);
+
+        const { scheduler } = createFakeDevvitContext();
+        scheduler.listJobs.mockRejectedValueOnce(new Error("list failed"));
+
+        await expect(schedulerRefreshJobs(scheduler).startHourlyCheck()).rejects.toThrow("list failed");
+        expect(scheduler.runJob).not.toHaveBeenCalled();
+        expect(scheduler.cancelJob).not.toHaveBeenCalled();
+    });
 });

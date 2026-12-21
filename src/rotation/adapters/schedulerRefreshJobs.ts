@@ -73,8 +73,19 @@ export function schedulerRefreshJobs(scheduler: RefreshScheduler): RefreshJobs {
                 (job: Readonly<{ name: string }>): boolean => job.name === REFRESH_CHECK_JOB_NAME,
             ),
         startHourlyCheck: async (): Promise<void> => {
-            await cancelJobs(scheduler, (job: ListedJob): boolean => job.name === REFRESH_CHECK_JOB_NAME);
-            await scheduler.runJob({ name: REFRESH_CHECK_JOB_NAME, cron: REFRESH_CHECK_CRON });
+            // Snapshot before registering. A later listing could include another upgrade's job.
+            const previous = (await scheduler.listJobs())
+                .filter((job: ListedJob): boolean => job.name === REFRESH_CHECK_JOB_NAME)
+                .map((job: ListedJob): string => job.id);
+            const accepted = await scheduler.runJob({ name: REFRESH_CHECK_JOB_NAME, cron: REFRESH_CHECK_CRON });
+            console.log(`Scheduler accepted hourly refresh check ${accepted} at minute 43 UTC.`);
+            await Promise.all(
+                previous
+                    .filter((id: string): boolean => id !== accepted)
+                    .map(async (id: string): Promise<void> => {
+                        await scheduler.cancelJob(id);
+                    }),
+            );
         },
     };
 }
