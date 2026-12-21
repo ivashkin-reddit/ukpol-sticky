@@ -1,6 +1,6 @@
-import { describeEndingReason, describeReplaceGroups, describeThreadAction } from "../../changes/index.js";
-import type { Change, FieldChange, PinChange, RecordedPost, ReplaceEntry, ThreadEntry } from "../../changes/index.js";
-import { describeFields } from "../../configuration/index.js";
+import { describeEndingReason, describeReplaceGroups, describeThreadAction } from "../../changes/views.js";
+import type { Change, FieldChange, PinChange, RecordedPost, ReplaceEntry, ThreadEntry } from "../../changes/views.js";
+import { describeFields } from "../../configuration/views.js";
 import { formatUtc } from "../shared/displayText.js";
 
 // The change history's wording, in CONTEXT.md's terms: one line a change, for the status and the forms.

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { FieldView } from "../../../tests/support/formFields.js";
-import type { ReadableThreadStatus } from "../../rotation/index.js";
+import type { ReadableThreadStatus } from "../../rotation/views.js";
 import { layOutStatus } from "./statusForm.js";
 
 // A paused thread, and a live post's own text, in the status form.

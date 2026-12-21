@@ -1,12 +1,12 @@
-import type { ReplaceEntry } from "../../../changes/index.js";
-import { describeFields, describeListProblem, lifecycleOf } from "../../../configuration/index.js";
+import type { ReplaceEntry } from "../../../changes/views.js";
+import { describeFields, describeListProblem, lifecycleOf } from "../../../configuration/views.js";
 import type {
     ChangedThread,
     ImportSummary,
     ListProblem,
     ThreadConfig,
     ThreadLifecycle,
-} from "../../../configuration/index.js";
+} from "../../../configuration/views.js";
 import { cut } from "../../shared/displayText.js";
 
 // The import forms' wording, in CONTEXT.md's terms: what an import would do, and its toasts and notices.

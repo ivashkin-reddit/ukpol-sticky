@@ -1,8 +1,8 @@
-import { describeThreadAction } from "../../../changes/index.js";
-import type { Change, ReplaceEntry, ThreadEntry } from "../../../changes/index.js";
-import { describeFields, getPin, isOneOff, lifecycleOf } from "../../../configuration/index.js";
-import type { ThreadConfig, ThreadLifecycle } from "../../../configuration/index.js";
-import type { LivePostView, OwnTextRecord } from "../../../rotation/index.js";
+import { describeThreadAction } from "../../../changes/views.js";
+import type { Change, ReplaceEntry, ThreadEntry } from "../../../changes/views.js";
+import { describeFields, getPin, isOneOff, lifecycleOf } from "../../../configuration/views.js";
+import type { ThreadConfig, ThreadLifecycle } from "../../../configuration/views.js";
+import type { LivePostView, OwnTextRecord } from "../../../rotation/views.js";
 import { formatUtc } from "../../shared/displayText.js";
 
 // The threads forms' wording, in CONTEXT.md's terms: toasts, notices and the lines that describe a thread.

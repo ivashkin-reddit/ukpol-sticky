@@ -1,5 +1,5 @@
 import type { Form, FormField } from "@devvit/web/shared";
-import type { BackupRevision } from "../../../configuration/index.js";
+import type { BackupRevision } from "../../../configuration/views.js";
 import { THREAD_PROMPTS } from "../../shared/fieldPrompts.js";
 import { choiceField, describe, identityField } from "../../shared/selectFields.js";
 import type { FieldHelp } from "../../shared/selectFields.js";

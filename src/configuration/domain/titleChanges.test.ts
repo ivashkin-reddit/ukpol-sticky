@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { MODERATOR_CONTEXT, settingsOf, thread } from "../../../tests/support/threadChangeFixtures.js";
-import { planChange } from "./threadChange.js";
+import { planChange } from "../application/evaluate.js";
 
 const TEST_OPTIONS = { timeout: 1000 };
 

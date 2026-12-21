@@ -1,13 +1,8 @@
 import { vi } from "vitest";
 import type { Mock } from "vitest";
 import type { Change } from "../../src/changes/index.js";
-import type {
-    ConfigStore,
-    ConfigurationPorts,
-    RetiredMarker,
-    ThreadConfig,
-    ThreadRefreshes,
-} from "../../src/configuration/index.js";
+import type { ConfigurationPorts, ThreadConfig, ThreadRefreshes } from "../../src/configuration/index.js";
+import type { ConfigStore, RetiredMarker } from "../../src/configuration/ports.js";
 import type { NotifyModerators } from "../../src/notifications/index.js";
 import { createFakeAlertLatch } from "./fakeAlertLatch.js";
 import type { FakeAlertLatch } from "./fakeAlertLatch.js";

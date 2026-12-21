@@ -1,6 +1,6 @@
 import type { UiResponse } from "@devvit/web/shared";
-import type { Moderator } from "../../../access/index.js";
-import type { RotateNowOutcome } from "../../../rotation/index.js";
+import type { Moderator } from "../../../access/views.js";
+import type { RotateNowOutcome } from "../../../rotation/views.js";
 import { FORM_UNREADABLE_NOTICE } from "../../shared/displayText.js";
 import { ROTATE_NOW } from "../fields/threadFields.js";
 import { readLivePostToken } from "../fields/threadTokens.js";

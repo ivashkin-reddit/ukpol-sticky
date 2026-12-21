@@ -1,5 +1,5 @@
 import type { UiResponse } from "@devvit/web/shared";
-import type { Moderator } from "../../../access/index.js";
+import type { Moderator } from "../../../access/views.js";
 import type { ThreadsContext } from "../../../composition/index.js";
 import { notModeratorToast, PERMISSION_TOAST } from "../fields/threadText.js";
 

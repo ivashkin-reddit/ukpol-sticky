@@ -1,11 +1,12 @@
 import { vi } from "vitest";
-import type { Caller, Moderator } from "../../src/access/index.js";
+import type { Caller } from "../../src/access/index.js";
+import type { Moderator } from "../../src/access/views.js";
 import { bindThreads } from "../../src/composition/index.js";
 import type { ThreadsContext } from "../../src/composition/index.js";
 import { configurationPorts, rotationPorts } from "../../src/composition/ports.js";
 import type { DevvitContext } from "../../src/composition/ports.js";
 import type { ThreadConfig } from "../../src/configuration/index.js";
-import type { Posts } from "../../src/rotation/index.js";
+import type { Posts } from "../../src/rotation/ports.js";
 import { freezeTime } from "./fakeClock.js";
 import { createFakeConfigurationPorts } from "./fakeConfigurationPorts.js";
 import type { FakeConfigurationOptions, FakeConfigurationPorts } from "./fakeConfigurationPorts.js";

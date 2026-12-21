@@ -1,6 +1,6 @@
 import type { UiResponse } from "@devvit/web/shared";
-import { fingerprint } from "../../../configuration/index.js";
-import type { LivePostView } from "../../../rotation/index.js";
+import { fingerprint } from "../../../configuration/views.js";
+import type { LivePostView } from "../../../rotation/views.js";
 import { THREAD_FORM_NAMES } from "../fields/threadFields.js";
 import type { TextValues } from "../fields/threadFields.js";
 import { noLivePostNotice } from "../fields/threadText.js";

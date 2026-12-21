@@ -1,6 +1,6 @@
 import type { WikiPagePermissionLevel, WikiPageRevisionId } from "@devvit/web/server";
 import type { SubredditNamePort } from "../../platform/index.js";
-import { BACKUP_PAGE, BACKUP_SIGNATURE } from "../domain/backupFormat.js";
+import { BACKUP_PAGE, BACKUP_SIGNATURE } from "../codecs/backupFormat.js";
 import type { BackupPage, BackupRevision, PageRevision } from "../ports.js";
 import { MODS_ONLY } from "./wikiPermissions.js";
 

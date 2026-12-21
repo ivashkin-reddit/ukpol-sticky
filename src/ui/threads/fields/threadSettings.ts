@@ -1,5 +1,5 @@
-import { MAX_SLOT, ONE_OFF, SCHEDULE_FREQUENCIES } from "../../../configuration/index.js";
-import type { ThreadSettings } from "../../../configuration/index.js";
+import { MAX_SLOT, ONE_OFF, SCHEDULE_FREQUENCIES } from "../../../configuration/views.js";
+import type { ThreadSettings } from "../../../configuration/views.js";
 import type { FieldHelp } from "../../shared/selectFields.js";
 import { FREQUENCY_ONLY_CAP, PIN, THREAD_FIELDS } from "./threadFields.js";
 import type { SettingsValues } from "./threadFields.js";

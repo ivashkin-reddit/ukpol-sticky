@@ -1,13 +1,9 @@
 import { vi } from "vitest";
 import type { Mock } from "vitest";
 import type { PostRef } from "../../src/changes/index.js";
-import type {
-    Highlight,
-    HighlightLabel,
-    Highlights,
-    ManagedPostLock,
-    ThreadNameOf,
-} from "../../src/highlights/index.js";
+import type { Highlight, Highlights, ThreadNameOf } from "../../src/highlights/index.js";
+import type { ManagedPostLock } from "../../src/highlights/ports.js";
+import type { HighlightLabel } from "../../src/highlights/views.js";
 
 export interface FakeHighlights {
     readonly highlights: Highlights;

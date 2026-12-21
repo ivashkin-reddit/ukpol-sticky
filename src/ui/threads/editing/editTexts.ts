@@ -1,7 +1,7 @@
 import type { UiResponse } from "@devvit/web/shared";
-import type { Moderator } from "../../../access/index.js";
-import type { ChangeOutcome, ThreadConfig } from "../../../configuration/index.js";
-import type { OwnTextRecord } from "../../../rotation/index.js";
+import type { Moderator } from "../../../access/views.js";
+import type { ChangeOutcome, ThreadConfig } from "../../../configuration/views.js";
+import type { OwnTextRecord } from "../../../rotation/views.js";
 import type { FieldHelp } from "../../shared/selectFields.js";
 import { OWN_TEXT, TEXT_FORM_PLACES, TEXT_FORM_TEXTS, textValuesOf, THREAD_FIELDS } from "../fields/threadFields.js";
 import type { TextValues } from "../fields/threadFields.js";

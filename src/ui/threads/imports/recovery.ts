@@ -5,8 +5,8 @@ import {
     fingerprint,
     lifecycleOf,
     planChange,
-} from "../../../configuration/index.js";
-import type { ImportSource, RecoveryState, ThreadConfig } from "../../../configuration/index.js";
+} from "../../../configuration/views.js";
+import type { ImportSource, RecoveryState, ThreadConfig } from "../../../configuration/views.js";
 import { REVISION_PREFIX, SOURCE_PASTE, START_FRESH, THREAD_FORM_NAMES } from "../fields/threadFields.js";
 import { summaryToken } from "../fields/threadTokens.js";
 import type { ThreadsContext } from "../forms/threadAccess.js";

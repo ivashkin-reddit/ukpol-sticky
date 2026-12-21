@@ -1,5 +1,5 @@
 import type { UiResponse } from "@devvit/web/shared";
-import type { ThreadConfig } from "../../../configuration/index.js";
+import type { ThreadConfig } from "../../../configuration/views.js";
 import { choiceField } from "../../shared/selectFields.js";
 import { THREAD_FORM_NAMES, START, PIN, settingsValuesOf, textValuesOf } from "../fields/threadFields.js";
 import type { ThreadsContext } from "../forms/threadAccess.js";

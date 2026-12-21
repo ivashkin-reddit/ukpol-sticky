@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { MODERATOR_CONTEXT, PLANNED_AT, settingsOf, thread } from "../../../tests/support/threadChangeFixtures.js";
+import { planChange } from "../application/evaluate.js";
 import { describeEffects, diffLists } from "./changeEntry.js";
-import { planChange } from "./threadChange.js";
 import type { ThreadChange } from "./threadChange.js";
 import type { ThreadConfig } from "./threadConfig.js";
 

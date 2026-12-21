@@ -1,5 +1,5 @@
-import { lifecycleOf, MAX_RUNNING } from "../../configuration/index.js";
-import type { ThreadConfig, ThreadLifecycle } from "../../configuration/index.js";
+import { lifecycleOf, MAX_RUNNING } from "../../configuration/views.js";
+import type { ThreadConfig, ThreadLifecycle } from "../../configuration/views.js";
 /** How many threads run, against the limit, and how many are paused and ended: "8 of 10 running, 3 paused, 2 ended." */
 export function describeRunning(configs: readonly ThreadConfig[]): string {
     const countOf = (lifecycle: ThreadLifecycle): number =>

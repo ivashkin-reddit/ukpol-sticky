@@ -1,7 +1,7 @@
 import type { Form } from "@devvit/web/shared";
-import { getPin, offersPlainDelete } from "../../../configuration/index.js";
-import type { ThreadConfig } from "../../../configuration/index.js";
-import type { LivePostView } from "../../../rotation/index.js";
+import { getPin, offersPlainDelete } from "../../../configuration/views.js";
+import type { ThreadConfig } from "../../../configuration/views.js";
+import type { LivePostView } from "../../../rotation/views.js";
 import { THREAD_PROMPTS } from "../../shared/fieldPrompts.js";
 import { choiceField, describe } from "../../shared/selectFields.js";
 import { CONFIRM, THREAD_FIELDS } from "../fields/threadFields.js";

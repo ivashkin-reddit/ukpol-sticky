@@ -3,7 +3,7 @@ import type { ChangeOutcome, ChangeRequest, ThreadConfig } from "../../configura
 import type { Preview } from "../../rotation/index.js";
 import type { Management } from "../ports.js";
 
-type Review = Readonly<{ kind: "preview"; data: Preview }>;
+type Review = Readonly<{ kind: "preview"; data: Preview & Readonly<{ appSlug: string }> }>;
 type Target = Readonly<{ name: string; inspect: boolean; review: string | undefined }>;
 type Proposal = Readonly<{ config: ThreadConfig; version: string; target: Target }>;
 async function decide(
@@ -15,7 +15,7 @@ async function decide(
     const data = await context.preview(config);
     const token = fingerprint([version, request.moderator, context.subredditId, data.token, context.appSlug]);
     if (target.inspect || token !== target.review) {
-        return { kind: "preview", data: { token, text: `Posting as u/${context.appSlug}\n${data.text}` } };
+        return { kind: "preview", data: { ...data, token, appSlug: context.appSlug } };
     }
     return await context.save({ ...request, expected: { kind: "list", fingerprint: version } });
 }

@@ -1,8 +1,8 @@
 import type { Form, FormField } from "@devvit/web/shared";
-import type { Change } from "../../changes/index.js";
-import type { ThreadConfigsStatus } from "../../configuration/index.js";
-import { needsAttention } from "../../rotation/index.js";
-import type { ReadableThreadStatus, ThreadStatus, ThreadStatuses } from "../../rotation/index.js";
+import type { Change } from "../../changes/views.js";
+import type { ThreadConfigsStatus } from "../../configuration/views.js";
+import { needsAttention } from "../../rotation/views.js";
+import type { ReadableThreadStatus, ThreadStatus, ThreadStatuses } from "../../rotation/views.js";
 import { formatUtc } from "../shared/displayText.js";
 import { STATUS_PROMPTS } from "../shared/fieldPrompts.js";
 import { shownText } from "../shared/shownText.js";

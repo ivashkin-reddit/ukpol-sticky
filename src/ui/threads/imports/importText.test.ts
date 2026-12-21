@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { REPLACE_ENTRY } from "../../../../tests/support/changeFixtures.js";
-import type { ListProblem, ThreadConfig } from "../../../configuration/index.js";
+import type { ThreadConfig } from "../../../configuration/index.js";
+import type { ListProblem } from "../../../configuration/views.js";
 import { MAX_FIELD_TEXT } from "../../shared/displayText.js";
 import { describeImportSummary, importedToast } from "./importText.js";
 import type { SummarisedImport } from "./importText.js";

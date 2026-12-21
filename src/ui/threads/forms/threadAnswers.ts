@@ -1,6 +1,6 @@
 import type { UiResponse } from "@devvit/web/shared";
-import { describeListProblem } from "../../../configuration/index.js";
-import type { ChangeOutcome, ThreadConfig } from "../../../configuration/index.js";
+import { describeListProblem } from "../../../configuration/views.js";
+import type { ChangeOutcome, ThreadConfig } from "../../../configuration/views.js";
 import type { FieldHelp } from "../../shared/selectFields.js";
 import type { ProblemPlaces } from "../fields/threadFields.js";
 import {

@@ -7,7 +7,7 @@ import type * as Composition from "../../../composition/ports.js";
 import { fingerprint } from "../../../configuration/index.js";
 import { rotateThreadNow } from "../../../rotation/index.js";
 import type * as Rotation from "../../../rotation/index.js";
-import type { RotateNowOutcome } from "../../../rotation/index.js";
+import type { RotateNowOutcome } from "../../../rotation/views.js";
 import { livePostToken } from "../fields/threadTokens.js";
 import type { RotateNowFormEvent } from "./rotateNow.js";
 import { onRotateNowForm } from "./rotateNow.js";

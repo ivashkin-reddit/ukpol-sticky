@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Pin } from "../../configuration/index.js";
-import type { AttentionReason, LivePostStatus, ReadableThreadStatus, ThreadStatuses } from "../../rotation/index.js";
+import type { AttentionReason, LivePostStatus, ReadableThreadStatus, ThreadStatuses } from "../../rotation/views.js";
 import { cut, formatTime, MAX_FIELD_TEXT } from "../shared/displayText.js";
 import { describeShownStatus, describeSummary } from "./statusText.js";
 import {

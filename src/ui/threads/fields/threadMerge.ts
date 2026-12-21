@@ -1,5 +1,5 @@
-import { fingerprint } from "../../../configuration/index.js";
-import type { ThreadConfig } from "../../../configuration/index.js";
+import { fingerprint } from "../../../configuration/views.js";
+import type { ThreadConfig } from "../../../configuration/views.js";
 import { settingsValuesOf, TEXT_FORM_TEXTS, textValuesOf, THREAD_FORM_SETTINGS } from "./threadFields.js";
 
 // A thread form shown again after a conflict is merged: each field the moderator left as opened takes the thread's

@@ -1,7 +1,7 @@
 import type { Form, FormField } from "@devvit/web/shared";
-import { THREAD_INTENTS, offeredIntents } from "../../../configuration/index.js";
-import type { ThreadConfig, ThreadIntent } from "../../../configuration/index.js";
-import type { LivePostView } from "../../../rotation/index.js";
+import { THREAD_INTENTS, offeredIntents } from "../../../configuration/views.js";
+import type { ThreadConfig, ThreadIntent } from "../../../configuration/views.js";
+import type { LivePostView } from "../../../rotation/views.js";
 import { THREAD_PROMPTS } from "../../shared/fieldPrompts.js";
 import { describeRunning } from "../../shared/runningCounts.js";
 import { choiceField, describe, identityField } from "../../shared/selectFields.js";

@@ -1,4 +1,4 @@
-import type { PinChange, PostRef } from "../../changes/index.js";
+import type { PinChange, PostRef } from "../../changes/views.js";
 
 // "Pin to slot"'s wording, in CONTEXT.md's terms: the toasts a moderator sees and the lines the log keeps.
 

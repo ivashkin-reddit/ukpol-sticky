@@ -2,12 +2,12 @@ import { vi } from "vitest";
 import type { Mock } from "vitest";
 import type {
     BackupPage,
-    BackupRevision,
     BackupState,
     BackupStateView,
     BackupWrites,
     PageRevision,
-} from "../../src/configuration/index.js";
+} from "../../src/configuration/ports.js";
+import type { BackupRevision } from "../../src/configuration/views.js";
 
 // The backup page and its state, as the fake configuration ports keep them: in memory, reading back what was written.
 

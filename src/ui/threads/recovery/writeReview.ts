@@ -1,5 +1,5 @@
 import type { UiResponse } from "@devvit/web/shared";
-import type { WriteReview } from "../../../rotation/index.js";
+import type { WriteReview } from "../../../rotation/views.js";
 import { choiceField, identityField } from "../../shared/selectFields.js";
 import { THREAD_FORM_NAMES } from "../fields/threadFields.js";
 import type { ThreadsFormEvent } from "../fields/threadFields.js";

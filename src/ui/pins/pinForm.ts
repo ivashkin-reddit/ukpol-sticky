@@ -1,8 +1,8 @@
 import type { Form, FormField } from "@devvit/web/shared";
-import type { PostRef } from "../../changes/index.js";
-import { HIGHLIGHT_LABELS, labelName, MAX_HIGHLIGHTS, OLD_REDDIT_SLOTS } from "../../highlights/index.js";
-import type { HighlightEntry, HighlightLabel, HighlightsView } from "../../highlights/index.js";
-import type { ManagingThread } from "../../rotation/index.js";
+import type { PostRef } from "../../changes/views.js";
+import { HIGHLIGHT_LABELS, labelName, MAX_HIGHLIGHTS, OLD_REDDIT_SLOTS } from "../../highlights/views.js";
+import type { HighlightEntry, HighlightLabel, HighlightsView } from "../../highlights/views.js";
+import type { ManagingThread } from "../../rotation/views.js";
 import { PIN_PROMPTS } from "../shared/fieldPrompts.js";
 import { shownText } from "../shared/shownText.js";
 

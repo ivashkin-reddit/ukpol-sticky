@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { fieldNamed } from "../../../tests/support/formFields.js";
-import type { ListProblem } from "../../configuration/index.js";
+import type { ListProblem } from "../../configuration/views.js";
 import { layOutStatus } from "./statusForm.js";
 
 // Unit tests run in milliseconds; a second is far beyond any legitimate run.

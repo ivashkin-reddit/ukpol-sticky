@@ -2,7 +2,7 @@ import { vi } from "vitest";
 import type { Mock } from "vitest";
 import { getPin } from "../../src/configuration/index.js";
 import type { Pin, ThreadConfig } from "../../src/configuration/index.js";
-import type { AppliedThreadConfigs, RefreshCheckRuns } from "../../src/rotation/index.js";
+import type { AppliedThreadConfigs, RefreshCheckRuns } from "../../src/rotation/ports.js";
 
 // Rotation's records that the fakes keep in memory, so what a use case records reads back as it.
 

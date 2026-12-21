@@ -8,8 +8,8 @@ describe("request authority", (): void => {
     it("only gives Help a caller lookup and community name", OPTIONS, (): void => {
         expect.assertions(1);
         expect(
-            Object.keys(bindHelp(createFakeDevvitContext().context)).toSorted((a: string, b: string): number =>
-                a.localeCompare(b),
+            Object.keys(bindHelp(createFakeDevvitContext().context)).toSorted((first: string, second: string): number =>
+                first.localeCompare(second),
             ),
         ).toStrictEqual(["identifyCaller", "subredditName"]);
     });
@@ -17,8 +17,8 @@ describe("request authority", (): void => {
     it("only gives Status moderator queries", OPTIONS, (): void => {
         expect.assertions(1);
         expect(
-            Object.keys(bindStatus(createFakeDevvitContext().context)).toSorted((a: string, b: string): number =>
-                a.localeCompare(b),
+            Object.keys(bindStatus(createFakeDevvitContext().context)).toSorted(
+                (first: string, second: string): number => first.localeCompare(second),
             ),
         ).toStrictEqual([
             "findLivePostLink",
@@ -33,8 +33,8 @@ describe("request authority", (): void => {
     it("limits Pin to slot to a single command and its checks", OPTIONS, (): void => {
         expect.assertions(1);
         expect(
-            Object.keys(bindPin(createFakeDevvitContext().context)).toSorted((a: string, b: string): number =>
-                a.localeCompare(b),
+            Object.keys(bindPin(createFakeDevvitContext().context)).toSorted((first: string, second: string): number =>
+                first.localeCompare(second),
             ),
         ).toStrictEqual([
             "authoriseManager",

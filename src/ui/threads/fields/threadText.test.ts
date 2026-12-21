@@ -2,7 +2,8 @@ import { describe, expect, it } from "vitest";
 import { OWN_TEXT_ENTRY, REPLACE_ENTRY, THREAD_ENTRY } from "../../../../tests/support/changeFixtures.js";
 import type { ThreadEntry } from "../../../changes/index.js";
 import type { ThreadConfig } from "../../../configuration/index.js";
-import type { LivePostView, OwnTextRecord } from "../../../rotation/index.js";
+import type { LivePostView } from "../../../rotation/index.js";
+import type { OwnTextRecord } from "../../../rotation/views.js";
 import {
     deletedToast,
     describeConflict,

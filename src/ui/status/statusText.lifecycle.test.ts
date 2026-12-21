@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ThreadConfig } from "../../configuration/index.js";
-import type { ReadableThreadStatus } from "../../rotation/index.js";
+import type { ReadableThreadStatus } from "../../rotation/views.js";
 import { describeRunning } from "../shared/runningCounts.js";
 import { describeSummary } from "./statusText.js";
 import { describeNextRefresh, describeThreadLivePost } from "./threadStatusText.js";

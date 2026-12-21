@@ -1,6 +1,8 @@
 import type { Form } from "@devvit/web/shared";
-import type { ThreadConfig, ThreadConfigsStatus } from "../../src/configuration/index.js";
-import type { LivePostView, OwnTextRecord, ReadableThreadStatus } from "../../src/rotation/index.js";
+import type { ThreadConfig } from "../../src/configuration/index.js";
+import type { ThreadConfigsStatus } from "../../src/configuration/views.js";
+import type { LivePostView } from "../../src/rotation/index.js";
+import type { OwnTextRecord, ReadableThreadStatus } from "../../src/rotation/views.js";
 import { layOutHelp } from "../../src/ui/help/helpForm.js";
 import { GETTING_STARTED } from "../../src/ui/help/helpTopics.js";
 import { layOutPinForm } from "../../src/ui/pins/pinForm.js";

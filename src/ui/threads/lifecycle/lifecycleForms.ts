@@ -1,6 +1,6 @@
 import type { Form, FormField } from "@devvit/web/shared";
-import type { ThreadConfig } from "../../../configuration/index.js";
-import type { LivePostView } from "../../../rotation/index.js";
+import type { ThreadConfig } from "../../../configuration/views.js";
+import type { LivePostView } from "../../../rotation/views.js";
 import { THREAD_PROMPTS } from "../../shared/fieldPrompts.js";
 import { choiceField, describe, identityField } from "../../shared/selectFields.js";
 import type { FieldHelp } from "../../shared/selectFields.js";

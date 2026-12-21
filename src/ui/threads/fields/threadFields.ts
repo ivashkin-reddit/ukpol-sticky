@@ -1,5 +1,5 @@
-import { getPin } from "../../../configuration/index.js";
-import type { ThreadConfig, ThreadField, ThreadLifecycle } from "../../../configuration/index.js";
+import { getPin } from "../../../configuration/views.js";
+import type { ThreadConfig, ThreadField, ThreadLifecycle } from "../../../configuration/views.js";
 
 // The threads forms' vocabulary: each form's name as devvit.json declares it, each field's name as a submission keys
 // its value, the values each choice submits, and the values a form shown again carries. The layouts and the handlers

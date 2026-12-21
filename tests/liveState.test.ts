@@ -66,7 +66,7 @@ const LIVE_NAMES: readonly LiveName[] = [
     [REFRESH_JOBS, "data: { configName }"],
     [REFRESH_JOBS, '["configName"]'],
     ["src/configuration/adapters/schedulerBackupJobs.ts", '"WriteBackupPage"'],
-    ["src/configuration/domain/backupFormat.ts", '"stickymgr/backup"'],
+    ["src/configuration/codecs/backupFormat.ts", '"stickymgr/backup"'],
 ];
 
 describe("the live state's names", (): void => {

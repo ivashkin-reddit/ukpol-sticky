@@ -1,22 +1,4 @@
-import {
-    catchUpBackup,
-    checkRunningCount,
-    recordEveryMigration,
-    retireConfigPage,
-    runMigrations,
-    writeBackup,
-} from "../../configuration/index.js";
-import type { Migration, BackupOutcome } from "../../configuration/index.js";
-import {
-    maintainHistory,
-    checkRefreshes,
-    recordRefreshCheckRun,
-    migrateRefreshRecords,
-    refreshThreadConfig,
-    requestEveryThreadRefresh,
-    scheduleEveryThreadRefresh,
-    startRefreshCheck,
-} from "../../rotation/index.js";
+import type { Migration } from "../../configuration/index.js";
 import type { Maintenance } from "../ports.js";
 import { runHourly } from "./hourly.js";
 // Why a refresh of every thread config is requested, as its log line ends.
@@ -27,15 +9,11 @@ function migrationsFor(context: Maintenance): readonly Migration[] {
     return [
         {
             id: "refresh-records-per-thread",
-            run: async (): Promise<void> => {
-                await migrateRefreshRecords(context.rotation);
-            },
+            run: context.migrateRecords,
         },
         {
             id: "retire-config-page",
-            run: async (): Promise<void> => {
-                await retireConfigPage(context.configuration, context.now());
-            },
+            run: context.retirePage,
         },
     ];
 }
@@ -49,47 +27,27 @@ export interface Jobs {
 }
 
 export function createJobs(context: Maintenance): Jobs {
-    const { rotation, configuration, now } = context;
     const migrations = migrationsFor(context);
     return {
         // A new install records migrations without applying any wiki content.
         install: async (): Promise<void> => {
-            await startRefreshCheck(rotation.refreshJobs);
-            await recordEveryMigration(migrations, configuration, now());
+            await context.installCheck();
+            await context.recordMigrations(migrations);
         },
         // Ensure the hourly retry is scheduled before migrating refresh records or scheduling threads.
         upgrade: async (): Promise<void> => {
-            await startRefreshCheck(rotation.refreshJobs);
-            await runMigrations(migrations, configuration);
-            await scheduleEveryThreadRefresh(rotation);
+            await context.installCheck();
+            await context.runMigrations(migrations);
+            await context.scheduleAll();
         },
         refresh: async (name: string | undefined): Promise<void> => {
-            await (name === undefined
-                ? requestEveryThreadRefresh(rotation, PRE_UPGRADE_JOB)
-                : refreshThreadConfig(name, rotation));
+            await (name === undefined ? context.requestAll(PRE_UPGRADE_JOB) : context.refresh(name));
         },
-        backup: async (): Promise<void> => {
-            await writeBackup(configuration, now());
-        },
+        backup: context.writeBackup,
         hourly: async (): Promise<void> => {
             await runHourly({
-                record: async (): Promise<void> => {
-                    await recordRefreshCheckRun(rotation, now());
-                },
-                prune: async (): Promise<void> => {
-                    await maintainHistory(rotation, now());
-                },
-                migrate: async (): Promise<"finished" | "failed"> => await runMigrations(migrations, configuration),
-                refresh: async (): Promise<void> => {
-                    await checkRefreshes(rotation);
-                },
-                backup: async (): Promise<BackupOutcome> => await catchUpBackup(configuration, now()),
-                count: async (): Promise<void> => {
-                    await checkRunningCount(configuration);
-                },
-                complete: async (): Promise<void> => {
-                    await rotation.refreshCheckRuns.complete(now());
-                },
+                ...context.checks,
+                migrate: async (): Promise<"failed" | "finished"> => await context.runMigrations(migrations),
             });
         },
     };

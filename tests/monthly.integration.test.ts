@@ -14,13 +14,24 @@ const path = "/internal/forms/thread";
 const OPTIONS = { timeout: 5000 };
 
 describe("monthly threads through the app", (): void => {
+    devvitIt("identifies the account, slot and rendered title before starting", OPTIONS, async (): Promise<void> => {
+        expect.assertions(3);
+
+        const { world } = await managedWorld([monthly]);
+        const result = await world.deliver(path, threadFormBody(monthly, { title: "Next", then: ["preview"] }));
+
+        expect(JSON.stringify(result.body)).toContain(`Posting as u/${world.context.appSlug}`);
+        expect(JSON.stringify(result.body)).toContain("Requested slot 1.");
+        expect(JSON.stringify(result.body)).toContain("Title if published now");
+    });
     devvitIt("shows three dates and leaves previewed changes unsaved", OPTIONS, async (): Promise<void> => {
-        expect.assertions(4);
+        expect.assertions(5);
 
         const { world } = await managedWorld([monthly]);
         const result = await world.deliver(path, threadFormBody(monthly, { title: "Next", then: ["preview"] }));
 
         expect(JSON.stringify(result.body)).toContain("2026-11-30 16:00 UTC");
+        expect(JSON.stringify(result.body)).toContain("2026-12-31 16:00 UTC");
         expect(JSON.stringify(result.body)).toContain("2027-01-31 16:00 UTC");
         await expect(readStoredThreadConfigs(world.context)).resolves.toStrictEqual([monthly]);
         await expect(readChanges(world.context, "thread")).resolves.toHaveLength(0);

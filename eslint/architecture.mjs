@@ -2,27 +2,17 @@ import path from "node:path";
 import { defineConfig } from "eslint/config";
 import { createConfig } from "eslint-plugin-boundaries/config";
 import { inboundElements, inboundPolicies, UI } from "./inbound.mjs";
+import { CAPABILITY, DEPENDENCIES, WORKFLOWS, layerLayout } from "./layers.mjs";
 
 // Architecture, as AGENTS.md ("Architecture") describes it, enforced by eslint-plugin-boundaries: every file under
 // src and tests belongs to an element, and an import between elements is an error unless a policy below allows it.
 
-// A dependency is a deliberate business relationship. Independent capabilities stay independent.
-const DEPENDENCIES = {
-    access: [],
-    changes: [],
-    notifications: [],
-    highlights: ["changes"],
-    configuration: ["changes", "notifications"],
-    rotation: ["configuration", "changes", "highlights", "notifications"],
-    moderation: ["configuration", "rotation"],
-    maintenance: ["configuration", "rotation"],
-};
-const CAPABILITY = `src/@(${Object.keys(DEPENDENCIES).join("|")})`;
 /** @type {import("eslint-plugin-boundaries").ElementDescriptors} */
 const ELEMENTS = [
     // Devvit's context types, for adapters and the edge only.
     { type: "platform", pattern: "src/platform", partialMatch: false, exclusive: true },
     // Each module's pure rules, its adapters, and the rest of it: application code, ports and its index.ts.
+    { type: "codecs", pattern: "src/@(configuration)/codecs", capture: ["module"], partialMatch: false },
     { type: "domain", pattern: `${CAPABILITY}/domain`, capture: ["module"], partialMatch: false },
     { type: "adapters", pattern: `${CAPABILITY}/adapters`, capture: ["module"], partialMatch: false },
     { type: "module", pattern: CAPABILITY, capture: ["module"], partialMatch: false },
@@ -38,24 +28,28 @@ const policies = [
     // Libraries are open to every file; Devvit is closed to domain and application code, below.
     { allow: { to: { module: { origin: ["external", "core"] } } } },
     {
-        from: { element: { type: ["domain", "module"] } },
+        from: { element: { type: ["domain", "module", "codecs"] } },
         disallow: { to: { module: { source: "@devvit/*" } } },
         message: "Domain and application code do not depend on Devvit; an adapter does, behind a port.",
     },
 
+    {
+        from: { element: { type: "codecs" } },
+        allow: { to: { element: { type: ["codecs", "domain"], captured: SAME_MODULE } } },
+    },
     // Domain: its own module's domain files (and libraries other than Devvit).
     { from: { element: { type: "domain" } }, allow: { to: { element: { type: "domain", captured: SAME_MODULE } } } },
     // Application: its own module's domain and application code, never its adapters.
     {
         from: { element: { type: "module" } },
-        allow: { to: { element: { type: ["domain", "module"], captured: SAME_MODULE } } },
+        allow: { to: { element: { type: ["domain", "module", "codecs"], captured: SAME_MODULE } } },
     },
     // Adapters implement ports and translate domain values. Only the composition root wires them to use cases.
     {
         from: { element: { type: "adapters" } },
         allow: {
             to: [
-                { element: { type: ["adapters", "domain"], captured: SAME_MODULE } },
+                { element: { type: ["adapters", "codecs", "domain"], captured: SAME_MODULE } },
                 { element: { type: "module", captured: SAME_MODULE, fileInternalPath: "ports.ts" } },
                 { element: { type: "platform" } },
             ],
@@ -64,7 +58,7 @@ const policies = [
     { from: { element: { type: "domain" } }, disallow: { to: { module: { origin: ["external", "core"] } } } },
     {
         from: { element: { type: "domain" } },
-        allow: { to: { module: { source: ["date-fns", "date-fns/*", "@date-fns/utc", "lodash", "ajv", "yaml"] } } },
+        allow: { to: { module: { source: ["date-fns", "date-fns/*", "@date-fns/utc", "lodash"] } } },
     },
     {
         from: {
@@ -82,13 +76,25 @@ const policies = [
         from: { element: { type: "module", captured: { module: "highlights" }, fileInternalPath: "limits.ts" } },
         disallow: { to: { module: { origin: ["local", "external", "core"] } } },
     },
+    {
+        from: {
+            element: {
+                type: "adapters",
+                captured: { module: "rotation" },
+                fileInternalPath: "redisAppliedThreadConfigs.ts",
+            },
+        },
+        allow: {
+            to: { element: { type: "codecs", captured: { module: "configuration" }, fileInternalPath: INTERFACE } },
+        },
+    },
     ...inboundPolicies,
 ];
 
-// A domain can use types from a declared dependency. Values arrive through application code.
+// Adapters and pure rules see only declared types. Maintenance receives operations from composition.
 for (const [moduleName, dependencies] of Object.entries(DEPENDENCIES)) {
     if (dependencies.length > 0) {
-        const earlierInterfaces = {
+        const interfaces = {
             element: {
                 type: "module",
                 captured: { module: dependencies },
@@ -97,44 +103,33 @@ for (const [moduleName, dependencies] of Object.entries(DEPENDENCIES)) {
         };
         policies.push(
             {
-                from: { element: { type: ["adapters", "module"], captured: { module: moduleName } } },
-                allow: { to: earlierInterfaces },
+                from: { element: { type: "module", captured: { module: moduleName } } },
+                allow: { to: interfaces, ...(moduleName === "maintenance" ? { dependency: { kind: "type" } } : {}) },
             },
             {
-                from: { element: { type: "domain", captured: { module: moduleName } } },
-                allow: { to: earlierInterfaces, dependency: { kind: "type" } },
+                from: { element: { type: ["domain", "adapters"], captured: { module: moduleName } } },
+                allow: { to: interfaces, dependency: { kind: "type" } },
             },
         );
     }
 }
 
-// Each workflow can use its own files and the module's shared contracts. Other workflows are closed
-// unless listed here. The module's public interface can export any use case.
-const WORKFLOWS = {
-    configuration: {
-        "backups/**": [],
-        "migration/**": ["backups/**"],
-    },
-    rotation: {
-        "publication/**": [],
-        "scheduling/**": ["publication/**"],
-        "rotation.ts": ["publication/**", "scheduling/**"],
-        "status/**": ["publication/**"],
-        "management/**": ["publication/**", "scheduling/**", "rotation.ts"],
-        "cleanup/**": ["rotation.ts"],
-    },
-};
 for (const [name, workflows] of Object.entries(WORKFLOWS)) {
     const application = { type: "module", captured: { module: name } };
     const targets = { ...application, fileInternalPath: Object.keys(workflows) };
     policies.push(
         { from: { element: application }, disallow: { to: { element: targets } } },
-        { from: { element: { ...application, fileInternalPath: INTERFACE } }, allow: { to: { element: targets } } },
+        {
+            from: { element: { ...application, fileInternalPath: [INTERFACE, "views.ts"] } },
+            allow: { to: { element: targets } },
+        },
     );
     for (const [fileInternalPath, dependencies] of Object.entries(workflows)) {
         policies.push({
             from: { element: { ...application, fileInternalPath } },
-            allow: { to: { element: { ...application, fileInternalPath: [fileInternalPath, ...dependencies] } } },
+            allow: {
+                to: { element: { ...application, fileInternalPath: [fileInternalPath, ...dependencies] } },
+            },
         });
     }
 }
@@ -143,7 +138,9 @@ policies.push(
     // Re-entering the same module via its public API would bypass the workflow rules above.
     {
         from: { element: { type: "module" } },
-        disallow: { to: { element: { type: "module", captured: SAME_MODULE, fileInternalPath: INTERFACE } } },
+        disallow: {
+            to: { element: { type: "module", captured: SAME_MODULE, fileInternalPath: [INTERFACE, "views.ts"] } },
+        },
     },
     {
         from: { element: { type: "module", fileInternalPath: "ports.ts" } },
@@ -158,10 +155,14 @@ policies.push(
     // edge, Devvit, and the shared test support.
     {
         from: { file: { categories: "test" } },
+        allow: { to: { element: { type: "module", fileInternalPath: "ports.ts" } }, dependency: { kind: "type" } },
+    },
+    {
+        from: { file: { categories: "test" } },
         allow: {
             to: [
                 { element: { captured: SAME_MODULE } },
-                { element: { type: "module", fileInternalPath: INTERFACE } },
+                { element: { type: "module", fileInternalPath: [INTERFACE, "views.ts"] } },
                 { element: { type: ["adapters", "composition", "server", ...UI, "platform", "tests"] } },
                 { module: { origin: ["external", "core"] } },
             ],
@@ -171,7 +172,7 @@ policies.push(
 
 const ARCHITECTURE_FILES = ["src/**/*.ts", "tests/**/*.ts"];
 
-const CHANGE_PATH = "src/configuration/changePath.ts";
+const CHANGE_PATH = "src/configuration/application/changePath.ts";
 const SHOWN_TEXT = "src/ui/shared/shownText.ts";
 
 /**
@@ -182,7 +183,7 @@ const CHANGE_PATH_RESTRICTION = {
     selector:
         "MemberExpression[property.name='begin']:matches([object.name='threadConfigStore'], [object.property.name='threadConfigStore'])",
     message:
-        "Only the change path (src/configuration/changePath.ts) begins a transaction on the thread configs; see INVARIANTS.md.",
+        "Only the change path (src/configuration/application/changePath.ts) begins a transaction on the thread configs; see INVARIANTS.md.",
 };
 
 /**
@@ -244,6 +245,9 @@ export const architecture = defineConfig(
                 },
             ],
         },
+    },
+    {
+        ...layerLayout,
     },
     {
         files: ARCHITECTURE_FILES,

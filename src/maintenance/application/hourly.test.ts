@@ -1,7 +1,7 @@
 import { describe, it, expect, vi } from "vitest";
 import { silenceConsole } from "../../../tests/support/silenceConsole.js";
+import type { HourlyChecks } from "../ports.js";
 import { runHourly } from "./hourly.js";
-import type { HourlyChecks } from "./hourly.js";
 
 const OPTIONS = { timeout: 1000 };
 const STEPS = ["record", "prune", "migrate", "refresh", "backup", "count"] as const;

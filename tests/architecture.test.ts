@@ -7,7 +7,9 @@ function edge(rule: string, file: string, target: string): ImportCase {
 }
 
 const FORBIDDEN_IMPORTS: readonly ImportCase[] = [
-    edge("changes does not depend on delivery", "changes/changeHistory", "../notifications/index"),
+    edge("maintenance cannot bypass its operations", "maintenance/application/jobs", "../../configuration/index"),
+    edge("maintenance receives bound rotation operations", "maintenance/application/jobs", "../../rotation/index"),
+    edge("changes does not depend on delivery", "changes/application/changeHistory", "../../notifications/index"),
     edge(
         "maintenance does not orchestrate moderator commands",
         "maintenance/application/jobs",
@@ -18,30 +20,34 @@ const FORBIDDEN_IMPORTS: readonly ImportCase[] = [
         file: "src/rotation/domain/rotationRules.ts",
         source: 'export { readFileSync } from "node:fs";',
     },
-    edge("publication cannot schedule", "rotation/publication/threadRefresh", "../scheduling/refreshSchedule"),
-    edge("jobs cannot invoke management", "rotation/scheduling/refreshCheck", "../management/lifecycle"),
-    edge("refresh cannot call management", "rotation/rotation", "./management/lifecycle"),
-    edge("status cannot run refreshes", "rotation/status/threadStatus", "../rotation"),
-    edge("cleanup cannot use status", "rotation/cleanup/deletions", "../status/threadStatus"),
-    edge("management cannot call cleanup", "rotation/management/lifecycle", "../cleanup/deletions"),
-    edge("backups cannot migrate", "configuration/backups/backup", "../migration/retirement"),
-    edge("changes cannot run backups", "configuration/changePath", "./backups/backup"),
-    edge("internal imports skip the API", "rotation/publication/threadRefresh", "../index"),
-    edge("ports cannot call use cases", "rotation/ports", "./rotation"),
-    edge("adapters cannot call use cases", "rotation/adapters/redditPosts", "../rotation"),
+    edge(
+        "publication cannot schedule",
+        "rotation/application/publication/threadRefresh",
+        "../scheduling/refreshSchedule",
+    ),
+    edge("jobs cannot invoke management", "rotation/application/scheduling/refreshCheck", "../management/lifecycle"),
+    edge("refresh cannot call management", "rotation/application/rotation", "./management/lifecycle"),
+    edge("status cannot run refreshes", "rotation/application/status/threadStatus", "../rotation"),
+    edge("cleanup cannot use status", "rotation/application/cleanup/deletions", "../status/threadStatus"),
+    edge("management cannot call cleanup", "rotation/application/management/lifecycle", "../cleanup/deletions"),
+    edge("backups cannot migrate", "configuration/application/backups/backup", "../migration/retirement"),
+    edge("changes cannot run backups", "configuration/application/changePath", "./backups/backup"),
+    edge("internal imports skip the API", "rotation/application/publication/threadRefresh", "../../index"),
+    edge("ports cannot call use cases", "rotation/ports", "./application/rotation"),
+    edge("adapters cannot call use cases", "rotation/adapters/redditPosts", "../application/rotation"),
     {
         rule: "application code does not import its module's adapters",
-        file: "src/rotation/rotation.ts",
-        source: 'export { redisLivePosts } from "./adapters/redisLivePosts.js";',
+        file: "src/rotation/application/rotation.ts",
+        source: 'export { redisLivePosts } from "../adapters/redisLivePosts.js";',
     },
     {
         rule: "application code does not import Devvit's context types",
-        file: "src/rotation/rotation.ts",
-        source: 'export type { RedisPort } from "../platform/index.js";',
+        file: "src/rotation/application/rotation.ts",
+        source: 'export type { RedisPort } from "../../platform/index.js";',
     },
     {
         rule: "application code does not import Devvit",
-        file: "src/rotation/rotation.ts",
+        file: "src/rotation/application/rotation.ts",
         source: 'export type { RedisClient } from "@devvit/web/server";',
     },
     {
@@ -61,18 +67,18 @@ const FORBIDDEN_IMPORTS: readonly ImportCase[] = [
     },
     {
         rule: "a module does not import a module after it",
-        file: "src/configuration/storedConfigs.ts",
-        source: 'export { requestEveryThreadRefresh } from "../rotation/index.js";',
+        file: "src/configuration/application/storedConfigs.ts",
+        source: 'export { requestEveryThreadRefresh } from "../../rotation/index.js";',
     },
     {
         rule: "changes does not import a module after it",
-        file: "src/changes/changeHistory.ts",
-        source: 'export type { Highlights } from "../highlights/index.js";',
+        file: "src/changes/application/changeHistory.ts",
+        source: 'export type { Highlights } from "../../highlights/index.js";',
     },
     {
         rule: "highlights does not import rotation, which supplies its lock through a port",
-        file: "src/highlights/pinToSlot.ts",
-        source: 'export { holdLivePostLock } from "../rotation/index.js";',
+        file: "src/highlights/application/pinToSlot.ts",
+        source: 'export { holdLivePostLock } from "../../rotation/index.js";',
     },
     {
         rule: "notifications does not import the managed threads modules",
@@ -81,8 +87,8 @@ const FORBIDDEN_IMPORTS: readonly ImportCase[] = [
     },
     {
         rule: "modules import each other only through index.ts",
-        file: "src/rotation/rotation.ts",
-        source: 'export { getThreadConfigs } from "../configuration/storedConfigs.js";',
+        file: "src/rotation/application/rotation.ts",
+        source: 'export { getThreadConfigs } from "../../configuration/application/storedConfigs.js";',
     },
     {
         rule: "a module's interface does not expose its adapters",
@@ -90,9 +96,9 @@ const FORBIDDEN_IMPORTS: readonly ImportCase[] = [
         source: 'export { redisLivePosts } from "./adapters/redisLivePosts.js";',
     },
     {
-        rule: "the edge imports modules only through index.ts",
+        rule: "the edge cannot call private use cases",
         file: "src/server/triggers.ts",
-        source: 'export { refreshThreadConfig } from "../rotation/rotation.js";',
+        source: 'export { refreshThreadConfig } from "../rotation/application/rotation.js";',
     },
     {
         rule: "an adapter does not import another module's adapters",
@@ -106,46 +112,46 @@ const FORBIDDEN_IMPORTS: readonly ImportCase[] = [
     },
     {
         rule: "modules do not import the edge",
-        file: "src/rotation/rotation.ts",
-        source: 'export { rotationPorts } from "../composition/index.js";',
+        file: "src/rotation/application/rotation.ts",
+        source: 'export { bindThreads } from "../../composition/index.js";',
     },
     {
         rule: "production code does not import test support",
-        file: "src/rotation/rotation.ts",
-        source: 'export { freezeTime } from "../../tests/support/fakeClock.js";',
+        file: "src/rotation/application/rotation.ts",
+        source: 'export { freezeTime } from "../../../tests/support/fakeClock.js";',
     },
     {
         rule: "production code does not import a co-located test",
-        file: "src/rotation/rotation.ts",
+        file: "src/rotation/application/rotation.ts",
         source: 'export * from "./rotation.test.js";',
     },
     {
         rule: "modules do not import the server",
-        file: "src/rotation/rotation.ts",
-        source: 'export { isJsonObject } from "../server/requestBodies.js";',
+        file: "src/rotation/application/rotation.ts",
+        source: 'export { isJsonObject } from "../../server/requestBodies.js";',
     },
     {
-        rule: "the server imports modules only through index.ts",
+        rule: "the server cannot import use cases",
         file: "src/server/requestBodies.ts",
-        source: 'export { refreshThreadConfig } from "../rotation/rotation.js";',
+        source: 'export { refreshThreadConfig } from "../rotation/application/rotation.js";',
     },
     {
         rule: "tests reach other modules only through their interfaces and adapters",
         file: "tests/support/defer.ts",
-        source: 'export { getThreadConfigs } from "../../src/configuration/storedConfigs.js";',
+        source: 'export { getThreadConfigs } from "../../src/configuration/application/storedConfigs.js";',
     },
 ];
 
 const ALLOWED_IMPORTS: readonly ImportCase[] = [
-    edge("jobs can use publication", "rotation/scheduling/refreshCheck", "../publication/threadRefresh"),
-    edge("refresh uses scheduling", "rotation/rotation", "./scheduling/refreshSchedule"),
-    edge("management can refresh", "rotation/management/lifecycle", "../rotation"),
-    edge("cleanup can forget posts", "rotation/cleanup/deletions", "../rotation"),
-    edge("status reads publication", "rotation/status/threadStatus", "../publication/publicationWindow"),
-    edge("migration can back up", "configuration/migration/retirement", "../backups/backup"),
-    edge("the API exposes use cases", "rotation/index", "./management/lifecycle"),
+    edge("jobs can use publication", "rotation/application/scheduling/refreshCheck", "../publication/threadRefresh"),
+    edge("refresh uses scheduling", "rotation/application/rotation", "./scheduling/refreshSchedule"),
+    edge("management can refresh", "rotation/application/management/lifecycle", "../rotation"),
+    edge("cleanup can forget posts", "rotation/application/cleanup/deletions", "../rotation"),
+    edge("status reads publication", "rotation/application/status/threadStatus", "../publication/publicationWindow"),
+    edge("migration can back up", "configuration/application/migration/retirement", "../backups/backup"),
+    edge("the API exposes use cases", "rotation/index", "./application/management/lifecycle"),
     edge("adapters implement ports", "rotation/adapters/redditPosts", "../ports"),
-    edge("steps may share publication code", "rotation/publication/threadRefresh", "./ending"),
+    edge("steps may share publication code", "rotation/application/publication/threadRefresh", "./ending"),
     {
         rule: "domain code takes types from an earlier module",
         file: "src/rotation/domain/rotationRules.ts",
@@ -153,23 +159,23 @@ const ALLOWED_IMPORTS: readonly ImportCase[] = [
     },
     {
         rule: "application code imports an earlier module's interface",
-        file: "src/rotation/rotation.ts",
-        source: 'export { getThreadConfigs } from "../configuration/index.js";',
+        file: "src/rotation/application/rotation.ts",
+        source: 'export { getThreadConfigs } from "../../configuration/index.js";',
     },
     {
         rule: "highlights imports the changes module's interface",
-        file: "src/highlights/pinToSlot.ts",
-        source: 'export type { ChangeHistoryStore } from "../changes/index.js";',
+        file: "src/highlights/application/pinToSlot.ts",
+        source: 'export type { ChangeHistoryStore } from "../../changes/index.js";',
     },
     {
         rule: "rotation imports the highlights module's interface",
-        file: "src/rotation/publication/threadRefresh.ts",
-        source: 'export { placePost } from "../../highlights/index.js";',
+        file: "src/rotation/application/publication/threadRefresh.ts",
+        source: 'export { placePost } from "../../../highlights/index.js";',
     },
     {
         rule: "application code imports its module's ports",
-        file: "src/rotation/rotation.ts",
-        source: 'export type { LivePosts } from "./ports.js";',
+        file: "src/rotation/application/rotation.ts",
+        source: 'export type { LivePosts } from "../ports.js";',
     },
     {
         rule: "an adapter imports Devvit's context types",
@@ -193,8 +199,8 @@ const ALLOWED_IMPORTS: readonly ImportCase[] = [
     },
     {
         rule: "a test imports test support",
-        file: "src/rotation/rotation.test.ts",
-        source: 'export { createFakeRotationPorts } from "../../tests/support/fakeRotationPorts.js";',
+        file: "src/rotation/application/rotation.test.ts",
+        source: 'export { createFakeRotationPorts } from "../../../tests/support/fakeRotationPorts.js";',
     },
 ];
 
@@ -214,8 +220,7 @@ describe("architecture rules", (): void => {
 
 /** A transaction begun on the stored thread configs, as code holding configuration's ports would begin one. */
 const BEGIN_TRANSACTION = [
-    'import type { ConfigurationPorts } from "../../configuration/index.js";',
-    'export async function write(threadConfigStore: ConfigurationPorts["threadConfigStore"]): Promise<unknown> {',
+    "export async function write(threadConfigStore: {begin:()=>Promise<unknown>}): Promise<unknown> {",
     "    return await threadConfigStore.begin();",
     "}",
 ].join("\n");
@@ -235,12 +240,7 @@ describe("the change path and shown text rules", (): void => {
             BEGIN_TRANSACTION,
             ["no-restricted-syntax"],
         ],
-        [
-            "the change path beginning one",
-            "src/configuration/changePath.ts",
-            BEGIN_TRANSACTION.replace("../../configuration/index.js", "./ports.js"),
-            [],
-        ],
+        ["the change path beginning one", "src/configuration/application/changePath.ts", BEGIN_TRANSACTION, []],
         [
             "src/ui/shared/shownText.ts beginning one",
             "src/ui/shared/shownText.ts",
@@ -261,7 +261,7 @@ describe("the change path and shown text rules", (): void => {
         ],
         [
             "a disabled paragraph built in the change path",
-            "src/configuration/changePath.ts",
+            "src/configuration/application/changePath.ts",
             DISABLED_PARAGRAPH,
             ["no-restricted-syntax"],
         ],

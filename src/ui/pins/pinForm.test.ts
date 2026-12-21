@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { fieldNamed } from "../../../tests/support/formFields.js";
-import type { HighlightEntry } from "../../highlights/index.js";
+import type { HighlightEntry } from "../../highlights/views.js";
 import { layOutPinForm } from "./pinForm.js";
 import type { PinChoices, PinView } from "./pinForm.js";
 

@@ -1,8 +1,8 @@
 import type { UiResponse } from "@devvit/web/shared";
-import type { Moderator } from "../../../access/index.js";
-import { describeListProblem, fingerprint, getPin, lifecycleOf, listProblems } from "../../../configuration/index.js";
-import type { Pin, ThreadConfig, ThreadIntent } from "../../../configuration/index.js";
-import type { WriteReview, LivePostView } from "../../../rotation/index.js";
+import type { Moderator } from "../../../access/views.js";
+import { describeListProblem, fingerprint, getPin, lifecycleOf, listProblems } from "../../../configuration/views.js";
+import type { Pin, ThreadConfig, ThreadIntent } from "../../../configuration/views.js";
+import type { WriteReview, LivePostView } from "../../../rotation/views.js";
 import { FORM_UNREADABLE_NOTICE } from "../../shared/displayText.js";
 import type { FieldHelp } from "../../shared/selectFields.js";
 import type { AddValues, SettingsValues, SlotHolder } from "../fields/threadFields.js";

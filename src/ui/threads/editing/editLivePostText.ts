@@ -1,7 +1,7 @@
 import type { UiResponse } from "@devvit/web/shared";
-import type { Moderator } from "../../../access/index.js";
-import { THREAD_LIMITS } from "../../../configuration/index.js";
-import type { OwnTextOutcome } from "../../../rotation/index.js";
+import type { Moderator } from "../../../access/views.js";
+import { THREAD_LIMITS } from "../../../configuration/views.js";
+import type { OwnTextOutcome } from "../../../rotation/views.js";
 import { FORM_UNREADABLE_NOTICE } from "../../shared/displayText.js";
 import { THREAD_FIELDS } from "../fields/threadFields.js";
 import {

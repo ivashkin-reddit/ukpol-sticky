@@ -1,8 +1,8 @@
 import type { UiResponse } from "@devvit/web/shared";
 import { isEqual } from "lodash";
-import type { Moderator } from "../../../access/index.js";
-import { fingerprint, THREAD_INTENTS, reviewMode, lifecycleAfter, chosenIntent } from "../../../configuration/index.js";
-import type { ChangeOutcome, ThreadConfig, ThreadSettings, ThreadIntent } from "../../../configuration/index.js";
+import type { Moderator } from "../../../access/views.js";
+import { fingerprint, THREAD_INTENTS, reviewMode, lifecycleAfter, chosenIntent } from "../../../configuration/views.js";
+import type { ChangeOutcome, ThreadConfig, ThreadSettings, ThreadIntent } from "../../../configuration/views.js";
 import type { FieldHelp } from "../../shared/selectFields.js";
 import { settingsValuesOf, THREAD_FORM_PLACES, THREAD_FORM_SETTINGS } from "../fields/threadFields.js";
 import type { SettingsValues } from "../fields/threadFields.js";

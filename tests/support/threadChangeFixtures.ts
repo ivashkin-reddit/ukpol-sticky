@@ -1,5 +1,6 @@
 import { pick } from "lodash";
-import type { ThreadConfig, ThreadSettings } from "../../src/configuration/index.js";
+import type { ThreadConfig } from "../../src/configuration/index.js";
+import type { ThreadSettings } from "../../src/configuration/views.js";
 
 // Thread configs for the change planning tests: each named thread running, with a title and body of its own.
 

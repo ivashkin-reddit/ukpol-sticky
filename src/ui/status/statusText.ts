@@ -1,13 +1,13 @@
-import { describeListProblem } from "../../configuration/index.js";
-import type { BackupStatus, ListProblem, ThreadConfigsStatus } from "../../configuration/index.js";
-import { needsAttention } from "../../rotation/index.js";
+import { describeListProblem } from "../../configuration/views.js";
+import type { BackupStatus, ListProblem, ThreadConfigsStatus } from "../../configuration/views.js";
+import { needsAttention } from "../../rotation/views.js";
 import type {
     AttentionReason,
     CheckFinding,
     HourlyCheckStatus,
     ThreadStatus,
     ThreadStatuses,
-} from "../../rotation/index.js";
+} from "../../rotation/views.js";
 import { formatUtc, formatTime, cut } from "../shared/displayText.js";
 import { describeRunning } from "../shared/runningCounts.js";
 

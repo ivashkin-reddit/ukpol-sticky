@@ -3,15 +3,7 @@ import { format } from "date-fns";
 import { uniq } from "lodash";
 import { hasNewPostToken } from "./endNoteTemplate.js";
 import { monthProblem } from "./monthly.js";
-import {
-    AGE_LIMIT_HOURS,
-    checkThreadConfigSchema,
-    getPin,
-    isOneOff,
-    lifecycleOf,
-    MAX_SLOT,
-    POST_TIME,
-} from "./threadConfig.js";
+import { AGE_LIMIT_HOURS, getPin, isOneOff, lifecycleOf, MAX_SLOT, POST_TIME } from "./threadConfig.js";
 import type { ThreadConfig } from "./threadConfig.js";
 import { findDateToken, MAX_TITLE_LENGTH, renderTitle, titleLengthBound } from "./titleTemplate.js";
 
@@ -285,8 +277,10 @@ function firstConfigProblem(configs: readonly ThreadConfig[]): ConfigProblem | u
     return namesAreUnique ? checkPins(configs) : { kind: "duplicateNames" };
 }
 
-export function checkThreadConfigs(values: readonly unknown[]): ThreadConfigsCheck {
-    const schemaCheck = checkThreadConfigSchema(values);
+export type SchemaCheck =
+    Readonly<{ kind: "invalid"; errors: string }> | Readonly<{ kind: "valid"; configs: readonly ThreadConfig[] }>;
+
+export function checkDecodedConfigs(schemaCheck: SchemaCheck): ThreadConfigsCheck {
     if (schemaCheck.kind === "invalid") {
         return { kind: "invalid", problem: { kind: "invalidSchema", errors: schemaCheck.errors } };
     }

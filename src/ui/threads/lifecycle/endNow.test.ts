@@ -8,7 +8,7 @@ import type * as Composition from "../../../composition/ports.js";
 import { fingerprint } from "../../../configuration/index.js";
 import { endThreadNow } from "../../../rotation/index.js";
 import type * as Rotation from "../../../rotation/index.js";
-import type { EndNowOutcome } from "../../../rotation/index.js";
+import type { EndNowOutcome } from "../../../rotation/views.js";
 import { threadToken } from "../fields/threadTokens.js";
 import type { EndNowFormEvent } from "./endNow.js";
 import { onEndNowForm } from "./endNow.js";

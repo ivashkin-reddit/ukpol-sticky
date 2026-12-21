@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
+import { checkThreadConfigs } from "../codecs/schema.js";
 import { getSchedule, isOneOff, lifecycleOf } from "./threadConfig.js";
 import type { ThreadConfig, ThreadLifecycle } from "./threadConfig.js";
-import { checkThreadConfigs } from "./threadConfigChecks.js";
 
 // The lifecycle fields: one-off threads, age limits, final notes, sunsets and ended threads.
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { checkThreadConfigs } from "./threadConfigChecks.js";
+import { checkThreadConfigs } from "../codecs/schema.js";
 
 const base = {
     name: "Monthly",

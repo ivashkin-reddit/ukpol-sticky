@@ -1,6 +1,6 @@
 import type { UiResponse } from "@devvit/web/shared";
-import { fingerprint, lifecycleOf } from "../../../configuration/index.js";
-import type { ThreadConfig } from "../../../configuration/index.js";
+import { fingerprint, lifecycleOf } from "../../../configuration/views.js";
+import type { ThreadConfig } from "../../../configuration/views.js";
 import type { FieldHelp } from "../../shared/selectFields.js";
 import { THREAD_FORM_NAMES } from "../fields/threadFields.js";
 import { noLivePostNotice } from "../fields/threadText.js";

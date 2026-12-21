@@ -1,16 +1,7 @@
 import type { BackupOutcome } from "../../configuration/index.js";
+import type { HourlyChecks } from "../ports.js";
 
 type Step = readonly [string, () => Promise<void> | Promise<BackupOutcome> | Promise<"finished" | "failed">];
-
-export interface HourlyChecks {
-    readonly record: () => Promise<void>;
-    readonly prune: () => Promise<void>;
-    readonly migrate: () => Promise<"finished" | "failed">;
-    readonly refresh: () => Promise<void>;
-    readonly backup: () => Promise<BackupOutcome>;
-    readonly count: () => Promise<void>;
-    readonly complete: () => Promise<void>;
-}
 
 async function attempt([name, run]: Step): Promise<readonly unknown[]> {
     try {

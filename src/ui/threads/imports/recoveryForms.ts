@@ -1,6 +1,6 @@
 import type { Form } from "@devvit/web/shared";
-import { getPin, lifecycleOf } from "../../../configuration/index.js";
-import type { ThreadConfig } from "../../../configuration/index.js";
+import { getPin, lifecycleOf } from "../../../configuration/views.js";
+import type { ThreadConfig } from "../../../configuration/views.js";
 import { THREAD_PROMPTS } from "../../shared/fieldPrompts.js";
 import { choiceField, identityField } from "../../shared/selectFields.js";
 import { shownText } from "../../shared/shownText.js";

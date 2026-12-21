@@ -3,6 +3,7 @@ import type { Mock } from "vitest";
 import type { ThreadConfig } from "../../src/configuration/index.js";
 import type { Highlight } from "../../src/highlights/index.js";
 import type { AlertLatch, NotifyModerators } from "../../src/notifications/index.js";
+import type { RotationPorts } from "../../src/rotation/index.js";
 import type {
     LivePosts,
     LoadThreadConfigs,
@@ -11,11 +12,10 @@ import type {
     RefreshJobs,
     RefreshStatusStore,
     RetiredRefreshRecords,
-    RotationPorts,
     PublicationWindow,
     PendingWrite,
     ThreadConfigChanges,
-} from "../../src/rotation/index.js";
+} from "../../src/rotation/ports.js";
 import { createFakeAlertLatch } from "./fakeAlertLatch.js";
 import type { FakeAlertLatch } from "./fakeAlertLatch.js";
 import { createFakeChangeHistory } from "./fakeChangeHistory.js";

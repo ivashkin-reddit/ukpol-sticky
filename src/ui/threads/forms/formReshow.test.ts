@@ -8,7 +8,7 @@ import type { configurationPorts, rotationPorts } from "../../../composition/por
 import type * as Composition from "../../../composition/ports.js";
 import { fingerprint } from "../../../configuration/index.js";
 import type { ThreadConfig } from "../../../configuration/index.js";
-import type { OwnTextRecord } from "../../../rotation/index.js";
+import type { OwnTextRecord } from "../../../rotation/views.js";
 import { onLivePostTextForm } from "../editing/editLivePostText.js";
 import { onTextForm } from "../editing/editTexts.js";
 import { onThreadForm } from "../editing/editThread.js";

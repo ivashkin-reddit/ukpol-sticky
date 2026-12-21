@@ -1,6 +1,7 @@
 import type { ThreadConfig } from "../../src/configuration/index.js";
 import type { Highlight } from "../../src/highlights/index.js";
-import type { Ending, Handover, LivePosts } from "../../src/rotation/index.js";
+import type { Ending, LivePosts } from "../../src/rotation/ports.js";
+import type { Handover } from "../../src/rotation/views.js";
 import { createFakeRotationPorts } from "./fakeRotationPorts.js";
 import type { FakeRotationPorts } from "./fakeRotationPorts.js";
 

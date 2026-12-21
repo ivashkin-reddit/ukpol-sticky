@@ -7,7 +7,7 @@ import type {
     MigrationLog,
     RetiredMarker,
     RetirementRecord,
-} from "../../src/configuration/index.js";
+} from "../../src/configuration/ports.js";
 
 // The config page, the migration log and the retirement record, as the fake configuration ports keep them: in memory,
 // reading back what was written.

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { checkThreadConfigSchema, getPin } from "./threadConfig.js";
+import { checkThreadConfigSchema, checkThreadConfigs } from "../codecs/schema.js";
+import { getPin } from "./threadConfig.js";
 import type { Pin, ThreadConfig } from "./threadConfig.js";
-import { checkThreadConfigs } from "./threadConfigChecks.js";
 
 // Unit tests run in milliseconds; a second is far beyond any legitimate run.
 const TEST_OPTIONS = { timeout: 1000 };

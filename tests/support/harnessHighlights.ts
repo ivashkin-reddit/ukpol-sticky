@@ -2,7 +2,7 @@ import { reddit, redis } from "@devvit/web/server";
 import { T3 as asPostId } from "@devvit/web/shared";
 import type { T3 } from "@devvit/web/shared";
 import type { HighlightablePost, HighlightedSubreddit } from "../../src/highlights/adapters/redditHighlights.js";
-import type { ManagedPost } from "../../src/rotation/index.js";
+import type { ManagedPost } from "../../src/rotation/ports.js";
 import { withModeration } from "./harnessModeration.js";
 
 // Stand-ins for the highlight calls, which Devvit's test harness does not implement (each throws "not implemented").

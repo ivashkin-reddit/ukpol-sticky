@@ -1,4 +1,4 @@
-import { AGE_LIMIT_HOURS, LISTED_REVISIONS, MAX_RUNNING, THREAD_LIMITS } from "../../configuration/index.js";
+import { AGE_LIMIT_HOURS, LISTED_REVISIONS, MAX_RUNNING, THREAD_LIMITS } from "../../configuration/views.js";
 
 // The standing help beside each field and choice a moderator fills in, written for a moderator new to Sticky Manager:
 // what the field does, and what saving it changes, in at most three short sentences. A problem, or another moderator's

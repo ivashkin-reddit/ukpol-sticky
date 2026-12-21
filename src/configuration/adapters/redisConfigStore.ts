@@ -1,8 +1,8 @@
 import type { Change, MoveEntry } from "../../changes/index.js";
 import { execOrConflict } from "../../platform/index.js";
 import type { RedisPort, RedisTransactionPort } from "../../platform/index.js";
+import { checkThreadConfigSchema } from "../codecs/schema.js";
 import { fingerprint } from "../domain/fingerprint.js";
-import { checkThreadConfigSchema } from "../domain/threadConfig.js";
 import type { ThreadConfig } from "../domain/threadConfig.js";
 import { UnreadableConfigError } from "../ports.js";
 import type {

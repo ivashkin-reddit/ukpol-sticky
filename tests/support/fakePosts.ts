@@ -1,7 +1,7 @@
 import { vi } from "vitest";
 import type { Mock } from "vitest";
 import type { HighlightablePost } from "../../src/highlights/adapters/redditHighlights.js";
-import type { ManagedComment, ManagedPost, Posts } from "../../src/rotation/index.js";
+import type { ManagedComment, ManagedPost, Posts } from "../../src/rotation/ports.js";
 
 /** A Reddit post as both rotation and the highlights adapter read it. */
 export type FakeRedditPost = HighlightablePost & ManagedPost;

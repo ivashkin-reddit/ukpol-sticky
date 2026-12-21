@@ -1,5 +1,5 @@
 import type { UiResponse } from "@devvit/web/shared";
-import type { NotAModerator } from "../../access/index.js";
+import type { NotAModerator } from "../../access/views.js";
 import type { HelpContext } from "../../composition/index.js";
 import { FORM_UNREADABLE_NOTICE } from "../shared/displayText.js";
 import { HELP_FORM_NAME, layOutHelp } from "./helpForm.js";

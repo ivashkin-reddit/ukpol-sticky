@@ -1,6 +1,6 @@
 import type { UiResponse } from "@devvit/web/shared";
-import type { Moderator } from "../../../access/index.js";
-import type { ChangeOutcome, ThreadConfig } from "../../../configuration/index.js";
+import type { Moderator } from "../../../access/views.js";
+import type { ChangeOutcome, ThreadConfig } from "../../../configuration/views.js";
 import type { FieldHelp } from "../../shared/selectFields.js";
 import { ADD_FORM_PLACES, START, THREAD_FIELDS } from "../fields/threadFields.js";
 import type { AddValues } from "../fields/threadFields.js";

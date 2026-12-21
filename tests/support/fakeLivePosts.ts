@@ -1,6 +1,7 @@
 import { vi } from "vitest";
 import type { Mock } from "vitest";
-import type { LivePosts, OwnTextRecord } from "../../src/rotation/index.js";
+import type { LivePosts } from "../../src/rotation/ports.js";
+import type { OwnTextRecord } from "../../src/rotation/views.js";
 
 // The live posts of the fake rotation ports.
 

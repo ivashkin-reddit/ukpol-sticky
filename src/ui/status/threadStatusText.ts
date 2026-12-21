@@ -1,5 +1,5 @@
-import type { Pin } from "../../configuration/index.js";
-import { OLD_REDDIT_SLOTS } from "../../highlights/index.js";
+import type { Pin } from "../../configuration/views.js";
+import { OLD_REDDIT_SLOTS } from "../../highlights/views.js";
 import type {
     AttentionReason,
     CheckFinding,
@@ -8,7 +8,7 @@ import type {
     LivePostStatus,
     OwnTextRecord,
     ReadableThreadStatus,
-} from "../../rotation/index.js";
+} from "../../rotation/views.js";
 import { cut, formatTime, formatUtc } from "../shared/displayText.js";
 
 // One managed thread's status, in CONTEXT.md's terms: its live post, comments, refreshes, handover, and why it needs

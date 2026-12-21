@@ -1,7 +1,7 @@
-import { backupDocumentsLength, HEADER_ALLOWANCE, MAX_BACKUP_LENGTH } from "./backupFormat.js";
 import { getPin, lifecycleOf, MAX_SLOT } from "./threadConfig.js";
 import type { ThreadConfig } from "./threadConfig.js";
-import type { ConfigProblem } from "./threadConfigChecks.js";
+import { firstThreadProblem } from "./threadConfigChecks.js";
+import type { ConfigProblem, SchemaCheck } from "./threadConfigChecks.js";
 
 // The problems of the stored thread configs as a whole list, with every thread counted, running or paused: a paused
 // thread keeps its live post, so its slot still counts. And which of them a change may not bring in.
@@ -36,14 +36,17 @@ function sharedSlots(configs: readonly ThreadConfig[]): readonly ListProblem[] {
 }
 
 /** The problems of the list as a whole: shared slots, too many pinned or running, a backup too large to write. */
-export function listProblems(configs: readonly ThreadConfig[]): readonly ListProblem[] {
+export function assessList(
+    configs: readonly ThreadConfig[],
+    budget: Readonly<{ length: number; maximum: number }>,
+): readonly ListProblem[] {
     const pinned = configs.filter((config: ThreadConfig): boolean => getPin(config).kind !== "none").length;
     const running = configs.filter((config: ThreadConfig): boolean => lifecycleOf(config) === "running").length;
-    const length = backupDocumentsLength(configs) + HEADER_ALLOWANCE;
+    const { length, maximum } = budget;
     const limits: readonly (readonly [boolean, ListProblem])[] = [
         [pinned > MAX_SLOT, { kind: "tooManyPinned", count: pinned }],
         [running > MAX_RUNNING, { kind: "tooManyRunning", count: running }],
-        [length > MAX_BACKUP_LENGTH, { kind: "backupTooLarge", length }],
+        [length > maximum, { kind: "backupTooLarge", length }],
     ];
     return [
         ...sharedSlots(configs),
@@ -98,4 +101,34 @@ export function blockingProblems(
             problem.configNames.some((configName: string): boolean => startsRunning.includes(configName))
         );
     });
+}
+
+/** Facts about the stored representation needed to evaluate a proposed list. */
+export interface FormatChecks {
+    readonly schema: (values: readonly ThreadConfig[]) => SchemaCheck;
+    readonly problems: (configs: readonly ThreadConfig[]) => readonly ListProblem[];
+}
+
+/**
+ * The problems of the threads a change wrote, each on its own: today's per-thread checks, then the schema, which
+ * catches a value no form offers.
+ */
+export function threadProblems(
+    configs: readonly ThreadConfig[],
+    written: readonly string[],
+    format: FormatChecks,
+): readonly ListProblem[] {
+    return configs
+        .filter((config: ThreadConfig): boolean => written.includes(config.name))
+        .flatMap((config: ThreadConfig): ListProblem[] => {
+            const problem = firstThreadProblem(config);
+            if (problem !== undefined) {
+                return [{ kind: "config", problem }];
+            }
+
+            const schema = format.schema([config]);
+            return schema.kind === "invalid"
+                ? [{ kind: "config", problem: { kind: "invalidSchema", errors: schema.errors } }]
+                : [];
+        });
 }

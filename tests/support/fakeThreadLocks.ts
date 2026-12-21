@@ -1,6 +1,6 @@
 import { vi } from "vitest";
 import type { Mock } from "vitest";
-import type { ThreadLocks } from "../../src/rotation/index.js";
+import type { ThreadLocks } from "../../src/rotation/ports.js";
 import { createFakeAlertLatch } from "./fakeAlertLatch.js";
 import type { FakeAlertLatch } from "./fakeAlertLatch.js";
 

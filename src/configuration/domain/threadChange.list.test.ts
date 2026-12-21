@@ -6,9 +6,8 @@ import {
     TEN_RUNNING,
     thread,
 } from "../../../tests/support/threadChangeFixtures.js";
+import { listProblems, planChange } from "../application/evaluate.js";
 import { diffLists } from "./changeEntry.js";
-import { listProblems } from "./listProblems.js";
-import { planChange } from "./threadChange.js";
 import type { ThreadConfig } from "./threadConfig.js";
 
 // Unit tests run in milliseconds; a second is far beyond any legitimate run.

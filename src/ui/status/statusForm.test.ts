@@ -1,7 +1,7 @@
 import type { Form } from "@devvit/web/shared";
 import { describe, expect, it } from "vitest";
-import type { ThreadConfigsStatus } from "../../configuration/index.js";
-import type { ReadableThreadStatus } from "../../rotation/index.js";
+import type { ThreadConfigsStatus } from "../../configuration/views.js";
+import type { ReadableThreadStatus } from "../../rotation/views.js";
 import { shownText } from "../shared/shownText.js";
 import { layOutStatus } from "./statusForm.js";
 

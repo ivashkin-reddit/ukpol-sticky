@@ -3,13 +3,40 @@ import { architectureFindings, TEST_OPTIONS } from "./support/architecture.js";
 
 type Direction = readonly [string, string, string];
 const BLOCKED: readonly Direction[] = [
+    [
+        "adapters cannot run another module's commands",
+        "src/rotation/adapters/redisAppliedThreadConfigs.ts",
+        "../../configuration/index.js",
+    ],
+    ["a codec cannot load a Devvit client", "src/configuration/codecs/schema.ts", "@devvit/web/server"],
+    [
+        "only applied settings use the storage codec",
+        "src/rotation/adapters/redditPosts.ts",
+        "../../configuration/codecs/index.js",
+    ],
+    ["rules cannot call a codec", "src/configuration/domain/threadChange.ts", "../codecs/schema.js"],
+    ["codecs cannot run the change path", "src/configuration/codecs/schema.ts", "../application/changePath.js"],
+    ["domain does not parse YAML", "src/configuration/domain/threadChange.ts", "yaml"],
+    [
+        "adapters cannot reach configuration workflows",
+        "src/configuration/adapters/wikiConfigPage.ts",
+        "../application/backups/backup.js",
+    ],
+    ["only pin rules share the limit", "src/changes/domain/changeRules.ts", "../../highlights/limits.js"],
+    ["views may not import themselves", "src/configuration/application/changePath.ts", "../views.js"],
+    ["Status cannot take a command from rotation", "src/ui/status/status.ts", "../../rotation/index.js"],
+    [
+        "the editing menu cannot call configuration directly",
+        "src/ui/threads/editing/editThread.ts",
+        "../../../configuration/index.js",
+    ],
     ["UI has no runtime binding access", "src/ui/status/status.ts", "../../composition/index.js"],
     ["UI cannot construct a writable port", "src/ui/threads/threads.ts", "../../composition/ports.js"],
     ["HTTP cannot reach port factories", "src/server/triggers.ts", "../composition/ports.js"],
     ["HTTP cannot run application commands", "src/server/triggers.ts", "../rotation/index.js"],
     ["HTTP cannot build Redis adapters", "src/server/app.ts", "../rotation/adapters/redisLivePosts.js"],
     ["domain cannot use SDK subpaths", "src/rotation/domain/rotationRules.ts", "@devvit/web/server"],
-    ["application cannot use SDK subpaths", "src/configuration/changePath.ts", "@devvit/web/shared"],
+    ["application cannot use SDK subpaths", "src/configuration/application/changePath.ts", "@devvit/web/shared"],
     ["server cannot import composition internals", "src/server/app.ts", "../composition/contexts.js"],
     ["UI cannot use Devvit runtime exports", "src/ui/help/help.ts", "@devvit/web/shared"],
     ["UI cannot import platform clients", "src/ui/pins/pinForm.ts", "../../platform/index.js"],
@@ -26,14 +53,18 @@ const BLOCKED: readonly Direction[] = [
         "src/ui/threads/editing/editThread.ts",
         "../lifecycle/endNow.js",
     ],
-    ["access stands alone", "src/access/authoriseManager.ts", "../rotation/index.js"],
-    ["capabilities cannot depend on access", "src/changes/changeHistory.ts", "../access/index.js"],
+    ["access stands alone", "src/access/application/authoriseManager.ts", "../../rotation/index.js"],
+    ["capabilities cannot depend on access", "src/changes/application/changeHistory.ts", "../../access/index.js"],
     ["composition cannot import HTTP", "src/composition/index.ts", "../server/app.js"],
-    ["configuration cannot depend on UI", "src/configuration/changePath.ts", "../ui/threads/index.js"],
+    ["configuration cannot depend on UI", "src/configuration/application/changePath.ts", "../../ui/threads/index.js"],
     ["server goes through UI entry points", "src/server/uiRoutes.ts", "../ui/status/status.js"],
-    ["HTTP cannot reach rotation internals", "src/server/app.ts", "../rotation/rotation.js"],
+    ["HTTP cannot reach rotation internals", "src/server/app.ts", "../rotation/application/rotation.js"],
     ["UI cannot import a concrete adapter", "src/ui/status/status.ts", "../../changes/adapters/redisChangeHistory.js"],
-    ["UI cannot import a private use case", "src/ui/threads/threads.ts", "../../configuration/changePath.js"],
+    [
+        "UI cannot import a private use case",
+        "src/ui/threads/threads.ts",
+        "../../configuration/application/changePath.js",
+    ],
     ["UI cannot call the SDK directly", "src/ui/status/status.ts", "@devvit/web/server"],
     ["UI cannot import the server", "src/ui/threads/threads.ts", "../../server/uiRoutes.js"],
     ["Status cannot open the thread editor", "src/ui/status/status.ts", "../threads/index.js"],
@@ -44,16 +75,26 @@ const BLOCKED: readonly Direction[] = [
     ["access rules cannot call Reddit", "src/access/domain/permissions.ts", "../adapters/redditModerators.js"],
     [
         "module tests cannot bypass another module's private rules",
-        "src/rotation/rotation.test.ts",
-        "../configuration/domain/threadConfig.js",
+        "src/rotation/application/rotation.test.ts",
+        "../../configuration/domain/threadConfig.js",
     ],
 ];
 const ALLOWED: readonly Direction[] = [
+    [
+        "the applied settings reader uses the public codec",
+        "src/rotation/adapters/redisAppliedThreadConfigs.ts",
+        "../../configuration/codecs/index.js",
+    ],
+    [
+        "configuration shares the highlight limit",
+        "src/configuration/domain/threadConfig.ts",
+        "../../highlights/limits.js",
+    ],
     ["composition builds the access adapter", "src/composition/index.ts", "../access/adapters/redditModerators.js"],
     ["server dispatches through the public thread surface", "src/server/uiRoutes.ts", "../ui/threads/index.js"],
     ["thread menu uses Help's entry point", "src/ui/threads/threads.ts", "../help/index.js"],
     ["forms share read-only text", "src/ui/threads/forms/threadForms.ts", "../../shared/shownText.js"],
-    ["status uses rotation's public interface", "src/ui/status/status.ts", "../../rotation/index.js"],
+    ["Status uses rotation views", "src/ui/status/status.ts", "../../rotation/views.js"],
     ["creation can offer backup recovery", "src/ui/threads/creation/addThread.ts", "../imports/recovery.js"],
     [
         "editing can show a lifecycle confirmation",
@@ -64,6 +105,18 @@ const ALLOWED: readonly Direction[] = [
 ];
 
 describe("inbound adapters and composition", (): void => {
+    it.for([
+        "src/rotation/application/sideDoor/publish.ts",
+        "src/rotation/random/file.ts",
+        "src/configuration/quickImport.ts",
+        "src/changes/application/unknown/read.ts",
+    ])("rejects a file outside registered layers and workflows at %s", TEST_OPTIONS, async (file): Promise<void> => {
+        expect.assertions(1);
+        await expect(
+            architectureFindings({ rule: "unregistered", file, source: "export const value = 1;" }),
+        ).resolves.toContain("no-restricted-syntax");
+    });
+
     it.for(["Date.now()", "new Date()", "Math.random()", "console.error(1)", "process.env"])(
         "rejects ambient domain input %s",
         TEST_OPTIONS,

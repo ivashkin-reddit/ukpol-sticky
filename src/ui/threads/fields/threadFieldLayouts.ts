@@ -6,8 +6,8 @@ import {
     renderTitle,
     SCHEDULE_FREQUENCIES,
     THREAD_LIMITS,
-} from "../../../configuration/index.js";
-import { OLD_REDDIT_SLOTS } from "../../../highlights/index.js";
+} from "../../../configuration/views.js";
+import { OLD_REDDIT_SLOTS } from "../../../highlights/views.js";
 import { THREAD_PROMPTS } from "../../shared/fieldPrompts.js";
 import type { Option, FieldHelp } from "../../shared/selectFields.js";
 import { choiceField, helpFor } from "../../shared/selectFields.js";

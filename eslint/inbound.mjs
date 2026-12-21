@@ -47,7 +47,10 @@ export const inboundPolicies = [
             dependency: { kind: "type", source: "@devvit/web/shared" },
         },
     },
-    { from: { element: { type: UI } }, allow: { to: [modules, common] } },
+    {
+        from: { element: { type: UI } },
+        allow: { to: [{ element: { type: "module", fileInternalPath: "views.ts" } }, common] },
+    },
     {
         from: { element: { type: [...MENUS, ...ACTIVITIES, "forms"] } },
         allow: { to: wiring, dependency: { kind: "type" } },

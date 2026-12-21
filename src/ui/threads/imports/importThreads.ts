@@ -1,7 +1,7 @@
 import type { UiResponse } from "@devvit/web/shared";
-import type { Moderator } from "../../../access/index.js";
-import { describeTextProblem, MAX_PASTE_LENGTH } from "../../../configuration/index.js";
-import type { ChangeOutcome, ImportSource, ImportSummary } from "../../../configuration/index.js";
+import type { Moderator } from "../../../access/views.js";
+import { describeTextProblem, MAX_PASTE_LENGTH } from "../../../configuration/views.js";
+import type { ChangeOutcome, ImportSource, ImportSummary } from "../../../configuration/views.js";
 import { FORM_UNREADABLE_NOTICE } from "../../shared/displayText.js";
 import { NEXT, REVISION_PREFIX, SOURCE_PASTE, THREAD_FIELDS, THREAD_FORM_NAMES } from "../fields/threadFields.js";
 import { BUSY_TOAST, NOT_OFFERED_NOTICE, tooLongHelp } from "../fields/threadText.js";

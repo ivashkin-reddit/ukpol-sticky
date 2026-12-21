@@ -1,7 +1,7 @@
 import { uniq } from "lodash";
-import type { Change, FieldChange } from "../../../changes/index.js";
-import { describeListProblem, problemField } from "../../../configuration/index.js";
-import type { ListProblem } from "../../../configuration/index.js";
+import type { Change, FieldChange } from "../../../changes/views.js";
+import { describeListProblem, problemField } from "../../../configuration/views.js";
+import type { ListProblem } from "../../../configuration/views.js";
 import { formatUtc } from "../../shared/displayText.js";
 import type { FieldHelp } from "../../shared/selectFields.js";
 import { THREAD_FIELDS } from "../fields/threadFields.js";

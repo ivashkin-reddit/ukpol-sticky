@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { checkThreadConfigSchema, getSchedule } from "./threadConfig.js";
+import { checkThreadConfigSchema, checkThreadConfigs } from "../codecs/schema.js";
+import { getSchedule } from "./threadConfig.js";
 import type { Schedule, ThreadConfig } from "./threadConfig.js";
-import { checkThreadConfigs } from "./threadConfigChecks.js";
 import type { ThreadField } from "./threadConfigChecks.js";
 
 // Unit tests run in milliseconds; a second is far beyond any legitimate run.

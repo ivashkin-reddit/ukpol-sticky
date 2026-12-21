@@ -1,4 +1,4 @@
-import { canonicalJson, checkThreadConfigSchema, getPin, MAX_SLOT } from "../../configuration/index.js";
+import { canonicalJson, checkThreadConfigSchema, getPin, MAX_SLOT } from "../../configuration/codecs/index.js";
 import type { Pin, ThreadConfig } from "../../configuration/index.js";
 import type { RedisPort } from "../../platform/index.js";
 import type { AppliedThreadConfigs } from "../ports.js";

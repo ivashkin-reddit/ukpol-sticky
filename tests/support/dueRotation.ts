@@ -1,5 +1,5 @@
 import type { ThreadConfig } from "../../src/configuration/index.js";
-import type { ManagedComment, ManagedPost } from "../../src/rotation/index.js";
+import type { ManagedComment, ManagedPost } from "../../src/rotation/ports.js";
 import { unlabelled } from "./fakeHighlights.js";
 import { createFakePost } from "./fakePosts.js";
 import type { FakePost } from "./fakePosts.js";

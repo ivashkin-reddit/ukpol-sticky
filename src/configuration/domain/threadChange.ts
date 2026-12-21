@@ -2,11 +2,11 @@ import { isEqual } from "lodash";
 import type { Change, EndingReason, ReplaceSource } from "../../changes/index.js";
 import { describeEffects, describeEntry } from "./changeEntry.js";
 import type { ChangeEffects, EntrySubject, ListChange, PlanContext } from "./changeEntry.js";
-import { blockingProblems, listProblems } from "./listProblems.js";
-import type { ListProblem } from "./listProblems.js";
-import { checkThreadConfigSchema, lifecycleOf } from "./threadConfig.js";
+import { blockingProblems, threadProblems } from "./listProblems.js";
+import type { ListProblem, FormatChecks } from "./listProblems.js";
+import { lifecycleOf } from "./threadConfig.js";
 import type { ThreadConfig, ThreadSettings, ThreadTexts } from "./threadConfig.js";
-import { checkThreadConfigs, firstThreadProblem } from "./threadConfigChecks.js";
+import { checkDecodedConfigs } from "./threadConfigChecks.js";
 import { withoutUnset } from "./withoutUnset.js";
 
 // One change to the stored thread configs, planned: applied to the list, checked, and described for the change history
@@ -175,26 +175,6 @@ function apply(configs: readonly ThreadConfig[], change: ThreadChange): Applied 
     }
 }
 
-/**
- * The problems of the threads a change wrote, each on its own: today's per-thread checks, then the schema, which
- * catches a value no form offers.
- */
-function threadProblems(configs: readonly ThreadConfig[], written: readonly string[]): readonly ListProblem[] {
-    return configs
-        .filter((config: ThreadConfig): boolean => written.includes(config.name))
-        .flatMap((config: ThreadConfig): ListProblem[] => {
-            const problem = firstThreadProblem(config);
-            if (problem !== undefined) {
-                return [{ kind: "config", problem }];
-            }
-
-            const schema = checkThreadConfigSchema([config]);
-            return schema.kind === "invalid"
-                ? [{ kind: "config", problem: { kind: "invalidSchema", errors: schema.errors } }]
-                : [];
-        });
-}
-
 function duplicateNames(configs: readonly ThreadConfig[]): readonly ListProblem[] {
     const names = configs.map((config: ThreadConfig): string => config.name);
     return new Set(names).size === names.length ? [] : [{ kind: "config", problem: { kind: "duplicateNames" } }];
@@ -207,23 +187,23 @@ function duplicateNames(configs: readonly ThreadConfig[]): readonly ListProblem[
  */
 function refusingProblems(
     change: ThreadChange,
-    current: readonly ThreadConfig[],
+    { current, format }: Readonly<{ current: readonly ThreadConfig[]; format: FormatChecks }>,
     applied: Extract<Applied, Readonly<{ kind: "applied" }>>,
 ): readonly ListProblem[] {
     if (change.kind === "pauseAll") {
         return [];
     }
     if (change.kind === "replace" && change.source !== "import") {
-        const check = checkThreadConfigs(applied.configs);
+        const check = checkDecodedConfigs(format.schema(applied.configs));
         return check.kind === "invalid" ? [{ kind: "config", problem: check.problem }] : [];
     }
 
-    const after = listProblems(applied.configs);
+    const after = format.problems(applied.configs);
     const listed =
         change.kind === "replace"
             ? [...duplicateNames(applied.configs), ...after]
-            : blockingProblems(after, listProblems(current), applied.startsRunning);
-    return [...threadProblems(applied.configs, applied.written), ...listed];
+            : blockingProblems(after, format.problems(current), applied.startsRunning);
+    return [...threadProblems(applied.configs, applied.written, format), ...listed];
 }
 
 function subjectOf(change: ThreadChange): EntrySubject {
@@ -259,13 +239,13 @@ function effectsOf(change: ThreadChange, lists: ListChange): ChangeEffects {
 }
 
 /** A change that passed its checks: the list to store, its entry, what follows it, and the warnings it keeps. */
-function planned(change: ThreadChange, lists: ListChange, context: PlanContext): ChangePlan {
+function planned(change: ThreadChange, lists: ListChange, context: PlanContext & FormatChecks): ChangePlan {
     return {
         kind: "planned",
         configs: lists.after,
         entry: describeEntry(subjectOf(change), lists, context),
         effects: effectsOf(change, lists),
-        warnings: listProblems(lists.after),
+        warnings: context.problems(lists.after),
     };
 }
 
@@ -274,7 +254,11 @@ function planned(change: ThreadChange, lists: ListChange, context: PlanContext):
  * the problems that refuse it; or that it changes nothing. Problems the list already had (from the upgrade) and that the
  * change did not worsen are warnings.
  */
-export function planChange(stored: readonly ThreadConfig[], change: ThreadChange, context: PlanContext): ChangePlan {
+export function evaluateChange(
+    stored: readonly ThreadConfig[],
+    change: ThreadChange,
+    context: PlanContext & FormatChecks,
+): ChangePlan {
     const current = stored.map(withoutUnset);
     const applied = apply(current, change);
     if (applied.kind === "refused") {
@@ -285,7 +269,7 @@ export function planChange(stored: readonly ThreadConfig[], change: ThreadChange
         return { kind: "unchanged" };
     }
 
-    const problems = refusingProblems(change, current, applied);
+    const problems = refusingProblems(change, { current, format: context }, applied);
     if (problems.length > 0) {
         return { kind: "refused", problems };
     }

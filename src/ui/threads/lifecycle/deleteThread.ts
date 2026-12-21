@@ -1,7 +1,7 @@
 import type { UiResponse } from "@devvit/web/shared";
-import type { Moderator } from "../../../access/index.js";
-import type { ThreadConfig } from "../../../configuration/index.js";
-import type { EndThenDeleteOutcome } from "../../../rotation/index.js";
+import type { Moderator } from "../../../access/views.js";
+import type { ThreadConfig } from "../../../configuration/views.js";
+import type { EndThenDeleteOutcome } from "../../../rotation/views.js";
 import type { FieldHelp } from "../../shared/selectFields.js";
 import { CONFIRM, THREAD_FORM_PLACES, THREAD_FORM_SETTINGS } from "../fields/threadFields.js";
 import { deletedToast, keptToast } from "../fields/threadText.js";

@@ -1,6 +1,6 @@
 import type { UiResponse } from "@devvit/web/shared";
-import type { Moderator } from "../../../access/index.js";
-import type { EndNowOutcome } from "../../../rotation/index.js";
+import type { Moderator } from "../../../access/views.js";
+import type { EndNowOutcome } from "../../../rotation/views.js";
 import type { FieldHelp } from "../../shared/selectFields.js";
 import { END_NOW, THREAD_FIELDS } from "../fields/threadFields.js";
 import { keptToast, NOT_OFFERED_NOTICE } from "../fields/threadText.js";

@@ -1,9 +1,10 @@
 import type { UiResponse } from "@devvit/web/shared";
-import type { Preview } from "../../../rotation/index.js";
 import { identityField } from "../../shared/selectFields.js";
 import { shownText } from "../../shared/shownText.js";
+import { previewText } from "./previewText.js";
+import type { StartReview } from "./previewText.js";
 
-export function showPreview(response: UiResponse, data: Preview, inspect = false): UiResponse {
+export function showPreview(response: UiResponse, data: StartReview, inspect = false): UiResponse {
     const shown = response.showForm;
     if (shown === undefined) {
         return response;
@@ -23,7 +24,7 @@ export function showPreview(response: UiResponse, data: Preview, inspect = false
                         label: inspect ? "Preview only" : "Confirm these settings",
                         value: data.token,
                     }),
-                    shownText("preview", "What will happen", data.text),
+                    shownText("preview", "What will happen", previewText(data)),
                     ...form.fields,
                 ],
                 acceptLabel: inspect ? "Continue" : "Confirm and start",

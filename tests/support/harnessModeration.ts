@@ -1,6 +1,6 @@
 import { redis } from "@devvit/web/server";
 import type { T1 } from "@devvit/web/shared";
-import type { ManagedComment, ManagedPost } from "../../src/rotation/index.js";
+import type { ManagedComment, ManagedPost } from "../../src/rotation/ports.js";
 
 // Stand-ins for the moderation calls Devvit's test harness does not implement: locking a post, distinguishing a post
 // or a comment, and adding a comment (each throws "not implemented", as probed on 2026-12-09). What they do is kept in

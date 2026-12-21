@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { fieldNamed, fieldNames, optionLabels, optionValues } from "../../../../tests/support/formFields.js";
 import type { ThreadConfig } from "../../../configuration/index.js";
-import type { LivePostView, OwnTextRecord } from "../../../rotation/index.js";
+import type { LivePostView } from "../../../rotation/index.js";
+import type { OwnTextRecord } from "../../../rotation/views.js";
 import { textFieldFingerprints } from "../fields/threadMerge.js";
 import { livePostToken, threadToken } from "../fields/threadTokens.js";
 import { layOutLivePostText, layOutText } from "./textForms.js";

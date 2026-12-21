@@ -2,7 +2,8 @@ import { vi } from "vitest";
 import type { Mock } from "vitest";
 import type { Change, ChangeHistoryStore } from "../../src/changes/index.js";
 import { fingerprint } from "../../src/configuration/index.js";
-import type { ListRead, ListTransaction, ThreadConfig, ThreadConfigStore } from "../../src/configuration/index.js";
+import type { ThreadConfig } from "../../src/configuration/index.js";
+import type { ListRead, ListTransaction, ThreadConfigStore } from "../../src/configuration/ports.js";
 
 // The stored thread configs as the fake configuration ports keep them: in memory, read back as stored.
 

@@ -1,9 +1,9 @@
 import type { UiResponse } from "@devvit/web/shared";
-import type { Moderator } from "../../access/index.js";
-import type { PostRef } from "../../changes/index.js";
+import type { Moderator } from "../../access/views.js";
+import type { PostRef } from "../../changes/views.js";
 import type { PinContext } from "../../composition/index.js";
-import { isHighlightLabel, MAX_HIGHLIGHTS } from "../../highlights/index.js";
-import type { HighlightLabel, PinOutcome } from "../../highlights/index.js";
+import { isHighlightLabel, MAX_HIGHLIGHTS } from "../../highlights/views.js";
+import type { HighlightLabel, PinOutcome } from "../../highlights/views.js";
 import { KEEP_PINNED, layOutPinForm, NO_LABEL, NOT_PINNED, PIN_FORM_NAME } from "./pinForm.js";
 import type { PinChoices } from "./pinForm.js";
 import {

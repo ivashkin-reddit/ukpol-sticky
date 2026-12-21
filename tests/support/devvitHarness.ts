@@ -4,7 +4,7 @@ import { vi } from "vitest";
 import type { RotationContext } from "../../src/composition/ports.js";
 import { BACKUP_JOB_NAME } from "../../src/configuration/adapters/schedulerBackupJobs.js";
 import { REFRESH_CHECK_JOB_NAME, REFRESH_JOB_NAME } from "../../src/rotation/adapters/schedulerRefreshJobs.js";
-import type { ManagedPost } from "../../src/rotation/index.js";
+import type { ManagedPost } from "../../src/rotation/ports.js";
 import { harnessPost, harnessSubreddit } from "./harnessHighlights.js";
 import { harnessComment } from "./harnessModeration.js";
 import { createWiki } from "./harnessWiki.js";

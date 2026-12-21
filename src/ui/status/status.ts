@@ -1,9 +1,9 @@
 import type { UiResponse } from "@devvit/web/shared";
-import type { Moderator, NotAModerator } from "../../access/index.js";
-import type { Change } from "../../changes/index.js";
+import type { Moderator, NotAModerator } from "../../access/views.js";
+import type { Change } from "../../changes/views.js";
 import type { StatusContext } from "../../composition/index.js";
-import type { ThreadConfigsStatus } from "../../configuration/index.js";
-import type { LivePostLink, ThreadStatuses } from "../../rotation/index.js";
+import type { ThreadConfigsStatus } from "../../configuration/views.js";
+import type { LivePostLink, ThreadStatuses } from "../../rotation/views.js";
 import { layOutStatus, STATUS_FORM_NAME } from "./statusForm.js";
 import { describeShownStatus } from "./statusText.js";
 

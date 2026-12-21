@@ -1,6 +1,6 @@
 import { describe, expect, vi } from "vitest";
 import { rotationPorts } from "../src/composition/ports.js";
-import type { ThreadLocks } from "../src/rotation/index.js";
+import type { ThreadLocks } from "../src/rotation/ports.js";
 import { HARNESS_CONTEXT } from "./support/devvitHarness.js";
 import { it as devvitIt } from "./support/devvitTest.js";
 import { freezeTime } from "./support/fakeClock.js";

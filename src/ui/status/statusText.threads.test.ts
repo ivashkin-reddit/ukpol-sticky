@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
-import type { BackupStatus, ThreadConfig, ThreadConfigsStatus } from "../../configuration/index.js";
-import type { ReadableThreadStatus } from "../../rotation/index.js";
+import type { ThreadConfig } from "../../configuration/index.js";
+import type { BackupStatus, ThreadConfigsStatus } from "../../configuration/views.js";
+import type { ReadableThreadStatus } from "../../rotation/views.js";
 import { MAX_FIELD_TEXT } from "../shared/displayText.js";
 import { describeRunning } from "../shared/runningCounts.js";
 import { describeThreadConfigs } from "./statusText.js";
