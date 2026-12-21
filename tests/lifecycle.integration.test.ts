@@ -19,6 +19,7 @@ import {
 } from "./support/harnessManagement.js";
 import { readHarnessComments, readHarnessPostState } from "./support/harnessModeration.js";
 import { createHarnessWorld } from "./support/harnessWorld.js";
+import { confirmStart } from "./support/preview.js";
 import { silenceConsole } from "./support/silenceConsole.js";
 import { seedThreadConfigs } from "./support/storedThreadConfigs.js";
 
@@ -142,7 +143,11 @@ describe("end it first on the harness", (): void => {
             // A second form lands after the ending releases the lock, before the deletion commits.
             const unlock = async (name: string): Promise<void> => {
                 await ports.threadLocks.unlock(name);
-                await world.deliver("/internal/forms/thread", threadFormBody(ended, { then: ["save-start-again"] }));
+                await confirmStart(
+                    world,
+                    "/internal/forms/thread",
+                    threadFormBody(ended, { then: ["save-start-again"] }),
+                );
             };
 
             const outcome = await endThenDelete(request, { ...ports, threadLocks: { ...ports.threadLocks, unlock } });
@@ -209,7 +214,8 @@ describe("the thread form's lifecycle saves on the harness", (): void => {
             const { world } = await managedWorld([ended]);
             await rotationPorts(world.context).livePosts.forget(["regular-mt"], []);
 
-            const started = await world.deliver(
+            const started = await confirmStart(
+                world,
                 "/internal/forms/thread",
                 threadFormBody(ended, { then: ["save-start-again"] }),
             );

@@ -10,6 +10,7 @@ import { CAP_HELP, NOT_OFFERED_NOTICE } from "./threadText.js";
 
 /** The settings fields of a submission, each as read: untrusted until checked. */
 export type SettingsEvent = Readonly<{
+    review?: string | undefined;
     title: string | undefined;
     frequency: string | undefined;
     monthly?: string | undefined;

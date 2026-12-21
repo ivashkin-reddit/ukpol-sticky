@@ -30,6 +30,7 @@ const LIVE_POST: LivePostView = {
 
 const RUNNING_RECURRING = [
     "Save",
+    "Preview changes without saving",
     "Save, then open the text form (body, end note, final note)",
     "Save, then open this live post's text form",
     "Save and pause",
@@ -40,6 +41,7 @@ const RUNNING_RECURRING = [
 ];
 const RUNNING_SUNSET = [
     "Save",
+    "Preview changes without saving",
     "Save, then open the text form (body, end note, final note)",
     "Save, then open this live post's text form",
     "Save and pause",
@@ -50,6 +52,7 @@ const RUNNING_SUNSET = [
 ];
 const RUNNING_ONE_OFF = [
     "Save",
+    "Preview changes without saving",
     "Save, then open the text form (body, end note, final note)",
     "Save, then open this live post's text form",
     "Save and pause",
@@ -58,6 +61,7 @@ const RUNNING_ONE_OFF = [
 ];
 const PAUSED_RECURRING = [
     "Save",
+    "Preview changes without saving",
     "Save, then open the text form (body, end note, final note)",
     "Save, then open this live post's text form",
     "Save and resume",
@@ -67,6 +71,7 @@ const PAUSED_RECURRING = [
 ];
 const RUNNING_NO_LIVE_POST = [
     "Save",
+    "Preview changes without saving",
     "Save, then open the text form (body, end note, final note)",
     "Save and pause",
     "Save and sunset",
@@ -75,6 +80,7 @@ const RUNNING_NO_LIVE_POST = [
 ];
 const ENDED = [
     "Save",
+    "Preview changes without saving",
     "Save, then open the text form (body, end note, final note)",
     "Save and start again",
     "Delete… (asks first)",
@@ -122,6 +128,7 @@ describe("the thread form's Then by state", (): void => {
 
         expect(optionValues(layOutThread(viewOf(REGULAR_MT, LIVE_POST)).fields, "then")).toStrictEqual([
             "save",
+            "preview",
             "save-text",
             "save-live-post-text",
             "save-pause",
@@ -132,6 +139,7 @@ describe("the thread form's Then by state", (): void => {
         ]);
         expect(optionValues(layOutThread(viewOf(ended, undefined)).fields, "then")).toStrictEqual([
             "save",
+            "preview",
             "save-text",
             "save-start-again",
             "delete",
@@ -145,6 +153,7 @@ describe("the thread form's Then by state", (): void => {
 
         expect(optionValues(layOutThread(viewOf(pausedSunset, undefined)).fields, "then")).toStrictEqual([
             "save",
+            "preview",
             "save-text",
             "save-resume",
             "save-cancel-sunset",

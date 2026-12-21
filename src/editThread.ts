@@ -1,9 +1,9 @@
 import type { UiResponse } from "@devvit/web/shared";
 import { isEqual } from "lodash";
-import { configurationPorts } from "./composition.js";
-import { changeThreadConfigs, fingerprint } from "./configuration/index.js";
+import { fingerprint } from "./configuration/index.js";
 import type { ChangeOutcome, ThreadConfig, ThreadSettings } from "./configuration/index.js";
 import type { Moderator } from "./moderators.js";
+import { saveOrReview, showPreview } from "./reviewStart.js";
 import { authorise } from "./threadAccess.js";
 import type { ThreadsContext } from "./threadAccess.js";
 import { answerUnsaved } from "./threadAnswers.js";
@@ -22,7 +22,7 @@ import {
     repeatedToast,
     savedToast,
 } from "./threadText.js";
-import { lifecycleAfter, thenChoices } from "./threadThen.js";
+import { reviewMode, lifecycleAfter, thenChoices } from "./threadThen.js";
 import type { Then } from "./threadThen.js";
 import type { ThreadToken } from "./threadTokens.js";
 import {
@@ -45,6 +45,7 @@ export type ThreadFormEvent = SettingsEvent & Readonly<{ thread: string | undefi
 
 /** A save of the settings, as the moderator submitted it. */
 interface SettingsSave {
+    readonly review: string | undefined;
     readonly moderator: Moderator;
     readonly configName: string;
     readonly then: Then;
@@ -93,6 +94,7 @@ async function next(submitted: SettingsSave, toast: string, context: ThreadsCont
                 toast,
                 open: async (): Promise<UiResponse> => await showLivePostText(configName, noticed(toast), context),
             });
+        case THEN.preview:
         case THEN.save:
         case THEN.saveAndPause:
         case THEN.saveAndResume:
@@ -162,15 +164,27 @@ async function commitSettings(
     context: ThreadsContext,
 ): Promise<UiResponse> {
     const { configName } = request.token;
-    const outcome = await changeThreadConfigs(
+    const outcome = await saveOrReview(
         {
             change: { kind: "edit", configName, settings: request.settings },
             expected: { kind: "thread", configName, fingerprint: request.token.fingerprint },
             moderator: submitted.moderator.username,
             dropOwnText: false,
         },
-        configurationPorts(context),
+        { review: submitted.review, mode: reviewMode(submitted.then) },
+        context,
     );
+    if (outcome.kind === "preview") {
+        return showPreview(
+            await showThread(
+                configName,
+                { values: submitted.values, then: submitted.then, help: {}, notice: undefined, opened: request.token },
+                context,
+            ),
+            outcome.data,
+            submitted.then === THEN.preview,
+        );
+    }
     return await answer(outcome, submitted, context);
 }
 
@@ -200,6 +214,7 @@ async function saveSettings(submission: ThreadSubmission, then: Then, context: T
 
     const settings = { ...read.settings, ...lifecycleAfter(then, submission.current) };
     const saved = {
+        review: event.review,
         moderator,
         configName: token.configName,
         values: submittedSettings(event),

@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { previewToken } from "../tests/support/preview.js";
 import { silenceConsole } from "../tests/support/silenceConsole.js";
 import { threadsWorld } from "../tests/support/threadsWorld.js";
 import { onAddForm } from "./addThread.js";
@@ -42,7 +43,8 @@ describe("onAddForm and one-off threads", (): void => {
             silenceConsole("log");
             const world = threadsWorld();
 
-            await onAddForm(BUDGET_DAY, world.context);
+            const review = previewToken(await onAddForm(BUDGET_DAY, world.context));
+            await onAddForm({ ...BUDGET_DAY, review }, world.context);
 
             expect(
                 world.configuration.storedConfigs()?.find((config: ThreadConfig): boolean => config.name === "budget"),

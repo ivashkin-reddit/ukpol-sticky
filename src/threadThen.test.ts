@@ -17,6 +17,7 @@ describe(thenChoices, (): void => {
             true,
             [
                 "save",
+                "preview",
                 "save-text",
                 "save-live-post-text",
                 "save-pause",
@@ -30,7 +31,7 @@ describe(thenChoices, (): void => {
             "a running thread with no live post yet",
             REGULAR_MT,
             false,
-            ["save", "save-text", "save-pause", "save-sunset", "end-now", "delete"],
+            ["save", "preview", "save-text", "save-pause", "save-sunset", "end-now", "delete"],
         ],
         [
             "a running thread whose sunset is set",
@@ -38,6 +39,7 @@ describe(thenChoices, (): void => {
             true,
             [
                 "save",
+                "preview",
                 "save-text",
                 "save-live-post-text",
                 "save-pause",
@@ -51,19 +53,19 @@ describe(thenChoices, (): void => {
             "a paused thread with a live post",
             { ...REGULAR_MT, enabled: false },
             true,
-            ["save", "save-text", "save-live-post-text", "save-resume", "save-sunset", "end-now", "delete"],
+            ["save", "preview", "save-text", "save-live-post-text", "save-resume", "save-sunset", "end-now", "delete"],
         ],
         [
             "a running one-off thread, which has no sunset and is never rotated",
             ONE_OFF,
             true,
-            ["save", "save-text", "save-live-post-text", "save-pause", "end-now", "delete"],
+            ["save", "preview", "save-text", "save-live-post-text", "save-pause", "end-now", "delete"],
         ],
         [
             "an ended thread",
             { ...REGULAR_MT, enabled: false, ended: true },
             false,
-            ["save", "save-text", "save-start-again", "delete"],
+            ["save", "preview", "save-text", "save-start-again", "delete"],
         ],
     ])("offers %s these choices", TEST_OPTIONS, ([, config, hasLivePost, choices]): void => {
         expect.assertions(1);

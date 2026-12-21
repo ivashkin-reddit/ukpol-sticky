@@ -24,7 +24,7 @@ const REFRESH_JOBS = "src/rotation/adapters/schedulerRefreshJobs.ts";
 const COMPOSITION = "src/composition.ts";
 
 /** The refresh status's reason codes, as its reader reads them back from Redis. */
-const REASON_CODES = ["apply", "retry", "publish", "handover", "rotate", "end", "ending", "requested"];
+const REASON_CODES = ["apply", "hold", "retry", "publish", "handover", "rotate", "end", "ending", "requested"];
 
 const LIVE_NAMES: readonly LiveName[] = [
     [CONFIG_STORE, '"Configuration"'],
@@ -36,6 +36,9 @@ const LIVE_NAMES: readonly LiveName[] = [
     ["src/configuration/adapters/redisMigrationLog.ts", '"AppliedMigrations"'],
     ["src/rotation/adapters/redisAppliedThreadConfigs.ts", '"AppliedThreadConfigsByName"'],
     ["src/rotation/adapters/redisAppliedThreadConfigs.ts", '"PinsPlacedByName"'],
+    ["src/rotation/adapters/redisWriteJournal.ts", '"PendingRedditWrites"'],
+    ["src/rotation/adapters/redisWriteJournal.ts", "`PublicationWindow:"],
+    ["src/changes/adapters/redisChangeHistory.ts", '"PendingDeletionIds"'],
     [LIVE_POSTS, '"StickyPostStore"'],
     [LIVE_POSTS, '"PendingHandovers"'],
     [LIVE_POSTS, '"PendingEndings"'],

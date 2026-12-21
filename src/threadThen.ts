@@ -18,13 +18,14 @@ export type Then = (typeof THEN)[keyof typeof THEN];
 export function thenChoices(config: ThreadConfig, hasLivePost: boolean): readonly Then[] {
     const lifecycle = lifecycleOf(config);
     if (lifecycle === "ended") {
-        return [THEN.save, THEN.saveThenText, THEN.saveAndStartAgain, THEN.delete];
+        return [THEN.save, THEN.preview, THEN.saveThenText, THEN.saveAndStartAgain, THEN.delete];
     }
 
     const recurring = !isOneOff(config);
     const running = lifecycle === "running";
     return [
         THEN.save,
+        THEN.preview,
         THEN.saveThenText,
         ...(hasLivePost ? [THEN.saveThenLivePostText] : []),
         running ? THEN.saveAndPause : THEN.saveAndResume,
@@ -60,6 +61,7 @@ export function lifecycleAfter(then: Then, current: ThreadConfig): Lifecycle {
             return { enabled: current.enabled, ...ended };
         case THEN.saveAndStartAgain:
             return { enabled: true };
+        case THEN.preview:
         case THEN.save:
         case THEN.saveThenText:
         case THEN.saveThenLivePostText:
@@ -68,4 +70,11 @@ export function lifecycleAfter(then: Then, current: ThreadConfig): Lifecycle {
         case THEN.delete:
             return stored;
     }
+}
+
+export function reviewMode(then: Then): "save" | "start" | "inspect" {
+    if (then === THEN.preview) {
+        return "inspect";
+    }
+    return then === THEN.saveAndResume || then === THEN.saveAndStartAgain ? "start" : "save";
 }

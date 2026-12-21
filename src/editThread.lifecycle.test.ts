@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { fieldNamed } from "../tests/support/formFields.js";
+import { previewToken } from "../tests/support/preview.js";
 import { silenceConsole } from "../tests/support/silenceConsole.js";
 import { REGULAR_MT, shown, threadsWorld, WC_01 } from "../tests/support/threadsWorld.js";
 import type { configurationPorts, rotationPorts } from "./composition.js";
@@ -105,7 +106,9 @@ describe("onThreadForm and the lifecycle", (): void => {
         const world = threadsWorld({ configuration: { storedConfigs: [REGULAR_MT, ended] } });
         const event = submittedFor(ended, { then: "save-start-again", pin: "3", title: WC_01.title });
 
-        await expect(onThreadForm(event, world.context)).resolves.toStrictEqual({
+        const review = previewToken(await onThreadForm(event, world.context));
+
+        await expect(onThreadForm({ ...event, review }, world.context)).resolves.toStrictEqual({
             showToast: "Started wc-01 again: its new live post appears in a few seconds.",
         });
         expect(world.configuration.storedConfigs()?.[1]).toStrictEqual({ ...WC_01, enabled: true });

@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { fieldNamed } from "../tests/support/formFields.js";
+import { previewToken } from "../tests/support/preview.js";
 import { silenceConsole } from "../tests/support/silenceConsole.js";
 import { shown, threadsWorld } from "../tests/support/threadsWorld.js";
 import { onAddForm } from "./addThread.js";
@@ -46,7 +47,9 @@ describe(onAddForm, (): void => {
         silenceConsole("log");
         const world = threadsWorld();
 
-        await expect(onAddForm(submitted(), world.context)).resolves.toStrictEqual({
+        const review = previewToken(await onAddForm(submitted(), world.context));
+
+        await expect(onAddForm(submitted({ review }), world.context)).resolves.toStrictEqual({
             showToast: "Added wc-12; its first live post appears in a few seconds.",
         });
         expect(storedNamed(world.configuration.storedConfigs(), "wc-12")).toStrictEqual({
@@ -133,8 +136,24 @@ describe(onAddForm, (): void => {
 
         silenceConsole("log");
         const world = threadsWorld();
-        await onAddForm(submitted(), world.context);
+        const review = previewToken(await onAddForm(submitted(), world.context));
+        await onAddForm(submitted({ review }), world.context);
 
         await expect(onAddForm(submitted(), world.context)).resolves.toStrictEqual({ showToast: "Saved wc-12." });
+    });
+
+    it("requires a new review if the submitted title changes", TEST_OPTIONS, async (): Promise<void> => {
+        expect.assertions(3);
+
+        const world = threadsWorld();
+        const first = await onAddForm(submitted(), world.context);
+
+        expect(shown(first).form).toBe("addThreadForm");
+
+        const review = previewToken(first);
+        const changed = await onAddForm(submitted({ review, title: "Changed" }), world.context);
+
+        expect(previewToken(changed)).not.toBe(review);
+        expect(world.configuration.threadRefreshes.request).not.toHaveBeenCalled();
     });
 });

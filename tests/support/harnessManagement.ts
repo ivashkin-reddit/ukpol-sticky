@@ -81,6 +81,7 @@ export function threadFormBody(
         [THREAD_FIELDS.thread]: [threadToken(fingerprint(config), config.name, settingsFieldFingerprints(config))],
         [THREAD_FIELDS.title]: values.title,
         [THREAD_FIELDS.frequency]: [values.frequency],
+        [THREAD_FIELDS.monthly]: values.monthly ?? "",
         [THREAD_FIELDS.postTime]: values.postTime,
         // Reddit's client submits a number field left empty as 0.
         [THREAD_FIELDS.maxComments]: values.maxComments ?? 0,

@@ -48,6 +48,7 @@ describe(layOutThread, (): void => {
 
         expect(optionLabels(layOutThread(threadView()).fields, "then")).toStrictEqual([
             "Save",
+            "Preview changes without saving",
             "Save, then open the text form (body, end note, final note)",
             "Save, then open this live post's text form",
             "Save and pause",
@@ -63,6 +64,7 @@ describe(layOutThread, (): void => {
             ),
         ).toStrictEqual([
             "Save",
+            "Preview changes without saving",
             "Save, then open the text form (body, end note, final note)",
             "Save and start again",
             "Delete… (asks first)",

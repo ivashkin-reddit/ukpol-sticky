@@ -23,6 +23,7 @@ import {
     readHarnessPostState,
 } from "./support/harnessModeration.js";
 import { createHarnessWorld } from "./support/harnessWorld.js";
+import { confirmStart } from "./support/preview.js";
 import { silenceConsole } from "./support/silenceConsole.js";
 
 // Each test gets a fresh in-memory Devvit world; five seconds covers that setup on a slow machine.
@@ -179,7 +180,8 @@ describe("an ending's recovery, on the harness", (): void => {
             await world.deliver("/internal/forms/end-now", endNowBody(REGULAR_MT, "end", "Thanks."));
             const ended = await stored(world.context, "regular-mt");
             // Started again, with its refresh yet to run: postId is still its live post, and its ending still recorded.
-            await world.deliver(
+            await confirmStart(
+                world,
                 "/internal/forms/thread",
                 threadFormBody(ended ?? REGULAR_MT, { then: ["save-start-again"] }),
             );

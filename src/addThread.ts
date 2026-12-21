@@ -1,9 +1,8 @@
 import type { UiResponse } from "@devvit/web/shared";
-import { configurationPorts } from "./composition.js";
-import { changeThreadConfigs } from "./configuration/index.js";
 import type { ChangeOutcome, ThreadConfig } from "./configuration/index.js";
 import type { Moderator } from "./moderators.js";
 import { offerRecovery } from "./recovery.js";
+import { saveOrReview, showPreview } from "./reviewStart.js";
 import { authorise } from "./threadAccess.js";
 import type { ThreadsContext } from "./threadAccess.js";
 import { answerUnsaved } from "./threadAnswers.js";
@@ -71,7 +70,7 @@ function readAdd(event: AddFormEvent, values: AddValues): AddRead {
 
 async function answer(
     outcome: ChangeOutcome,
-    submitted: Readonly<{ moderator: Moderator; config: ThreadConfig; values: AddValues }>,
+    submitted: Readonly<{ moderator: Moderator; config: ThreadConfig; values: AddValues; review: string | undefined }>,
     context: ThreadsContext,
 ): Promise<UiResponse> {
     const configName = submitted.config.name;
@@ -106,22 +105,29 @@ async function answer(
 }
 
 async function commitAdd(
-    submitted: Readonly<{ moderator: Moderator; config: ThreadConfig; values: AddValues }>,
+    submitted: Readonly<{ moderator: Moderator; config: ThreadConfig; values: AddValues; review: string | undefined }>,
     context: ThreadsContext,
 ): Promise<UiResponse> {
     const recovery = await offerRecovery(context);
     if (recovery !== undefined) {
         return recovery;
     }
-    const outcome = await changeThreadConfigs(
+    const outcome = await saveOrReview(
         {
             change: { kind: "add", config: submitted.config },
             expected: { kind: "none" },
             moderator: submitted.moderator.username,
             dropOwnText: false,
         },
-        configurationPorts(context),
+        { review: submitted.review, mode: submitted.config.enabled ? "start" : "save" },
+        context,
     );
+    if (outcome.kind === "preview") {
+        return showPreview(
+            await showAdd({ values: submitted.values, help: {}, notice: undefined }, context),
+            outcome.data,
+        );
+    }
     return await answer(outcome, submitted, context);
 }
 
@@ -139,5 +145,5 @@ export async function onAddForm(event: AddFormEvent, context: ThreadsContext): P
         return await showAdd({ values, ...read.again }, context);
     }
 
-    return await commitAdd({ moderator: access.moderator, config: read.config, values }, context);
+    return await commitAdd({ moderator: access.moderator, config: read.config, values, review: event.review }, context);
 }

@@ -8,6 +8,7 @@ import {
     storedThread as stored,
     threadFormBody,
 } from "./support/harnessManagement.js";
+import { confirmStart } from "./support/preview.js";
 
 // Each test gets a fresh in-memory Devvit world; five seconds covers that setup on a slow machine.
 const TEST_OPTIONS = { timeout: 5000 };
@@ -43,8 +44,16 @@ describe("one-off threads through the forms on the harness", (): void => {
 
             const { world } = await managedWorld([REGULAR_MT]);
 
-            await world.deliver("/internal/forms/add-thread", addOneOffBody("by-age", { maxComments: 0, ageLimit: 1 }));
-            await world.deliver("/internal/forms/add-thread", addOneOffBody("by-cap", { maxComments: 2, ageLimit: 0 }));
+            await confirmStart(
+                world,
+                "/internal/forms/add-thread",
+                addOneOffBody("by-age", { maxComments: 0, ageLimit: 1 }),
+            );
+            await confirmStart(
+                world,
+                "/internal/forms/add-thread",
+                addOneOffBody("by-cap", { maxComments: 2, ageLimit: 0 }),
+            );
 
             await expect(stored(world.context, "by-age")).resolves.toStrictEqual({
                 name: "by-age",
@@ -67,7 +76,11 @@ describe("one-off threads through the forms on the harness", (): void => {
 
             const { world } = await managedWorld([REGULAR_MT]);
 
-            await world.deliver("/internal/forms/add-thread", addOneOffBody("both", { maxComments: 2, ageLimit: 1 }));
+            await confirmStart(
+                world,
+                "/internal/forms/add-thread",
+                addOneOffBody("both", { maxComments: 2, ageLimit: 1 }),
+            );
             await world.deliver("/internal/jobs/refresh", { name: "RefreshStickyPosts", data: { configName: "both" } });
             const [refresh, ...others] = await refreshJobsFor("both");
 

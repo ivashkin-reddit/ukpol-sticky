@@ -148,6 +148,7 @@ export interface ThreadView {
 /** Each Then choice's label. */
 const THEN_LABELS: Readonly<Record<Then, string>> = {
     [THEN.save]: "Save",
+    [THEN.preview]: "Preview changes without saving",
     [THEN.saveThenText]: TEXT_FORM_CHOICE,
     [THEN.saveThenLivePostText]: "Save, then open this live post's text form",
     [THEN.saveAndPause]: "Save and pause",

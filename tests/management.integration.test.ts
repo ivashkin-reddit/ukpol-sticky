@@ -19,9 +19,9 @@ import {
 } from "./support/harnessManagement.js";
 import type { HarnessRevision } from "./support/harnessWiki.js";
 import { createHarnessWorld } from "./support/harnessWorld.js";
+import { confirmStart } from "./support/preview.js";
 import { silenceConsole } from "./support/silenceConsole.js";
 
-// Each test gets a fresh in-memory Devvit world; five seconds covers that setup on a slow machine.
 const TEST_OPTIONS = { timeout: 5000 };
 
 // The threads forms on Devvit's harness: requests delivered to the real routes, run with the real adapters, read back
@@ -91,7 +91,8 @@ describe("the thread form on the harness", (): void => {
             await expect(rotationPorts(world.context).livePosts.get("regular-mt")).resolves.toBe(postId);
 
             const paused = await stored(world.context, "regular-mt");
-            await world.deliver(
+            await confirmStart(
+                world,
                 "/internal/forms/thread",
                 threadFormBody(paused ?? REGULAR_MT, { then: ["save-resume"] }),
             );

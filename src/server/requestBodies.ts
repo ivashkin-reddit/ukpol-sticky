@@ -158,6 +158,7 @@ function enteredNumber(body: JsonObject, key: string): number | undefined {
 /** The settings the thread and add forms submit. */
 function readSettingsEvent(body: JsonObject): SettingsEvent {
     return {
+        ...(body["review"] === undefined ? {} : { review: onlyString(body["review"]) }),
         title: stringField(body, THREAD_FIELDS.title),
         frequency: onlyString(body[THREAD_FIELDS.frequency]),
         ...(body[THREAD_FIELDS.monthly] === undefined ? {} : { monthly: stringField(body, THREAD_FIELDS.monthly) }),

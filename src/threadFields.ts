@@ -52,6 +52,7 @@ export const OPEN = { thread: "thread:", add: "action:add", import: "action:impo
 /** The thread form's Then choices: every one but those that ask first (Rotate now, End now, Delete) saves first. */
 export const THEN = {
     save: "save",
+    preview: "preview",
     saveThenText: "save-text",
     saveThenLivePostText: "save-live-post-text",
     saveAndPause: "save-pause",
