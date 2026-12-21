@@ -46,10 +46,7 @@ function parseStoredJson(stored: string): unknown {
             throw error;
         }
 
-        throw new UnreadableConfigError(
-            `Stored configuration (Redis key "${CONFIG_STORAGE}") is not JSON: ${error.message}`,
-            { cause: error },
-        );
+        throw new UnreadableConfigError(`Stored configuration (Redis key "${CONFIG_STORAGE}") is not JSON.`);
     }
 }
 
@@ -157,7 +154,7 @@ function readMarker(stored: string | undefined): RetiredMarker | undefined {
         };
     }
 
-    throw new TypeError(`The stored retirement marker (Redis key "${CONFIG_PAGE_RETIRED}") is not one: ${stored}`);
+    throw new TypeError(`The stored retirement marker (Redis key "${CONFIG_PAGE_RETIRED}") is not one.`);
 }
 
 function writeMarker(marker: RetiredMarker): string {

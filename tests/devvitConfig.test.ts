@@ -34,6 +34,7 @@ import type {
     onAppUpgrade,
     onBackupJob,
     onCommentCreate,
+    onCommentDelete,
     onPostDelete,
     onRefreshCheck,
     onRefreshJob,
@@ -46,6 +47,7 @@ vi.mock(import("../src/triggers.js"), (): Partial<typeof Triggers> => ({
     onAppUpgrade: vi.fn<typeof onAppUpgrade>(),
     onBackupJob: vi.fn<typeof onBackupJob>(),
     onCommentCreate: vi.fn<typeof onCommentCreate>(),
+    onCommentDelete: vi.fn<typeof onCommentDelete>(),
     onPostDelete: vi.fn<typeof onPostDelete>(),
     onRefreshCheck: vi.fn<typeof onRefreshCheck>(),
     onRefreshJob: vi.fn<typeof onRefreshJob>(),
@@ -108,6 +110,7 @@ const EXPECTED_CONFIG = {
     server: { dir: "dist/server", entry: "index.cjs" },
     triggers: {
         onCommentCreate: "/internal/triggers/comment-create",
+        onCommentDelete: "/internal/triggers/comment-delete",
         onPostDelete: "/internal/triggers/post-delete",
         onAppInstall: "/internal/triggers/app-install",
         onAppUpgrade: "/internal/triggers/app-upgrade",

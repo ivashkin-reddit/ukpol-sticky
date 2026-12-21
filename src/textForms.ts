@@ -37,7 +37,7 @@ function ownTextField(ownText: OwnTextRecord | undefined, help: FieldHelp): Form
         return [];
     }
 
-    const replace = `Replace u/${ownText.moderator}'s live post text (set ${formatUtc(ownText.at)}) with the new body`;
+    const replace = `Replace ${ownText.moderator === "" ? "the" : `u/${ownText.moderator}'s`} live post text (set ${formatUtc(ownText.at)}) with the new body`;
     const options = [
         { label: replace, value: OWN_TEXT.replace },
         { label: "Keep it until the next rotation", value: OWN_TEXT.keep },

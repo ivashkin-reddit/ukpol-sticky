@@ -9,6 +9,7 @@ import {
     onAppUpgrade,
     onBackupJob,
     onCommentCreate,
+    onCommentDelete,
     onPostDelete,
     onRefreshCheck,
     onRefreshJob,
@@ -56,6 +57,14 @@ const ROUTES: readonly Route[] = [
         successLogging: "failures only",
         handle: async (body: JsonObject, context: DevvitContext): Promise<void> => {
             await onCommentCreate(readCommentCreateEvent(body), context);
+        },
+    },
+    {
+        path: "/internal/triggers/comment-delete",
+        name: "CommentDelete trigger",
+        successLogging: "failures only",
+        handle: async (body: JsonObject, context: DevvitContext): Promise<void> => {
+            await onCommentDelete(typeof body["commentId"] === "string" ? body["commentId"] : undefined, context);
         },
     },
     {

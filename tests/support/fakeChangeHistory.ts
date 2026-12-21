@@ -20,5 +20,18 @@ export function createFakeChangeHistory(stored: readonly Change[] = []): FakeCha
         .fn<ChangeHistoryStore["all"]>()
         .mockImplementation(async (): Promise<readonly Change[]> => await Promise.resolve([...changes]));
     const removePostTitle = vi.fn<ChangeHistoryStore["removePostTitle"]>().mockResolvedValue(undefined);
-    return { store: { add, all, removePostTitle }, add, all, removePostTitle };
+    return {
+        store: {
+            prune: vi.fn<ChangeHistoryStore["prune"]>().mockResolvedValue(undefined),
+            queueCleanup: vi.fn<ChangeHistoryStore["queueCleanup"]>().mockResolvedValue(undefined),
+            pendingCleanup: vi.fn<ChangeHistoryStore["pendingCleanup"]>().mockResolvedValue([]),
+            cleaned: vi.fn<ChangeHistoryStore["cleaned"]>().mockResolvedValue(undefined),
+            add,
+            all,
+            removePostTitle,
+        },
+        add,
+        all,
+        removePostTitle,
+    };
 }

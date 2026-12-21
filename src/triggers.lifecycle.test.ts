@@ -26,6 +26,7 @@ import {
     scheduleEveryThreadRefresh,
     startRefreshCheck,
 } from "./rotation/index.js";
+import type { expireAttribution } from "./rotation/index.js";
 import type * as Rotation from "./rotation/index.js";
 import { onAppInstall, onAppUpgrade, onRefreshCheck, onRefreshJob } from "./triggers.js";
 
@@ -45,6 +46,7 @@ vi.mock(import("./configuration/index.js"), (): Partial<typeof Configuration> =>
 }));
 
 vi.mock(import("./rotation/index.js"), (): Partial<typeof Rotation> => ({
+    expireAttribution: vi.fn<typeof expireAttribution>(),
     checkRefreshes: vi.fn<typeof checkRefreshes>(),
     migrateRefreshRecords: vi.fn<typeof migrateRefreshRecords>(),
     recordRefreshCheckRun: vi.fn<typeof recordRefreshCheckRun>(),

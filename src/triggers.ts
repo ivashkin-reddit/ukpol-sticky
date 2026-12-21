@@ -9,10 +9,10 @@ import {
     writeBackup,
 } from "./configuration/index.js";
 import type { Migration } from "./configuration/index.js";
+import { cleanDeleted, maintainHistory } from "./deletions.js";
 import {
     checkRefreshes,
     recordRefreshCheckRun,
-    forgetDeletedPost,
     migrateRefreshRecords,
     refreshThreadConfig,
     requestEveryThreadRefresh,
@@ -115,13 +115,11 @@ export async function onPostDelete(event: PostDeleteEvent, context: RotationCont
         return;
     }
 
-    const { livePosts, changeHistory } = rotationPorts(context);
-    let configName: string | undefined;
-    try {
-        configName = await forgetDeletedPost(postId, livePosts);
-    } finally {
-        // Even a failed live-post cleanup must not leave a deleted title in history.
-        await changeHistory.removePostTitle(postId, configName);
+    await cleanDeleted(postId, rotationPorts(context));
+}
+export async function onCommentDelete(id: string | undefined, context: RotationContext): Promise<void> {
+    if (id?.startsWith("t1_") === true) {
+        await cleanDeleted(id, rotationPorts(context));
     }
 }
 
@@ -175,6 +173,12 @@ export async function onRefreshCheck(_event: unknown, context: ManagementContext
             "record its run",
             async (): Promise<void> => {
                 await recordRefreshCheckRun(rotationPorts(context), new Date());
+            },
+        ],
+        [
+            "prune change history and retry deletion cleanup",
+            async (): Promise<void> => {
+                await maintainHistory(rotationPorts(context), new Date());
             },
         ],
         ["finish the upgrade", async (): Promise<unknown> => await runMigrations(migrationsFor(context), ports)],

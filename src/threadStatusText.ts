@@ -67,6 +67,9 @@ export function describeThreadLivePost(status: ReadableThreadStatus, now: Date):
 
 /** Who set a live post's own text, and when. */
 export function describeOwnTextSet(record: OwnTextRecord, now: Date): string {
+    if (record.moderator === "") {
+        return `Custom text set ${formatTime(record.at, now)}. Kept until rotation.`;
+    }
     return `Set by u/${record.moderator} ${formatTime(record.at, now)}; refreshes keep it until the post rotates.`;
 }
 

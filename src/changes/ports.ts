@@ -5,6 +5,10 @@ import type { Change } from "./domain/changeRules.js";
 
 /** Where the change history is kept. Adding a change also drops those no longer kept. */
 export interface ChangeHistoryStore {
+    readonly prune: (now: Date) => Promise<void>;
+    readonly queueCleanup: (id: string) => Promise<void>;
+    readonly pendingCleanup: () => Promise<readonly string[]>;
+    readonly cleaned: (id: string) => Promise<void>;
     readonly add: (change: Change) => Promise<void>;
     /** Every stored change, in no particular order; an entry that cannot be read is skipped. */
     readonly all: () => Promise<readonly Change[]>;

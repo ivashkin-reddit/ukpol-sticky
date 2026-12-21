@@ -118,7 +118,7 @@ describe("redisLivePosts().getCommentCap", (): void => {
         redis.get.mockResolvedValue('"150"');
 
         await expect(redisLivePosts(redis).getCommentCap("t3_alpha")).rejects.toThrow(
-            new TypeError('Comment cap for post t3_alpha is not a number: "150"'),
+            new TypeError("Comment cap for post t3_alpha is not a number."),
         );
     });
 
@@ -180,7 +180,7 @@ describe("redisLivePosts() handovers", (): void => {
         redis.hGetAll.mockResolvedValue({ alpha: JSON.stringify({ newPostId: 5 }) });
 
         await expect(redisLivePosts(redis).handovers()).rejects.toThrow(
-            new TypeError('The stored handover of thread config alpha is not a handover: {"newPostId":5}'),
+            new TypeError("The stored handover of thread config alpha is not a handover."),
         );
     });
 
@@ -191,9 +191,7 @@ describe("redisLivePosts() handovers", (): void => {
         redis.hGetAll.mockResolvedValue({ alpha: JSON.stringify({ newPostId: "t3_new", slot: "1" }) });
 
         await expect(redisLivePosts(redis).handovers()).rejects.toThrow(
-            new TypeError(
-                'The stored handover of thread config alpha is not a handover: {"newPostId":"t3_new","slot":"1"}',
-            ),
+            new TypeError("The stored handover of thread config alpha is not a handover."),
         );
     });
 });

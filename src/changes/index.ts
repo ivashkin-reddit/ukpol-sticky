@@ -6,6 +6,7 @@ export {
     describeEndingReason,
     describeReplaceGroups,
     describeThreadAction,
+    oldestKept,
     KEPT_CHANGES,
     KEPT_DAYS,
     keptTitle,

@@ -71,3 +71,5 @@ export type {
 export { reconcileWrite } from "./reconcileWrite.js";
 
 export { heldUntil } from "./publicationWindow.js";
+
+export { expireAttribution, forgetDeletedNote, releaseDeletedPost } from "./deletions.js";

@@ -454,7 +454,7 @@ On a replay, compare the intended effect with current state. Recognise a complet
 
 ### Deleting a post removes its title from change history
 
-Change history reads at most 50 entries from the past 90 days. The next write trims the sorted set. Text edits record lengths. Pin changes can include titles, including a displaced post’s title.
+Change history reads at most 50 entries from the past 30 days. The next write trims the sorted set. Text edits record lengths. Pin changes can include titles, including a displaced post’s title.
 
 On a post deletion, release its live mapping, comment cap and affected handover or ending work. Remove the copied title from every matching post reference in stored history, including displaced posts, both sides of a rotation and one-post edits. Keep the moderator, time, action and post ID. Leave unrelated titles and moderator-written templates alone.
 
@@ -465,7 +465,7 @@ Use the thread name and ID for a known app post. Capture the thread name for eac
 <details>
 <summary>Evidence and regression tests</summary>
 
-- [redisChangeHistory.test.ts](src/changes/adapters/redisChangeHistory.test.ts): "adds the change scored by its time, then drops changes past 90 days and beyond the last 50"
+- [redisChangeHistory.test.ts](src/changes/adapters/redisChangeHistory.test.ts): "adds the change scored by its time, then drops changes past 30 days and beyond the last 50"
 - [forgetDeletedPost.integration.test.ts](tests/forgetDeletedPost.integration.test.ts): "forgets a deleted live post and its comment cap, keeping the others"
 - [forgetDeletedPost.integration.test.ts](tests/forgetDeletedPost.integration.test.ts): "removes a displaced post's title from storage while keeping the moderator action and the other post"
 - [forgetDeletedPost.integration.test.ts](tests/forgetDeletedPost.integration.test.ts): "keeps the thread name and ID across edits and rotations after the live post has changed"

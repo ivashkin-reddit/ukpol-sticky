@@ -10,10 +10,11 @@ import { parseChange } from "./changeRecords.js";
 // in milliseconds and stored as JSON.
 const CHANGE_HISTORY = "ChangeHistory";
 const MAX_EDIT_ATTEMPTS = 3;
-const LOGGED_MEMBER_LENGTH = 200;
+const REPAIR_KEY = "PendingDeletionIds";
+const BATCH = 50;
 
 export type HistoryEditTransaction = RedisTransactionPort<"exec" | "multi" | "unwatch" | "zAdd" | "zRem">;
-export type ChangeHistoryRedis = RedisPort<"zAdd" | "zRange" | "zRemRangeByRank" | "zRemRangeByScore"> &
+export type ChangeHistoryRedis = RedisPort<"zRem" | "zAdd" | "zRange" | "zRemRangeByRank" | "zRemRangeByScore"> &
     Readonly<{ watch: (key: string) => Promise<HistoryEditTransaction> }>;
 
 /** The commands that add a change, queued on another module's transaction. */
@@ -23,9 +24,7 @@ function readMembers(members: readonly Readonly<{ member: string }>[]): Change[]
     return members.flatMap(({ member }: Readonly<{ member: string }>): Change[] => {
         const change = parseChange(member);
         if (change === undefined) {
-            console.warn(
-                `Skipped a change history entry that cannot be read: ${member.slice(0, LOGGED_MEMBER_LENGTH)}`,
-            );
+            console.warn("Skipped an unreadable change history entry.");
             return [];
         }
 
@@ -123,9 +122,23 @@ async function removePostTitle(
     await removePostTitle(redis, post, attempts - 1);
 }
 
-/** The change history as one Redis sorted set; each add trims it to the last 50 changes within 90 days. */
+/** The change history as one Redis sorted set; each add trims it to the last 50 changes within 30 days. */
 export function redisChangeHistory(redis: ChangeHistoryRedis): ChangeHistoryStore {
     return {
+        prune: async (now: Date): Promise<void> => {
+            const cutoff = oldestKept(now).getTime() - 1;
+            await redis.zRemRangeByScore(CHANGE_HISTORY, 0, cutoff);
+            await redis.zRemRangeByRank(CHANGE_HISTORY, 0, -(KEPT_CHANGES + 1));
+            await redis.zRemRangeByScore(REPAIR_KEY, 0, cutoff);
+        },
+        queueCleanup: async (id: string): Promise<void> => {
+            await redis.zAdd(REPAIR_KEY, { member: id, score: Date.now() });
+        },
+        pendingCleanup: async (): Promise<readonly string[]> =>
+            (await redis.zRange(REPAIR_KEY, 0, BATCH - 1, { by: "rank" })).map(({ member }: Member): string => member),
+        cleaned: async (id: string): Promise<void> => {
+            await redis.zRem(REPAIR_KEY, [id]);
+        },
         add: async (change: Change): Promise<void> => {
             await redis.zAdd(CHANGE_HISTORY, encode(change));
             await redis.zRemRangeByScore(CHANGE_HISTORY, 0, oldestKept(change.at).getTime() - 1);

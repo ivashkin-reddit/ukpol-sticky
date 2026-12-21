@@ -57,7 +57,7 @@ describe("redisLivePosts' endings", (): void => {
         redis.hGetAll.mockResolvedValue({ budget: JSON.stringify({ postId: 7 }) });
 
         await expect(redisLivePosts(redis).endings()).rejects.toThrow(
-            new TypeError('The stored ending of thread config budget is not an ending: {"postId":7}'),
+            new TypeError("The stored ending of thread config budget is not an ending."),
         );
     });
 });

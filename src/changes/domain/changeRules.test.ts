@@ -38,12 +38,12 @@ describe(latestKept, (): void => {
         ]);
     });
 
-    it("keeps a change from exactly 90 days ago and skips an older one", TEST_OPTIONS, (): void => {
+    it("keeps a change from exactly 30 days ago and skips an older one", TEST_OPTIONS, (): void => {
         expect.assertions(1);
 
-        const oldest = changeAt(new Date("2026-08-13T22:00:00Z"));
+        const oldest = changeAt(new Date("2026-10-12T22:00:00Z"));
 
-        expect(latestKept([changeAt(new Date("2026-08-13T21:59:59Z")), oldest], NOW, 5)).toStrictEqual([oldest]);
+        expect(latestKept([changeAt(new Date("2026-10-12T21:59:59Z")), oldest], NOW, 5)).toStrictEqual([oldest]);
     });
 
     it("never returns more than 50", TEST_OPTIONS, (): void => {
@@ -64,10 +64,10 @@ describe(latestKept, (): void => {
 });
 
 describe(oldestKept, (): void => {
-    it("is 90 days before now", TEST_OPTIONS, (): void => {
+    it("is 30 days before now", TEST_OPTIONS, (): void => {
         expect.assertions(1);
 
-        expect(oldestKept(NOW).toISOString()).toBe("2026-08-13T22:00:00.000Z");
+        expect(oldestKept(NOW).toISOString()).toBe("2026-10-12T22:00:00.000Z");
     });
 });
 

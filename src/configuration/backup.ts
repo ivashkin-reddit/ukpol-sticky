@@ -71,7 +71,7 @@ function headerOf(changes: readonly Change[], now: Date): BackupHeader {
         .filter(isListChange)
         .toSorted((first: ListChange, second: ListChange): number => second.at.getTime() - first.at.getTime());
     const moderator = moderatorOf(latest);
-    return { savedAt: now, by: moderator === undefined ? APP_NAME : `u/${moderator}`, what: describeForBackup(latest) };
+    return { savedAt: now, by: moderator === undefined ? APP_NAME : "a moderator", what: describeForBackup(latest) };
 }
 
 /** Whether the backup page already holds `configs`, as its state records. */

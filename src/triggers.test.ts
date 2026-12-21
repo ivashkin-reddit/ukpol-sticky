@@ -7,6 +7,7 @@ import { silenceConsole } from "../tests/support/silenceConsole.js";
 import { rotationPorts } from "./composition.js";
 import type * as Composition from "./composition.js";
 import { forgetDeletedPost, rotateIfCapReached } from "./rotation/index.js";
+import type { releaseDeletedPost } from "./rotation/index.js";
 import type * as Rotation from "./rotation/index.js";
 import { onCommentCreate, onPostDelete } from "./triggers.js";
 import type { CommentCreateEvent, PostDeleteEvent } from "./triggers.js";
@@ -16,6 +17,7 @@ vi.mock(import("./composition.js"), (): Partial<typeof Composition> => ({
 }));
 
 vi.mock(import("./rotation/index.js"), (): Partial<typeof Rotation> => ({
+    releaseDeletedPost: vi.fn<typeof releaseDeletedPost>(),
     forgetDeletedPost: vi.fn<typeof forgetDeletedPost>(),
     rotateIfCapReached: vi.fn<typeof rotateIfCapReached>(),
 }));

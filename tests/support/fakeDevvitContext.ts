@@ -38,6 +38,7 @@ export interface FakeRedis {
     readonly watch: Mock<(key: string) => Promise<TransactionClient>>;
     readonly zAdd: Mock<RedisClient["zAdd"]>;
     readonly zRange: Mock<RedisClient["zRange"]>;
+    readonly zRem: Mock<RedisClient["zRem"]>;
     readonly zRemRangeByRank: Mock<RedisClient["zRemRangeByRank"]>;
     readonly zRemRangeByScore: Mock<RedisClient["zRemRangeByScore"]>;
     /** The transaction every `watch` call returns. */
@@ -161,6 +162,7 @@ export function createFakeDevvitContext(subredditName = "testsub", userId?: stri
         set: vi.fn<RedisClient["set"]>().mockResolvedValue("OK"),
         watch: vi.fn<(key: string) => Promise<TransactionClient>>().mockResolvedValue(transaction.transaction),
         zAdd: vi.fn<RedisClient["zAdd"]>().mockResolvedValue(1),
+        zRem: vi.fn<RedisClient["zRem"]>().mockResolvedValue(0),
         zRange: vi.fn<RedisClient["zRange"]>().mockResolvedValue([]),
         zRemRangeByRank: vi.fn<RedisClient["zRemRangeByRank"]>().mockResolvedValue(0),
         zRemRangeByScore: vi.fn<RedisClient["zRemRangeByScore"]>().mockResolvedValue(0),

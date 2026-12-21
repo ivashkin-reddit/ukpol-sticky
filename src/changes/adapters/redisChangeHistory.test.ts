@@ -33,7 +33,7 @@ function redisHolding(members: readonly string[]): FakeRedis {
 
 describe("redisChangeHistory().add", (): void => {
     it(
-        "adds the change scored by its time, then drops changes past 90 days and beyond the last 50",
+        "adds the change scored by its time, then drops changes past 30 days and beyond the last 50",
         TEST_OPTIONS,
         async (): Promise<void> => {
             expect.assertions(3);
@@ -49,7 +49,7 @@ describe("redisChangeHistory().add", (): void => {
             expect(redis.zRemRangeByScore).toHaveBeenCalledExactlyOnceWith(
                 "ChangeHistory",
                 0,
-                new Date("2026-08-13T22:31:00Z").getTime() - 1,
+                new Date("2026-10-12T22:31:00Z").getTime() - 1,
             );
             expect(redis.zRemRangeByRank).toHaveBeenCalledExactlyOnceWith("ChangeHistory", 0, -51);
         },
@@ -134,9 +134,7 @@ describe("redisChangeHistory().all", (): void => {
             const redis = redisHolding([member, STORED_CHANGE]);
 
             await expect(redisChangeHistory(redis).all()).resolves.toStrictEqual([CHANGE]);
-            expect(warn).toHaveBeenCalledExactlyOnceWith(
-                `Skipped a change history entry that cannot be read: ${member.slice(0, 200)}`,
-            );
+            expect(warn).toHaveBeenCalledExactlyOnceWith("Skipped an unreadable change history entry.");
         },
     );
 });
@@ -208,7 +206,7 @@ describe(addChangeInTransaction, (): void => {
         expect(transaction.zRemRangeByScore).toHaveBeenCalledExactlyOnceWith(
             "ChangeHistory",
             0,
-            new Date("2026-08-17T10:02:00Z").getTime() - 1,
+            new Date("2026-10-16T10:02:00Z").getTime() - 1,
         );
         expect(transaction.zRemRangeByRank).toHaveBeenCalledExactlyOnceWith("ChangeHistory", 0, -51);
     });

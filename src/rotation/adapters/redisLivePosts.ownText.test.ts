@@ -53,7 +53,7 @@ describe("redisLivePosts() own text", (): void => {
 
         await expect(redisLivePosts(redis).getOwnText("t3_live")).resolves.toBeUndefined();
         expect(warnSpy).toHaveBeenCalledExactlyOnceWith(
-            `Ignored the own text record of post t3_live, which cannot be read: ${stored}`,
+            `Ignored the own text record of post t3_live, which cannot be read.`,
         );
     });
 

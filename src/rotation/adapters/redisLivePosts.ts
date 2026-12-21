@@ -15,15 +15,23 @@ function getCommentCapKey(postId: string): string {
     return `CommentCap:${postId}`;
 }
 
+function parseJson(stored: string): unknown {
+    try {
+        return JSON.parse(stored);
+    } catch {
+        return undefined;
+    }
+}
+
 async function getCommentCap(redis: LivePostsRedis, postId: string): Promise<number | undefined> {
     const stored = await redis.get(getCommentCapKey(postId));
     if (stored === undefined) {
         return undefined;
     }
 
-    const cap: unknown = JSON.parse(stored);
+    const cap: unknown = parseJson(stored);
     if (typeof cap !== "number") {
-        throw new TypeError(`Comment cap for post ${postId} is not a number: ${stored}`);
+        throw new TypeError(`Comment cap for post ${postId} is not a number.`);
     }
 
     return cap;
@@ -51,9 +59,9 @@ function isHandover(value: unknown): value is Handover {
 }
 
 function parseHandover(configName: string, stored: string): Handover {
-    const handover: unknown = JSON.parse(stored);
+    const handover: unknown = parseJson(stored);
     if (!isHandover(handover)) {
-        throw new TypeError(`The stored handover of thread config ${configName} is not a handover: ${stored}`);
+        throw new TypeError(`The stored handover of thread config ${configName} is not a handover.`);
     }
 
     return handover;
@@ -73,9 +81,9 @@ function isEnding(value: unknown): value is Ending {
 }
 
 function parseEnding(configName: string, stored: string): Ending {
-    const ending: unknown = JSON.parse(stored);
+    const ending: unknown = parseJson(stored);
     if (!isEnding(ending)) {
-        throw new TypeError(`The stored ending of thread config ${configName} is not an ending: ${stored}`);
+        throw new TypeError(`The stored ending of thread config ${configName} is not an ending.`);
     }
 
     return ending;
@@ -97,13 +105,6 @@ async function readRecords<Value>(
 }
 
 /** The stored value as JSON, or undefined when it is not JSON. */
-function parseJson(stored: string): unknown {
-    try {
-        return JSON.parse(stored);
-    } catch {
-        return undefined;
-    }
-}
 
 /**
  * A post's own text record as stored, or undefined when it has none. One that cannot be read is logged and read as
@@ -128,7 +129,7 @@ function readOwnTextRecord(postId: string, stored: string | undefined): OwnTextR
         return { configName: value.configName, moderator: value.moderator, at: new Date(value.at) };
     }
 
-    console.warn(`Ignored the own text record of post ${postId}, which cannot be read: ${stored}`);
+    console.warn(`Ignored the own text record of post ${postId}, which cannot be read.`);
     return undefined;
 }
 

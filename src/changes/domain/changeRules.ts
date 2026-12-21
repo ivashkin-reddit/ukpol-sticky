@@ -1,9 +1,9 @@
-import { subDays } from "date-fns";
+import { subHours } from "date-fns";
 
-// The change history keeps the changes made through the app: the last 50, none older than 90 days.
+// The change history keeps the changes made through the app: the last 50, none older than 30 days.
 
 export const KEPT_CHANGES = 50;
-export const KEPT_DAYS = 90;
+export const KEPT_DAYS = 30;
 /** Reddit's limit on a post title: a change keeps no more of one. */
 const MAX_TITLE = 300;
 
@@ -154,7 +154,8 @@ export function describeThreadAction(action: ThreadAction, thread: string): stri
 
 /** The earliest time a kept change can have, as of `now`. */
 export function oldestKept(now: Date): Date {
-    return subDays(now, KEPT_DAYS);
+    const hoursPerDay = 24;
+    return subHours(now, KEPT_DAYS * hoursPerDay);
 }
 
 /** `changes`' latest `count` still kept as of `now`, newest first. */

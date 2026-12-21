@@ -40,7 +40,7 @@ describe(retireConfigPage, (): void => {
                 pageAuthor: "mod_user",
                 acceptedRevision: "rev-4",
             });
-            const backupHeader = { savedAt: NOW, by: "u/mod_user", what: "applied stickymgr/config revision rev-5" };
+            const backupHeader = { savedAt: NOW, by: "a moderator", what: "applied stickymgr/config revision rev-5" };
 
             await retireConfigPage(fakes.ports, NOW);
             await retireConfigPage(fakes.ports, NOW);

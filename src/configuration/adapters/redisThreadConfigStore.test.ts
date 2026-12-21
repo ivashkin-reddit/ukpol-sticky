@@ -106,7 +106,7 @@ describe("redisThreadConfigStore().read", (): void => {
     });
 
     it.for<readonly [string, string]>([
-        ["not json", 'Stored configuration (Redis key "Configuration") is not JSON:'],
+        ["not json", 'Stored configuration (Redis key "Configuration") is not JSON.'],
         ['[{"name":"a"}]', 'Stored configuration (Redis key "Configuration") is invalid:'],
     ])("reads %s as unreadable, saying why", TEST_OPTIONS, async ([stored, reason]): Promise<void> => {
         expect.assertions(2);

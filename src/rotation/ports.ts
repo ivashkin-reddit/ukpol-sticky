@@ -53,6 +53,7 @@ export interface Posts {
  * a failure finishes it.
  */
 export interface Handover {
+    readonly noteDeleted?: boolean;
     readonly newPostId: string;
     /** The live post being retired; undefined when the thread config had none. */
     readonly oldPostId?: string | undefined;

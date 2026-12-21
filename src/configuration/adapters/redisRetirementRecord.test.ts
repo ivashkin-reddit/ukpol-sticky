@@ -94,9 +94,7 @@ describe("redisRetirementRecord().read and update", (): void => {
         redis.get.mockResolvedValue('{"at":"2026-11-20T03:00:00.000Z"}');
 
         await expect(redisRetirementRecord(redis, vi.fn<AddChangeInTransaction>()).read()).rejects.toThrow(
-            new TypeError(
-                'The stored retirement marker (Redis key "ConfigPageRetired") is not one: {"at":"2026-11-20T03:00:00.000Z"}',
-            ),
+            new TypeError('The stored retirement marker (Redis key "ConfigPageRetired") is not one.'),
         );
     });
 

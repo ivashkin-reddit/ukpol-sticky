@@ -30,8 +30,12 @@ describe(writeBackup, (): void => {
 
             await expect(writeBackup(fakes.ports, NOW)).resolves.toBe("written");
             expect(fakes.backupPage.write).toHaveBeenCalledExactlyOnceWith(
-                writeBackupPage([CONFIG], { savedAt: NOW, by: "u/mod_user", what: "changed regular-mt (title, body)" }),
-                "2026-11-15 10:05 UTC, u/mod_user: changed regular-mt (title, body)",
+                writeBackupPage([CONFIG], {
+                    savedAt: NOW,
+                    by: "a moderator",
+                    what: "changed regular-mt (title, body)",
+                }),
+                "2026-11-15 10:05 UTC, a moderator: changed regular-mt (title, body)",
             );
             await expect(fakes.backupState.state.read()).resolves.toStrictEqual({
                 fingerprint: fingerprint([CONFIG]),
@@ -42,7 +46,7 @@ describe(writeBackup, (): void => {
     );
 
     it.for<readonly [string, Change | undefined, string]>([
-        ["an import", REPLACE_ENTRY, "u/other_mod: imported thread configs"],
+        ["an import", REPLACE_ENTRY, "a moderator: imported thread configs"],
         [
             "a restore",
             { ...REPLACE_ENTRY, source: "restore", moderator: undefined },
@@ -54,11 +58,11 @@ describe(writeBackup, (): void => {
             "Sticky Manager: applied stickymgr/config revision rev-7",
         ],
         ["the move", MOVE_ENTRY, "Sticky Manager: moved the thread configs from stickymgr/config"],
-        ["a pause", { ...THREAD_ENTRY, action: "paused", fields: [] }, "u/mod_user: paused regular-mt"],
+        ["a pause", { ...THREAD_ENTRY, action: "paused", fields: [] }, "a moderator: paused regular-mt"],
         [
             "a start again",
             { ...THREAD_ENTRY, action: "startedAgain", fields: [] },
-            "u/mod_user: started regular-mt again",
+            "a moderator: started regular-mt again",
         ],
         [
             "an ending Sticky Manager made",

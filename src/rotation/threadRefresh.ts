@@ -99,7 +99,7 @@ async function getEndNote(post: ManagedPost, endNote: string, context: HandoverC
 async function retireOldPost(postId: string, newPost: ManagedPost, context: HandoverContext): Promise<void> {
     const { config, ports } = context;
     const post = await ports.posts.get(postId);
-    if (config.endNote != null && config.endNote !== "") {
+    if (context.handover.noteDeleted !== true && config.endNote != null && config.endNote !== "") {
         const endNote = await getEndNote(post, renderEndNote(config.endNote, newPost), context);
         await endNote.distinguish(true);
     }
@@ -191,7 +191,7 @@ async function updateLivePost(post: ManagedPost, config: ThreadConfig, ports: Pu
         await post.edit({ text: config.body });
     } else if (ownText !== undefined) {
         console.log(
-            `Live post ${post.id} of thread config ${config.name} keeps the own text u/${ownText.moderator} set.`,
+            `Live post ${post.id} of thread config ${config.name} keeps the own text${ownText.moderator === "" ? "" : ` u/${ownText.moderator} set`}.`,
         );
     }
 
