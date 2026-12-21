@@ -128,7 +128,12 @@ async function checkSchedule(config: ThreadConfig, snapshot: CheckSnapshot, port
 }
 
 async function checkThread(config: ThreadConfig, snapshot: CheckSnapshot, ports: CheckPorts): Promise<void> {
-    if (uncertain(await ports.journal.read(config.name))) {
+    const write = await ports.journal.read(config.name);
+    if (uncertain(write)) {
+        return;
+    }
+    if (!config.enabled && (write !== undefined || Object.hasOwn(snapshot.handovers, config.name))) {
+        await requestThreadRefresh(config.name, ports);
         return;
     }
     const until = await heldUntil(config.name, ports.journal);

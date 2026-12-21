@@ -5,6 +5,7 @@ import { forgetThreadConfigs } from "./forgetThreadConfigs.js";
 import { withThreadLock } from "./lockedRefresh.js";
 import type { ThreadRefresher } from "./lockedRefresh.js";
 import type { Ending, Handover, LivePosts, RotationPorts } from "./ports.js";
+import { CancelledPublication } from "./redditWrite.js";
 import { alertingOnThreadFailure, describeFailure } from "./refreshFailures.js";
 import {
     findRunningThreadConfig,
@@ -61,12 +62,17 @@ async function recordFailedRefresh(
  * After the thread config's refresh succeeded: records it as applied and its pin as the one its live post was placed
  * for, schedules its next refresh, records the success, and lets its next failure alert moderators again.
  */
-async function recordSucceededRefresh(config: ThreadConfig, startedAt: Date, ports: RotationPorts): Promise<void> {
+async function recordSucceededRefresh(
+    config: ThreadConfig,
+    result: Readonly<{ startedAt: Date; outcome: ThreadOutcome }>,
+    ports: RotationPorts,
+): Promise<void> {
     await ports.appliedThreadConfigs.record(config);
     await ports.appliedThreadConfigs.recordPinPlaced(config.name, getPin(config));
     await scheduleNextRefresh(config.name, ports);
-    await ports.refreshStatus.recordSuccess(config.name, startedAt);
+    await ports.refreshStatus.recordSuccess(config.name, result.startedAt);
     await ports.threadFailureAlert(config.name).release();
+    console.log(`Refresh of thread config ${config.name} finished: ${result.outcome}.`);
 }
 
 /**
@@ -82,12 +88,14 @@ async function refreshAndRecord(
     try {
         const outcome = await withThreadLock(config, ports, refresh);
         if (outcome !== "skipped") {
-            await recordSucceededRefresh(config, startedAt, ports);
-            console.log(`Refresh of thread config ${config.name} finished: ${outcome}.`);
+            await recordSucceededRefresh(config, { startedAt, outcome }, ports);
         }
 
         return outcome;
     } catch (error: unknown) {
+        if (error instanceof CancelledPublication) {
+            return "skipped";
+        }
         await recordFailedRefresh(config, { at: startedAt, error }, ports);
         throw error;
     }

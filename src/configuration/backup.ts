@@ -39,6 +39,8 @@ function describeThreadEntry(change: ThreadEntry): string {
 
 function describeReplaceEntry(change: ReplaceEntry): string {
     switch (change.source) {
+        case "pauseAll":
+            return "paused all running threads";
         case "import":
             return "imported thread configs";
         case "restore":

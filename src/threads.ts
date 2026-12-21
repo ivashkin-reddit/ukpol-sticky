@@ -1,6 +1,7 @@
 import type { UiResponse } from "@devvit/web/shared";
 import { showHelp } from "./help.js";
 import { MANAGING_THREADS } from "./helpTopics.js";
+import { pauseAll } from "./pauseAll.js";
 import { offerRecovery } from "./recovery.js";
 import { authorise } from "./threadAccess.js";
 import type { ThreadsContext } from "./threadAccess.js";
@@ -45,6 +46,20 @@ async function openAction(open: string | undefined, context: ThreadsContext): Pr
     }
 }
 
+async function management(
+    event: ThreadsFormEvent,
+    context: ThreadsContext,
+    moderator: string,
+): Promise<UiResponse | undefined> {
+    const { open } = event;
+    if (open === "action:pauseAll" || open?.startsWith("pause:") === true) {
+        return await pauseAll(event, context, moderator);
+    }
+    if (open?.startsWith("review:") === true || open?.startsWith("resolve:") === true) {
+        return await reviewWrite(event, context, moderator);
+    }
+    return await openAction(open, context);
+}
 /** The threads form's submission: the chosen thread's form, the add form, the import form or help. */
 export async function onThreadsForm(event: ThreadsFormEvent, context: ThreadsContext): Promise<UiResponse> {
     const access = await authorise(context, "the threads form");
@@ -53,10 +68,7 @@ export async function onThreadsForm(event: ThreadsFormEvent, context: ThreadsCon
     }
 
     const { open } = event;
-    if (open?.startsWith("review:") === true || open?.startsWith("resolve:") === true) {
-        return await reviewWrite(event, context, access.moderator.username);
-    }
-    const action = await openAction(open, context);
+    const action = await management(event, context, access.moderator.username);
     if (action !== undefined) {
         return action;
     }

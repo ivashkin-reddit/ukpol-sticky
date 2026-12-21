@@ -8,9 +8,20 @@ type WritePorts = Pick<RotationPorts, "journal" | "livePosts">;
 export const CHECK_REDDIT =
     "A Reddit write may already have succeeded. Check Reddit before retrying in Sticky Manager threads.";
 
+export class CancelledPublication extends Error {
+    public override readonly name = "CancelledPublication";
+}
 type Details = Omit<PendingWrite, "result" | "started" | "attempt">;
+async function checkBeforeSending(check: () => Promise<void>, name: string, journal: WriteJournal): Promise<void> {
+    try {
+        await check();
+    } catch (error: unknown) {
+        await journal.clear(name);
+        throw error;
+    }
+}
 export async function submitOnce<T extends Readonly<{ id: string }>>(
-    target: Readonly<{ name: string; details: Details }>,
+    target: Readonly<{ name: string; details: Details; check?: () => Promise<void> }>,
     send: () => Promise<T>,
     journal: WriteJournal,
 ): Promise<Readonly<{ write: PendingWrite; entity: T }>> {
@@ -20,6 +31,9 @@ export async function submitOnce<T extends Readonly<{ id: string }>>(
         throw new Error(CHECK_REDDIT);
     }
 
+    if (target.check !== undefined) {
+        await checkBeforeSending(target.check, name, journal);
+    }
     const entity = await send();
     const write = { ...pending, result: entity.id };
     await journal.store(name, write);

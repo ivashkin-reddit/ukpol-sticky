@@ -58,6 +58,7 @@ function changedThread(change: ThreadChange): string | undefined {
     switch (change.kind) {
         case "add":
             return change.config.name;
+        case "pauseAll":
         case "replace":
             return undefined;
         case "delete":

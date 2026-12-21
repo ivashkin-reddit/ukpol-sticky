@@ -5,35 +5,17 @@ import type { ChangeEffects, EntrySubject, ListChange, PlanContext } from "./cha
 import { blockingProblems, listProblems } from "./listProblems.js";
 import type { ListProblem } from "./listProblems.js";
 import { checkThreadConfigSchema, lifecycleOf } from "./threadConfig.js";
-import type { ThreadConfig } from "./threadConfig.js";
+import type { ThreadConfig, ThreadSettings, ThreadTexts } from "./threadConfig.js";
 import { checkThreadConfigs, firstThreadProblem } from "./threadConfigChecks.js";
 import { withoutUnset } from "./withoutUnset.js";
 
 // One change to the stored thread configs, planned: applied to the list, checked, and described for the change history
 // and for what must follow it. Pure: the change path (changePath.ts) reads, commits and follows up.
 
-/** The thread form saves settings and lifecycle marks. The text form saves the texts separately. */
-export type ThreadSettings = Pick<
-    ThreadConfig,
-    | "ageLimit"
-    | "enabled"
-    | "ended"
-    | "frequency"
-    | "monthly"
-    | "lockOnRefresh"
-    | "maxComments"
-    | "postTime"
-    | "slot"
-    | "sticky"
-    | "sunset"
-    | "title"
->;
-
-/** A thread's texts: its live posts' body, the end note left on a retired one, and the final note left when it ends. */
-export type ThreadTexts = Pick<ThreadConfig, "body" | "endNote" | "finalNote">;
-
+export type { ThreadSettings, ThreadTexts };
 /** One change to the stored thread configs. */
 export type ThreadChange =
+    | Readonly<{ kind: "pauseAll" }>
     | Readonly<{ kind: "add"; config: ThreadConfig }>
     | Readonly<{ kind: "delete"; configName: string }>
     | Readonly<{ kind: "edit"; configName: string; settings: ThreadSettings }>
@@ -158,6 +140,13 @@ export function versionAfterEnd(config: ThreadConfig): ThreadConfig {
 
 function apply(configs: readonly ThreadConfig[], change: ThreadChange): Applied {
     switch (change.kind) {
+        case "pauseAll":
+            return applyReplace(
+                configs,
+                configs.map((config: ThreadConfig): ThreadConfig =>
+                    config.enabled ? { ...config, enabled: false } : config,
+                ),
+            );
         case "edit":
             return applyToThread(configs, change.configName, (config: ThreadConfig): ThreadConfig => ({
                 name: config.name,
@@ -221,6 +210,9 @@ function refusingProblems(
     current: readonly ThreadConfig[],
     applied: Extract<Applied, Readonly<{ kind: "applied" }>>,
 ): readonly ListProblem[] {
+    if (change.kind === "pauseAll") {
+        return [];
+    }
     if (change.kind === "replace" && change.source !== "import") {
         const check = checkThreadConfigs(applied.configs);
         return check.kind === "invalid" ? [{ kind: "config", problem: check.problem }] : [];
@@ -236,6 +228,8 @@ function refusingProblems(
 
 function subjectOf(change: ThreadChange): EntrySubject {
     switch (change.kind) {
+        case "pauseAll":
+            return { kind: "replace", source: "pauseAll", revisionId: undefined };
         case "replace":
             return { kind: "replace", source: change.source, revisionId: change.revisionId };
         case "add":

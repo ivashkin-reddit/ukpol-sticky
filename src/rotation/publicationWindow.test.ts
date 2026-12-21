@@ -53,4 +53,17 @@ describe("automatic publications", (): void => {
             expect(count).toBe(4);
         },
     );
+    it(
+        "checks for a pause after claiming the intent but before contacting Reddit",
+        { timeout: 1000 },
+        async (): Promise<void> => {
+            expect.assertions(2);
+            silenceConsole("log");
+            const { fakes } = createStoredRotationPorts([config], {});
+            fakes.threadConfigs.mockResolvedValueOnce([config]).mockResolvedValue([{ ...config, enabled: false }]);
+            await refreshThreadConfig(config.name, fakes.ports);
+            expect(fakes.posts.publish).not.toHaveBeenCalled();
+            await expect(fakes.journal.read(config.name)).resolves.toBeUndefined();
+        },
+    );
 });

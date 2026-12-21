@@ -35,7 +35,7 @@ async function rotate(
 ): Promise<Rotation> {
     freezeTime("2026-04-21T10:00:00Z");
     vi.spyOn(console, "log").mockImplementation((): undefined => undefined);
-    const fakes = createFakeRotationPorts([], {}, highlights);
+    const fakes = createFakeRotationPorts([config], {}, highlights);
     const oldPost = createFakePost({
         body: "Old body",
         createdAt: new Date("2026-04-20T10:00:00Z"),
@@ -180,7 +180,7 @@ describe(rotateLivePost, (): void => {
 
             freezeTime("2026-04-21T10:00:00Z");
             vi.spyOn(console, "log").mockImplementation((): undefined => undefined);
-            const fakes = createFakeRotationPorts();
+            const fakes = createFakeRotationPorts([ROTATING_CONFIG]);
             const first = createFakePost({
                 body: undefined,
                 createdAt: new Date("2026-04-21T10:00:00Z"),

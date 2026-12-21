@@ -109,6 +109,7 @@ async function scheduleEnding(
 ): Promise<void> {
     const { lifecycle, failed } = state;
     const endingLeft =
+        Object.hasOwn(await ports.livePosts.handovers(), config.name) ||
         (lifecycle === "ended" && (await ports.livePosts.get(config.name)) !== undefined) ||
         Object.hasOwn(await ports.livePosts.endings(), config.name);
     const next = findEndedRefresh({ failed, endingLeft }, new Date());

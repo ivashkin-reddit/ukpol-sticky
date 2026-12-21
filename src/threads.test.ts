@@ -190,6 +190,7 @@ describe(onThreadsMenu, (): void => {
                 "thread:regular-mt",
                 "thread:wc-01",
                 "action:add",
+                "action:pauseAll",
                 "action:import",
                 "action:help",
             ]);

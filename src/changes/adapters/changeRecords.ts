@@ -28,7 +28,7 @@ const THREAD_ACTIONS: readonly ThreadAction[] = [
     "sunsetCancelled",
     "sunsetSet",
 ];
-const REPLACE_SOURCES: readonly ReplaceSource[] = ["configPage", "import", "restore"];
+const REPLACE_SOURCES: readonly ReplaceSource[] = ["configPage", "import", "restore", "pauseAll"];
 
 type JsonRecord = Readonly<Record<string, unknown>>;
 

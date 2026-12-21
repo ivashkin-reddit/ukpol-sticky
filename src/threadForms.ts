@@ -77,6 +77,9 @@ function openOptions(configs: readonly ThreadConfig[] | "unreadable"): Option[] 
                   value: `${OPEN.thread}${config.name}`,
               })),
               { label: "Add a thread", value: OPEN.add },
+              ...(configs.some((config: ThreadConfig): boolean => config.enabled)
+                  ? [{ label: "Pause all running threads", value: "action:pauseAll" }]
+                  : []),
               importOption,
               helpOption,
           ];

@@ -74,6 +74,8 @@ function describeReplaceEntry(change: ReplaceEntry): string {
     switch (change.source) {
         case "restore":
             return `${who} restored ${String(change.added.length)} ${change.added.length === 1 ? "thread config" : "thread configs"} from the backup page`;
+        case "pauseAll":
+            return `${who} paused all running threads${listed}`;
         case "import":
             return `${who} imported thread configs${listed}`;
         case "configPage":

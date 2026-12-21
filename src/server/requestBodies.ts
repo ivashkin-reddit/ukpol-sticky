@@ -141,7 +141,7 @@ export function readPinFormEvent(body: JsonObject): PinFormEvent {
 
 export function readThreadsFormEvent(body: JsonObject): ThreadsFormEvent {
     const open = onlyString(body[THREAD_FIELDS.open]);
-    return open?.startsWith("resolve:") === true
+    return open?.startsWith("resolve:") === true || open?.startsWith("pause:") === true
         ? { open, decision: onlyString(body["decision"]), resultId: stringField(body, "resultId") }
         : { open };
 }

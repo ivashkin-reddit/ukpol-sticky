@@ -30,6 +30,7 @@ describe("an unfinished ending of a thread no longer ended", (): void => {
 
             silenceConsole("log");
             const { fakes, live } = endingWorld();
+            fakes.threadConfigs.mockResolvedValue([STARTED_AGAIN]);
             fakes.livePosts.endings.mockResolvedValue(RECORDED);
             fakes.livePosts.get.mockResolvedValue(undefined);
             const replacement = createFakePost({

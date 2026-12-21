@@ -66,7 +66,7 @@ export interface ThreadEntry {
 }
 
 /** Where a replacement of the whole list came from. */
-export type ReplaceSource = "configPage" | "import" | "restore";
+export type ReplaceSource = "pauseAll" | "configPage" | "import" | "restore";
 
 /** The whole list replaced: by an import, a restore from the backup page, or the config page's last revision. */
 export interface ReplaceEntry {

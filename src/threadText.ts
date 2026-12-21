@@ -142,6 +142,8 @@ export function tooLongHelp(length: number, limit: number): string {
 
 function describeReplacement(entry: ReplaceEntry): string {
     switch (entry.source) {
+        case "pauseAll":
+            return "paused all running threads";
         case "import":
             return "imported thread configs";
         case "restore":

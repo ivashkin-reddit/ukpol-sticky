@@ -18,6 +18,8 @@ function nameOf(moderator: string | undefined): string {
 
 function describeReplaceReason(entry: ReplaceEntry): string {
     switch (entry.source) {
+        case "pauseAll":
+            return "all running threads were paused";
         case "restore":
             return "it was restored from the backup page";
         case "import":
@@ -110,6 +112,8 @@ function describeReplaceSaved(entry: ReplaceEntry): string {
             return `${who} restored ${String(entry.added.length)} thread configs from the backup page.`;
         case "import":
             return `${who} imported thread configs${listed}.`;
+        case "pauseAll":
+            return `${who} paused all running threads${listed}.`;
         case "configPage":
             return `${who} applied stickymgr/config revision ${String(entry.revisionId)}${listed}.`;
     }

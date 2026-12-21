@@ -9,7 +9,7 @@ import { endLivePost, endOnItsOwn, finishRecordedEnding } from "./ending.js";
 import { applyPinChange, placeLivePost } from "./livePostPins.js";
 import type { Handover, ManagedComment, ManagedPost, RotationPorts } from "./ports.js";
 import { guardPublication } from "./publicationWindow.js";
-import { noteOnce, keepPost, postWrite, resumePost, submitOnce } from "./redditWrite.js";
+import { CancelledPublication, noteOnce, keepPost, postWrite, resumePost, submitOnce } from "./redditWrite.js";
 import { triggersOf } from "./triggers.js";
 
 /** What a refresh did for one thread config. */
@@ -18,6 +18,7 @@ export type ThreadOutcome =
 
 export type PublishPorts = Pick<
     RotationPorts,
+    | "threadConfigs"
     | "journal"
     | "appliedThreadConfigs"
     | "highlights"
@@ -151,7 +152,18 @@ async function publishReplacement(
         manual: ports.manual === true,
     });
     const { write, entity } = await submitOnce(
-        { name: config.name, details: { ...attempt, content: fingerprint([title, config.body]) } },
+        {
+            name: config.name,
+            check: async (): Promise<void> => {
+                const current = (await ports.threadConfigs()).find(
+                    (item: ThreadConfig): boolean => item.name === config.name,
+                );
+                if (fingerprint(current) !== attempt.version || current?.enabled !== true) {
+                    throw new CancelledPublication("The thread changed before publication.");
+                }
+            },
+            details: { ...attempt, content: fingerprint([title, config.body]) },
+        },
         async (): Promise<ManagedPost> => await ports.posts.publish({ title, body: config.body }),
         ports.journal,
     );

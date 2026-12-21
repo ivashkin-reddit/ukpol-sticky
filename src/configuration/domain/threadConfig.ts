@@ -179,3 +179,23 @@ export function getSchedule(config: ThreadConfig): Schedule | undefined {
 
     return { kind: "weekly", weekday: WEEKLY_FREQUENCIES.indexOf(config.frequency), hours, minutes };
 }
+
+/** The thread form saves settings and lifecycle marks. The text form saves the texts separately. */
+export type ThreadSettings = Pick<
+    ThreadConfig,
+    | "ageLimit"
+    | "enabled"
+    | "ended"
+    | "frequency"
+    | "monthly"
+    | "lockOnRefresh"
+    | "maxComments"
+    | "postTime"
+    | "slot"
+    | "sticky"
+    | "sunset"
+    | "title"
+>;
+
+/** A thread's texts: its live posts' body, the end note left on a retired one, and the final note left when it ends. */
+export type ThreadTexts = Pick<ThreadConfig, "body" | "endNote" | "finalNote">;

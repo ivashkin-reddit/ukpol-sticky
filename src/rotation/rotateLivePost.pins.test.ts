@@ -26,7 +26,7 @@ const AMA: Highlight = { postId: "t3_ama", label: "event" };
 async function rotate(config: ThreadConfig, highlights: readonly Highlight[]): Promise<FakeRotationPorts> {
     freezeTime("2026-04-21T10:00:00Z");
     vi.spyOn(console, "log").mockImplementation((): undefined => undefined);
-    const fakes = createFakeRotationPorts([], {}, highlights);
+    const fakes = createFakeRotationPorts([config], {}, highlights);
     const createdAt = new Date("2026-04-20T10:00:00Z");
     const oldPost = createFakePost({ body: "Body", createdAt, id: "t3_old", numberOfComments: 5 });
     const replacement = createFakePost({
