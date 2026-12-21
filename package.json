@@ -63,7 +63,12 @@
     "  cause: ws 8.21.0 can queue unbounded automatic pong replies (GHSA-37g9-w4hg-h9qr). The CLI uses its WebSocketServer for local development.",
     "  blocked: @devvit/cli 0.15.8 pins ws 8.21.0 exactly.",
     "  fix: a devvit release whose CLI asks for ws 8.23.0 or later; then delete this override.",
-    "  until: `npm ls ws` shows 8.23.0 or later without the override, after a devvit upgrade."
+    "  until: `npm ls ws` shows 8.23.0 or later without the override, after a devvit upgrade.",
+    "WORKAROUND: use a patched parser only for the Devvit CLI’s jsdom dependency",
+    "  cause: jsdom 24.1.0 requires parse5 ^7.1.2, affected by GHSA-wp8c-jm64-5g84. Node 26 can load parse5 8 from jsdom’s CommonJS parser.",
+    "  blocked: @devvit/cli 0.15.8 pins jsdom 24.1.0 and its parser range excludes the patched release.",
+    "  fix: use an aligned Devvit release that resolves a supported jsdom and patched parser together.",
+    "  until: `npm ls parse5` resolves a patched version without the override and the CLI and parser smoke tests pass."
   ],
   "overrides": {
     "external-editor": {
@@ -71,7 +76,10 @@
     },
     "@devvit/cli": {
       "isomorphic-git": "^1.44.12",
-      "ws": "^8.23.0"
+      "ws": "^8.23.0",
+      "jsdom": {
+        "parse5": "8.1.1"
+      }
     }
   }
 }
