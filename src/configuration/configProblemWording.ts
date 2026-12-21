@@ -44,7 +44,7 @@ function listNames(names: readonly string[]): string {
 
 function describeSharedSlot(slot: number, configNames: readonly string[]): string {
     const asking = configNames.length > PAIR ? "all ask" : "both ask";
-    return `${listNames(configNames)} ${asking} for slot ${String(slot)}; each pinned thread needs its own slot.`;
+    return `${listNames(configNames)} ${asking} for slot ${String(slot)}; each pinned thread needs its own slot. Paused and ended threads still reserve slots. Choose Not pinned on one to free its slot.`;
 }
 
 function describeTooManyPinned(count: number): string {

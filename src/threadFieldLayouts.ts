@@ -83,6 +83,9 @@ function frequencyOptions(): Option[] {
 function slotOption(slot: number, holders: readonly SlotHolder[]): Option {
     const name = slot <= OLD_REDDIT_SLOTS ? `Slot ${String(slot)} (old.reddit sticky)` : `Slot ${String(slot)}`;
     const holder = holders.find((candidate: SlotHolder): boolean => candidate.slot === slot);
+    if (holder?.lifecycle === "ended" || holder?.lifecycle === "paused") {
+        return { label: `${name}: ${holder.configName} (${holder.lifecycle}, reserved)`, value: String(slot) };
+    }
     return { label: holder === undefined ? name : `${name}: ${holder.configName}'s`, value: String(slot) };
 }
 

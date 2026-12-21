@@ -14,11 +14,11 @@ describe(describeListProblem, (): void => {
         ],
         [
             { kind: "sharedSlot", slot: 2, configNames: ["a", "b"] },
-            "a and b both ask for slot 2; each pinned thread needs its own slot.",
+            "a and b both ask for slot 2; each pinned thread needs its own slot. Paused and ended threads still reserve slots. Choose Not pinned on one to free its slot.",
         ],
         [
             { kind: "sharedSlot", slot: 2, configNames: ["a", "b", "c"] },
-            "a, b and c all ask for slot 2; each pinned thread needs its own slot.",
+            "a, b and c all ask for slot 2; each pinned thread needs its own slot. Paused and ended threads still reserve slots. Choose Not pinned on one to free its slot.",
         ],
         [{ kind: "tooManyPinned", count: 7 }, "7 threads are pinned, but Reddit holds at most 6 highlights."],
         [
@@ -60,7 +60,7 @@ describe(describeListProblem, (): void => {
         ],
         [
             { kind: "config", problem: { kind: "sharedSlot", slot: 1, configNames: ["a", "b"] } },
-            "a and b both ask for slot 1; each pinned thread needs its own slot.",
+            "a and b both ask for slot 1; each pinned thread needs its own slot. Paused and ended threads still reserve slots. Choose Not pinned on one to free its slot.",
         ],
         [
             { kind: "config", problem: { kind: "tooManyPinned", count: 7 } },

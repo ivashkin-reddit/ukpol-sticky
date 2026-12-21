@@ -93,7 +93,7 @@ Use one `{{date …}}` token in a **title**. It uses the publication date and a 
 | Close the discussion                    | **End now…**                           | Retires the live post and keeps the settings. **Save and start again** starts with a new post.                                               |
 | Stop managing a post but leave it alone | **Delete…** and confirm plain deletion | Drops the settings and releases the configured slot. The post keeps its actual pin and lock state. Adding the same name later starts afresh. |
 
-Up to **10** threads can run at once. Paused and ended threads don’t count towards ten. Their saved pin settings still count towards the six configured pins. Clear a pin setting if you need to reuse its slot.
+Up to **10** threads can run at once. Paused and ended threads don’t count towards ten. Their saved pin settings still count towards the six configured pins. The slot picker marks their slots as reserved. Choose **Not pinned** on the paused or ended thread and save to free its slot.
 
 ### Ending threads, sunsets and one-off threads
 

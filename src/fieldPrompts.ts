@@ -23,7 +23,7 @@ export const THREAD_PROMPTS = {
     maxComments:
         "The live post rotates when it has this many comments. A one-off thread ends at it instead, and may leave it at 0, for none, if it has an age limit.",
     ageLimit: `One-off threads only: the thread ends this many hours after its live post appears, ${String(AGE_LIMIT_HOURS.min)} to ${String(AGE_LIMIT_HOURS.max)}. Leave it at 0, for none, to end only at the comment cap. Ignored for other frequencies.`,
-    pin: `Where the live post is pinned among the subreddit's six highlights. ${OLD_REDDIT_STICKIES} Same slot as the last live post keeps the slot it holds, even one set with Pin to slot.`,
+    pin: `Where the live post is pinned among the subreddit's six highlights. ${OLD_REDDIT_STICKIES} Same slot as the last live post keeps the slot it holds, even one set with Pin to slot. Paused and ended threads reserve their slots. Choose Not pinned on the other thread to free its slot.`,
     lockOnRefresh: "Locks each live post as it is replaced, so discussion moves to the new one.",
     then: "Choices that ask first open a form to confirm and save nothing here. Every other choice saves your changes first; the text choices then open the next form.",
     body: `The text of the live post now and of every later post. ${upTo(THREAD_LIMITS.body)}.`,

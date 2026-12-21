@@ -26,7 +26,7 @@ describe(placeProblems, (): void => {
                 ),
             ).toStrictEqual({
                 help: {
-                    pin: "a and b both ask for slot 2; each pinned thread needs its own slot. 7 threads are pinned, but Reddit holds at most 6 highlights.",
+                    pin: "a and b both ask for slot 2; each pinned thread needs its own slot. Paused and ended threads still reserve slots. Choose Not pinned on one to free its slot. 7 threads are pinned, but Reddit holds at most 6 highlights.",
                 },
                 notice: "a was deleted. Together the thread configs would fill 512,345 of the backup's 500,000 characters. Shorten a body or end note, or delete a paused thread.",
             });

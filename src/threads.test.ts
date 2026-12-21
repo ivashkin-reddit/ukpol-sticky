@@ -266,6 +266,8 @@ describe(onThreadsForm, (): void => {
 
         const form = shown(await onThreadsForm({ open: "thread:regular-mt" }, world.context));
 
-        expect(fieldNamed(form.fields, "pin")?.options?.map(({ label }): string => label)).toContain("Slot 3: wc-01's");
+        expect(fieldNamed(form.fields, "pin")?.options?.map(({ label }): string => label)).toContain(
+            "Slot 3: wc-01 (paused, reserved)",
+        );
     });
 });

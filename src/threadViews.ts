@@ -85,7 +85,9 @@ export function findThread(threads: StoredThreads, configName: string): ThreadCo
 function slotHolders(threads: StoredThreads, except: string | undefined): SlotHolder[] {
     return (threads === "unreadable" ? [] : threads).flatMap((config: ThreadConfig): SlotHolder[] => {
         const pin: Pin = getPin(config);
-        return pin.kind === "slot" && config.name !== except ? [{ slot: pin.slot, configName: config.name }] : [];
+        return pin.kind === "slot" && config.name !== except
+            ? [{ slot: pin.slot, configName: config.name, lifecycle: lifecycleOf(config) }]
+            : [];
     });
 }
 

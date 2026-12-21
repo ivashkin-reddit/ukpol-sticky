@@ -1,5 +1,5 @@
 import { getPin } from "./configuration/index.js";
-import type { ThreadConfig, ThreadField } from "./configuration/index.js";
+import type { ThreadConfig, ThreadField, ThreadLifecycle } from "./configuration/index.js";
 
 // The threads forms' vocabulary: each form's name as devvit.json declares it, each field's name as a submission keys
 // its value, the values each choice submits, and the values a form shown again carries. The layouts and the handlers
@@ -153,6 +153,7 @@ export type FieldHelp = Readonly<Partial<Record<string, string>>>;
 
 /** A slot another thread's pin holds, so the Pin choice can name it. */
 export interface SlotHolder {
+    readonly lifecycle?: ThreadLifecycle;
     readonly slot: number;
     readonly configName: string;
 }

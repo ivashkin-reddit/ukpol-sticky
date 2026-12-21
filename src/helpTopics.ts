@@ -64,7 +64,7 @@ const SETTINGS: HelpTopic = {
         "Frequency: Daily, one day a week, Only at the comment cap, or One-off: never replaced, for a thread with one live post that ends (see Ending threads, sunsets and one-off threads).",
         "Post time (UTC): the scheduled time, HH:mm, 24-hour. 16:00 UTC is 4pm in winter and 5pm in British Summer Time.",
         "Comment cap: the live post rotates when it has this many comments, whatever its schedule. A one-off thread ends at it instead. Age limit (hours): a one-off thread ends this many hours after its live post appears. Reddit shows an empty number as 0, which means none.",
-        "Pin: Not pinned; Same slot as the last live post (each new live post takes the slot the last one held); or Slot 1 to 6. Slots 1 and 2 are old.reddit's stickies, and each slot holds one thread. A saved pin moves the live post at once.",
+        "Pin: Not pinned; Same slot as the last live post (each new live post takes the slot the last one held); or Slot 1 to 6. Slots 1 and 2 are old.reddit's stickies, and each slot holds one thread. A saved pin moves the live post at once. Paused and ended threads reserve their slots. Set a thread to Not pinned to free its slot.",
         "Lock the old post when it rotates: locks each live post as it is replaced, so discussion moves to the new one.",
     ],
     guideSection: "A thread's settings",

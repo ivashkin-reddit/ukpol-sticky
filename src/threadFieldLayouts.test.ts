@@ -49,13 +49,23 @@ describe(settingsFields, (): void => {
         ],
         [
             "pin",
-            "Where the live post is pinned among the subreddit's six highlights. Slots 1 and 2 are old.reddit's stickies. Same slot as the last live post keeps the slot it holds, even one set with Pin to slot.",
+            "Where the live post is pinned among the subreddit's six highlights. Slots 1 and 2 are old.reddit's stickies. Same slot as the last live post keeps the slot it holds, even one set with Pin to slot. Paused and ended threads reserve their slots. Choose Not pinned on the other thread to free its slot.",
         ],
         ["lockOnRefresh", "Locks each live post as it is replaced, so discussion moves to the new one."],
     ])("gives %s its standing help", TEST_OPTIONS, ([name, help]): void => {
         expect.assertions(1);
 
         expect(fieldNamed(settingsFields(SETTINGS, [], {}), name)?.helpText).toBe(help);
+    });
+
+    it("identifies a slot reserved by an ended thread", TEST_OPTIONS, (): void => {
+        expect.assertions(1);
+
+        const fields = settingsFields(SETTINGS, [{ slot: 4, configName: "News", lifecycle: "ended" }], {});
+
+        expect(fieldNamed(fields, "pin")?.options?.map(({ label }): string => label)).toContain(
+            "Slot 4: News (ended, reserved)",
+        );
     });
 
     it("shows a problem beside a select in place of its standing help", TEST_OPTIONS, (): void => {
