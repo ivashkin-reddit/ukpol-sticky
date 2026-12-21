@@ -160,6 +160,7 @@ function readSettingsEvent(body: JsonObject): SettingsEvent {
     return {
         title: stringField(body, THREAD_FIELDS.title),
         frequency: onlyString(body[THREAD_FIELDS.frequency]),
+        ...(body[THREAD_FIELDS.monthly] === undefined ? {} : { monthly: stringField(body, THREAD_FIELDS.monthly) }),
         postTime: stringField(body, THREAD_FIELDS.postTime),
         maxComments: enteredNumber(body, THREAD_FIELDS.maxComments),
         ageLimit: enteredNumber(body, THREAD_FIELDS.ageLimit),

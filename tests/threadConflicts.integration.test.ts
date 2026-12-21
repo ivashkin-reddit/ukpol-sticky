@@ -27,7 +27,7 @@ describe("a thread form that meets another moderator's change, on the harness", 
 
         // The form shown again: the other moderator's title, this moderator's cap, and the thread as it stands now.
         expect(met.body).toHaveProperty(["showForm", "form", "fields", 1, "defaultValue"], "New title");
-        expect(met.body).toHaveProperty(["showForm", "form", "fields", 4, "defaultValue"], 1000);
+        expect(met.body).toHaveProperty(["showForm", "form", "fields", 5, "defaultValue"], 1000);
         expect(met.body).toHaveProperty(
             ["showForm", "form", "fields", 0, "defaultValue"],
             threadFormBody(current)[THREAD_FIELDS.thread],

@@ -19,6 +19,7 @@ export type ThreadSettings = Pick<
     | "enabled"
     | "ended"
     | "frequency"
+    | "monthly"
     | "lockOnRefresh"
     | "maxComments"
     | "postTime"

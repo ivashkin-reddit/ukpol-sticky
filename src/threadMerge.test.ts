@@ -38,9 +38,10 @@ describe("the fields' fingerprints a thread's forms carry", (): void => {
         const opened = settingsFieldFingerprints(REGULAR_MT);
         const retitled = settingsFieldFingerprints({ ...REGULAR_MT, title: "New" });
 
-        expect(opened).toHaveLength(7);
+        expect(opened).toHaveLength(8);
         expect(retitled.map((value: string, index: number): boolean => value === opened[index])).toStrictEqual([
             false,
+            true,
             true,
             true,
             true,

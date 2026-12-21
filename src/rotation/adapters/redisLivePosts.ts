@@ -1,4 +1,3 @@
-import { addDays } from "date-fns";
 import type { RedisPort } from "../../platform/index.js";
 import type { Ending, Handover, LivePosts, OwnTextRecord } from "../ports.js";
 
@@ -9,7 +8,6 @@ const STICKY_POST_STORE = "StickyPostStore";
 const PENDING_HANDOVERS = "PendingHandovers";
 const PENDING_ENDINGS = "PendingEndings";
 const OWN_TEXT = "OwnText";
-const COMMENT_CAP_TTL_DAYS = 28;
 
 export type LivePostsRedis = RedisPort<"del" | "get" | "hDel" | "hGet" | "hGetAll" | "hKeys" | "hSet" | "set">;
 
@@ -190,9 +188,7 @@ export function redisLivePosts(redis: LivePostsRedis): LivePosts {
         },
         getCommentCap: async (postId: string): Promise<number | undefined> => await getCommentCap(redis, postId),
         storeCommentCap: async (postId: string, commentCap: number): Promise<void> => {
-            await redis.set(getCommentCapKey(postId), JSON.stringify(commentCap), {
-                expiration: addDays(new Date(), COMMENT_CAP_TTL_DAYS),
-            });
+            await redis.set(getCommentCapKey(postId), JSON.stringify(commentCap));
         },
         forgetCommentCap: async (postId: string): Promise<void> => {
             await redis.del(getCommentCapKey(postId));

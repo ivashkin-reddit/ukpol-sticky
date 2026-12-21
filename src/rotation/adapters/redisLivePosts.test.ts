@@ -77,17 +77,19 @@ describe(redisLivePosts, (): void => {
         expect(redis.del).not.toHaveBeenCalled();
     });
 
-    it("stores a comment cap that expires after 28 days", TEST_OPTIONS, async (): Promise<void> => {
-        expect.assertions(1);
+    it(
+        "keeps a comment cap until retirement, including months longer than 28 days",
+        TEST_OPTIONS,
+        async (): Promise<void> => {
+            expect.assertions(1);
 
-        freezeTime("2026-04-21T10:00:00Z");
-        const { redis } = createFakeDevvitContext();
-        await redisLivePosts(redis).storeCommentCap("t3_alpha", 200);
+            freezeTime("2026-04-21T10:00:00Z");
+            const { redis } = createFakeDevvitContext();
+            await redisLivePosts(redis).storeCommentCap("t3_alpha", 200);
 
-        expect(redis.set).toHaveBeenCalledExactlyOnceWith("CommentCap:t3_alpha", "200", {
-            expiration: new Date("2026-05-19T10:00:00.000Z"),
-        });
-    });
+            expect(redis.set).toHaveBeenCalledExactlyOnceWith("CommentCap:t3_alpha", "200");
+        },
+    );
 });
 
 describe("redisLivePosts().getCommentCap", (): void => {

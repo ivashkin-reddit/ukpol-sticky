@@ -12,6 +12,7 @@ import { CAP_HELP, NOT_OFFERED_NOTICE } from "./threadText.js";
 export type SettingsEvent = Readonly<{
     title: string | undefined;
     frequency: string | undefined;
+    monthly?: string | undefined;
     postTime: string | undefined;
     maxComments: number | undefined;
     ageLimit: number | undefined;
@@ -33,6 +34,7 @@ export function submittedSettings(event: SettingsEvent): SettingsValues {
     return {
         title: event.title ?? "",
         frequency: event.frequency ?? FREQUENCY_ONLY_CAP,
+        ...(event.monthly === undefined ? {} : { monthly: event.monthly }),
         postTime: event.postTime ?? "",
         maxComments: event.maxComments,
         ageLimit: event.ageLimit,
@@ -115,6 +117,7 @@ export function readSettings(event: SettingsEvent): SettingsRead {
             title: event.title ?? "",
             ...limits,
             ...schedule,
+            ...(schedule.frequency === "monthly" ? { monthly: event.monthly?.trim().toLowerCase() ?? "" } : {}),
             ...pin,
             ...(event.lockOnRefresh === true ? { lockOnRefresh: true } : {}),
         },

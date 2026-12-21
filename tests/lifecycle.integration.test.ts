@@ -251,7 +251,7 @@ describe("the lifecycle's limits on the harness", (): void => {
 
             // Then, the thread form's last field.
             expect(refused.body).toHaveProperty(
-                ["showForm", "form", "fields", 8, "helpText"],
+                ["showForm", "form", "fields", 9, "helpText"],
                 "11 managed threads would run. At most 10 managed threads can run at once.",
             );
             await expect(stored(world.context, "regular-mt")).resolves.toStrictEqual(ended);

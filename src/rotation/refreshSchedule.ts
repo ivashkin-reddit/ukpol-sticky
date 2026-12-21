@@ -234,6 +234,10 @@ export async function scheduleEveryThreadRefresh(ports: SchedulePorts): Promise<
     const configs = inRefreshOrder(await ports.threadConfigs());
     await Promise.all(
         configs.map(async (config): Promise<void> => {
+            const id = await ports.livePosts.get(config.name);
+            if (id !== undefined && config.maxComments != null) {
+                await ports.livePosts.storeCommentCap(id, config.maxComments);
+            }
             await scheduleNextRefresh(config.name, ports);
         }),
     );

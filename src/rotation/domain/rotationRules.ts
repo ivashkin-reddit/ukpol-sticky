@@ -7,8 +7,30 @@ import type { Schedule, ThreadConfig } from "../../configuration/index.js";
 const MIN_HOURS_BEFORE_DAILY_ROTATION = 6;
 const DAYS_PER_WEEK = 7;
 
+type Monthly = Extract<Schedule, Readonly<{ kind: "monthly" }>>;
+function inMonth(year: number, month: number, schedule: Monthly): Date {
+    const { rule, hours, minutes } = schedule;
+    const date = (day: number): Date => new Date(Date.UTC(year, month, day, hours, minutes));
+    const last = new Date(Date.UTC(year, month + 1, 0));
+    if ("day" in rule) {
+        return date(Math.min(last.getUTCDate(), rule.day));
+    }
+    if (rule.week === "last") {
+        return date(last.getUTCDate() - ((last.getUTCDay() - rule.weekday + DAYS_PER_WEEK) % DAYS_PER_WEEK));
+    }
+    return date(1 + ((rule.weekday - date(1).getUTCDay() + DAYS_PER_WEEK) % DAYS_PER_WEEK) + rule.week * DAYS_PER_WEEK);
+}
+function nextMonthly(postDate: Date, schedule: Monthly): Date {
+    const year = postDate.getUTCFullYear();
+    const month = postDate.getUTCMonth();
+    const candidate = inMonth(year, month, schedule);
+    return candidate > postDate ? candidate : inMonth(year, month + 1, schedule);
+}
 /** When a live post created at `postDate` is due for rotation under `schedule`. */
 export function getRotationTime(postDate: Date, schedule: Schedule): Date {
+    if (schedule.kind === "monthly") {
+        return nextMonthly(postDate, schedule);
+    }
     const atPostTime = (dayOffset: number): Date =>
         new Date(
             Date.UTC(

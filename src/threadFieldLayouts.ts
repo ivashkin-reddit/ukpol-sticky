@@ -73,8 +73,10 @@ function capitalised(text: string): string {
 
 /** Daily, then Mondays to Sundays, as a week reads; the stored order starts on Sunday. */
 function frequencyOptions(): Option[] {
-    const weekdays = SCHEDULE_FREQUENCIES.filter((frequency: string): boolean => frequency !== "sundays");
-    return [...weekdays, "sundays"].map((frequency: string): Option => ({
+    const weekdays = SCHEDULE_FREQUENCIES.filter(
+        (frequency: string): boolean => frequency !== "sundays" && frequency !== "monthly",
+    );
+    return [...weekdays, "sundays", "monthly"].map((frequency: string): Option => ({
         label: capitalised(frequency),
         value: frequency,
     }));
@@ -140,6 +142,17 @@ function scheduleFields(values: SettingsValues, help: FieldHelp): FormField[] {
     };
     return [
         choiceField(frequency, help),
+        {
+            type: "string",
+            name: THREAD_FIELDS.monthly,
+            label: "Monthly rule (monthly only)",
+            defaultValue: values.monthly ?? "",
+            helpText: helpFor(
+                help,
+                THREAD_FIELDS.monthly,
+                "1–31, last, or first, second, third, fourth or last with a weekday, e.g. first-monday. Short months use their last day.",
+            ),
+        },
         {
             type: "string",
             name: THREAD_FIELDS.postTime,

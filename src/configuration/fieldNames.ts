@@ -3,6 +3,7 @@
 const FIELD_NAMES: Readonly<Record<string, string>> = {
     title: "title",
     frequency: "frequency",
+    monthly: "monthly rule",
     postTime: "post time",
     sticky: "pin",
     slot: "pin",

@@ -207,6 +207,9 @@ function describeSchedule(config: ThreadConfig): string {
         return "at its comment cap";
     }
 
+    if (config.frequency === "monthly") {
+        return `monthly ${config.monthly ?? ""} at ${config.postTime ?? ""} UTC`;
+    }
     const day =
         config.frequency === "daily"
             ? "daily"

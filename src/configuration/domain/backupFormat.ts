@@ -39,6 +39,7 @@ const FIELD_ORDER = [
     "sunset",
     "title",
     "frequency",
+    "monthly",
     "postTime",
     "ageLimit",
     "sticky",

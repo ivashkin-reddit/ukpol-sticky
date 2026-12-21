@@ -18,6 +18,7 @@ const SHORT_VALUE = 80;
 const COMPARED_FIELDS = [
     "title",
     "frequency",
+    "monthly",
     "postTime",
     "ageLimit",
     "sticky",

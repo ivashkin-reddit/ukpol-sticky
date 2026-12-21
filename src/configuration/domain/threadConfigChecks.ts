@@ -2,6 +2,7 @@ import { utc } from "@date-fns/utc";
 import { format } from "date-fns";
 import { uniq } from "lodash";
 import { hasNewPostToken } from "./endNoteTemplate.js";
+import { monthProblem } from "./monthly.js";
 import {
     AGE_LIMIT_HOURS,
     checkThreadConfigSchema,
@@ -37,7 +38,17 @@ export const THREAD_LIMITS = {
 
 /** The setting a thread config's invalid value is in, so a form can show the problem beside it. */
 export type ThreadField =
-    "ageLimit" | "body" | "endNote" | "finalNote" | "lifecycle" | "maxComments" | "name" | "pin" | "postTime" | "title";
+    | "monthly"
+    | "ageLimit"
+    | "body"
+    | "endNote"
+    | "finalNote"
+    | "lifecycle"
+    | "maxComments"
+    | "name"
+    | "pin"
+    | "postTime"
+    | "title";
 
 /** A reason thread configs cannot be accepted. */
 export type ConfigProblem =
@@ -121,6 +132,10 @@ function invalid(config: ThreadConfig, reason: string, field: ThreadField): Conf
  * no schedule, so no post time.
  */
 function checkSchedulePair(config: ThreadConfig): ConfigProblem | undefined {
+    const issue = monthProblem(config.frequency === "monthly", config.monthly);
+    if (issue !== undefined) {
+        return invalid(config, issue, "monthly");
+    }
     const hasPostTime = config.postTime != null && config.postTime !== "";
     if (isOneOff(config)) {
         return hasPostTime ? invalid(config, "a one-off thread has no post time", "postTime") : undefined;

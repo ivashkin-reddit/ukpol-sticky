@@ -20,12 +20,13 @@ function pinFields(sticky: boolean | null | undefined, slot: number | null | und
  * pin is written one way.
  */
 export function withoutUnset(config: ThreadConfig): ThreadConfig {
-    const { frequency, postTime, ageLimit, sticky, slot, maxComments, endNote, finalNote, ...marked } = config;
+    const { monthly, frequency, postTime, ageLimit, sticky, slot, maxComments, endNote, finalNote, ...marked } = config;
     const { lockOnRefresh, sunset, ended, ...required } = marked;
     return {
         ...required,
         ...(ended === true ? { ended } : {}),
         ...(sunset === true ? { sunset } : {}),
+        ...(monthly == null ? {} : { monthly }),
         ...(frequency === undefined ? {} : { frequency }),
         ...(postTime == null ? {} : { postTime }),
         ...(ageLimit == null ? {} : { ageLimit }),

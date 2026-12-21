@@ -25,6 +25,7 @@ export const THREAD_FIELDS = {
     name: "name",
     title: "title",
     frequency: "frequency",
+    monthly: "monthly",
     postTime: "postTime",
     maxComments: "maxComments",
     ageLimit: "ageLimit",
@@ -113,6 +114,7 @@ export const ADD_FORM_PLACES: ProblemPlaces = {
 export const THREAD_FORM_SETTINGS: readonly (keyof SettingsValues)[] = [
     THREAD_FIELDS.title,
     THREAD_FIELDS.frequency,
+    THREAD_FIELDS.monthly,
     THREAD_FIELDS.postTime,
     THREAD_FIELDS.maxComments,
     THREAD_FIELDS.ageLimit,
@@ -129,6 +131,7 @@ export const TEXT_FORM_TEXTS: readonly (keyof TextValues)[] = [
 export interface SettingsValues {
     readonly title: string;
     readonly frequency: string;
+    readonly monthly?: string;
     readonly postTime: string;
     /** Undefined when the field was left empty. */
     readonly maxComments: number | undefined;
@@ -174,6 +177,7 @@ export function settingsValuesOf(config: ThreadConfig): SettingsValues {
     return {
         title: config.title,
         frequency: config.frequency ?? FREQUENCY_ONLY_CAP,
+        ...(config.monthly == null ? {} : { monthly: config.monthly }),
         postTime: config.postTime ?? "",
         maxComments: config.maxComments ?? undefined,
         ageLimit: config.ageLimit ?? undefined,

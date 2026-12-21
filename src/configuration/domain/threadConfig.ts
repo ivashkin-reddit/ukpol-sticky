@@ -1,5 +1,7 @@
 import { Ajv } from "ajv";
 import type { JSONSchemaType } from "ajv";
+import { requiredMonthRule } from "./monthly.js";
+import type { MonthRule } from "./monthly.js";
 
 /** The wiki page that holds the thread configs. */
 export const CONFIG_PAGE = "stickymgr/config";
@@ -14,7 +16,7 @@ const WEEKLY_FREQUENCIES = [
     "fridays",
     "saturdays",
 ] as const;
-export const SCHEDULE_FREQUENCIES = ["daily", ...WEEKLY_FREQUENCIES] as const;
+export const SCHEDULE_FREQUENCIES = ["daily", ...WEEKLY_FREQUENCIES, "monthly"] as const;
 
 /** The frequency of a one-off thread, whose live post is never replaced. */
 export const ONE_OFF = "one-off";
@@ -46,6 +48,7 @@ export interface ThreadConfig {
     readonly sunset?: boolean | null;
     readonly title: string;
     readonly frequency?: Frequency;
+    readonly monthly?: string | null;
     readonly postTime?: string | null;
     /** How many hours a one-off thread's live post runs before the thread ends. */
     readonly ageLimit?: number | null;
@@ -70,6 +73,7 @@ const threadConfigsSchema: JSONSchemaType<ThreadConfig[]> = {
             ended: { type: "boolean", nullable: true },
             sunset: { type: "boolean", nullable: true },
             title: { type: "string" },
+            monthly: { type: "string", nullable: true },
             frequency: { type: "string", enum: [...FREQUENCIES], nullable: true },
             postTime: { type: "string", pattern: POST_TIME.source, nullable: true },
             // Its range is checked by checkOneOffLimits, which words it for the forms and imports alike.
@@ -140,6 +144,7 @@ export function isOneOff(config: ThreadConfig): boolean {
 
 /** When a thread config's live post is due for rotation by time: daily, or weekly on a day, at a UTC time. */
 export type Schedule =
+    | Readonly<{ kind: "monthly"; rule: MonthRule; hours: number; minutes: number }>
     | Readonly<{ kind: "daily"; hours: number; minutes: number }>
     // `weekday` counts from Sunday = 0, as Date.prototype.getUTCDay() does.
     | Readonly<{ kind: "weekly"; weekday: number; hours: number; minutes: number }>;
@@ -165,6 +170,9 @@ export function getSchedule(config: ThreadConfig): Schedule | undefined {
     }
 
     const { hours, minutes } = parsePostTime(config.postTime);
+    if (config.frequency === "monthly") {
+        return { kind: "monthly", rule: requiredMonthRule(config.monthly), hours, minutes };
+    }
     if (config.frequency === "daily") {
         return { kind: "daily", hours, minutes };
     }

@@ -38,6 +38,7 @@ describe("the lifecycle fields' layout", (): void => {
         expect(fieldNames(fields)).toStrictEqual([
             "title",
             "frequency",
+            "monthly",
             "postTime",
             "maxComments",
             "ageLimit",

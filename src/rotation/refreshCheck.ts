@@ -100,7 +100,19 @@ async function findFinding(
     return findSubjectCheckFinding(await readSubject(config, snapshot, ports), snapshot.now);
 }
 
+async function restoreCap(config: ThreadConfig, snapshot: CheckSnapshot, ports: CheckPorts): Promise<void> {
+    const postId = snapshot.livePostIds[config.name];
+    if (
+        typeof postId === "string" &&
+        config.enabled &&
+        config.maxComments != null &&
+        (await ports.livePosts.getCommentCap(postId)) !== config.maxComments
+    ) {
+        await ports.livePosts.storeCommentCap(postId, config.maxComments);
+    }
+}
 async function checkSchedule(config: ThreadConfig, snapshot: CheckSnapshot, ports: CheckPorts): Promise<void> {
+    await restoreCap(config, snapshot, ports);
     const finding = await findFinding(config, snapshot, ports);
     if (finding === undefined) {
         return;

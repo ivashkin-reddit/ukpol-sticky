@@ -130,6 +130,7 @@ describe(layOutThread, (): void => {
             "thread",
             "title",
             "frequency",
+            "monthly",
             "postTime",
             "maxComments",
             "ageLimit",
@@ -157,6 +158,7 @@ describe(layOutThread, (): void => {
             "Fridays",
             "Saturdays",
             "Sundays",
+            "Monthly",
             "Only at the comment cap",
             "One-off: never replaced",
         ]);
@@ -214,6 +216,7 @@ describe(layOutAdd, (): void => {
             "name",
             "title",
             "frequency",
+            "monthly",
             "postTime",
             "maxComments",
             "ageLimit",
