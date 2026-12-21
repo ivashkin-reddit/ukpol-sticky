@@ -60,6 +60,13 @@ export async function readHarnessComments(postId: string): Promise<readonly Harn
 function managedComment(comment: HarnessComment): ManagedComment {
     return {
         id: comment.id,
+        body: comment.text,
+        parentId: comment.postId,
+        postId: comment.postId,
+        createdAt: new Date(),
+        removed: false,
+        authorName: "ukpol-sticky",
+        subredditId: "t5_testsub",
         distinguish: async (makeSticky?: boolean): Promise<void> => {
             await saveComment({ ...comment, distinguished: true, sticky: makeSticky === true });
         },

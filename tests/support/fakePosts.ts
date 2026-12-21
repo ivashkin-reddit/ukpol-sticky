@@ -67,7 +67,16 @@ function createModeration(
 export function createFakePost(fields: FakePostFields): FakePost {
     const moderation = createModeration(fields);
     const commentDistinguish = vi.fn<ManagedComment["distinguish"]>().mockResolvedValue(undefined);
-    const comment: ManagedComment = { id: `t1_${fields.id.replace("t3_", "")}`, distinguish: commentDistinguish };
+    const metadata = { authorName: "ukpol-sticky", subredditId: "t5_testsub", removed: false };
+    const comment: ManagedComment = {
+        ...metadata,
+        body: "Moved on",
+        parentId: fields.id,
+        postId: fields.id,
+        createdAt: new Date(),
+        id: `t1_${fields.id.replace("t3_", "")}`,
+        distinguish: commentDistinguish,
+    };
     const addComment = vi.fn<ManagedPost["addComment"]>().mockResolvedValue(comment);
     const edit = vi.fn<ManagedPost["edit"]>().mockResolvedValue(undefined);
     const highlight = vi.fn<HighlightablePost["highlight"]>().mockResolvedValue(undefined);
@@ -75,6 +84,7 @@ export function createFakePost(fields: FakePostFields): FakePost {
 
     return {
         post: {
+            ...metadata,
             body: fields.body,
             createdAt: fields.createdAt,
             id: fields.id,

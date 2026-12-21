@@ -15,7 +15,7 @@ import { layOutEndNow, layOutRotateNow } from "./lifecycleForms.js";
 import { alreadyEndedToast } from "./lifecycleText.js";
 import type { Moderator } from "./moderators.js";
 import { readLivePost } from "./rotation/index.js";
-import type { LivePostView } from "./rotation/index.js";
+import type { PendingWrite, LivePostView } from "./rotation/index.js";
 import { layOutLivePostText, layOutText } from "./textForms.js";
 import type { ThreadsContext } from "./threadAccess.js";
 import { SOURCE_PASTE, THREAD_FORM_NAMES } from "./threadFields.js";
@@ -95,7 +95,15 @@ function slotHolders(threads: StoredThreads, except: string | undefined): SlotHo
 export async function showThreads(context: ThreadsContext, notice: string | undefined): Promise<UiResponse> {
     const configs = await readThreads(context);
     const problems = configs === "unreadable" ? [] : listProblems(configs).map(describeListProblem);
-    return { showForm: { name: THREAD_FORM_NAMES.threads, form: layOutThreads({ configs, problems, notice }) } };
+    const reviews = Object.entries(await rotationPorts(context).journal.all())
+        .filter(([, op]: readonly [string, PendingWrite]): boolean => op.result === undefined)
+        .map(([name, op]: readonly [string, PendingWrite]): Readonly<{ label: string; value: string }> => ({
+            label: `Check Reddit for ${name}`,
+            value: `review:${op.attempt}`,
+        }));
+    return {
+        showForm: { name: THREAD_FORM_NAMES.threads, form: layOutThreads({ configs, problems, notice, reviews }) },
+    };
 }
 
 /** The threads form, saying why a form for `configName` could not open: the list unreadable, or the thread deleted. */

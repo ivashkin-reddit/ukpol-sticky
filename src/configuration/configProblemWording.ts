@@ -91,6 +91,8 @@ export function describeListProblem(problem: ListProblem): string {
             return describeTooManyPinned(problem.count);
         case "backupTooLarge":
             return `Together the thread configs would fill ${problem.length.toLocaleString("en")} of the backup's ${MAX_BACKUP_LENGTH.toLocaleString("en")} characters. Shorten a body or end note, or delete a paused thread.`;
+        case "pendingWrite":
+            return `Check Reddit for ${problem.configName} in Sticky Manager threads before changing or deleting it.`;
         case "nameTaken":
             return `A thread named ${problem.configName} already exists.`;
         case "deleted":
@@ -130,6 +132,7 @@ export function problemField(problem: ListProblem): ThreadField | "then" | undef
             return "body";
         case "nameTaken":
             return "name";
+        case "pendingWrite":
         case "deleted":
             return undefined;
     }

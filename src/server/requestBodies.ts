@@ -140,7 +140,10 @@ export function readPinFormEvent(body: JsonObject): PinFormEvent {
 // read-only list a form shows, and anything else a submission carries, is not read.
 
 export function readThreadsFormEvent(body: JsonObject): ThreadsFormEvent {
-    return { open: onlyString(body[THREAD_FIELDS.open]) };
+    const open = onlyString(body[THREAD_FIELDS.open]);
+    return open?.startsWith("resolve:") === true
+        ? { open, decision: onlyString(body["decision"]), resultId: stringField(body, "resultId") }
+        : { open };
 }
 
 /**

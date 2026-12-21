@@ -56,13 +56,9 @@ export interface FakeConfigStore {
     readonly writeRejectedRevision: Mock<ConfigStore["writeRejectedRevision"]>;
 }
 
-export interface FakeThreadRefreshes {
-    readonly refreshes: ThreadRefreshes;
-    readonly request: Mock<ThreadRefreshes["request"]>;
-    readonly stop: Mock<ThreadRefreshes["stop"]>;
-    readonly forget: Mock<ThreadRefreshes["forget"]>;
-    readonly dropOwnText: Mock<ThreadRefreshes["dropOwnText"]>;
-}
+export type FakeThreadRefreshes = Readonly<{ refreshes: ThreadRefreshes }> & {
+    readonly [K in Exclude<keyof ThreadRefreshes, "pendingWrites">]: Mock<ThreadRefreshes[K]>;
+};
 
 export interface FakeConfigurationPorts {
     readonly ports: ConfigurationPorts;
@@ -159,11 +155,16 @@ function createFakeStore(
 
 /** Thread refreshes whose every method is a mock that resolves. */
 function createFakeThreadRefreshes(): FakeThreadRefreshes {
-    const request = vi.fn<ThreadRefreshes["request"]>().mockResolvedValue(undefined);
-    const stop = vi.fn<ThreadRefreshes["stop"]>().mockResolvedValue(undefined);
-    const forget = vi.fn<ThreadRefreshes["forget"]>().mockResolvedValue(undefined);
-    const dropOwnText = vi.fn<ThreadRefreshes["dropOwnText"]>().mockResolvedValue(undefined);
-    return { refreshes: { request, stop, forget, dropOwnText }, request, stop, forget, dropOwnText };
+    const actions = {
+        request: vi.fn<ThreadRefreshes["request"]>().mockResolvedValue(undefined),
+        stop: vi.fn<ThreadRefreshes["stop"]>().mockResolvedValue(undefined),
+        forget: vi.fn<ThreadRefreshes["forget"]>().mockResolvedValue(undefined),
+        dropOwnText: vi.fn<ThreadRefreshes["dropOwnText"]>().mockResolvedValue(undefined),
+    };
+    return {
+        refreshes: { ...actions, pendingWrites: async (): Promise<readonly string[]> => await Promise.resolve([]) },
+        ...actions,
+    };
 }
 
 /** The writing methods of a set of configuration fakes, as far as their calls go. */

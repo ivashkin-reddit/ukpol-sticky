@@ -8,7 +8,7 @@ import { notModeratorToast, PERMISSION_TOAST } from "./threadText.js";
 // subreddit with the Everything or Posts permission.
 
 /** What the threads menu and forms use: the change path's and rotation's adapters, and who is asking. */
-export type ThreadsContext = ManagementContext & ModeratorsContext;
+export type ThreadsContext = ManagementContext & ModeratorsContext & Readonly<{ appSlug: string }>;
 
 export type ThreadsAccess =
     Readonly<{ kind: "allowed"; moderator: Moderator }> | Readonly<{ kind: "refused"; response: UiResponse }>;

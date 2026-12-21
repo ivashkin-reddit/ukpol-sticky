@@ -48,7 +48,7 @@ import { redisRetiredRefreshRecords } from "./rotation/adapters/redisRetiredRefr
 import type { RetiredRefreshRecordsRedis } from "./rotation/adapters/redisRetiredRefreshRecords.js";
 import { redisThreadLocks } from "./rotation/adapters/redisThreadLocks.js";
 import type { ThreadLocksRedis } from "./rotation/adapters/redisThreadLocks.js";
-import { redisWriteJournal } from "./rotation/adapters/redisWriteJournal.js";
+import { PENDING_WRITES, redisWriteJournal } from "./rotation/adapters/redisWriteJournal.js";
 import { schedulerRefreshJobs } from "./rotation/adapters/schedulerRefreshJobs.js";
 import type { RefreshScheduler } from "./rotation/adapters/schedulerRefreshJobs.js";
 import {
@@ -125,6 +125,7 @@ export type ManagementContext = ConfigurationContext & RotationContext;
 /** What a saved change asks of rotation, wired to rotation's use cases. */
 function threadRefreshesOver(rotation: RotationPorts): ThreadRefreshes {
     return {
+        pendingWrites: async (): Promise<readonly string[]> => Object.keys(await rotation.journal.all()),
         request: async (configName: string, reason: string): Promise<void> => {
             await requestRefreshOf(configName, reason, rotation);
         },
@@ -154,7 +155,7 @@ function configurationPortsOver(context: ManagementContext, threadRefreshes: Thr
         migrationLog: redisMigrationLog(context.redis),
         restoreFailureAlert: redisAlertLatch(context.redis, RESTORE_FAILURE_ALERT_KEY),
         retirement: redisRetirementRecord(context.redis, addChangeInTransaction),
-        threadConfigStore: redisThreadConfigStore(context.redis, addChangeInTransaction),
+        threadConfigStore: redisThreadConfigStore(context.redis, addChangeInTransaction, [PENDING_WRITES]),
         threadRefreshes,
         tooManyRunningAlert: redisAlertLatch(context.redis, TOO_MANY_RUNNING_ALERT_KEY),
     };

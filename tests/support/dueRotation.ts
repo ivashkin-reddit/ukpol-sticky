@@ -61,6 +61,7 @@ export function threadDueForRotation(): Rotation {
     });
     const publish = async (): Promise<ManagedPost> => {
         const post = createFakePost({
+            title: "Megathread",
             body: "Body",
             createdAt: new Date(),
             id: `t3_new${String(published.length + 1)}`,

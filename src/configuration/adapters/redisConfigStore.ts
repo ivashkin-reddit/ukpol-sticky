@@ -29,7 +29,7 @@ export type ConfigTransaction = RedisTransactionPort<
 >;
 
 export type ConfigStoreRedis = RedisPort<"get" | "set"> &
-    Readonly<{ watch: (key: string) => Promise<ConfigTransaction> }>;
+    Readonly<{ watch: (key: string, ...others: readonly string[]) => Promise<ConfigTransaction> }>;
 
 /** Adds a change history entry on a transaction; the changes adapter supplies it, so the entry's layout stays there. */
 export type AddChangeInTransaction = (
@@ -105,11 +105,15 @@ async function commitList(
  * (a command on the transaction client before multi() returns the client, not a value), then the list and its change
  * history entry written together, or neither when anything wrote the list meanwhile.
  */
-export function redisThreadConfigStore(redis: ConfigStoreRedis, addChange: AddChangeInTransaction): ThreadConfigStore {
+export function redisThreadConfigStore(
+    redis: ConfigStoreRedis,
+    addChange: AddChangeInTransaction,
+    guards: readonly string[] = [],
+): ThreadConfigStore {
     return {
         read: async (): Promise<ListRead> => toListRead(await redis.get(CONFIG_STORAGE)),
         begin: async (): Promise<ListTransaction> => {
-            const transaction = await redis.watch(CONFIG_STORAGE);
+            const transaction = await redis.watch(CONFIG_STORAGE, ...guards);
             return {
                 ...toListRead(await redis.get(CONFIG_STORAGE)),
                 commit: async (configs: readonly ThreadConfig[], entry: Change): Promise<"committed" | "conflict"> =>

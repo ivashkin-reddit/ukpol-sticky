@@ -135,6 +135,19 @@ async function checkExpectation(
     }
 }
 
+async function protectedPlan(plan: Planned, prior: readonly ThreadConfig[], ports: ChangePathPorts): Promise<Decision> {
+    for (const configName of await ports.threadRefreshes.pendingWrites()) {
+        const before = prior.find((item: ThreadConfig): boolean => item.name === configName);
+        const after = plan.configs.find((item: ThreadConfig): boolean => item.name === configName);
+        if (
+            fingerprint(before) !== fingerprint(after) &&
+            (before === undefined || fingerprint({ ...before, enabled: false }) !== fingerprint(after))
+        ) {
+            return { kind: "refused", problems: [{ kind: "pendingWrite", configName }] };
+        }
+    }
+    return { kind: "commit", plan };
+}
 async function decide(request: ChangeRequest, transaction: ListTransaction, ports: ChangePathPorts): Promise<Decision> {
     if (transaction.list.kind === "unreadable" && request.change.kind !== "replace") {
         return { kind: "unreadable" };
@@ -147,7 +160,7 @@ async function decide(request: ChangeRequest, transaction: ListTransaction, port
 
     const plan = planFor(request, configsOf(transaction.list));
     if (plan.kind === "planned") {
-        return { kind: "commit", plan };
+        return await protectedPlan(plan, configsOf(transaction.list), ports);
     }
 
     // An add the list already holds exactly is a repeated submission of it.

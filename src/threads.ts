@@ -7,6 +7,7 @@ import type { ThreadsContext } from "./threadAccess.js";
 import { OPEN } from "./threadFields.js";
 import { CHOOSE_NOTICE } from "./threadText.js";
 import { FRESH, showAdd, showImport, showThread, showThreads } from "./threadViews.js";
+import { reviewWrite } from "./writeReview.js";
 
 // "Sticky Manager threads": a subreddit menu item that answers with the threads form, which opens a thread's form, the
 // add form, the import form or help. Each checks the caller and the Everything or Posts permission before it reads anything
@@ -14,7 +15,12 @@ import { FRESH, showAdd, showImport, showThread, showThreads } from "./threadVie
 // importThreads.ts.
 
 /** A threads form submission's choice, as submitted, not yet checked. */
-export type ThreadsFormEvent = Readonly<{ open: string | undefined }>;
+
+export type ThreadsFormEvent = Readonly<{
+    open: string | undefined;
+    decision?: string | undefined;
+    resultId?: string | undefined;
+}>;
 
 /** The subreddit menu item: the threads form. */
 export async function onThreadsMenu(_event: unknown, context: ThreadsContext): Promise<UiResponse> {
@@ -47,6 +53,9 @@ export async function onThreadsForm(event: ThreadsFormEvent, context: ThreadsCon
     }
 
     const { open } = event;
+    if (open?.startsWith("review:") === true || open?.startsWith("resolve:") === true) {
+        return await reviewWrite(event, context, access.moderator.username);
+    }
     const action = await openAction(open, context);
     if (action !== undefined) {
         return action;

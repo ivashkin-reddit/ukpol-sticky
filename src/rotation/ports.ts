@@ -7,13 +7,22 @@ import type { NextRefreshReason } from "./domain/refreshRules.js";
 // What the rotation use cases need from outside the module. Adapters (adapters/) implement these, and the
 // composition root (src/composition.ts) wires them.
 
-export interface ManagedComment {
+interface Ownership {
+    readonly authorName: string;
+    readonly subredditId: string;
+    readonly removed: boolean;
+    readonly createdAt: Date;
+}
+export interface ManagedComment extends Ownership {
+    readonly parentId: string;
+    readonly postId: string;
+    readonly body: string;
     readonly id: string;
     readonly distinguish: (makeSticky?: boolean) => Promise<void>;
 }
 
 /** The parts of a Reddit post that rotation reads and calls. */
-export interface ManagedPost {
+export interface ManagedPost extends Ownership {
     readonly id: string;
     readonly title: string;
     /** Its path on Reddit, such as /r/ukpolitics/comments/abc123/daily_thread/. */
@@ -242,6 +251,7 @@ export type ThreadConfigChanges = (request: ChangeRequest) => Promise<ChangeOutc
 
 export interface PendingWrite {
     readonly attempt: string;
+    readonly content?: string;
     readonly kind: "post" | "endNote" | "finalNote";
     readonly version: string;
     readonly started: number;

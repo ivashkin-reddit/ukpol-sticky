@@ -2,13 +2,14 @@ import { Ajv } from "ajv";
 import type { RedisPort } from "../../platform/index.js";
 import type { PendingWrite, WriteJournal } from "../ports.js";
 
-const KEY = "PendingRedditWrites";
+export const PENDING_WRITES = "PendingRedditWrites";
 const schema = {
     type: "object",
     additionalProperties: false,
     required: ["attempt", "kind", "version", "started", "manual"],
     properties: {
         attempt: { type: "string" },
+        content: { type: "string" },
         kind: { type: "string", enum: ["post", "endNote", "finalNote"] },
         version: { type: "string" },
         started: { type: "integer" },
@@ -29,22 +30,22 @@ function decode(raw: string): PendingWrite {
 export function redisWriteJournal(redis: RedisPort<"hGet" | "hGetAll" | "hSetNX" | "hSet" | "hDel">): WriteJournal {
     return {
         read: async (name: string): Promise<PendingWrite | undefined> => {
-            const stored = await redis.hGet(KEY, name);
+            const stored = await redis.hGet(PENDING_WRITES, name);
             return stored === undefined ? undefined : decode(stored);
         },
         all: async (): Promise<Readonly<Record<string, PendingWrite>>> =>
             Object.fromEntries(
-                Object.entries(await redis.hGetAll(KEY)).map(
+                Object.entries(await redis.hGetAll(PENDING_WRITES)).map(
                     ([name, raw]: readonly [string, string]): [string, PendingWrite] => [name, decode(raw)],
                 ),
             ),
         claim: async (name: string, value: PendingWrite): Promise<boolean> =>
-            (await redis.hSetNX(KEY, name, JSON.stringify(value))) === 1,
+            (await redis.hSetNX(PENDING_WRITES, name, JSON.stringify(value))) === 1,
         store: async (name: string, value: PendingWrite): Promise<void> => {
-            await redis.hSet(KEY, { [name]: JSON.stringify(value) });
+            await redis.hSet(PENDING_WRITES, { [name]: JSON.stringify(value) });
         },
         clear: async (name: string): Promise<void> => {
-            await redis.hDel(KEY, [name]);
+            await redis.hDel(PENDING_WRITES, [name]);
         },
     };
 }

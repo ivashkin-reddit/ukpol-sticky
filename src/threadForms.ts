@@ -55,6 +55,7 @@ export function threadField(configName: string, fingerprint: string, fields: rea
 
 /** What the threads form shows. */
 export interface ThreadsView {
+    readonly reviews?: readonly Option[];
     /** The stored thread configs; "unreadable" when they cannot be read, so the form offers only Import. */
     readonly configs: readonly ThreadConfig[] | "unreadable";
     /** What the list's problems are, worded, such as too many running. */
@@ -95,7 +96,7 @@ export function layOutThreads(view: ThreadsView): Form {
     const open = {
         name: THREAD_FIELDS.open,
         label: "Open",
-        options: openOptions(view.configs),
+        options: [...(view.reviews ?? []), ...openOptions(view.configs)],
         chosen: undefined,
         standing: THREAD_PROMPTS.open,
     };

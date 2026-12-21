@@ -1,4 +1,4 @@
-import { getPin, lifecycleOf, publicationTitle, renderEndNote } from "../configuration/index.js";
+import { fingerprint, getPin, lifecycleOf, publicationTitle, renderEndNote } from "../configuration/index.js";
 import type { ThreadConfig } from "../configuration/index.js";
 import { slotOf, unpinPost } from "../highlights/index.js";
 import type { Highlight } from "../highlights/index.js";
@@ -149,7 +149,7 @@ export async function rotateLivePost(
         manual: ports.manual === true,
     });
     const { write, entity } = await submitOnce(
-        { name: config.name, details: attempt },
+        { name: config.name, details: { ...attempt, content: fingerprint([title, config.body]) } },
         async (): Promise<ManagedPost> => await ports.posts.publish({ title, body: config.body }),
         ports.journal,
     );

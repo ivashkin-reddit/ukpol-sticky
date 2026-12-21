@@ -160,6 +160,7 @@ export interface RetirementRecord {
  * imports rotation.
  */
 export interface ThreadRefreshes {
+    readonly pendingWrites: () => Promise<readonly string[]>;
     /**
      * A refresh of a running thread the change added, changed or resumed; `reason` says who or what asked, as "u/x
      * changed it", for the request's log line.

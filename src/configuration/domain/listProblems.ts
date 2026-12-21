@@ -11,6 +11,7 @@ export const MAX_RUNNING = 10;
 
 /** Why a change to the thread configs cannot be saved as it is, or what the list it saves still lacks. */
 export type ListProblem =
+    | Readonly<{ kind: "pendingWrite"; configName: string }>
     | Readonly<{ kind: "backupTooLarge"; length: number }>
     | Readonly<{ kind: "config"; problem: ConfigProblem }>
     | Readonly<{ kind: "deleted"; configName: string }>
@@ -69,6 +70,7 @@ function severity(problem: ListProblem): number {
             return problem.length;
         case "config":
         case "deleted":
+        case "pendingWrite":
         case "nameTaken":
         case "sharedSlot":
             return 0;
