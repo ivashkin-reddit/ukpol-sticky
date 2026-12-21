@@ -1,3 +1,4 @@
+import { utc } from "@date-fns/utc";
 import { format } from "date-fns";
 import { uniq } from "lodash";
 import { hasNewPostToken } from "./endNoteTemplate.js";
@@ -148,7 +149,7 @@ function checkDateToken(config: ThreadConfig): ConfigProblem | undefined {
     }
 
     try {
-        format(ANY_INSTANT, token.dateFormat);
+        format(ANY_INSTANT, token.dateFormat, { in: utc });
         return undefined;
     } catch (error: unknown) {
         // date-fns reports an unusable format string with a RangeError; anything else is a fault, not a config problem.

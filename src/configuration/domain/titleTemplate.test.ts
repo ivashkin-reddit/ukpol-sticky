@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { findDateToken, publicationTitle, renderTitle, titleLengthBound } from "./titleTemplate.js";
 
 // Unit tests run in milliseconds; a second is far beyond any legitimate run.
@@ -68,4 +68,18 @@ describe(renderTitle, (): void => {
         // `$&` in a replacement string would re-insert the matched token; the replacer function must not.
         expect(renderTitle("Price {{date 'US$&'}}", NOW)).toBe("Price US$&");
     });
+
+    it.for(["UTC", "Europe/London", "Pacific/Auckland"])(
+        "uses UTC for the date and bound in %s",
+        TEST_OPTIONS,
+        (zone: string): void => {
+            expect.assertions(2);
+
+            vi.stubEnv("TZ", zone);
+            const template = "{{date EEEE d MMMM yyyy}}";
+
+            expect(renderTitle(template, new Date("2026-09-30T23:30:00Z"))).toBe("Wednesday 30 September 2026");
+            expect(titleLengthBound(template)).toBe(27);
+        },
+    );
 });

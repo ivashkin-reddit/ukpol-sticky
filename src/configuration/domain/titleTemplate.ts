@@ -1,3 +1,4 @@
+import { utc } from "@date-fns/utc";
 import { format } from "date-fns";
 
 export const MAX_TITLE_LENGTH = 300;
@@ -27,7 +28,7 @@ export function renderTitle(title: string, now: Date): string {
     }
 
     // A replacer function, so `$` sequences in the formatted date are not read as replacement patterns.
-    return title.replace(token.text, (): string => format(now, token.dateFormat));
+    return title.replace(token.text, (): string => format(now, token.dateFormat, { in: utc }));
 }
 
 // English weekday and month names are longest on Wednesday and in September. A two-digit numeric
@@ -48,7 +49,10 @@ export function titleLengthBound(title: string): number {
     }
     let length = title.length - token.text.length;
     for (const field of fields) {
-        length += Math.max(format(LONG_NAMES, field).length, format(LONG_NUMBERS, field).length);
+        length += Math.max(
+            format(LONG_NAMES, field, { in: utc }).length,
+            format(LONG_NUMBERS, field, { in: utc }).length,
+        );
     }
     return length;
 }
