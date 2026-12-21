@@ -35,8 +35,8 @@
 
     // WORKAROUND: library declaration files are not type-checked
     //   cause: three published declaration sets fail to type-check. @devvit/shared-types/schemas/config-file.v1.d.ts
-    //     (0.15.2) references `AppConfigJson`, which it never declares or imports (TS2552); @devvit/server/index.d.ts
-    //     (0.15.2) re-exports `getContextCache` and `setContextCache`, which its context.d.ts never declares (TS2305);
+    //     (0.15.8) references `AppConfigJson`, which it never declares or imports (TS2552); @devvit/server/index.d.ts
+    //     (0.15.8) re-exports `getContextCache` and `setContextCache`, which its context.d.ts never declares (TS2305);
     //     hono's websocket helper types (4.13.16) use DOM types (`BinaryType`, a generic `MessageEvent`) that this
     //     Node-only lib leaves out (TS2304, TS2315).
     //   blocked: the declarations ship inside the published packages. Adding the DOM lib for hono would let browser
