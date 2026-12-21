@@ -66,6 +66,7 @@ describe(layOutThreads, (): void => {
             "thread:regular-mt",
             "thread:wc-01",
             "action:add",
+            "action:drafts",
             "action:pauseAll",
             "action:import",
             "action:help",
@@ -93,10 +94,15 @@ describe(layOutThreads, (): void => {
         const form = layOutThreads({ configs: [], problems: [], notice: undefined });
 
         expect(form.description).toBe(
-            "Choose a thread to change it, or Add a thread, Import thread configs or Help. 0 of 10 running. No managed threads yet.",
+            "Create a paused draft, choose a template or review a backup. Nothing posts until you confirm a start. 0 of 10 running. No managed threads yet.",
         );
         expect(fieldNames(form.fields)).toStrictEqual(["open"]);
-        expect(optionLabels(form.fields, "open")).toStrictEqual(["Add a thread", "Import thread configs", "Help"]);
+        expect(optionLabels(form.fields, "open")).toStrictEqual([
+            "Create a draft",
+            "Choose a template",
+            "Review a backup",
+            "Help",
+        ]);
     });
 
     it("offers only Import when the stored thread configs cannot be read", TEST_OPTIONS, (): void => {
@@ -229,7 +235,7 @@ describe(layOutAdd, (): void => {
             "start",
         ]);
         expect(fieldNamed(form.fields, "start")).toMatchObject({
-            defaultValue: ["running"],
+            defaultValue: ["paused"],
             options: [
                 { label: "Running now: its first live post appears in a few seconds", value: "running" },
                 { label: "Paused", value: "paused" },

@@ -31,7 +31,7 @@ const NEW_THREAD: AddValues = {
     body: "",
     endNote: "",
     finalNote: "",
-    start: START.running,
+    start: START.paused,
 };
 
 /** What the add form is for: its description's first sentence. */
@@ -76,15 +76,21 @@ function openOptions(configs: readonly ThreadConfig[] | "unreadable"): Option[] 
                   label: config.name,
                   value: `${OPEN.thread}${config.name}`,
               })),
-              { label: "Add a thread", value: OPEN.add },
+              { label: configs.length === 0 ? "Create a draft" : "Add a thread", value: OPEN.add },
+              { label: configs.length === 0 ? "Choose a template" : "Template or duplicate", value: "action:drafts" },
               ...(configs.some((config: ThreadConfig): boolean => config.enabled)
                   ? [{ label: "Pause all running threads", value: "action:pauseAll" }]
                   : []),
-              importOption,
+              configs.length === 0 ? { label: "Review a backup", value: OPEN.import } : importOption,
               helpOption,
           ];
 }
 
+function listPurpose(configs: readonly ThreadConfig[]): string {
+    return configs.length === 0
+        ? "Create a paused draft, choose a template or review a backup. Nothing posts until you confirm a start."
+        : THREADS_PURPOSE;
+}
 function describeList(configs: readonly ThreadConfig[] | "unreadable"): string {
     if (configs === "unreadable") {
         return UNREADABLE_NOTICE;
@@ -106,7 +112,7 @@ export function layOutThreads(view: ThreadsView): Form {
     return {
         title: "Sticky Manager threads",
         description: describe([
-            view.configs === "unreadable" ? undefined : THREADS_PURPOSE,
+            view.configs === "unreadable" ? undefined : listPurpose(readable),
             view.notice,
             describeList(view.configs),
             ...view.problems,

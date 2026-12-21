@@ -190,6 +190,7 @@ describe(onThreadsMenu, (): void => {
                 "thread:regular-mt",
                 "thread:wc-01",
                 "action:add",
+                "action:drafts",
                 "action:pauseAll",
                 "action:import",
                 "action:help",
@@ -270,5 +271,20 @@ describe(onThreadsForm, (): void => {
         expect(fieldNamed(form.fields, "pin")?.options?.map(({ label }): string => label)).toContain(
             "Slot 3: wc-01 (paused, reserved)",
         );
+    });
+
+    it("duplicates settings and text into an unsaved unpinned draft", TEST_OPTIONS, async (): Promise<void> => {
+        expect.assertions(3);
+
+        const world = threadsWorld();
+        const view = shown(await onThreadsForm({ open: "duplicate:regular-mt" }, world.context));
+
+        expect(view.form).toBe("addThreadForm");
+        expect(
+            view.fields
+                .filter((field): boolean => field.name === "pin" || field.name === "start")
+                .map((field): unknown => field.defaultValue),
+        ).toStrictEqual([["none"], ["paused"]]);
+        expect(world.configuration.storedConfigs()).toHaveLength(2);
     });
 });

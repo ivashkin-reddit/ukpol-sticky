@@ -1,4 +1,5 @@
 import type { UiResponse } from "@devvit/web/shared";
+import { draft } from "./drafts.js";
 import { showHelp } from "./help.js";
 import { MANAGING_THREADS } from "./helpTopics.js";
 import { pauseAll } from "./pauseAll.js";
@@ -33,6 +34,12 @@ export async function onThreadsMenu(_event: unknown, context: ThreadsContext): P
 
 /** What one of Open's actions opens: the add form, the import form or help; undefined for any other choice. */
 async function openAction(open: string | undefined, context: ThreadsContext): Promise<UiResponse | undefined> {
+    if (
+        open !== undefined &&
+        (open === "action:drafts" || open.startsWith("duplicate:") || open.startsWith("template:"))
+    ) {
+        return await draft(open, context);
+    }
     switch (open) {
         case OPEN.add:
             return (await offerRecovery(context)) ?? (await showAdd(FRESH, context));

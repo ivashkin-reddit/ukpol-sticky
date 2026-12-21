@@ -40,7 +40,7 @@ function submittedAdd(event: AddFormEvent): AddValues {
         body: event.body ?? "",
         endNote: event.endNote ?? "",
         finalNote: event.finalNote ?? "",
-        start: event.start ?? START.running,
+        start: event.start === START.running ? START.running : START.paused,
     };
 }
 

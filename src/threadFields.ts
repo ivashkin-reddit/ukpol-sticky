@@ -87,6 +87,7 @@ export type ProblemPlaces = Readonly<Partial<Record<ThreadField | "then", string
  */
 export const THREAD_FORM_PLACES: ProblemPlaces = {
     title: THREAD_FIELDS.title,
+    monthly: THREAD_FIELDS.monthly,
     postTime: THREAD_FIELDS.postTime,
     maxComments: THREAD_FIELDS.maxComments,
     ageLimit: THREAD_FIELDS.ageLimit,
