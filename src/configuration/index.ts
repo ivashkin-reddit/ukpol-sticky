@@ -3,8 +3,8 @@
 // and the 2.0.0 upgrade that retired the config page. Its use cases take the ports in ports.ts; src/composition/index.ts
 // wires the adapters.
 
-export { catchUpBackup, LISTED_REVISIONS, listBackupRevisions, writeBackup } from "./backup.js";
-export type { BackupOutcome } from "./backup.js";
+export { catchUpBackup, LISTED_REVISIONS, listBackupRevisions, writeBackup } from "./backups/backup.js";
+export type { BackupOutcome } from "./backups/backup.js";
 export { changeThreadConfigs } from "./changePath.js";
 export type { ChangeOutcome, ChangeRequest, Expectation } from "./changePath.js";
 export { describeListProblem, describeTextProblem, problemField } from "./configProblemWording.js";
@@ -36,11 +36,11 @@ export { readThreadConfigsText } from "./domain/threadConfigsText.js";
 export type { ConfigPageProblem, ThreadConfigsRead } from "./domain/threadConfigsText.js";
 export { publicationTitle, renderTitle } from "./domain/titleTemplate.js";
 export { describeFields } from "./fieldNames.js";
-export { describeImport } from "./importing.js";
-export type { ImportSource, ImportSummary } from "./importing.js";
+export { describeImport } from "./backups/importing.js";
+export type { ImportSource, ImportSummary } from "./backups/importing.js";
 export { alertListProblems } from "./listProblemsAlert.js";
-export { recordEveryMigration, runMigrations } from "./migrations.js";
-export type { Migration } from "./migrations.js";
+export { recordEveryMigration, runMigrations } from "./migration/migrations.js";
+export type { Migration } from "./migration/migrations.js";
 export { UnreadableConfigError } from "./ports.js";
 export type {
     BackupPage,
@@ -63,9 +63,9 @@ export type {
     ThreadConfigStore,
     ThreadRefreshes,
 } from "./ports.js";
-export { inspectRecovery } from "./restore.js";
-export type { RecoveryState } from "./restore.js";
-export { CONFIG_PAGE_NOTICE_START, configPageNotice, retireConfigPage } from "./retirement.js";
+export { inspectRecovery } from "./backups/restore.js";
+export type { RecoveryState } from "./backups/restore.js";
+export { CONFIG_PAGE_NOTICE_START, configPageNotice, retireConfigPage } from "./migration/retirement.js";
 export { checkRunningCount } from "./runningCount.js";
 export { getThreadConfigs, readForManagement } from "./storedConfigs.js";
 export { getThreadConfigsStatus } from "./threadConfigsStatus.js";

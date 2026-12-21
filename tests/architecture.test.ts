@@ -2,7 +2,22 @@ import { describe, expect, it } from "vitest";
 import { architectureFindings, TEST_OPTIONS } from "./support/architecture.js";
 import type { ImportCase } from "./support/architecture.js";
 
+function edge(rule: string, file: string, target: string): ImportCase {
+    return { rule, file: `src/${file}.ts`, source: `export * from "${target}.js";` };
+}
+
 const FORBIDDEN_IMPORTS: readonly ImportCase[] = [
+    edge("publication cannot schedule", "rotation/publication/threadRefresh", "../scheduling/refreshSchedule"),
+    edge("jobs cannot invoke management", "rotation/scheduling/refreshCheck", "../management/lifecycle"),
+    edge("refresh cannot call management", "rotation/rotation", "./management/lifecycle"),
+    edge("status cannot run refreshes", "rotation/status/threadStatus", "../rotation"),
+    edge("cleanup cannot use status", "rotation/cleanup/deletions", "../status/threadStatus"),
+    edge("management cannot call cleanup", "rotation/management/lifecycle", "../cleanup/deletions"),
+    edge("backups cannot migrate", "configuration/backups/backup", "../migration/retirement"),
+    edge("changes cannot run backups", "configuration/changePath", "./backups/backup"),
+    edge("internal imports skip the API", "rotation/publication/threadRefresh", "../index"),
+    edge("ports cannot call use cases", "rotation/ports", "./rotation"),
+    edge("adapters cannot call use cases", "rotation/adapters/redditPosts", "../rotation"),
     {
         rule: "application code does not import its module's adapters",
         file: "src/rotation/rotation.ts",
@@ -111,6 +126,15 @@ const FORBIDDEN_IMPORTS: readonly ImportCase[] = [
 ];
 
 const ALLOWED_IMPORTS: readonly ImportCase[] = [
+    edge("jobs can use publication", "rotation/scheduling/refreshCheck", "../publication/threadRefresh"),
+    edge("refresh uses scheduling", "rotation/rotation", "./scheduling/refreshSchedule"),
+    edge("management can refresh", "rotation/management/lifecycle", "../rotation"),
+    edge("cleanup can forget posts", "rotation/cleanup/deletions", "../rotation"),
+    edge("status reads publication", "rotation/status/threadStatus", "../publication/publicationWindow"),
+    edge("migration can back up", "configuration/migration/retirement", "../backups/backup"),
+    edge("the API exposes use cases", "rotation/index", "./management/lifecycle"),
+    edge("adapters implement ports", "rotation/adapters/redditPosts", "../ports"),
+    edge("steps may share publication code", "rotation/publication/threadRefresh", "./ending"),
     {
         rule: "domain code takes types from an earlier module",
         file: "src/rotation/domain/rotationRules.ts",
@@ -128,8 +152,8 @@ const ALLOWED_IMPORTS: readonly ImportCase[] = [
     },
     {
         rule: "rotation imports the highlights module's interface",
-        file: "src/rotation/threadRefresh.ts",
-        source: 'export { placePost } from "../highlights/index.js";',
+        file: "src/rotation/publication/threadRefresh.ts",
+        source: 'export { placePost } from "../../highlights/index.js";',
     },
     {
         rule: "application code imports its module's ports",

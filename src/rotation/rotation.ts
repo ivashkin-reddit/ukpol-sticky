@@ -1,12 +1,14 @@
 import { getPin, lifecycleOf } from "../configuration/index.js";
 import type { ThreadConfig } from "../configuration/index.js";
 import { isClearlyBelowCommentCap } from "./domain/rotationRules.js";
-import { forgetThreadConfigs } from "./forgetThreadConfigs.js";
-import { withThreadLock } from "./lockedRefresh.js";
-import type { ThreadRefresher } from "./lockedRefresh.js";
 import type { Ending, Handover, LivePosts, RotationPorts } from "./ports.js";
-import { CancelledPublication } from "./redditWrite.js";
-import { alertingOnThreadFailure, describeFailure } from "./refreshFailures.js";
+import { forgetThreadConfigs } from "./publication/forgetThreadConfigs.js";
+import { withThreadLock } from "./publication/lockedRefresh.js";
+import type { ThreadRefresher } from "./publication/lockedRefresh.js";
+import { CancelledPublication } from "./publication/redditWrite.js";
+import { refreshUnlocked } from "./publication/threadRefresh.js";
+import type { ThreadOutcome } from "./publication/threadRefresh.js";
+import { alertingOnThreadFailure, describeFailure } from "./scheduling/refreshFailures.js";
 import {
     findRunningThreadConfig,
     findThreadConfig,
@@ -14,9 +16,7 @@ import {
     scheduleNextRefresh,
     scheduleRetry,
     stopRefreshing,
-} from "./refreshSchedule.js";
-import { refreshUnlocked } from "./threadRefresh.js";
-import type { ThreadOutcome } from "./threadRefresh.js";
+} from "./scheduling/refreshSchedule.js";
 
 function findConfigNameOfLivePost(livePostIds: Readonly<Record<string, string>>, postId: string): string | undefined {
     return Object.entries(livePostIds).find(

@@ -44,12 +44,13 @@ const policies = [
         from: { element: { type: "module" } },
         allow: { to: { element: { type: ["domain", "module"], captured: SAME_MODULE } } },
     },
-    // Adapters: their own module's ports, application and domain code, other adapters of it, and Devvit's types.
+    // Adapters implement ports and translate domain values. Only the composition root wires them to use cases.
     {
         from: { element: { type: "adapters" } },
         allow: {
             to: [
-                { element: { type: ["adapters", "domain", "module"], captured: SAME_MODULE } },
+                { element: { type: ["adapters", "domain"], captured: SAME_MODULE } },
+                { element: { type: "module", captured: SAME_MODULE, fileInternalPath: "ports.ts" } },
                 { element: { type: "platform" } },
             ],
         },
@@ -81,7 +82,47 @@ for (const [index, moduleName] of MODULE_ORDER.entries()) {
     }
 }
 
+// Each workflow can use its own files and the module's shared contracts. Other workflows are closed
+// unless listed here. The module's public interface can export any use case.
+const WORKFLOWS = {
+    configuration: {
+        "backups/**": [],
+        "migration/**": ["backups/**"],
+    },
+    rotation: {
+        "publication/**": [],
+        "scheduling/**": ["publication/**"],
+        "rotation.ts": ["publication/**", "scheduling/**"],
+        "status/**": ["publication/**"],
+        "management/**": ["publication/**", "scheduling/**", "rotation.ts"],
+        "cleanup/**": ["rotation.ts"],
+    },
+};
+for (const [name, workflows] of Object.entries(WORKFLOWS)) {
+    const application = { type: "module", captured: { module: name } };
+    const targets = { ...application, fileInternalPath: Object.keys(workflows) };
+    policies.push(
+        { from: { element: application }, disallow: { to: { element: targets } } },
+        { from: { element: { ...application, fileInternalPath: INTERFACE } }, allow: { to: { element: targets } } },
+    );
+    for (const [fileInternalPath, dependencies] of Object.entries(workflows)) {
+        policies.push({
+            from: { element: { ...application, fileInternalPath } },
+            allow: { to: { element: { ...application, fileInternalPath: [fileInternalPath, ...dependencies] } } },
+        });
+    }
+}
+
 policies.push(
+    // Re-entering the same module via its public API would bypass the workflow rules above.
+    {
+        from: { element: { type: "module" } },
+        disallow: { to: { element: { type: "module", captured: SAME_MODULE, fileInternalPath: INTERFACE } } },
+    },
+    {
+        from: { element: { type: "module", fileInternalPath: "ports.ts" } },
+        disallow: { to: { element: { type: "module", captured: SAME_MODULE } } },
+    },
     // Production code never imports a test or test support...
     {
         disallow: { to: { file: { categories: "test" } } },

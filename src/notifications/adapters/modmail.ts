@@ -1,6 +1,6 @@
 import type { RedditClient } from "@devvit/web/server";
 import { T5 as asSubredditId } from "@devvit/web/shared";
-import type { ModeratorAlert, NotifyModerators } from "../index.js";
+import type { ModeratorAlert, NotifyModerators } from "../ports.js";
 
 export type ModmailContext = Readonly<{
     reddit: Readonly<{

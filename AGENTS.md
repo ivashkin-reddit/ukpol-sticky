@@ -32,7 +32,7 @@ The [contributor guide](CONTRIBUTING.md#architecture) maps the request and impor
 | [configuration](src/configuration/index.ts) | Thread settings, validation, writes, backups, Import and migrations |
 | [rotation](src/rotation/index.ts)           | Live posts, handovers, endings, locks, refreshes and their status   |
 
-Keep pure decisions in the owning module’s `domain/`. Its root holds use cases and `ports.ts`. Add Devvit calls behind an adapter with the smallest context it needs from [platform](src/platform/index.ts). Wire the adapter only in composition. A single implementation still belongs behind its port.
+Keep pure decisions in the owning module’s `domain/` and contracts in `ports.ts`. Group related use cases [by workflow](CONTRIBUTING.md#workflows-inside-a-capability). Rotation separates publication, scheduling, management, status and cleanup. Configuration separates backups and migration. Use direct internal imports. Reserve `index.ts` for callers outside the module. Add Devvit calls behind an adapter with the smallest context it needs from [platform](src/platform/index.ts). Wire the adapter only in composition. A single implementation still belongs behind its port.
 
 When an earlier module needs a later one, the caller owns the port. Highlights takes `ManagedPostLock` from rotation. Configuration takes `ThreadRefreshes` from rotation. Rotation saves endings through `ThreadConfigChanges` and the same configuration change path as moderators. Follow those examples to avoid import cycles. Domain imports from other capabilities are type-only. Update [capability rules](eslint/architecture.mjs) and [their tests](tests/architecture.test.ts) together.
 
@@ -57,9 +57,9 @@ For a changed field or action, update the form, [prompts](src/ui/shared/fieldPro
 
 For previews and saves use the same change plan. Compute dates with the rotation rules. Keep month rules calendar-based and title formatting in UTC. Test the live comment cap beyond 28 days.
 
-Use [the thread lock](src/rotation/lockedRefresh.ts) when changing a managed live post. A failed lock acquisition must leave the post alone. After publishing, put new steps in `finishHandover` in [threadRefresh.ts](src/rotation/threadRefresh.ts). Check the recorded progress or Reddit state first. Follow [ending.ts](src/rotation/ending.ts) for retirement without a replacement. Test a retry after each new side effect.
+Use [the thread lock](src/rotation/publication/lockedRefresh.ts) when changing a managed live post. A failed lock acquisition must leave the post alone. After publishing, put new steps in `finishHandover` in [threadRefresh.ts](src/rotation/publication/threadRefresh.ts). Check the recorded progress or Reddit state first. Follow [ending.ts](src/rotation/publication/ending.ts) for retirement without a replacement. Test a retry after each new side effect.
 
-Claim a pending write in [redditWrite.ts](src/rotation/redditWrite.ts) before submitting any new post or note. Keep the returned ID until the handover or ending stores it. Missing acknowledgements require [moderator review](src/rotation/reconcileWrite.ts). Never guess by title. A pause can stop an unsubmitted post. Preserve in-flight work and distinguish the automatic three-post limit from a manual rotation.
+Claim a pending write in [redditWrite.ts](src/rotation/publication/redditWrite.ts) before submitting any new post or note. Keep the returned ID until the handover or ending stores it. Missing acknowledgements require [moderator review](src/rotation/management/reconcileWrite.ts). Never guess by title. A pause can stop an unsubmitted post. Preserve in-flight work and distinguish the automatic three-post limit from a manual rotation.
 
 When changing scheduling, distinguish per-thread jobs from the hourly registration. Read [refresh rules](src/rotation/domain/refreshRules.ts) and [the Web adapter](src/rotation/adapters/schedulerRefreshJobs.ts). Both job types schedule first. Snapshot previous hourly IDs before registering a replacement and never cancel the accepted ID. Test rejected replacements separately. Preserve the fallback for a legacy job with no `configName`.
 

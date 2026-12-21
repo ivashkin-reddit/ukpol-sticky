@@ -2,6 +2,7 @@ import type { ChangeHistoryStore } from "../changes/index.js";
 import type { ChangeOutcome, ChangeRequest, Pin, ThreadConfig } from "../configuration/index.js";
 import type { Highlights } from "../highlights/index.js";
 import type { AlertLatch, NotifyModerators } from "../notifications/index.js";
+import type { PublicationWindow } from "./domain/publicationRules.js";
 import type { NextRefreshReason } from "./domain/refreshRules.js";
 
 // What the rotation use cases need from outside the module. Adapters (adapters/) implement these, and the
@@ -262,10 +263,7 @@ export interface PendingWrite {
     readonly manual: boolean;
 }
 
-export interface PublicationWindow {
-    readonly held: boolean;
-    readonly posts: readonly Readonly<{ attempt: string; started: number }>[];
-}
+export type { PublicationWindow };
 export interface WriteJournal {
     readonly window: (name: string) => Promise<PublicationWindow>;
     readonly saveWindow: (name: string, state: PublicationWindow | undefined) => Promise<void>;
