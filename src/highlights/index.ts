@@ -7,6 +7,6 @@ export type { HighlightLabel } from "./domain/labels.js";
 export { MAX_HIGHLIGHTS, OLD_REDDIT_SLOTS, slotOf } from "./domain/slotRules.js";
 export { placePost, unpinPost } from "./placement.js";
 export type { Placement, PlaceTarget } from "./placement.js";
-export type { Highlight, Highlights, HighlightsPorts, ManagedPostLock } from "./ports.js";
+export type { Highlight, Highlights, HighlightsPorts, ManagedPostLock, ThreadNameOf } from "./ports.js";
 export { describeHighlights, pinToSlot } from "./pinToSlot.js";
 export type { HighlightEntry, HighlightsView, PinOutcome, PinRequest } from "./pinToSlot.js";

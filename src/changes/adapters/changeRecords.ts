@@ -5,7 +5,7 @@ import type {
     MoveEntry,
     OwnTextEntry,
     PinAction,
-    PostRef,
+    RecordedPost,
     ReplaceEntry,
     ReplaceSource,
     RotationEntry,
@@ -48,13 +48,22 @@ function isStringList(value: unknown): value is readonly string[] {
     return Array.isArray(value) && value.every((item: unknown): boolean => typeof item === "string");
 }
 
-function readPostRef(value: unknown): PostRef | undefined {
+function readPostRef(value: unknown): RecordedPost | undefined {
     if (!isRecord(value)) {
         return undefined;
     }
 
-    const { id, title } = value;
-    return typeof id === "string" && typeof title === "string" ? { id, title } : undefined;
+    const { id, title, deleted, configName } = value;
+    if (typeof id !== "string") {
+        return undefined;
+    }
+
+    const ref = typeof configName === "string" && configName !== "" ? { id, configName } : { id };
+    if (deleted === true) {
+        return { ...ref, deleted };
+    }
+
+    return typeof title === "string" ? { ...ref, title } : undefined;
 }
 
 function readAction(value: unknown): PinAction | undefined {
@@ -70,7 +79,7 @@ function parseJson(member: string): unknown {
 }
 
 /** The post Reddit unpinned, as stored: absent for none; "invalid" when present but not a post. */
-function readUnpinned(value: unknown): PostRef | "invalid" | undefined {
+function readUnpinned(value: unknown): RecordedPost | "invalid" | undefined {
     return value === undefined ? undefined : (readPostRef(value) ?? "invalid");
 }
 

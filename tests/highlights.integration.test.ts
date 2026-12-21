@@ -49,6 +49,29 @@ async function highlightIds(): Promise<readonly string[]> {
 
 describe("highlights on the harness", (): void => {
     devvitIt(
+        "status identifies a managed pin after rotation and treats a lookalike post as unknown",
+        TEST_OPTIONS,
+        async (): Promise<void> => {
+            expect.assertions(2);
+
+            const { world, postId } = await worldWithPost("Weekly");
+            const otherId = await submitPostAt("2026-04-21T09:01:00Z", "Weekly", "Body");
+            const { livePosts } = rotationPorts(world.context);
+            await livePosts.set("weekly", postId);
+            await world.deliver("/internal/forms/pin", { post: [postId], slot: ["1"], label: ["none"] });
+            await livePosts.set("weekly", "t3_new");
+            await world.deliver("/internal/forms/pin", { post: [otherId], slot: ["2"], label: ["none"] });
+            await world.deliver("/internal/triggers/post-delete", { type: "PostDelete", postId });
+            await world.deliver("/internal/triggers/post-delete", { type: "PostDelete", postId: otherId });
+
+            const status = await world.deliver("/internal/menu/status", {});
+
+            expect(JSON.stringify(status.body)).toContain(`u/mod_user pinned weekly (${postId}) to slot 1.`);
+            expect(JSON.stringify(status.body)).toContain(`u/mod_user pinned [deleted post ${otherId}] to slot 2.`);
+        },
+    );
+
+    devvitIt(
         "a rotation pins the new live post in its thread config's slot, above a post pinned by hand",
         TEST_OPTIONS,
         async (): Promise<void> => {

@@ -1,12 +1,142 @@
 import { redis } from "@devvit/web/server";
 import { describe, expect } from "vitest";
-import { rotationPorts } from "../src/composition.js";
+import { describeChanges } from "../src/changeText.js";
+import { changesPorts, rotationPorts } from "../src/composition.js";
 import { forgetDeletedPost } from "../src/rotation/index.js";
+import { onPostDelete } from "../src/triggers.js";
+import { OWN_TEXT_ENTRY } from "./support/changeFixtures.js";
 import { HARNESS_CONTEXT } from "./support/devvitHarness.js";
 import { it as devvitIt } from "./support/devvitTest.js";
+import { silenceConsole } from "./support/silenceConsole.js";
 
 // Each test gets a fresh in-memory Devvit world; five seconds covers that setup on a slow machine.
 const TEST_OPTIONS = { timeout: 5000 };
+
+describe(onPostDelete, (): void => {
+    devvitIt(
+        "uses the same thread name in an older pin and a one-post edit for the same ID",
+        TEST_OPTIONS,
+        async (): Promise<void> => {
+            expect.assertions(1);
+
+            const history = changesPorts(HARNESS_CONTEXT);
+            await history.add(OWN_TEXT_ENTRY);
+            await history.add({
+                kind: "pin",
+                at: new Date("2026-11-15T14:00:00Z"),
+                moderator: "mod_user",
+                action: "pinned",
+                post: { id: "t3_other", title: "Unrelated" },
+                fromSlot: undefined,
+                toSlot: 1,
+                label: undefined,
+                unpinned: OWN_TEXT_ENTRY.post,
+            });
+
+            await onPostDelete({ postId: "t3_live" }, HARNESS_CONTEXT);
+
+            expect(describeChanges(await history.all())).toContain(
+                'pinned "Unrelated" to slot 1; Reddit unpinned regular-mt (t3_live).',
+            );
+        },
+    );
+
+    devvitIt(
+        "recognises an older pin from its live post ID before forgetting it",
+        TEST_OPTIONS,
+        async (): Promise<void> => {
+            expect.assertions(2);
+
+            silenceConsole("log");
+            const ports = rotationPorts(HARNESS_CONTEXT);
+            await ports.livePosts.set("regular-mt", "t3_live");
+            await ports.changeHistory.add({
+                kind: "pin",
+                at: new Date("2026-12-15T04:22:00Z"),
+                moderator: "mod_user",
+                action: "moved",
+                post: { id: "t3_live", title: "Old title" },
+                fromSlot: 5,
+                toSlot: 4,
+                label: undefined,
+                unpinned: undefined,
+            });
+
+            await onPostDelete({ postId: "t3_live" }, HARNESS_CONTEXT);
+
+            await expect(ports.livePosts.get("regular-mt")).resolves.toBeUndefined();
+            expect(describeChanges(await ports.changeHistory.all())).toBe(
+                "2026-12-15 04:22 UTC, u/mod_user moved regular-mt (t3_live) from slot 5 to slot 4.",
+            );
+        },
+    );
+
+    devvitIt(
+        "keeps the thread name and ID across edits and rotations after the live post has changed",
+        TEST_OPTIONS,
+        async (): Promise<void> => {
+            expect.assertions(3);
+
+            const history = changesPorts(HARNESS_CONTEXT);
+            await history.add(OWN_TEXT_ENTRY);
+            await history.add({
+                kind: "rotation",
+                at: new Date("2026-11-16T10:00:00Z"),
+                moderator: "mod_user",
+                configName: "regular-mt",
+                retired: OWN_TEXT_ENTRY.post,
+                published: { id: "t3_next", title: "Next title" },
+            });
+
+            await onPostDelete({ postId: "t3_live" }, HARNESS_CONTEXT);
+            await onPostDelete({ postId: "t3_live" }, HARNESS_CONTEXT);
+
+            expect(describeChanges(await history.all())).toBe(
+                "2026-11-15 13:00 UTC, u/mod_user set the text of regular-mt (t3_live).\n" +
+                    '2026-11-16 10:00 UTC, u/mod_user rotated thread config regular-mt now: "Next title" replaced regular-mt (t3_live).',
+            );
+
+            await onPostDelete({ postId: "t3_next" }, HARNESS_CONTEXT);
+
+            expect(describeChanges(await history.all())).toContain(
+                "regular-mt (t3_next) replaced regular-mt (t3_live)",
+            );
+            expect(JSON.stringify(await redis.zRange("ChangeHistory", 0, -1, { by: "rank" }))).not.toMatch(
+                /Next title|Regular megathread/v,
+            );
+        },
+    );
+
+    devvitIt(
+        "removes a displaced post's title from storage while keeping the moderator action and the other post",
+        TEST_OPTIONS,
+        async (): Promise<void> => {
+            expect.assertions(2);
+
+            const history = changesPorts(HARNESS_CONTEXT);
+            await history.add({
+                kind: "pin",
+                at: new Date("2026-12-15T04:21:00Z"),
+                moderator: "mod_user",
+                action: "pinned",
+                post: { id: "t3_current", title: "Still here" },
+                fromSlot: undefined,
+                toSlot: 5,
+                label: "Announcement",
+                unpinned: { id: "t3_other", title: "A user's post" },
+            });
+
+            await onPostDelete({ postId: "t3_other" }, HARNESS_CONTEXT);
+
+            expect(describeChanges(await history.all())).toBe(
+                '2026-12-15 04:21 UTC, u/mod_user pinned "Still here" to slot 5 (Announcement); Reddit unpinned [deleted post t3_other].',
+            );
+            expect(JSON.stringify(await redis.zRange("ChangeHistory", 0, -1, { by: "rank" }))).not.toContain(
+                "A user's post",
+            );
+        },
+    );
+});
 
 describe(forgetDeletedPost, (): void => {
     devvitIt(

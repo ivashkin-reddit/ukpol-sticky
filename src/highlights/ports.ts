@@ -23,13 +23,17 @@ export interface Highlights {
     readonly readPost: (postId: string) => Promise<PostRef | undefined>;
 }
 
+/** Looks up the thread that published a post as of this pin action. */
+export type ThreadNameOf = (postId: string) => string | undefined;
+
 /**
  * Runs `run` holding the lock of the managed thread whose live post `postId` is, as a refresh would, so it never
- * interleaves with that thread's rotation; runs it without a lock for any other post. Busy while a refresh holds it.
+ * interleaves with that thread's rotation; runs it without a lock for any other post. Supplies thread names by post ID
+ * for the pin history, including the displaced post. Busy while a refresh holds the lock.
  */
 export type ManagedPostLock = <Result>(
     postId: string,
-    run: () => Promise<Result>,
+    run: (threadNameOf: ThreadNameOf) => Promise<Result>,
 ) => Promise<Readonly<{ kind: "busy" }> | Readonly<{ kind: "ran"; result: Result }>>;
 
 /** Every port the highlights use cases take. */

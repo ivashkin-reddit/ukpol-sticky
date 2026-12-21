@@ -13,6 +13,9 @@ export interface PostRef {
     readonly title: string;
 }
 
+/** A deletion replaces a history reference, so it can no longer carry a post title. */
+export type RecordedPost = (PostRef | Readonly<{ id: string; deleted: true }>) & Readonly<{ configName?: string }>;
+
 export type PinAction = "moved" | "pinned" | "relabelled" | "unpinned";
 
 /** A moderator's "Pin to slot" that changed the highlights. */
@@ -21,7 +24,7 @@ export interface PinChange {
     readonly at: Date;
     readonly moderator: string;
     readonly action: PinAction;
-    readonly post: PostRef;
+    readonly post: RecordedPost;
     /** Undefined when the post was not pinned. */
     readonly fromSlot: number | undefined;
     /** Undefined when the post was unpinned. */
@@ -29,7 +32,7 @@ export interface PinChange {
     /** The label's name as moderators see it, such as "Megathread"; undefined for none. */
     readonly label: string | undefined;
     /** The post Reddit unpinned to make room, if any. */
-    readonly unpinned: PostRef | undefined;
+    readonly unpinned: RecordedPost | undefined;
 }
 
 export type ThreadAction =
@@ -95,7 +98,7 @@ export interface OwnTextEntry {
     readonly at: Date;
     readonly moderator: string;
     readonly configName: string;
-    readonly post: PostRef;
+    readonly post: RecordedPost;
     readonly lengthBefore: number;
     readonly lengthAfter: number;
 }
@@ -106,8 +109,8 @@ export interface RotationEntry {
     readonly at: Date;
     readonly moderator: string;
     readonly configName: string;
-    readonly retired: PostRef;
-    readonly published: PostRef;
+    readonly retired: RecordedPost;
+    readonly published: RecordedPost;
 }
 
 /** A change made through the app. */

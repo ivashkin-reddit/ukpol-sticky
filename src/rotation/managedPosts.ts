@@ -1,21 +1,25 @@
 import { getPin } from "../configuration/index.js";
 import type { Pin, ThreadConfig } from "../configuration/index.js";
-import type { Handover, RotationPorts } from "./ports.js";
+import type { ThreadNameOf } from "../highlights/index.js";
+import type { RotationPorts } from "./ports.js";
 
 // A post as a managed thread's: whose live post it is, and the lock its refreshes hold, which a moderator's pin of it
 // holds too.
 
-/** The thread config whose live post, or whose unfinished handover's post, `postId` is. */
-async function findConfigName(postId: string, ports: Pick<RotationPorts, "livePosts">): Promise<string | undefined> {
+/** The same snapshot identifies the lock to hold and both posts named by a pin change. */
+async function managedPostNames(ports: Pick<RotationPorts, "livePosts">): Promise<ThreadNameOf> {
     const [livePosts, handovers] = await Promise.all([ports.livePosts.all(), ports.livePosts.handovers()]);
-    const live = Object.entries(livePosts).find(
-        ([, livePostId]: readonly [string, string]): boolean => livePostId === postId,
-    );
-    const handingOver = Object.entries(handovers).find(
-        ([, handover]: readonly [string, Handover]): boolean =>
-            handover.newPostId === postId || handover.oldPostId === postId,
-    );
-    return (live ?? handingOver)?.[0];
+    const names = new Map<string, string>();
+    for (const [name, handover] of Object.entries(handovers)) {
+        names.set(handover.newPostId, name);
+        if (handover.oldPostId !== undefined) {
+            names.set(handover.oldPostId, name);
+        }
+    }
+    for (const [name, id] of Object.entries(livePosts)) {
+        names.set(id, name);
+    }
+    return (postId: string): string | undefined => names.get(postId);
 }
 
 /** Releases the thread config's lock after `run`, whether it succeeded or failed. */
@@ -38,19 +42,20 @@ async function runHolding<Result>(
  */
 export async function holdLivePostLock<Result>(
     postId: string,
-    run: () => Promise<Result>,
+    run: (threadNameOf: ThreadNameOf) => Promise<Result>,
     ports: Pick<RotationPorts, "livePosts" | "threadLocks">,
 ): Promise<Readonly<{ kind: "busy" }> | Readonly<{ kind: "ran"; result: Result }>> {
-    const configName = await findConfigName(postId, ports);
+    const names = await managedPostNames(ports);
+    const configName = names(postId);
     if (configName === undefined) {
-        return { kind: "ran", result: await run() };
+        return { kind: "ran", result: await run(names) };
     }
 
     if (!(await ports.threadLocks.tryLock(configName))) {
         return { kind: "busy" };
     }
 
-    return { kind: "ran", result: await runHolding(configName, run, ports) };
+    return { kind: "ran", result: await runHolding(configName, async (): Promise<Result> => await run(names), ports) };
 }
 
 /** The thread config whose live post a post is, and how it pins its live posts. */

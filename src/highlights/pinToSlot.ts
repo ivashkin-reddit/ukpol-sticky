@@ -1,11 +1,11 @@
 import { keptTitle } from "../changes/index.js";
-import type { PinAction, PinChange, PostRef } from "../changes/index.js";
+import type { PinAction, PinChange, PostRef, RecordedPost } from "../changes/index.js";
 import { labelName } from "./domain/labels.js";
 import type { HighlightLabel } from "./domain/labels.js";
 import { wouldUnpin } from "./domain/slotRules.js";
 import { placePost, unpinPost } from "./placement.js";
 import type { Placement } from "./placement.js";
-import type { Highlight, Highlights, HighlightsPorts } from "./ports.js";
+import type { Highlight, Highlights, HighlightsPorts, ThreadNameOf } from "./ports.js";
 
 /** A moderator's "Pin to slot", its post already checked to be this subreddit's. */
 export interface PinRequest {
@@ -61,13 +61,23 @@ async function unpin(request: PinRequest, head: ChangeHead, highlights: Highligh
         : { ...head, action: "unpinned", fromSlot, toSlot: undefined, label: undefined, unpinned: undefined };
 }
 
+function recordPost(post: PostRef, threadNameOf: ThreadNameOf): RecordedPost {
+    const configName = threadNameOf(post.id);
+    const ref = { id: post.id, title: keptTitle(post.title) };
+    return configName === undefined ? ref : { ...ref, configName };
+}
+
 /** Carries out the request; the change it made, or undefined when it changed nothing. */
-async function applyPin(request: PinRequest, highlights: Highlights): Promise<PinChange | undefined> {
+async function applyPin(
+    request: PinRequest,
+    highlights: Highlights,
+    threadNameOf: ThreadNameOf,
+): Promise<PinChange | undefined> {
     const head: ChangeHead = {
         kind: "pin",
         at: new Date(),
         moderator: request.moderator,
-        post: { id: request.post.id, title: keptTitle(request.post.title) },
+        post: recordPost(request.post, threadNameOf),
     };
     if (request.slot === undefined) {
         return await unpin(request, head, highlights);
@@ -87,7 +97,10 @@ async function applyPin(request: PinRequest, highlights: Highlights): Promise<Pi
         fromSlot: placement.fromSlot,
         toSlot: placement.toSlot,
         label: labelName(request.label),
-        unpinned: placement.unpinned === undefined ? undefined : await readRef(placement.unpinned, highlights),
+        unpinned:
+            placement.unpinned === undefined
+                ? undefined
+                : recordPost(await readRef(placement.unpinned, highlights), threadNameOf),
     };
 }
 
@@ -114,7 +127,8 @@ export async function pinToSlot(request: PinRequest, ports: HighlightsPorts): Pr
 
     const held = await ports.managedPostLock(
         request.post.id,
-        async (): Promise<PinChange | undefined> => await applyPin(request, ports.highlights),
+        async (threadNameOf: ThreadNameOf): Promise<PinChange | undefined> =>
+            await applyPin(request, ports.highlights, threadNameOf),
     );
     if (held.kind === "busy") {
         return held;

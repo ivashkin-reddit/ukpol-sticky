@@ -20,6 +20,7 @@ export type {
     PinAction,
     PinChange,
     PostRef,
+    RecordedPost,
     ReplaceEntry,
     ReplaceSource,
     RotationEntry,

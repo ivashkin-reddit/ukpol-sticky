@@ -1,5 +1,5 @@
 import { describeEndingReason, describeReplaceGroups, describeThreadAction } from "./changes/index.js";
-import type { Change, FieldChange, PinChange, ReplaceEntry, ThreadEntry } from "./changes/index.js";
+import type { Change, FieldChange, PinChange, RecordedPost, ReplaceEntry, ThreadEntry } from "./changes/index.js";
 import { describeFields } from "./configuration/index.js";
 import { formatUtc } from "./statusText.js";
 
@@ -15,8 +15,16 @@ function quoted(title: string): string {
     return `"${title.length > MAX_CHANGE_TITLE ? `${title.slice(0, MAX_CHANGE_TITLE - 1)}…` : title}"`;
 }
 
+function describePost(post: RecordedPost, configName = post.configName): string {
+    if ("title" in post) {
+        return quoted(post.title);
+    }
+
+    return configName === undefined ? `[deleted post ${post.id}]` : `${configName} (${post.id})`;
+}
+
 function describePinAction(change: PinChange): string {
-    const post = quoted(change.post.title);
+    const post = describePost(change.post);
     const label = change.label === undefined ? "" : ` (${change.label})`;
     switch (change.action) {
         case "pinned":
@@ -31,7 +39,7 @@ function describePinAction(change: PinChange): string {
 }
 
 function describePinChange(change: PinChange): string {
-    const unpinned = change.unpinned === undefined ? "" : `; Reddit unpinned ${quoted(change.unpinned.title)}`;
+    const unpinned = change.unpinned === undefined ? "" : `; Reddit unpinned ${describePost(change.unpinned)}`;
     return `u/${change.moderator} ${describePinAction(change)}${unpinned}`;
 }
 
@@ -80,13 +88,18 @@ function describeWhat(change: Change): string {
         case "thread":
             return `${change.moderator === undefined ? APP_NAME : `u/${change.moderator}`} ${describeThreadEntry(change)}`;
         case "rotation":
-            return `u/${change.moderator} rotated thread config ${change.configName} now: ${quoted(change.published.title)} replaced ${quoted(change.retired.title)}`;
+            return `u/${change.moderator} rotated thread config ${change.configName} now: ${describePost(change.published, change.configName)} replaced ${describePost(change.retired, change.configName)}`;
         case "replace":
             return describeReplaceEntry(change);
         case "move":
             return `${APP_NAME} moved the thread configs from stickymgr/config to Sticky Manager threads`;
-        case "ownText":
-            return `u/${change.moderator} set the text of ${change.configName}'s live post ${quoted(change.post.title)}`;
+        case "ownText": {
+            const post =
+                "title" in change.post
+                    ? `${change.configName}'s live post ${quoted(change.post.title)}`
+                    : describePost(change.post, change.configName);
+            return `u/${change.moderator} set the text of ${post}`;
+        }
     }
 }
 

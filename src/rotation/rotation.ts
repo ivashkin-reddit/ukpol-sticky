@@ -232,9 +232,10 @@ async function releaseDeletedPostFromEndings(postId: string, livePosts: LivePost
 
 /**
  * A deleted or removed post that was a live post stops being recorded, and its comment cap is forgotten; no
- * unfinished handover acts on it any more, and no unfinished ending. The next refresh check publishes the replacement.
+ * unfinished handover acts on it any more, and no unfinished ending. Return the former thread name for older pins
+ * that did not record it. The next refresh check publishes the replacement.
  */
-export async function forgetDeletedPost(postId: string, livePosts: LivePosts): Promise<void> {
+export async function forgetDeletedPost(postId: string, livePosts: LivePosts): Promise<string | undefined> {
     const configName = findConfigNameOfLivePost(await livePosts.all(), postId);
     if (configName !== undefined) {
         await livePosts.forget([configName], [postId]);
@@ -245,4 +246,5 @@ export async function forgetDeletedPost(postId: string, livePosts: LivePosts): P
 
     await releaseDeletedPostFromHandovers(postId, livePosts);
     await releaseDeletedPostFromEndings(postId, livePosts);
+    return configName;
 }

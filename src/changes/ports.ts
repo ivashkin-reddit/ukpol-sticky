@@ -8,4 +8,6 @@ export interface ChangeHistoryStore {
     readonly add: (change: Change) => Promise<void>;
     /** Every stored change, in no particular order; an entry that cannot be read is skipped. */
     readonly all: () => Promise<readonly Change[]>;
+    /** Remove a deleted post's title wherever it occurs, keeping the actions. */
+    readonly removePostTitle: (postId: string, configName?: string) => Promise<void>;
 }

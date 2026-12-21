@@ -56,6 +56,36 @@ describe("redisChangeHistory().add", (): void => {
     );
 });
 
+describe("redisChangeHistory().removePostTitle", (): void => {
+    it("skips a transaction for a deletion unrelated to the history", TEST_OPTIONS, async (): Promise<void> => {
+        expect.assertions(1);
+
+        const redis = redisHolding([STORED_CHANGE]);
+
+        await redisChangeHistory(redis).removePostTitle("t3_unknown");
+
+        expect(redis.watch).not.toHaveBeenCalled();
+    });
+
+    it("retries a conflicting deletion without restoring the other title", TEST_OPTIONS, async (): Promise<void> => {
+        expect.assertions(3);
+
+        const alreadyEdited = JSON.stringify({ ...CHANGE, unpinned: { id: "t3_f", deleted: true } });
+        const redis = redisHolding([alreadyEdited]);
+        const original = [{ member: STORED_CHANGE, score: 0 }];
+        redis.zRange.mockResolvedValueOnce(original).mockResolvedValueOnce(original);
+        redis.transaction.exec.mockRejectedValueOnce(new Error("2 UNKNOWN: redis: transaction failed"));
+
+        await redisChangeHistory(redis).removePostTitle("t3_ama");
+
+        const replacement = redis.transaction.zAdd.mock.lastCall?.[1]?.member;
+
+        expect(redis.transaction.zRem).toHaveBeenLastCalledWith("ChangeHistory", [alreadyEdited]);
+        expect(replacement).toContain("t3_ama");
+        expect(replacement).not.toMatch(/AMA with someone|Probe 6/v);
+    });
+});
+
 describe("redisChangeHistory().all", (): void => {
     it("reads every stored change back as it was added", TEST_OPTIONS, async (): Promise<void> => {
         expect.assertions(2);

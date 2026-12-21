@@ -2,14 +2,15 @@ import type { RedditClient, RedisClient, SchedulerClient } from "@devvit/web/ser
 import type { T3 } from "@devvit/web/shared";
 import { vi } from "vitest";
 import type { Mock } from "vitest";
+import type { HistoryEditTransaction } from "../../src/changes/adapters/redisChangeHistory.js";
 import type { ConfigurationContext, DevvitContext, RotationContext } from "../../src/composition.js";
 import type { ConfigTransaction } from "../../src/configuration/adapters/redisConfigStore.js";
 import type { Caller, ModeratorEntry, ModeratorsContext } from "../../src/moderators.js";
 import type { LockReleaseTransaction } from "../../src/rotation/adapters/redisThreadLocks.js";
 import type { FakeRedditPost } from "./fakePosts.js";
 
-/** A Redis transaction as both the thread locks and the thread config store use it. */
-export type TransactionClient = ConfigTransaction & LockReleaseTransaction;
+/** The transaction commands used by configuration, history and thread locks. */
+export type TransactionClient = ConfigTransaction & HistoryEditTransaction & LockReleaseTransaction;
 
 export interface FakeTransaction {
     readonly transaction: TransactionClient;
@@ -19,6 +20,7 @@ export interface FakeTransaction {
     readonly unwatch: Mock<ConfigTransaction["unwatch"]>;
     readonly set: Mock<ConfigTransaction["set"]>;
     readonly zAdd: Mock<ConfigTransaction["zAdd"]>;
+    readonly zRem: Mock<HistoryEditTransaction["zRem"]>;
     readonly zRemRangeByRank: Mock<ConfigTransaction["zRemRangeByRank"]>;
     readonly zRemRangeByScore: Mock<ConfigTransaction["zRemRangeByScore"]>;
 }
@@ -134,6 +136,7 @@ function createFakeTransaction(): FakeTransaction {
         unwatch: vi.fn<ConfigTransaction["unwatch"]>(),
         set: vi.fn<ConfigTransaction["set"]>(),
         zAdd: vi.fn<ConfigTransaction["zAdd"]>(),
+        zRem: vi.fn<HistoryEditTransaction["zRem"]>(),
         zRemRangeByRank: vi.fn<ConfigTransaction["zRemRangeByRank"]>(),
         zRemRangeByScore: vi.fn<ConfigTransaction["zRemRangeByScore"]>(),
     };

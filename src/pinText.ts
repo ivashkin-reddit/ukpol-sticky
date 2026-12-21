@@ -22,7 +22,7 @@ function quoted(title: string): string {
 
 /** The toast for a change made. */
 export function describeOutcome(change: PinChange): string {
-    const post = quoted(change.post.title);
+    const post = "title" in change.post ? quoted(change.post.title) : change.post.id;
     switch (change.action) {
         case "pinned":
             return `Pinned ${post} to slot ${String(change.toSlot)}.`;

@@ -1,4 +1,5 @@
 import type { Change, MoveEntry } from "../../changes/index.js";
+import { execOrConflict } from "../../platform/index.js";
 import type { RedisPort, RedisTransactionPort } from "../../platform/index.js";
 import { fingerprint } from "../domain/fingerprint.js";
 import { checkThreadConfigSchema } from "../domain/threadConfig.js";
@@ -36,16 +37,6 @@ export type AddChangeInTransaction = (
     change: Change,
 ) => Promise<void>;
 
-// WORKAROUND: a transaction that failed because its watched key changed is told apart by its error message
-//   cause: Devvit's Redis reports EXEC after a watched key changed as a generic gRPC error,
-//     "2 UNKNOWN: redis: transaction failed" (probed on r/ukpol_megabot_dev, 2026-11-15), with no typed error and no
-//     null result.
-//   blocked: the error is raised inside Devvit's Redis plugin; this repo cannot give it a type.
-//   fix: test for Devvit's typed abort, or exec()'s null result, once @devvit/redis provides one.
-//   until: @devvit/redis types exec()'s outcome on an aborted transaction.
-// An error this test misses is thrown, and the route answers its fixed toast: the failure is safe, not silent.
-const TRANSACTION_FAILED = "transaction failed";
-
 function parseStoredJson(stored: string): unknown {
     try {
         const parsed: unknown = JSON.parse(stored);
@@ -78,10 +69,6 @@ async function readConfigs(redis: ConfigStoreRedis): Promise<readonly ThreadConf
     return stored === undefined ? undefined : parseStoredConfigs(stored);
 }
 
-function isTransactionConflict(error: unknown): boolean {
-    return error instanceof Error && error.message.includes(TRANSACTION_FAILED);
-}
-
 function readList(stored: string | undefined): StoredList {
     if (stored === undefined) {
         return { kind: "absent" };
@@ -100,20 +87,6 @@ function readList(stored: string | undefined): StoredList {
 
 function toListRead(stored: string | undefined): ListRead {
     return { list: readList(stored), listFingerprint: fingerprint(stored ?? null) };
-}
-
-/** Runs the queued commands; "conflict", writing nothing, when a watched key changed since it was read. */
-async function execOrConflict(transaction: ConfigTransaction): Promise<"committed" | "conflict"> {
-    try {
-        await transaction.exec();
-        return "committed";
-    } catch (error: unknown) {
-        if (isTransactionConflict(error)) {
-            return "conflict";
-        }
-
-        throw error;
-    }
 }
 
 /** Writes the list and its entry on `transaction`; "conflict" when the watched list changed since it was read. */

@@ -113,7 +113,14 @@ export async function onPostDelete(event: PostDeleteEvent, context: RotationCont
         return;
     }
 
-    await forgetDeletedPost(postId, rotationPorts(context).livePosts);
+    const { livePosts, changeHistory } = rotationPorts(context);
+    let configName: string | undefined;
+    try {
+        configName = await forgetDeletedPost(postId, livePosts);
+    } finally {
+        // Even a failed live-post cleanup must not leave a deleted title in history.
+        await changeHistory.removePostTitle(postId, configName);
+    }
 }
 
 /**

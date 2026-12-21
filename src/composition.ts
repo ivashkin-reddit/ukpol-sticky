@@ -27,7 +27,7 @@ import type {
 } from "./configuration/index.js";
 import { redditHighlights } from "./highlights/adapters/redditHighlights.js";
 import type { RedditHighlightsContext } from "./highlights/adapters/redditHighlights.js";
-import type { HighlightsPorts } from "./highlights/index.js";
+import type { HighlightsPorts, ThreadNameOf } from "./highlights/index.js";
 import type { ModeratorsContext } from "./moderators.js";
 import { modmailNotifier } from "./notifications/adapters/modmail.js";
 import type { ModmailContext } from "./notifications/adapters/modmail.js";
@@ -200,7 +200,7 @@ export function highlightsPorts(context: HighlightsContext): HighlightsPorts {
         changeHistory: rotation.changeHistory,
         managedPostLock: async <Result>(
             postId: string,
-            run: () => Promise<Result>,
+            run: (threadNameOf: ThreadNameOf) => Promise<Result>,
         ): Promise<Readonly<{ kind: "busy" }> | Readonly<{ kind: "ran"; result: Result }>> =>
             await holdLivePostLock(postId, run, rotation),
     };

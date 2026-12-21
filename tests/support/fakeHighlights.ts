@@ -1,7 +1,13 @@
 import { vi } from "vitest";
 import type { Mock } from "vitest";
 import type { PostRef } from "../../src/changes/index.js";
-import type { Highlight, HighlightLabel, Highlights, ManagedPostLock } from "../../src/highlights/index.js";
+import type {
+    Highlight,
+    HighlightLabel,
+    Highlights,
+    ManagedPostLock,
+    ThreadNameOf,
+} from "../../src/highlights/index.js";
 
 export interface FakeHighlights {
     readonly highlights: Highlights;
@@ -93,7 +99,7 @@ export function unlabelled(...postIds: readonly string[]): Highlight[] {
 export function fakeManagedPostLock(busy = false): ManagedPostLock {
     return async <Result>(
         _postId: string,
-        run: () => Promise<Result>,
+        run: (threadNameOf: ThreadNameOf) => Promise<Result>,
     ): Promise<Readonly<{ kind: "busy" }> | Readonly<{ kind: "ran"; result: Result }>> =>
-        busy ? { kind: "busy" } : { kind: "ran", result: await run() };
+        busy ? { kind: "busy" } : { kind: "ran", result: await run((): undefined => undefined) };
 }

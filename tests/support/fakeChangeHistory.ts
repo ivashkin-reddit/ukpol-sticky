@@ -6,6 +6,7 @@ export interface FakeChangeHistory {
     readonly store: ChangeHistoryStore;
     readonly add: Mock<ChangeHistoryStore["add"]>;
     readonly all: Mock<ChangeHistoryStore["all"]>;
+    readonly removePostTitle: Mock<ChangeHistoryStore["removePostTitle"]>;
 }
 
 /** A change history kept in memory: what is added is listed, as stored, after `stored`. */
@@ -18,5 +19,6 @@ export function createFakeChangeHistory(stored: readonly Change[] = []): FakeCha
     const all = vi
         .fn<ChangeHistoryStore["all"]>()
         .mockImplementation(async (): Promise<readonly Change[]> => await Promise.resolve([...changes]));
-    return { store: { add, all }, add, all };
+    const removePostTitle = vi.fn<ChangeHistoryStore["removePostTitle"]>().mockResolvedValue(undefined);
+    return { store: { add, all, removePostTitle }, add, all, removePostTitle };
 }
