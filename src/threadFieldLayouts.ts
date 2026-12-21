@@ -1,5 +1,12 @@
 import type { FormField } from "@devvit/web/shared";
-import { MAX_PASTE_LENGTH, MAX_SLOT, ONE_OFF, SCHEDULE_FREQUENCIES } from "./configuration/index.js";
+import {
+    MAX_PASTE_LENGTH,
+    MAX_SLOT,
+    ONE_OFF,
+    renderTitle,
+    SCHEDULE_FREQUENCIES,
+    THREAD_LIMITS,
+} from "./configuration/index.js";
 import { THREAD_PROMPTS } from "./fieldPrompts.js";
 import { OLD_REDDIT_SLOTS } from "./highlights/index.js";
 import { FREQUENCY_ONLY_CAP, PIN, THREAD_FIELDS } from "./threadFields.js";
@@ -88,6 +95,23 @@ function pinOptions(holders: readonly SlotHolder[]): Option[] {
     ];
 }
 
+function titleHelp(title: string): string {
+    if (title.trim() === "") {
+        return THREAD_PROMPTS.title;
+    }
+    try {
+        const rendered = renderTitle(title, new Date());
+        const remaining = THREAD_LIMITS.title - rendered.length;
+        const budget = remaining < 0 ? `${String(-remaining)} over the limit` : `${String(remaining)} characters left`;
+        return `${THREAD_PROMPTS.title} Today: ${rendered} (${budget}).`;
+    } catch (error: unknown) {
+        if (error instanceof RangeError) {
+            return THREAD_PROMPTS.title;
+        }
+        throw error;
+    }
+}
+
 function titleField(title: string, help: FieldHelp): FormField {
     return {
         type: "string",
@@ -95,7 +119,7 @@ function titleField(title: string, help: FieldHelp): FormField {
         label: "Title",
         defaultValue: title,
         required: true,
-        helpText: helpFor(help, THREAD_FIELDS.title, THREAD_PROMPTS.title),
+        helpText: helpFor(help, THREAD_FIELDS.title, titleHelp(title)),
     };
 }
 

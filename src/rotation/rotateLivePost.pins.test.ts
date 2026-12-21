@@ -47,6 +47,24 @@ async function rotate(config: ThreadConfig, highlights: readonly Highlight[]): P
 
 describe("rotateLivePost's pins", (): void => {
     it(
+        "leaves the outgoing pin untouched when a stored title grows too long",
+        TEST_OPTIONS,
+        async (): Promise<void> => {
+            expect.assertions(3);
+
+            freezeTime("2026-09-30T12:00:00Z");
+            const fakes = createFakeRotationPorts([], {}, unlabelled("t3_old"));
+            const old = createFakePost({ id: "t3_old", createdAt: new Date(), numberOfComments: 0, body: "Body" });
+            const token = "{{date EEEE d MMMM yyyy}}";
+            const title = "x".repeat(300 - token.length) + token;
+
+            await expect(rotateLivePost(old.post, { ...CONFIG, title, slot: 1 }, fakes.ports)).rejects.toThrow("Title");
+            expect(fakes.posts.publish).not.toHaveBeenCalled();
+            expect(fakes.highlights.current()).toStrictEqual(unlabelled("t3_old"));
+        },
+    );
+
+    it(
         "pins the replacement in its thread config's slot, wherever the old post was",
         TEST_OPTIONS,
         async (): Promise<void> => {

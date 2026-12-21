@@ -11,7 +11,7 @@ import {
     POST_TIME,
 } from "./threadConfig.js";
 import type { ThreadConfig } from "./threadConfig.js";
-import { findDateToken, renderTitle } from "./titleTemplate.js";
+import { findDateToken, MAX_TITLE_LENGTH, renderTitle, titleLengthBound } from "./titleTemplate.js";
 
 // The checks thread configs pass before they are stored: each thread on its own, then the list's names and pins.
 
@@ -21,7 +21,6 @@ const ANY_INSTANT = 0;
 // Reddit's limits, in characters, on what the app writes from a thread config. A thread config's name also appears in
 // alert subjects, which modmail caps at 100 characters.
 const MAX_NAME_LENGTH = 64;
-const MAX_TITLE_LENGTH = 300;
 const MAX_BODY_LENGTH = 40_000;
 const MAX_END_NOTE_LENGTH = 10_000;
 
@@ -82,7 +81,7 @@ function checkText(config: ThreadConfig): ConfigProblem | undefined {
     const reasons: readonly (readonly [boolean, string, ThreadField])[] = [
         [title.trim() === "", "its title is empty", "title"],
         [
-            Math.max(config.title.length, title.length) > THREAD_LIMITS.title,
+            Math.max(config.title.length, title.length, titleLengthBound(config.title)) > THREAD_LIMITS.title,
             `its title is longer than Reddit's limit of ${String(THREAD_LIMITS.title)} characters`,
             "title",
         ],

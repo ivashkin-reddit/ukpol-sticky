@@ -29,7 +29,7 @@ describe(settingsFields, (): void => {
     it.for<readonly [string, string]>([
         [
             "title",
-            "Up to 300 characters. {{date …}} becomes the date, e.g. {{date d MMMM yyyy}}. Reddit can't change titles, so a new title shows from the next rotation.",
+            "Up to 300 characters. {{date …}} becomes the date, e.g. {{date d MMMM yyyy}}. Reddit can't change titles, so a new title shows from the next rotation. Today: Weekly megathread (283 characters left).",
         ],
         [
             "frequency",

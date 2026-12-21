@@ -34,7 +34,7 @@ export { THREAD_LIMITS } from "./domain/threadConfigChecks.js";
 export type { ThreadField } from "./domain/threadConfigChecks.js";
 export { readThreadConfigsText } from "./domain/threadConfigsText.js";
 export type { ConfigPageProblem, ThreadConfigsRead } from "./domain/threadConfigsText.js";
-export { renderTitle } from "./domain/titleTemplate.js";
+export { publicationTitle, renderTitle } from "./domain/titleTemplate.js";
 export { describeFields } from "./fieldNames.js";
 export { describeImport } from "./importing.js";
 export type { ImportSource, ImportSummary } from "./importing.js";

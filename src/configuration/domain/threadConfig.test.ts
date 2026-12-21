@@ -48,6 +48,15 @@ describe(checkThreadConfigSchema, (): void => {
 });
 
 describe(checkThreadConfigs, (): void => {
+    it("refuses a title that can grow past 300 characters in September", TEST_OPTIONS, (): void => {
+        expect.assertions(1);
+
+        const token = "{{date EEEE d MMMM yyyy}}";
+        const title = `${"x".repeat(299 - token.length)} ${token}`;
+
+        expect(checkThreadConfigs([{ ...MINIMAL_CONFIG, title }]).kind).toBe("invalid");
+    });
+
     it("accepts valid thread configs unchanged", TEST_OPTIONS, (): void => {
         expect.assertions(1);
 

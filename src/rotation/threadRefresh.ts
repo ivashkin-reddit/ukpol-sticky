@@ -1,4 +1,4 @@
-import { getPin, lifecycleOf, renderEndNote, renderTitle } from "../configuration/index.js";
+import { getPin, lifecycleOf, publicationTitle, renderEndNote } from "../configuration/index.js";
 import type { ThreadConfig } from "../configuration/index.js";
 import { unpinPost } from "../highlights/index.js";
 import { rotationSlot } from "./domain/pinRules.js";
@@ -130,8 +130,9 @@ export async function rotateLivePost(
     config: ThreadConfig,
     ports: PublishPorts,
 ): Promise<void> {
+    const title = publicationTitle(config.title, new Date());
     const oldSlot = previousPost === undefined ? undefined : await unpinRetiringPost(previousPost, config, ports);
-    const newPost = await ports.posts.publish({ title: renderTitle(config.title, new Date()), body: config.body });
+    const newPost = await ports.posts.publish({ title, body: config.body });
     const slot = rotationSlot(getPin(config), oldSlot);
     const handover: Handover = {
         newPostId: newPost.id,

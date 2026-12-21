@@ -82,7 +82,7 @@ If another mod saved first, review the returned form. Fields you left alone pick
 
 #### Date tokens
 
-Use one `{{date …}}` token in a **title**. It uses the publication date and a [date-fns format](https://date-fns.org/docs/format). For 22 April 2026, `{{date yyyy-MM-dd}}` gives `2026-04-22`, `{{date dd/MM/yyyy}}` gives `22/04/2026` and `{{date EEEE d MMMM yyyy}}` gives `Wednesday 22 April 2026`. Leave room for longer months and weekdays within the title limit. The app leaves dates in body text as typed.
+Use one `{{date …}}` token in a **title**. It uses the publication date and a [date-fns format](https://date-fns.org/docs/format). For 22 April 2026, `{{date yyyy-MM-dd}}` gives `2026-04-22`, `{{date dd/MM/yyyy}}` gives `22/04/2026` and `{{date EEEE d MMMM yyyy}}` gives `Wednesday 22 April 2026`. The form shows today’s example and space remaining. Allow for longer months and weekdays. If the rendered title exceeds 300 characters, the app leaves the current post pinned and asks you to shorten the title. The app leaves dates in body text as typed.
 
 ### Running, paused, ended and deleted
 
