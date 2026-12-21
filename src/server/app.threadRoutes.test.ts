@@ -4,47 +4,55 @@ import type { Mock } from "vitest";
 import { freezeDate } from "../../tests/support/fakeClock.js";
 import { createFakeDevvitContext } from "../../tests/support/fakeDevvitContext.js";
 import { silenceConsole } from "../../tests/support/silenceConsole.js";
-import { onAddForm } from "../addThread.js";
-import type * as AddThread from "../addThread.js";
-import type { DevvitContext } from "../composition.js";
-import { onDeleteForm } from "../deleteThread.js";
-import type * as DeleteThread from "../deleteThread.js";
-import { onLivePostTextForm } from "../editLivePostText.js";
-import type * as EditLivePostText from "../editLivePostText.js";
-import { onTextForm } from "../editTexts.js";
-import type * as EditTexts from "../editTexts.js";
-import { onThreadForm } from "../editThread.js";
-import type * as EditThread from "../editThread.js";
-import { onEndNowForm } from "../endNow.js";
-import type * as EndNow from "../endNow.js";
-import { onImportForm, onImportSummaryForm } from "../importThreads.js";
-import type * as ImportThreads from "../importThreads.js";
-import { onRotateNowForm } from "../rotateNow.js";
-import type * as RotateNow from "../rotateNow.js";
-import { onThreadsForm, onThreadsMenu } from "../threads.js";
-import type * as Threads from "../threads.js";
+import type { DevvitContext } from "../composition/index.js";
+import type * as AddThread from "../ui/threads/creation/addThread.js";
+import { onAddForm } from "../ui/threads/creation/addThread.js";
+import { onLivePostTextForm } from "../ui/threads/editing/editLivePostText.js";
+import type * as EditLivePostText from "../ui/threads/editing/editLivePostText.js";
+import { onTextForm } from "../ui/threads/editing/editTexts.js";
+import type * as EditTexts from "../ui/threads/editing/editTexts.js";
+import { onThreadForm } from "../ui/threads/editing/editThread.js";
+import type * as EditThread from "../ui/threads/editing/editThread.js";
+import { onImportForm, onImportSummaryForm } from "../ui/threads/imports/importThreads.js";
+import type * as ImportThreads from "../ui/threads/imports/importThreads.js";
+import { onDeleteForm } from "../ui/threads/lifecycle/deleteThread.js";
+import type * as DeleteThread from "../ui/threads/lifecycle/deleteThread.js";
+import type * as EndNow from "../ui/threads/lifecycle/endNow.js";
+import { onEndNowForm } from "../ui/threads/lifecycle/endNow.js";
+import { onRotateNowForm } from "../ui/threads/lifecycle/rotateNow.js";
+import type * as RotateNow from "../ui/threads/lifecycle/rotateNow.js";
+import { onThreadsForm, onThreadsMenu } from "../ui/threads/threads.js";
+import type * as Threads from "../ui/threads/threads.js";
 import { createApp } from "./app.js";
 
 // The routes for the threads menu and its forms.
 
-vi.mock(import("../threads.js"), (): Partial<typeof Threads> => ({
+vi.mock(import("../ui/threads/threads.js"), (): Partial<typeof Threads> => ({
     onThreadsForm: vi.fn<typeof onThreadsForm>(),
     onThreadsMenu: vi.fn<typeof onThreadsMenu>(),
 }));
-vi.mock(import("../editThread.js"), (): Partial<typeof EditThread> => ({ onThreadForm: vi.fn<typeof onThreadForm>() }));
-vi.mock(import("../editTexts.js"), (): Partial<typeof EditTexts> => ({ onTextForm: vi.fn<typeof onTextForm>() }));
-vi.mock(import("../editLivePostText.js"), (): Partial<typeof EditLivePostText> => ({
+vi.mock(import("../ui/threads/editing/editThread.js"), (): Partial<typeof EditThread> => ({
+    onThreadForm: vi.fn<typeof onThreadForm>(),
+}));
+vi.mock(import("../ui/threads/editing/editTexts.js"), (): Partial<typeof EditTexts> => ({
+    onTextForm: vi.fn<typeof onTextForm>(),
+}));
+vi.mock(import("../ui/threads/editing/editLivePostText.js"), (): Partial<typeof EditLivePostText> => ({
     onLivePostTextForm: vi.fn<typeof onLivePostTextForm>(),
 }));
-vi.mock(import("../deleteThread.js"), (): Partial<typeof DeleteThread> => ({
+vi.mock(import("../ui/threads/lifecycle/deleteThread.js"), (): Partial<typeof DeleteThread> => ({
     onDeleteForm: vi.fn<typeof onDeleteForm>(),
 }));
-vi.mock(import("../addThread.js"), (): Partial<typeof AddThread> => ({ onAddForm: vi.fn<typeof onAddForm>() }));
-vi.mock(import("../endNow.js"), (): Partial<typeof EndNow> => ({ onEndNowForm: vi.fn<typeof onEndNowForm>() }));
-vi.mock(import("../rotateNow.js"), (): Partial<typeof RotateNow> => ({
+vi.mock(import("../ui/threads/creation/addThread.js"), (): Partial<typeof AddThread> => ({
+    onAddForm: vi.fn<typeof onAddForm>(),
+}));
+vi.mock(import("../ui/threads/lifecycle/endNow.js"), (): Partial<typeof EndNow> => ({
+    onEndNowForm: vi.fn<typeof onEndNowForm>(),
+}));
+vi.mock(import("../ui/threads/lifecycle/rotateNow.js"), (): Partial<typeof RotateNow> => ({
     onRotateNowForm: vi.fn<typeof onRotateNowForm>(),
 }));
-vi.mock(import("../importThreads.js"), (): Partial<typeof ImportThreads> => ({
+vi.mock(import("../ui/threads/imports/importThreads.js"), (): Partial<typeof ImportThreads> => ({
     onImportForm: vi.fn<typeof onImportForm>(),
     onImportSummaryForm: vi.fn<typeof onImportSummaryForm>(),
 }));

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { PinFormEvent } from "../pinToSlot.js";
+import type { PinFormEvent } from "../ui/pins/pinToSlot.js";
 import { readPinFormEvent, readPinMenuEvent } from "./requestBodies.js";
 import type { JsonObject } from "./requestBodies.js";
 

@@ -1,6 +1,6 @@
 import { redis } from "@devvit/web/server";
 import { describe, expect, it } from "vitest";
-import { configurationPorts, rotationPorts } from "../src/composition.js";
+import { configurationPorts, rotationPorts } from "../src/composition/index.js";
 import { readThreadConfigsText } from "../src/configuration/index.js";
 import { it as devvitIt } from "./support/devvitTest.js";
 import { createHarnessWorld } from "./support/harnessWorld.js";

@@ -1,10 +1,10 @@
 import { reddit, redis } from "@devvit/web/server";
 import { T3 as asPostId } from "@devvit/web/shared";
 import { describe, expect } from "vitest";
-import { configurationPorts, rotationPorts } from "../src/composition.js";
+import { configurationPorts, rotationPorts } from "../src/composition/index.js";
 import { fingerprint } from "../src/configuration/index.js";
 import type { ThreadConfig } from "../src/configuration/index.js";
-import { livePostToken, summaryToken } from "../src/threadTokens.js";
+import { livePostToken, summaryToken } from "../src/ui/threads/fields/threadTokens.js";
 import { listBackupJobs } from "./support/devvitHarness.js";
 import { it as devvitIt } from "./support/devvitTest.js";
 import { freezeDate } from "./support/fakeClock.js";

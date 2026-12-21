@@ -1,16 +1,16 @@
 import type { Form } from "@devvit/web/shared";
 import type { ThreadConfig, ThreadConfigsStatus } from "../../src/configuration/index.js";
-import { layOutDelete } from "../../src/deleteForm.js";
-import { layOutHelp } from "../../src/helpForm.js";
-import { GETTING_STARTED } from "../../src/helpTopics.js";
-import { layOutImport, layOutImportSummary, PASTE_LABEL } from "../../src/importForms.js";
-import type { SummarisedImport } from "../../src/importText.js";
-import { layOutEndNow, layOutRotateNow } from "../../src/lifecycleForms.js";
-import { layOutPinForm } from "../../src/pinForm.js";
 import type { LivePostView, OwnTextRecord, ReadableThreadStatus } from "../../src/rotation/index.js";
-import { layOutStatus } from "../../src/statusForm.js";
-import { layOutLivePostText, layOutText } from "../../src/textForms.js";
-import { layOutAdd, layOutThread, layOutThreads } from "../../src/threadForms.js";
+import { layOutHelp } from "../../src/ui/help/helpForm.js";
+import { GETTING_STARTED } from "../../src/ui/help/helpTopics.js";
+import { layOutPinForm } from "../../src/ui/pins/pinForm.js";
+import { layOutStatus } from "../../src/ui/status/statusForm.js";
+import { layOutLivePostText, layOutText } from "../../src/ui/threads/editing/textForms.js";
+import { layOutAdd, layOutThread, layOutThreads } from "../../src/ui/threads/forms/threadForms.js";
+import { layOutImport, layOutImportSummary, PASTE_LABEL } from "../../src/ui/threads/imports/importForms.js";
+import type { SummarisedImport } from "../../src/ui/threads/imports/importText.js";
+import { layOutDelete } from "../../src/ui/threads/lifecycle/deleteForm.js";
+import { layOutEndNow, layOutRotateNow } from "../../src/ui/threads/lifecycle/lifecycleForms.js";
 import type { FieldView } from "./formFields.js";
 
 // One of every form Sticky Manager shows, laid out from a typical view, for the tests that check every form at once.

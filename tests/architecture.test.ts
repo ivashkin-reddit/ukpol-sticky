@@ -1,48 +1,6 @@
-import { ESLint } from "eslint";
 import { describe, expect, it } from "vitest";
-
-// Lints imports that break the architecture, and imports it must keep allowing, through the project's own ESLint
-// config; and code that writes the thread configs outside the change path. A dependency upgrade or config change that
-// stops a rule from firing fails here rather than passing lint silently. Only the architecture rules run, without type
-// information.
-
-// Loading the full ESLint config (every plugin) takes seconds on a cold start; each case after that takes milliseconds.
-const TEST_OPTIONS = { timeout: 30_000 };
-
-const ARCHITECTURE_RULES = new Set([
-    "boundaries/dependencies",
-    "boundaries/no-ignored-dependencies",
-    "boundaries/no-unknown-dependencies",
-    "boundaries/no-unknown-files",
-    "import-x/no-cycle",
-    "no-restricted-syntax",
-]);
-
-const eslint = new ESLint({
-    overrideConfig: { languageOptions: { parserOptions: { projectService: false } } },
-    ruleFilter: ({ ruleId }: Readonly<{ ruleId: string }>): boolean => ARCHITECTURE_RULES.has(ruleId),
-});
-
-interface ImportCase {
-    readonly rule: string;
-    readonly file: string;
-    readonly source: string;
-}
-
-/** The architecture rules that report `source`, linted as if it were the content of `file`. */
-async function architectureFindings(importCase: ImportCase): Promise<string[]> {
-    const results = await eslint.lintText(importCase.source, { filePath: importCase.file });
-    const ruleIds: string[] = [];
-    for (const result of results) {
-        for (const message of result.messages) {
-            if (message.ruleId !== null) {
-                ruleIds.push(message.ruleId);
-            }
-        }
-    }
-
-    return ruleIds;
-}
+import { architectureFindings, TEST_OPTIONS } from "./support/architecture.js";
+import type { ImportCase } from "./support/architecture.js";
 
 const FORBIDDEN_IMPORTS: readonly ImportCase[] = [
     {
@@ -107,8 +65,8 @@ const FORBIDDEN_IMPORTS: readonly ImportCase[] = [
     },
     {
         rule: "the edge imports modules only through index.ts",
-        file: "src/triggers.ts",
-        source: 'export { refreshThreadConfig } from "./rotation/rotation.js";',
+        file: "src/server/triggers.ts",
+        source: 'export { refreshThreadConfig } from "../rotation/rotation.js";',
     },
     {
         rule: "an adapter does not import another module's adapters",
@@ -123,7 +81,7 @@ const FORBIDDEN_IMPORTS: readonly ImportCase[] = [
     {
         rule: "modules do not import the edge",
         file: "src/rotation/rotation.ts",
-        source: 'export { rotationPorts } from "../composition.js";',
+        source: 'export { rotationPorts } from "../composition/index.js";',
     },
     {
         rule: "production code does not import test support",
@@ -185,13 +143,13 @@ const ALLOWED_IMPORTS: readonly ImportCase[] = [
     },
     {
         rule: "the composition root builds adapters",
-        file: "src/composition.ts",
-        source: 'export { redisLivePosts } from "./rotation/adapters/redisLivePosts.js";',
+        file: "src/composition/index.ts",
+        source: 'export { redisLivePosts } from "../rotation/adapters/redisLivePosts.js";',
     },
     {
         rule: "the server imports the trigger handlers' event types",
         file: "src/server/requestBodies.ts",
-        source: 'export type { ModActionEvent } from "../triggers.js";',
+        source: 'export type { ModActionEvent } from "./triggers.js";',
     },
     {
         rule: "the server imports Devvit",
@@ -221,13 +179,13 @@ describe("architecture rules", (): void => {
 
 /** A transaction begun on the stored thread configs, as code holding configuration's ports would begin one. */
 const BEGIN_TRANSACTION = [
-    'import type { ConfigurationPorts } from "./configuration/index.js";',
-    "export async function write(ports: ConfigurationPorts): Promise<unknown> {",
-    "    return await ports.threadConfigStore.begin();",
+    'import type { ConfigurationPorts } from "../../configuration/index.js";',
+    'export async function write(threadConfigStore: ConfigurationPorts["threadConfigStore"]): Promise<unknown> {',
+    "    return await threadConfigStore.begin();",
     "}",
 ].join("\n");
 
-/** Read-only text built as a form field, as only src/shownText.ts may build it. */
+/** Read-only text built as a form field, as only src/ui/shared/shownText.ts may build it. */
 const DISABLED_PARAGRAPH =
     'export const LIST = { type: "paragraph", name: "list", label: "List", defaultValue: "a", disabled: true };';
 
@@ -238,26 +196,31 @@ describe("the change path and shown text rules", (): void => {
     it.for<SyntaxCase>([
         [
             "a transaction on the thread configs begun outside the change path",
-            "src/threads.ts",
+            "src/ui/threads/threads.ts",
             BEGIN_TRANSACTION,
             ["no-restricted-syntax"],
         ],
         [
             "the change path beginning one",
             "src/configuration/changePath.ts",
-            BEGIN_TRANSACTION.replace("./configuration/index.js", "./ports.js"),
+            BEGIN_TRANSACTION.replace("../../configuration/index.js", "./ports.js"),
             [],
         ],
-        ["src/shownText.ts beginning one", "src/shownText.ts", BEGIN_TRANSACTION, ["no-restricted-syntax"]],
         [
-            "a disabled paragraph built outside src/shownText.ts",
-            "src/threads.ts",
+            "src/ui/shared/shownText.ts beginning one",
+            "src/ui/shared/shownText.ts",
+            BEGIN_TRANSACTION,
+            ["no-restricted-syntax"],
+        ],
+        [
+            "a disabled paragraph built outside src/ui/shared/shownText.ts",
+            "src/ui/threads/threads.ts",
             DISABLED_PARAGRAPH,
             ["no-restricted-syntax"],
         ],
         [
-            "a disabled string built outside src/shownText.ts",
-            "src/statusForm.ts",
+            "a disabled string built outside src/ui/shared/shownText.ts",
+            "src/ui/status/statusForm.ts",
             DISABLED_PARAGRAPH.replace('"paragraph"', '"string"'),
             ["no-restricted-syntax"],
         ],
@@ -267,16 +230,16 @@ describe("the change path and shown text rules", (): void => {
             DISABLED_PARAGRAPH,
             ["no-restricted-syntax"],
         ],
-        ["src/shownText.ts building one", "src/shownText.ts", DISABLED_PARAGRAPH, []],
+        ["src/ui/shared/shownText.ts building one", "src/ui/shared/shownText.ts", DISABLED_PARAGRAPH, []],
         [
             "an identity select, which is disabled but not text",
-            "src/threadFieldLayouts.ts",
+            "src/ui/threads/fields/threadFieldLayouts.ts",
             DISABLED_PARAGRAPH.replace('"paragraph"', '"select"'),
             [],
         ],
         [
             "an editable paragraph",
-            "src/threadFieldLayouts.ts",
+            "src/ui/threads/fields/threadFieldLayouts.ts",
             DISABLED_PARAGRAPH.replace("disabled: true", "disabled: false"),
             [],
         ],

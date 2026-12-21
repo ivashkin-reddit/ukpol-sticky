@@ -1,5 +1,5 @@
 import type { UiResponse } from "@devvit/web/shared";
-import { forApps } from "../shownText.js";
+import { forApps } from "../ui/shared/shownText.js";
 
 // Which layout of a form's read-only text each Reddit client gets. The forms and their handlers never know the client:
 // they declare read-only text with shownText, which the web shows whole, and this edge lays it out again for the

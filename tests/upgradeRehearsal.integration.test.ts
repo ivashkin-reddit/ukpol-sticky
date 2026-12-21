@@ -1,10 +1,10 @@
 import { redis } from "@devvit/web/server";
 import { T3 as asPostId } from "@devvit/web/shared";
 import { describe, expect, vi } from "vitest";
-import { rotationPorts } from "../src/composition.js";
+import { rotationPorts } from "../src/composition/index.js";
 import type { ThreadConfig } from "../src/configuration/index.js";
 import { getThreadStatuses } from "../src/rotation/index.js";
-import { onAppInstall, onAppUpgrade, onRefreshCheck, onRefreshJob } from "../src/triggers.js";
+import { onAppInstall, onAppUpgrade, onRefreshCheck, onRefreshJob } from "../src/server/triggers.js";
 import { listRefreshCheckCrons, listRefreshJobs, submitPostAt } from "./support/devvitHarness.js";
 import { it as devvitIt } from "./support/devvitTest.js";
 import { freezeDate } from "./support/fakeClock.js";

@@ -5,7 +5,7 @@ import type { AlertLatch, NotifyModerators } from "../notifications/index.js";
 import type { NextRefreshReason } from "./domain/refreshRules.js";
 
 // What the rotation use cases need from outside the module. Adapters (adapters/) implement these, and the
-// composition root (src/composition.ts) wires them.
+// composition root (src/composition/index.ts) wires them.
 
 interface Ownership {
     readonly authorName: string;

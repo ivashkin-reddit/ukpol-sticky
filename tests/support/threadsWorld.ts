@@ -1,8 +1,8 @@
 import { vi } from "vitest";
-import { configurationPorts, rotationPorts } from "../../src/composition.js";
-import type { DevvitContext } from "../../src/composition.js";
+import type { Caller, Moderator } from "../../src/access/index.js";
+import { configurationPorts, rotationPorts } from "../../src/composition/index.js";
+import type { DevvitContext } from "../../src/composition/index.js";
 import type { ThreadConfig } from "../../src/configuration/index.js";
-import type { Caller, Moderator } from "../../src/moderators.js";
 import type { Posts } from "../../src/rotation/index.js";
 import { freezeTime } from "./fakeClock.js";
 import { createFakeConfigurationPorts } from "./fakeConfigurationPorts.js";
@@ -15,7 +15,7 @@ import type { FakeRotationPorts } from "./fakeRotationPorts.js";
 import type { FieldView } from "./formFields.js";
 
 // A threads request's world, for the threads handlers' tests: who asks, the stored thread configs, and regular-mt's live
-// post. A test file using it mocks composition.js's configurationPorts and rotationPorts, which it wires to the fakes.
+// post. A test file using it mocks composition/index.js's configurationPorts and rotationPorts, which it wires to the fakes.
 
 export const MANAGER: Moderator = { username: "mod_user", permissions: ["posts"] };
 export const WIKI_MOD: Moderator = { username: "wiki_mod", permissions: ["wiki"] };
@@ -68,7 +68,7 @@ function rotationWith(getPost: Posts["get"]): FakeRotationPorts {
     return rotation;
 }
 
-/** A request's context, from the caller, over the fakes the options describe, wired as composition.js's ports. */
+/** A request's context, from the caller, over the fakes the options describe, wired as composition/index.js's ports. */
 export function threadsWorld(options: ThreadsWorldOptions = {}): ThreadsWorld {
     freezeTime("2026-11-15T10:00:00Z");
     const { context } = createCallerContext(options.caller ?? { kind: "moderator", moderator: MANAGER });

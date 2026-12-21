@@ -1,6 +1,7 @@
 import path from "node:path";
 import { defineConfig } from "eslint/config";
 import { createConfig } from "eslint-plugin-boundaries/config";
+import { inboundElements, inboundPolicies, UI } from "./inbound.mjs";
 
 // Architecture, as AGENTS.md ("Architecture") describes it, enforced by eslint-plugin-boundaries: every file under
 // src and tests belongs to an element, and an import between elements is an error unless a policy below allows it.
@@ -9,20 +10,17 @@ import { createConfig } from "eslint-plugin-boundaries/config";
 // index.ts. A new module joins this list.
 const MODULE_ORDER = ["notifications", "changes", "highlights", "configuration", "rotation"];
 
+// Access is independent of the ordered managed-thread modules. Unregistered folders and loose files fail lint.
+const CAPABILITY = `src/@(access|${MODULE_ORDER.join("|")})`;
 /** @type {import("eslint-plugin-boundaries").ElementDescriptors} */
 const ELEMENTS = [
     // Devvit's context types, for adapters and the edge only.
     { type: "platform", pattern: "src/platform", partialMatch: false, exclusive: true },
     // Each module's pure rules, its adapters, and the rest of it: application code, ports and its index.ts.
-    { type: "domain", pattern: "src/*/domain", capture: ["module"], partialMatch: false },
-    { type: "adapters", pattern: "src/*/adapters", capture: ["module"], partialMatch: false },
-    // Devvit Web's HTTP server (src/server): the routes Devvit calls for triggers and scheduled tasks. Part of the edge;
-    // listed before "src/*" so it is not taken for a module.
-    { type: "edge", pattern: "src/server", partialMatch: false },
-    { type: "module", pattern: "src/*", capture: ["module"], partialMatch: false },
-    // The files directly under src: main.ts, the trigger handlers, observed.ts, and composition.ts, the only code that
-    // builds adapters. With src/server they are the edge.
-    { type: "edge", pattern: "src", partialMatch: false },
+    { type: "domain", pattern: `${CAPABILITY}/domain`, capture: ["module"], partialMatch: false },
+    { type: "adapters", pattern: `${CAPABILITY}/adapters`, capture: ["module"], partialMatch: false },
+    { type: "module", pattern: CAPABILITY, capture: ["module"], partialMatch: false },
+    ...inboundElements,
     { type: "tests", pattern: "tests", partialMatch: false },
 ];
 
@@ -56,16 +54,7 @@ const policies = [
             ],
         },
     },
-    // The edge (the composition root): any module's interface and adapters, Devvit's types, and the rest of the edge.
-    {
-        from: { element: { type: "edge" } },
-        allow: {
-            to: [
-                { element: { type: "module", fileInternalPath: INTERFACE } },
-                { element: { type: ["adapters", "edge", "platform"] } },
-            ],
-        },
-    },
+    ...inboundPolicies,
 ];
 
 // Between modules, imports point one way, to the index.ts of a module earlier in MODULE_ORDER. Domain code takes
@@ -106,7 +95,7 @@ policies.push(
             to: [
                 { element: { captured: SAME_MODULE } },
                 { element: { type: "module", fileInternalPath: INTERFACE } },
-                { element: { type: ["adapters", "edge", "platform", "tests"] } },
+                { element: { type: ["adapters", "composition", "server", ...UI, "platform", "tests"] } },
                 { module: { origin: ["external", "core"] } },
             ],
         },
@@ -116,7 +105,7 @@ policies.push(
 const ARCHITECTURE_FILES = ["src/**/*.ts", "tests/**/*.ts"];
 
 const CHANGE_PATH = "src/configuration/changePath.ts";
-const SHOWN_TEXT = "src/shownText.ts";
+const SHOWN_TEXT = "src/ui/shared/shownText.ts";
 
 /**
  * Only the change path writes the stored thread configs (INVARIANTS.md, "The change path writes every change"): a
@@ -137,7 +126,14 @@ const SHOWN_TEXT_RESTRICTION = {
     selector:
         "ObjectExpression:has(> Property[key.name='disabled'][value.raw='true']):has(> Property[key.name='type'][value.value=/^(?:paragraph|string)$/])",
     message:
-        "Build read-only text with shownText (src/shownText.ts): the UI route edge moves it into the description for the Reddit apps.",
+        "Build read-only text with shownText (src/ui/shared/shownText.ts): the UI route edge moves it into the description for the Reddit apps.",
+};
+
+// Handlers may receive request objects to wire ports, but must ask a capability to read its state.
+const UI_STORAGE_RESTRICTION = {
+    selector:
+        ":matches(MemberExpression[property.name=/^(redis|reddit|scheduler|threadConfigStore|journal|livePosts)$/], MemberExpression[computed=true][property.value=/^(redis|reddit|scheduler|threadConfigStore|journal|livePosts)$/], ObjectPattern > Property[key.name=/^(redis|reddit|scheduler|threadConfigStore|journal|livePosts)$/])",
+    message: "Use the owning capability's public read or command. Storage and Reddit clients stay behind its ports.",
 };
 
 export const architecture = defineConfig(
@@ -155,7 +151,17 @@ export const architecture = defineConfig(
         rules: { "no-restricted-syntax": ["error", CHANGE_PATH_RESTRICTION, SHOWN_TEXT_RESTRICTION] },
     },
     { files: [CHANGE_PATH], rules: { "no-restricted-syntax": ["error", SHOWN_TEXT_RESTRICTION] } },
-    { files: [SHOWN_TEXT], rules: { "no-restricted-syntax": ["error", CHANGE_PATH_RESTRICTION] } },
+    {
+        files: ["src/ui/**/*.ts"],
+        ignores: [SHOWN_TEXT, "**/*.test.ts"],
+        rules: {
+            "no-restricted-syntax": ["error", CHANGE_PATH_RESTRICTION, SHOWN_TEXT_RESTRICTION, UI_STORAGE_RESTRICTION],
+        },
+    },
+    {
+        files: [SHOWN_TEXT],
+        rules: { "no-restricted-syntax": ["error", CHANGE_PATH_RESTRICTION, UI_STORAGE_RESTRICTION] },
+    },
     {
         files: ARCHITECTURE_FILES,
         // eslint-plugin-boundaries resolves imports through eslint-module-utils, which reads this legacy setting.

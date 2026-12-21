@@ -1,7 +1,7 @@
 import { reddit, redis, scheduler } from "@devvit/web/server";
 import type { ScheduledCronJob, ScheduledJob } from "@devvit/web/server";
 import { vi } from "vitest";
-import type { RotationContext } from "../../src/composition.js";
+import type { RotationContext } from "../../src/composition/index.js";
 import { BACKUP_JOB_NAME } from "../../src/configuration/adapters/schedulerBackupJobs.js";
 import { REFRESH_CHECK_JOB_NAME, REFRESH_JOB_NAME } from "../../src/rotation/adapters/schedulerRefreshJobs.js";
 import type { ManagedPost } from "../../src/rotation/index.js";

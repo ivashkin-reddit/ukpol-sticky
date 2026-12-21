@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { HELP_TOPICS } from "../src/helpTopics.js";
-import type { HelpTopic } from "../src/helpTopics.js";
+import { HELP_TOPICS } from "../src/ui/help/helpTopics.js";
+import type { HelpTopic } from "../src/ui/help/helpTopics.js";
 
 // Each help topic summarises one README section, and names it: the README must still have it, in the topics' order.
 

@@ -1,9 +1,9 @@
 import { redis } from "@devvit/web/server";
 import { describe, expect } from "vitest";
-import { describeChanges } from "../src/changeText.js";
-import { changesPorts, rotationPorts } from "../src/composition.js";
+import { changesPorts, rotationPorts } from "../src/composition/index.js";
 import { forgetDeletedPost } from "../src/rotation/index.js";
-import { onPostDelete } from "../src/triggers.js";
+import { onPostDelete } from "../src/server/triggers.js";
+import { describeChanges } from "../src/ui/status/changeText.js";
 import { OWN_TEXT_ENTRY } from "./support/changeFixtures.js";
 import { HARNESS_CONTEXT } from "./support/devvitHarness.js";
 import { it as devvitIt } from "./support/devvitTest.js";

@@ -1,21 +1,24 @@
-import type { AddFormEvent } from "../addThread.js";
-import type { DeleteFormEvent } from "../deleteThread.js";
-import type { LivePostTextFormEvent } from "../editLivePostText.js";
-import type { TextFormEvent } from "../editTexts.js";
-import type { ThreadFormEvent } from "../editThread.js";
-import type { EndNowFormEvent } from "../endNow.js";
-import type { HelpFormEvent } from "../help.js";
-import { HELP_FIELDS } from "../helpForm.js";
-import type { ImportFormEvent, ImportSummaryFormEvent } from "../importThreads.js";
-import { PIN_FIELDS } from "../pinForm.js";
-import type { PinFormEvent, PinMenuEvent } from "../pinToSlot.js";
-import type { RotateNowFormEvent } from "../rotateNow.js";
-import type { StatusFormEvent } from "../status.js";
-import { STATUS_FORM_CHOICE } from "../statusForm.js";
-import { THREAD_FIELDS } from "../threadFields.js";
-import type { SettingsEvent } from "../threadSettings.js";
-import type { ThreadsFormEvent } from "../threads.js";
-import type { CommentCreateEvent, PostDeleteEvent, RefreshJobEvent } from "../triggers.js";
+import type { HelpFormEvent } from "../ui/help/index.js";
+import { HELP_FIELDS } from "../ui/help/index.js";
+import { PIN_FIELDS } from "../ui/pins/index.js";
+import type { PinFormEvent, PinMenuEvent } from "../ui/pins/index.js";
+import type { StatusFormEvent } from "../ui/status/index.js";
+import { STATUS_FORM_CHOICE } from "../ui/status/index.js";
+import type {
+    AddFormEvent,
+    DeleteFormEvent,
+    LivePostTextFormEvent,
+    TextFormEvent,
+    ThreadFormEvent,
+    EndNowFormEvent,
+    ImportFormEvent,
+    ImportSummaryFormEvent,
+    RotateNowFormEvent,
+    SettingsEvent,
+    ThreadsFormEvent,
+} from "../ui/threads/index.js";
+import { THREAD_FIELDS } from "../ui/threads/index.js";
+import type { CommentCreateEvent, PostDeleteEvent, RefreshJobEvent } from "./triggers.js";
 
 // Devvit Web delivers each trigger and task as a JSON body, which the server treats as untrusted input: each route
 // narrows its body to the handler's event, keeping a field only when it has the expected type. A missing or mistyped

@@ -2,7 +2,8 @@ import { describe, expect, it, vi } from "vitest";
 import { freezeDate } from "../../tests/support/fakeClock.js";
 import { createFakeDevvitContext } from "../../tests/support/fakeDevvitContext.js";
 import { silenceConsole } from "../../tests/support/silenceConsole.js";
-import type { DevvitContext } from "../composition.js";
+import type { DevvitContext } from "../composition/index.js";
+import { createApp } from "./app.js";
 import {
     onAppInstall,
     onAppUpgrade,
@@ -11,11 +12,10 @@ import {
     onPostDelete,
     onRefreshCheck,
     onRefreshJob,
-} from "../triggers.js";
-import type * as Triggers from "../triggers.js";
-import { createApp } from "./app.js";
+} from "./triggers.js";
+import type * as Triggers from "./triggers.js";
 
-vi.mock(import("../triggers.js"), (): Partial<typeof Triggers> => ({
+vi.mock(import("./triggers.js"), (): Partial<typeof Triggers> => ({
     onAppInstall: vi.fn<typeof onAppInstall>(),
     onAppUpgrade: vi.fn<typeof onAppUpgrade>(),
     onBackupJob: vi.fn<typeof onBackupJob>(),

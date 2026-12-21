@@ -1,5 +1,5 @@
 // Notifications: delivers moderator alerts. It knows nothing of managed threads; callers write each alert's text.
-// The composition root (src/composition.ts) picks the channel: adapters/modmail.ts today.
+// The composition root (src/composition/index.ts) picks the channel: adapters/modmail.ts today.
 
 /** A message to the subreddit's moderators about something they must act on. */
 export interface ModeratorAlert {

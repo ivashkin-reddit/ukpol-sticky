@@ -1,5 +1,5 @@
 import { describe, expect } from "vitest";
-import { FULL_GUIDE_URL } from "../src/helpTopics.js";
+import { FULL_GUIDE_URL } from "../src/ui/help/helpTopics.js";
 import { it as devvitIt } from "./support/devvitTest.js";
 import { createHarnessWorld } from "./support/harnessWorld.js";
 import { silenceConsole } from "./support/silenceConsole.js";

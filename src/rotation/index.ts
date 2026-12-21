@@ -1,6 +1,6 @@
 // Rotation: keeps each managed thread's live post current, publishing, rotating and retiring live posts on their
 // schedules and at their comment caps, and describes each thread config's state for the status. Its use cases take the
-// ports in ports.ts; src/composition.ts wires the adapters.
+// ports in ports.ts; src/composition/index.ts wires the adapters.
 
 export type { CheckFinding, NextRefreshReason } from "./domain/refreshRules.js";
 export type { AttentionReason } from "./domain/statusRules.js";
@@ -68,11 +68,13 @@ export type {
     ThreadStatuses,
 } from "./threadStatus.js";
 
+export { pendingReviews, threadsInProgress } from "./recoveryStatus.js";
+export type { WriteReview } from "./recoveryStatus.js";
 export { reconcileWrite } from "./reconcileWrite.js";
 
 export { heldUntil } from "./publicationWindow.js";
 
-export { expireAttribution, forgetDeletedNote, releaseDeletedPost } from "./deletions.js";
+export { cleanDeleted, maintainHistory } from "./historyMaintenance.js";
 
 export { preview, upcoming } from "./preview.js";
 export type { Preview } from "./preview.js";

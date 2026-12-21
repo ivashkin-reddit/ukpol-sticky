@@ -1,7 +1,7 @@
 import type { Change } from "./domain/changeRules.js";
 
 // What the changes use cases need from outside the module. Adapters (adapters/) implement these, and the composition
-// root (src/composition.ts) wires them.
+// root (src/composition/index.ts) wires them.
 
 /** Where the change history is kept. Adding a change also drops those no longer kept. */
 export interface ChangeHistoryStore {

@@ -4,7 +4,7 @@ import type { RotationPorts } from "./ports.js";
 import { requestThreadRefresh } from "./refreshSchedule.js";
 import type { SchedulePorts } from "./refreshSchedule.js";
 
-// What a saved change asks of rotation, through configuration's ThreadRefreshes port, which src/composition.ts wires
+// What a saved change asks of rotation, through configuration's ThreadRefreshes port, which src/composition/index.ts wires
 // to these: a refresh of a thread it changed, deleted threads forgotten, and a live post's own text forgotten before its
 // new body applies. A paused thread's refreshes stop through stopRefreshing (refreshSchedule.ts).
 

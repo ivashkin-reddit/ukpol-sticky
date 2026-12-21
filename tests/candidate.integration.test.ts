@@ -1,9 +1,9 @@
 import { redis } from "@devvit/web/server";
 import { describe, expect, vi } from "vitest";
-import { rotationPorts } from "../src/composition.js";
+import { rotationPorts } from "../src/composition/index.js";
 import type { ThreadConfig } from "../src/configuration/index.js";
 import { refreshThreadConfig, reconcileWrite } from "../src/rotation/index.js";
-import { onAppInstall, onAppUpgrade, onRefreshCheck, onRefreshJob } from "../src/triggers.js";
+import { onAppInstall, onAppUpgrade, onRefreshCheck, onRefreshJob } from "../src/server/triggers.js";
 import { listRefreshCheckCrons, listRefreshJobs, TEST_APP_SLUG, TEST_SUBREDDIT_ID } from "./support/devvitHarness.js";
 import { it as devvitIt } from "./support/devvitTest.js";
 import { freezeDate } from "./support/fakeClock.js";

@@ -1,9 +1,12 @@
 import type { UiResponse } from "@devvit/web/shared";
 import { Hono } from "hono";
 import type { Context } from "hono";
-import type { DevvitContext } from "../composition.js";
-import { observed } from "../observed.js";
-import type { SuccessLogging } from "../observed.js";
+import type { DevvitContext } from "../composition/index.js";
+import { layOutForClient, USER_AGENT_HEADER } from "./clientLayout.js";
+import { observed } from "./observed.js";
+import type { SuccessLogging } from "./observed.js";
+import { isJsonObject, readCommentCreateEvent, readPostDeleteEvent, readRefreshJobEvent } from "./requestBodies.js";
+import type { JsonObject } from "./requestBodies.js";
 import {
     onAppInstall,
     onAppUpgrade,
@@ -13,10 +16,7 @@ import {
     onPostDelete,
     onRefreshCheck,
     onRefreshJob,
-} from "../triggers.js";
-import { layOutForClient, USER_AGENT_HEADER } from "./clientLayout.js";
-import { isJsonObject, readCommentCreateEvent, readPostDeleteEvent, readRefreshJobEvent } from "./requestBodies.js";
-import type { JsonObject } from "./requestBodies.js";
+} from "./triggers.js";
 import { UI_ROUTES } from "./uiRoutes.js";
 import type { UiRoute } from "./uiRoutes.js";
 

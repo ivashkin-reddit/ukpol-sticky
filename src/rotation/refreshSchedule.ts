@@ -122,7 +122,7 @@ async function scheduleEnding(
  */
 async function scheduleRunning(config: ThreadConfig, failed: boolean, ports: SchedulePorts): Promise<void> {
     const configName = config.name;
-    const held = await heldUntil(configName, ports.journal);
+    const held = await heldUntil(configName, ports);
     if (held !== undefined && !Object.hasOwn(await ports.livePosts.handovers(), configName)) {
         await applyNextRefresh(
             config,

@@ -1,5 +1,5 @@
 import { describe, expect } from "vitest";
-import { THREAD_FIELDS } from "../src/threadFields.js";
+import { THREAD_FIELDS } from "../src/ui/threads/fields/threadFields.js";
 import { it as devvitIt } from "./support/devvitTest.js";
 import {
     managedWorld,

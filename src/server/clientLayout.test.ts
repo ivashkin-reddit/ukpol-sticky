@@ -1,6 +1,6 @@
 import type { Form, UiResponse } from "@devvit/web/shared";
 import { describe, expect, it, vi } from "vitest";
-import { shownText } from "../shownText.js";
+import { shownText } from "../ui/shared/shownText.js";
 import { clientOf, layOutForClient } from "./clientLayout.js";
 import type { Client } from "./clientLayout.js";
 

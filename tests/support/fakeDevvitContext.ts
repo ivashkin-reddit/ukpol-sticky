@@ -2,10 +2,16 @@ import type { RedditClient, RedisClient, SchedulerClient } from "@devvit/web/ser
 import type { T3 } from "@devvit/web/shared";
 import { vi } from "vitest";
 import type { Mock } from "vitest";
+import type { ModeratorEntry } from "../../src/access/adapters/redditModerators.js";
+import type { Caller } from "../../src/access/index.js";
 import type { HistoryEditTransaction } from "../../src/changes/adapters/redisChangeHistory.js";
-import type { ConfigurationContext, DevvitContext, RotationContext } from "../../src/composition.js";
+import type {
+    ConfigurationContext,
+    DevvitContext,
+    RotationContext,
+    ModeratorsContext,
+} from "../../src/composition/index.js";
 import type { ConfigTransaction } from "../../src/configuration/adapters/redisConfigStore.js";
-import type { Caller, ModeratorEntry, ModeratorsContext } from "../../src/moderators.js";
 import type { LockReleaseTransaction } from "../../src/rotation/adapters/redisThreadLocks.js";
 import type { FakeRedditPost } from "./fakePosts.js";
 

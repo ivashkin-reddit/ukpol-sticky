@@ -75,7 +75,7 @@ function readOnce<Value>(read: (key: string) => Promise<Value>): (key: string) =
 
 /**
  * The subreddit's highlights through Devvit's Reddit API. An ID that is not a post's (t3_) is rejected first. The
- * subreddit, and each post, is read from Reddit once per adapter, which src/composition.ts builds for each request or
+ * subreddit, and each post, is read from Reddit once per adapter, which src/composition/index.ts builds for each request or
  * job: a pin otherwise read the subreddit up to four times, about 100 ms each.
  */
 export function redditHighlights(context: RedditHighlightsContext): Highlights {

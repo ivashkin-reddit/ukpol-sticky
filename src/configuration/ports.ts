@@ -3,7 +3,7 @@ import type { AlertLatch, NotifyModerators } from "../notifications/index.js";
 import type { ThreadConfig } from "./domain/threadConfig.js";
 
 // What the configuration use cases need from outside the module. Adapters (adapters/) implement these, and the
-// composition root (src/composition.ts) wires them.
+// composition root (src/composition/index.ts) wires them.
 
 /** One revision of the config page. */
 export interface ConfigPageRevision {
@@ -156,7 +156,7 @@ export interface RetirementRecord {
 }
 
 /**
- * What a saved change asks of rotation; rotation implements it, wired in src/composition.ts, so configuration never
+ * What a saved change asks of rotation; rotation implements it, wired in src/composition/index.ts, so configuration never
  * imports rotation.
  */
 export interface ThreadRefreshes {

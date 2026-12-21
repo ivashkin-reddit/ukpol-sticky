@@ -48,7 +48,7 @@ A release must read the thread configs and backup documents earlier releases wro
 
 Fresh installs mark existing migrations as complete before restore. Upgrades run pending steps in order. A failed step stays pending for the hourly check. Record completion only after its work succeeds. The move from `stickymgr/config` must survive a retry without reading its own notice as YAML or losing the last applicable revision.
 
-**Implementation** · [triggers.ts](src/triggers.ts) · [backupFormat.ts](src/configuration/domain/backupFormat.ts) · [retirement.ts](src/configuration/retirement.ts) · [migrations.ts](src/configuration/migrations.ts)
+**Implementation** · [triggers.ts](src/server/triggers.ts) · [backupFormat.ts](src/configuration/domain/backupFormat.ts) · [retirement.ts](src/configuration/retirement.ts) · [migrations.ts](src/configuration/migrations.ts)
 
 <details>
 <summary>Evidence and regression tests</summary>
@@ -96,7 +96,7 @@ Reject a change that would start an eleventh thread. A migration may reveal more
 
 Bind edits to the thread the form opened. Compare the expected fingerprint with the watched version. On conflict show the latest values for untouched fields, retain the moderator’s own changes and call out overlapping edits. Require another intentional save. A validation error must keep the original version token, or a retry can silently accept a concurrent edit. Import also binds the source text and the **whole** stored list to the preview. A change to either requires review again.
 
-**Implementation** · [changePath.ts](src/configuration/changePath.ts) · [threadMerge.ts](src/threadMerge.ts) · [importing.ts](src/configuration/importing.ts)
+**Implementation** · [changePath.ts](src/configuration/changePath.ts) · [threadMerge.ts](src/ui/threads/fields/threadMerge.ts) · [importing.ts](src/configuration/importing.ts)
 
 <details>
 <summary>Evidence and regression tests</summary>
@@ -194,13 +194,13 @@ Plain deletion removes the config and releases tracking. It leaves the existing 
 
 **End it first** commits the end without racing its own refresh. If End now cannot acquire the lock, request a refresh unless an immediate one exists. A failed or deferred ending leaves the config in place. After a successful ending, delete only the exact ended version that was confirmed. A concurrent edit or restart wins.
 
-**Implementation** · [lifecycle.ts](src/rotation/lifecycle.ts) · [threadChange.ts](src/configuration/domain/threadChange.ts) · [deleteForm.ts](src/deleteForm.ts) · [deleteThread.ts](src/deleteThread.ts)
+**Implementation** · [lifecycle.ts](src/rotation/lifecycle.ts) · [threadChange.ts](src/configuration/domain/threadChange.ts) · [deleteForm.ts](src/ui/threads/lifecycle/deleteForm.ts) · [deleteThread.ts](src/ui/threads/lifecycle/deleteThread.ts)
 
 <details>
 <summary>Evidence and regression tests</summary>
 
 - [lifecycle.endNow.test.ts](src/rotation/lifecycle.endNow.test.ts): "deletes nothing when the ending did not finish"
-- [deleteThread.test.ts](src/deleteThread.test.ts): "refuses a plain delete of an ended thread whose live post is still to end, which the form does not offer"
+- [deleteThread.test.ts](src/ui/threads/lifecycle/deleteThread.test.ts): "refuses a plain delete of an ended thread whose live post is still to end, which the form does not offer"
 - [threadChange.end.test.ts](src/configuration/domain/threadChange.end.test.ts): "ends the thread, clears its sunset, saves its final note, and asks for no refresh: its maker ends the live post"
 - [lifecycle.integration.test.ts](tests/lifecycle.integration.test.ts): "ends a thread, then deletes it, once when delivered twice"
 - [lifecycle.integration.test.ts](tests/lifecycle.integration.test.ts): "keeps a thread another moderator started again during End it first"
@@ -307,7 +307,7 @@ Record each hourly run before repairs. Keep an eight-day window and derive gaps 
 
 **Delivery boundary.** Snapshot prior hourly IDs, register the replacement and only then cancel superseded IDs. Rejection leaves the old registration intact. A subsequent refresh can restart it, provided a refresh runs. Verify the next real minute-43 run after an upgrade. A successful scheduling call alone is insufficient.
 
-**Implementation** · [redisRefreshCheckRuns.ts](src/rotation/adapters/redisRefreshCheckRuns.ts) · [refreshCheck.ts](src/rotation/refreshCheck.ts) · [triggers.ts](src/triggers.ts)
+**Implementation** · [redisRefreshCheckRuns.ts](src/rotation/adapters/redisRefreshCheckRuns.ts) · [refreshCheck.ts](src/rotation/refreshCheck.ts) · [triggers.ts](src/server/triggers.ts)
 
 <details>
 <summary>Evidence and regression tests</summary>
@@ -343,17 +343,17 @@ Declare display text with `shownText`. On the web give the paragraph enough line
 
 Tests check the returned form structure. Check actual desktop and phone rendering with long lists and long values before relying on a layout change.
 
-**Implementation** · [shownText.ts](src/shownText.ts) · [clientLayout.ts](src/server/clientLayout.ts) · [app.ts](src/server/app.ts) · [eslint/architecture.mjs](eslint/architecture.mjs)
+**Implementation** · [shownText.ts](src/ui/shared/shownText.ts) · [clientLayout.ts](src/server/clientLayout.ts) · [app.ts](src/server/app.ts) · [eslint/architecture.mjs](eslint/architecture.mjs)
 
 <details>
 <summary>Evidence and regression tests</summary>
 
-- [shownText.test.ts](src/shownText.test.ts): "is shownText's, or an identity select, on the %s form"
-- [shownText.apps.test.ts](src/shownText.apps.test.ts): "keeps no read-only text field, and every other field, on the %s form"
+- [shownText.test.ts](src/ui/shared/shownText.test.ts): "is shownText's, or an identity select, on the %s form"
+- [shownText.apps.test.ts](src/ui/shared/shownText.apps.test.ts): "keeps no read-only text field, and every other field, on the %s form"
 - [clientLayout.test.ts](src/server/clientLayout.test.ts): "moves read-only text into the description for %s"
 - [clientLayout.integration.test.ts](tests/clientLayout.integration.test.ts): "gives the help topic in the description to %s"
-- [architecture.test.ts](tests/architecture.test.ts): "a disabled paragraph built outside src/shownText.ts"
-- [statusForm.lists.test.ts](src/statusForm.lists.test.ts): "shows every line of a long list"
+- [architecture.test.ts](tests/architecture.test.ts): "a disabled paragraph built outside src/ui/shared/shownText.ts"
+- [statusForm.lists.test.ts](src/ui/status/statusForm.lists.test.ts): "shows every line of a long list"
 
 </details>
 
@@ -390,17 +390,17 @@ Serve only the POST routes declared in the manifest. An unknown path or method r
 
 Match the request user ID against the current subreddit’s moderator listing before reading managed data. A moderator with no permissions can still open Status and Help. Require Everything or Posts again on every management request. Status must never repair state, schedule work or alert moderators.
 
-**Implementation** · [moderators.ts](src/moderators.ts) · [threadAccess.ts](src/threadAccess.ts) · [status.ts](src/status.ts)
+**Implementation** · [authoriseManager.ts](src/access/authoriseManager.ts) · [redditModerators.ts](src/access/adapters/redditModerators.ts) · [threadAccess.ts](src/ui/threads/forms/threadAccess.ts) · [status.ts](src/ui/status/status.ts)
 
 <details>
 <summary>Evidence and regression tests</summary>
 
-- [moderators.test.ts](src/moderators.test.ts): "identifies a moderator by the request's user ID, with their name and permissions from the listing"
-- [moderators.test.ts](src/moderators.test.ts): "does not take an entry with the caller's name but another user ID for theirs"
-- [threads.test.ts](src/threads.test.ts): "refuses %s to a caller who is not a moderator, before reading anything"
-- [threads.test.ts](src/threads.test.ts): "refuses %s to a moderator without the Everything or Posts permission, before reading anything"
-- [pinToSlot.test.ts](src/pinToSlot.test.ts): "refuses a caller who is not a moderator before reading anything"
-- [status.test.ts](src/status.test.ts): "refuses a caller who is not a moderator before looking anything up"
+- [redditModerators.test.ts](src/access/adapters/redditModerators.test.ts): "identifies a moderator by the request's user ID, with their name and permissions from the listing"
+- [redditModerators.test.ts](src/access/adapters/redditModerators.test.ts): "does not take an entry with the caller's name but another user ID for theirs"
+- [threads.test.ts](src/ui/threads/threads.test.ts): "refuses %s to a caller who is not a moderator, before reading anything"
+- [threads.test.ts](src/ui/threads/threads.test.ts): "refuses %s to a moderator without the Everything or Posts permission, before reading anything"
+- [pinToSlot.test.ts](src/ui/pins/pinToSlot.test.ts): "refuses a caller who is not a moderator before reading anything"
+- [status.test.ts](src/ui/status/status.test.ts): "refuses a caller who is not a moderator before looking anything up"
 - [threadStatus.test.ts](src/rotation/threadStatus.test.ts): "reads a thread config's live post, comments against its cap, refresh status and handover, and only reads"
 
 </details>
@@ -409,13 +409,13 @@ Match the request user ID against the current subreddit’s moderator listing be
 
 Narrow request data from `unknown`. Treat even disabled fields as input. Check target IDs against this subreddit, the live post against the current mapping, actions against the thread’s current state and revision IDs against the backup page’s recent list. Page names are fixed. Check paste size before parsing YAML and refuse anchors and aliases. A fingerprint identifies a version and grants no permissions.
 
-**Implementation** · [requestBodies.ts](src/server/requestBodies.ts) · [threadTokens.ts](src/threadTokens.ts)
+**Implementation** · [requestBodies.ts](src/server/requestBodies.ts) · [threadTokens.ts](src/ui/threads/fields/threadTokens.ts)
 
 <details>
 <summary>Evidence and regression tests</summary>
 
 - [requestBodies.threads.test.ts](src/server/requestBodies.threads.test.ts): "read every field of %s mistyped body as absent"
-- [threadTokens.test.ts](src/threadTokens.test.ts): "read %s as no thread"
+- [threadTokens.test.ts](src/ui/threads/fields/threadTokens.test.ts): "read %s as no thread"
 - [lifecycle.rotateNow.test.ts](src/rotation/lifecycle.rotateNow.test.ts): "rotates nothing, and reads no post, when the live post is no longer the one the form showed"
 - [importing.test.ts](src/configuration/importing.test.ts): "reads only a revision the backup page lists"
 - [importing.test.ts](src/configuration/importing.test.ts): "refuses a paste over 500,000 characters before parsing it"
@@ -426,7 +426,7 @@ Narrow request data from `unknown`. Treat even disabled fields as input. Check t
 
 Log an unexpected failure through `observed`, with the handler and elapsed time. Return a fixed failure response. Keep stack traces and raw exceptions out of HTTP responses. Validation feedback and the authorised moderator’s refresh status have their own wording.
 
-**Implementation** · [observed.ts](src/observed.ts) · [app.ts](src/server/app.ts)
+**Implementation** · [observed.ts](src/server/observed.ts) · [app.ts](src/server/app.ts)
 
 <details>
 <summary>Evidence and regression tests</summary>
@@ -440,7 +440,7 @@ Log an unexpected failure through `observed`, with the handler and elapsed time.
 
 On a replay, compare the intended effect with current state. Recognise a completed change, validate the original post and make recorded steps resumable. Test the second delivery after success and the next delivery after interruption. The publication gap described under handovers is a separate risk.
 
-**Implementation** · [changePath.ts](src/configuration/changePath.ts) · [triggers.ts](src/triggers.ts)
+**Implementation** · [changePath.ts](src/configuration/changePath.ts) · [triggers.ts](src/server/triggers.ts)
 
 **Replay tests** · [routes](tests/routes.integration.test.ts) · [management](tests/management.integration.test.ts) · [threads routes](tests/threadRoutes.integration.test.ts) · [lifecycle](tests/lifecycle.integration.test.ts)
 
@@ -462,7 +462,7 @@ On a post deletion, release its live mapping, comment cap and affected handover 
 
 Use the thread name and ID for a known app post. Capture the thread name for each managed post in a pin change while its ID is still known. Fall back to `[deleted post t3_456]` for other or unidentified posts. Never infer authorship from a title. Retry a conflicting write against fresh history so concurrent deletions cannot restore one another’s titles.
 
-**Implementation** · [deletedPost.ts](src/changes/domain/deletedPost.ts) · [redisChangeHistory.ts](src/changes/adapters/redisChangeHistory.ts) · [pinToSlot.ts](src/highlights/pinToSlot.ts) · [rotation.ts](src/rotation/rotation.ts) · [changeText.ts](src/changeText.ts)
+**Implementation** · [deletedPost.ts](src/changes/domain/deletedPost.ts) · [redisChangeHistory.ts](src/changes/adapters/redisChangeHistory.ts) · [pinToSlot.ts](src/highlights/pinToSlot.ts) · [rotation.ts](src/rotation/rotation.ts) · [changeText.ts](src/ui/status/changeText.ts)
 
 <details>
 <summary>Evidence and regression tests</summary>

@@ -1,6 +1,6 @@
 // Thread configuration: the managed threads moderators define, each change to them made through one checked
 // transaction, backed up to a mod-only wiki page, restored from it after a reinstall, and imported from it or a paste;
-// and the 2.0.0 upgrade that retired the config page. Its use cases take the ports in ports.ts; src/composition.ts
+// and the 2.0.0 upgrade that retired the config page. Its use cases take the ports in ports.ts; src/composition/index.ts
 // wires the adapters.
 
 export { catchUpBackup, LISTED_REVISIONS, listBackupRevisions, writeBackup } from "./backup.js";
@@ -67,6 +67,6 @@ export { inspectRecovery } from "./restore.js";
 export type { RecoveryState } from "./restore.js";
 export { CONFIG_PAGE_NOTICE_START, configPageNotice, retireConfigPage } from "./retirement.js";
 export { checkRunningCount } from "./runningCount.js";
-export { getThreadConfigs } from "./storedConfigs.js";
+export { getThreadConfigs, readForManagement } from "./storedConfigs.js";
 export { getThreadConfigsStatus } from "./threadConfigsStatus.js";
 export type { BackupStatus, ThreadConfigsStatus } from "./threadConfigsStatus.js";

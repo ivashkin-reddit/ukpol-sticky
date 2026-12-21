@@ -6,7 +6,6 @@ import type {
     OnPostDeleteRequest,
 } from "@devvit/web/shared";
 import { describe, expect, expectTypeOf, it } from "vitest";
-import type { CommentCreateEvent, PostDeleteEvent, RefreshJobEvent } from "../triggers.js";
 import {
     isJsonObject,
     readCommentCreateEvent,
@@ -15,6 +14,7 @@ import {
     readStatusFormEvent,
 } from "./requestBodies.js";
 import type { JsonObject } from "./requestBodies.js";
+import type { CommentCreateEvent, PostDeleteEvent, RefreshJobEvent } from "./triggers.js";
 
 // Unit tests run in milliseconds; a second is far beyond any legitimate run.
 const TEST_OPTIONS = { timeout: 1000 };

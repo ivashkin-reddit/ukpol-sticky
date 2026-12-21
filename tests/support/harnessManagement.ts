@@ -1,13 +1,13 @@
 import type { ScheduledJob } from "@devvit/web/server";
 import { vi } from "vitest";
 import type { Change } from "../../src/changes/index.js";
-import { changesPorts, configurationPorts, rotationPorts } from "../../src/composition.js";
-import type { DevvitContext } from "../../src/composition.js";
+import { changesPorts, configurationPorts, rotationPorts } from "../../src/composition/index.js";
+import type { DevvitContext } from "../../src/composition/index.js";
 import { fingerprint } from "../../src/configuration/index.js";
 import type { ThreadConfig } from "../../src/configuration/index.js";
-import { settingsValuesOf, THREAD_FIELDS } from "../../src/threadFields.js";
-import { settingsFieldFingerprints } from "../../src/threadMerge.js";
-import { livePostToken, threadToken } from "../../src/threadTokens.js";
+import { settingsValuesOf, THREAD_FIELDS } from "../../src/ui/threads/fields/threadFields.js";
+import { settingsFieldFingerprints } from "../../src/ui/threads/fields/threadMerge.js";
+import { livePostToken, threadToken } from "../../src/ui/threads/fields/threadTokens.js";
 import { listRefreshJobs, submitPostAt } from "./devvitHarness.js";
 import { freezeDate } from "./fakeClock.js";
 import { createHarnessWorld } from "./harnessWorld.js";

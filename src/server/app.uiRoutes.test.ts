@@ -3,30 +3,30 @@ import { describe, expect, it, vi } from "vitest";
 import { freezeDate } from "../../tests/support/fakeClock.js";
 import { createFakeDevvitContext } from "../../tests/support/fakeDevvitContext.js";
 import { silenceConsole } from "../../tests/support/silenceConsole.js";
-import type { DevvitContext } from "../composition.js";
-import { onHelpForm, onHelpMenu } from "../help.js";
-import type * as Help from "../help.js";
-import { onPinForm, onPinMenu } from "../pinToSlot.js";
-import type * as PinToSlot from "../pinToSlot.js";
-import { shownText } from "../shownText.js";
-import { onStatusForm, onStatusMenu } from "../status.js";
-import type * as Status from "../status.js";
+import type { DevvitContext } from "../composition/index.js";
+import { onHelpForm, onHelpMenu } from "../ui/help/help.js";
+import type * as Help from "../ui/help/help.js";
+import { onPinForm, onPinMenu } from "../ui/pins/pinToSlot.js";
+import type * as PinToSlot from "../ui/pins/pinToSlot.js";
+import { shownText } from "../ui/shared/shownText.js";
+import { onStatusForm, onStatusMenu } from "../ui/status/status.js";
+import type * as Status from "../ui/status/status.js";
 import { createApp } from "./app.js";
 import { USER_AGENT_HEADER } from "./clientLayout.js";
 
 // The routes for moderators' actions in Reddit's UI: the status's, help's and Pin to slot's menu items and forms.
 
-vi.mock(import("../help.js"), (): Partial<typeof Help> => ({
+vi.mock(import("../ui/help/help.js"), (): Partial<typeof Help> => ({
     onHelpForm: vi.fn<typeof onHelpForm>(),
     onHelpMenu: vi.fn<typeof onHelpMenu>(),
 }));
 
-vi.mock(import("../pinToSlot.js"), (): Partial<typeof PinToSlot> => ({
+vi.mock(import("../ui/pins/pinToSlot.js"), (): Partial<typeof PinToSlot> => ({
     onPinForm: vi.fn<typeof onPinForm>(),
     onPinMenu: vi.fn<typeof onPinMenu>(),
 }));
 
-vi.mock(import("../status.js"), (): Partial<typeof Status> => ({
+vi.mock(import("../ui/status/status.js"), (): Partial<typeof Status> => ({
     onStatusForm: vi.fn<typeof onStatusForm>(),
     onStatusMenu: vi.fn<typeof onStatusMenu>(),
 }));

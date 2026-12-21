@@ -170,7 +170,7 @@ export const strictness = defineConfig({
                     //   blocked: the types are Devvit's, and the UI route edge must hand Devvit a Form of exactly
                     //     them; a readonly copy could not be handed back without a cast.
                     //   fix: Devvit types forms and UI responses as readonly; then delete these entries.
-                    //   until: the rule passes src/shownText.ts and src/server/clientLayout.ts without them.
+                    //   until: the rule passes src/ui/shared/shownText.ts and src/server/clientLayout.ts without them.
                     {
                         from: "package",
                         package: "@devvit/shared-types",

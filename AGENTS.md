@@ -11,14 +11,18 @@ This checkout is the **Devvit Web** version of `ukpol-megabot`. Moderators use R
 
 ## Request path
 
-1. [devvit.json](devvit.json) declares each internal POST. [app.ts](src/server/app.ts) serves triggers and scheduled tasks through [triggers.ts](src/triggers.ts), and menus and forms through [uiRoutes.ts](src/server/uiRoutes.ts). Register a new route in the manifest, matching route list and [manifest test](tests/devvitConfig.test.ts).
-2. [requestContext.ts](src/server/requestContext.ts) builds the context per request. Narrow JSON from `unknown` in [requestBodies.ts](src/server/requestBodies.ts). Each moderator handler must verify the caller before reading managed data. Use [identifyCaller](src/moderators.ts) for Status and Help, `authoriseManager` for thread management and Pin to slot. An empty permissions list can belong to a real moderator.
-3. Handlers call use cases through ports built in [composition.ts](src/composition.ts). Read each Reddit post and subreddit once per request where possible. Keep caches request-local and run independent calls together. Await required work before responding. Schedule durable background work explicitly, as for `WriteBackupPage`.
-4. [observed.ts](src/observed.ts) records unexpected failures. Keep responses free of internal details. Use failures-only observation for high-volume events, with the use case logging the action it actually took.
+1. [devvit.json](devvit.json) declares each internal POST. [app.ts](src/server/app.ts) serves triggers and scheduled tasks through [triggers.ts](src/server/triggers.ts), and menus and forms through [uiRoutes.ts](src/server/uiRoutes.ts). Register a new route in the manifest, matching route list and [manifest test](tests/devvitConfig.test.ts).
+2. [requestContext.ts](src/server/requestContext.ts) builds the context per request. Narrow JSON from `unknown` in [requestBodies.ts](src/server/requestBodies.ts). Each moderator handler must verify the caller before reading managed data. Use the [caller lookup](src/access/ports.ts) for Status and Help, `authoriseManager` for thread management and Pin to slot. An empty permissions list can belong to a real moderator.
+3. Handlers call use cases through ports built in [the composition root](src/composition/index.ts). Read each Reddit post and subreddit once per request where possible. Keep caches request-local and run independent calls together. Await required work before responding. Schedule durable background work explicitly, as for `WriteBackupPage`.
+4. [observed.ts](src/server/observed.ts) records unexpected failures. Keep responses free of internal details. Use failures-only observation for high-volume events, with the use case logging the action it actually took.
 
 ## Architecture
 
-There is one domain, managed threads. Imports between modules go only through an earlier module’s `index.ts`, in this order.
+> A capability-aligned modular monolith, using domain-driven design for module boundaries and hexagonal architecture for internal separation of concerns.
+
+The [contributor guide](CONTRIBUTING.md#architecture) maps the request and import directions. Keep a single bounded context for managed threads. Give each rule one owner. Keep `src/` free of loose files.
+
+[Access](src/access/index.ts) is independent. The [Reddit adapter](src/access/adapters/redditModerators.ts) identifies the caller and the [permission rule](src/access/domain/permissions.ts) decides whether they may manage posts. Among the remaining capabilities, imports go only through an earlier module’s `index.ts`, in this order.
 
 | Module                                      | Owns                                                                |
 | ------------------------------------------- | ------------------------------------------------------------------- |
@@ -30,21 +34,23 @@ There is one domain, managed threads. Imports between modules go only through an
 
 Keep pure decisions in the owning module’s `domain/`. Its root holds use cases and `ports.ts`. Add Devvit calls behind an adapter with the smallest context it needs from [platform](src/platform/index.ts). Wire the adapter only in composition. A single implementation still belongs behind its port.
 
-When an earlier module needs a later one, the caller owns the port. Highlights takes `ManagedPostLock` from rotation. Configuration takes `ThreadRefreshes` from rotation. Rotation saves endings through `ThreadConfigChanges` and the same configuration change path as moderators. Follow those examples to avoid import cycles. Update [boundaries](eslint/architecture.mjs) and [their tests](tests/architecture.test.ts) together.
+When an earlier module needs a later one, the caller owns the port. Highlights takes `ManagedPostLock` from rotation. Configuration takes `ThreadRefreshes` from rotation. Rotation saves endings through `ThreadConfigChanges` and the same configuration change path as moderators. Follow those examples to avoid import cycles. Domain imports from other capabilities are type-only. Update [capability rules](eslint/architecture.mjs) and [their tests](tests/architecture.test.ts) together.
+
+Treat the [server](src/server/) and [menus](src/ui/) as inbound adapters. Server routes use each menu’s `index.ts`. Thread actions use forms and fields. Shared rendering must stay independent of workflows. Only [composition](src/composition/index.ts) builds outbound adapters. Use the owning capability’s public queries for stored data. Register inbound dependencies in [the UI and server rules](eslint/inbound.mjs) with [positive and negative examples](tests/inboundArchitecture.test.ts).
 
 ## Form wording
 
-For a changed field or action, update the form, [prompts](src/fieldPrompts.ts), [Help](src/helpTopics.ts) and the README together. Say what saving does in at most three short sentences. Name the next form when a choice opens one. Preserve Help’s exact section names and order in the README.
+For a changed field or action, update the form, [prompts](src/ui/shared/fieldPrompts.ts), [Help](src/ui/help/helpTopics.ts) and the README together. Say what saving does in at most three short sentences. Name the next form when a choice opens one. Preserve Help’s exact section names and order in the README.
 
-- Register new forms in `EVERY_FORM` in [formViews.ts](tests/support/formViews.ts). Use [shownText](src/shownText.ts) for display text. [clientLayout.ts](src/server/clientLayout.ts) moves it to the description for native clients. Cut a single oversized error, never the list. Check long forms on desktop and mobile, including iOS.
-- Read disabled selects through [threadTokens.ts](src/threadTokens.ts) as untrusted input. Revalidate the current thread, post, allowed action or backup revision. Reddit sends a blank number as 0. Keep 0 available to mean unset on optional numeric inputs.
-- Keep the form’s original values available for [conflict merging](src/threadMerge.ts). A redisplayed form must retain the moderator’s edits while exposing concurrent changes. Check a stale submission as well as a second delivery of a successful one.
+- Register new forms in `EVERY_FORM` in [formViews.ts](tests/support/formViews.ts). Use [shownText](src/ui/shared/shownText.ts) for display text. [clientLayout.ts](src/server/clientLayout.ts) moves it to the description for native clients. Cut a single oversized error, never the list. Check long forms on desktop and mobile, including iOS.
+- Read disabled selects through [threadTokens.ts](src/ui/threads/fields/threadTokens.ts) as untrusted input. Revalidate the current thread, post, allowed action or backup revision. Reddit sends a blank number as 0. Keep 0 available to mean unset on optional numeric inputs.
+- Keep the form’s original values available for [conflict merging](src/ui/threads/fields/threadMerge.ts). A redisplayed form must retain the moderator’s edits while exposing concurrent changes. Check a stale submission as well as a second delivery of a successful one.
 
 ## Changing a thread config
 
 1. Update `ThreadConfig` and the Ajv schema in [threadConfig.ts](src/configuration/domain/threadConfig.ts), [field checks](src/configuration/domain/threadConfigChecks.ts) and any [whole-list rules](src/configuration/domain/listProblems.ts). An empty YAML value becomes null. Reflect allowed nulls in the type. An enum can exclude null.
 2. Check [normalisation](src/configuration/domain/withoutUnset.ts), [change planning](src/configuration/domain/threadChange.ts), [history](src/configuration/domain/changeEntry.ts) and [backup order](src/configuration/domain/backupFormat.ts). Preserve an older stored list and backup in tests if the format changes.
-3. Carry the setting through [fields](src/threadFields.ts), [layouts](src/threadFieldLayouts.ts), [settings](src/threadSettings.ts) and the relevant form reader. Test a save that edits a different field. Rebuilding a thread from a partial form must preserve hidden settings, notes and lifecycle flags.
+3. Carry the setting through [fields](src/ui/threads/fields/threadFields.ts), [layouts](src/ui/threads/fields/threadFieldLayouts.ts), [settings](src/ui/threads/fields/threadSettings.ts) and the relevant form reader. Test a save that edits a different field. Rebuilding a thread from a partial form must preserve hidden settings, notes and lifecycle flags.
 4. Update the prompt, topic, guide and YAML examples. Exercise preview, commit and a backup round trip. Keep [changeThreadConfigs](src/configuration/changePath.ts) the sole writer. Verify no-op, conflicting and repeated saves.
 
 ## Rotations finish after failures
@@ -64,9 +70,9 @@ When changing scheduling, distinguish per-thread jobs from the hourly registrati
 - Settings, backup state and migration progress live in [configuration adapters](src/configuration/adapters/). The original `stickymgr/config` and its revision markers still matter to upgrades. `stickymgr/backup` holds the mod-only YAML history.
 - [Rotation adapters](src/rotation/adapters/) own applied versions, pins, live posts, own-text markers, pending work, locks, refresh records and old records still needed for upgrade.
 - Keep `PendingRedditWrites`, `PublicationWindow:`, `PendingDeletionIds`, `DeletedPost:` and the `hold` refresh reason in the live-state inventory. Exercise cleanup on an idle installation and keep raw records out of errors.
-- [Change history](src/changes/adapters/redisChangeHistory.ts) uses a sorted set. Route new post references through [deletion cleanup](src/changes/domain/deletedPost.ts). Test that the stored title disappears and Status retains only the appropriate thread name or deletion label and ID. [Composition](src/composition.ts) names the alert latches.
+- [Change history](src/changes/adapters/redisChangeHistory.ts) uses a sorted set. Route new post references through [deletion cleanup](src/changes/domain/deletedPost.ts). Test that the stored title disappears and Status retains only the appropriate thread name or deletion label and ID. [Composition](src/composition/index.ts) names the alert latches.
 
-A rename or incompatible schema needs a migration. Append a stable ID to `migrationsFor` in [triggers.ts](src/triggers.ts). Keep previous IDs in order. Exercise an old installation, a failure and retry, and a fresh install. Check [earlier release fixtures](tests/earlierReleases.integration.test.ts). Never change the inventory alone to silence a failure.
+A rename or incompatible schema needs a migration. Append a stable ID to `migrationsFor` in [triggers.ts](src/server/triggers.ts). Keep previous IDs in order. Exercise an old installation, a failure and retry, and a fresh install. Check [earlier release fixtures](tests/earlierReleases.integration.test.ts). Never change the inventory alone to silence a failure.
 
 ## Tests and dependencies
 

@@ -1,5 +1,5 @@
 import { context, reddit, redis, scheduler } from "@devvit/web/server";
-import type { DevvitContext } from "../composition.js";
+import type { DevvitContext } from "../composition/index.js";
 
 /**
  * The Devvit context of the request being served: Devvit Web's clients, which act for the request's installation, and

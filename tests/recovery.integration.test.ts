@@ -1,6 +1,6 @@
 import type { UiResponse } from "@devvit/web/shared";
 import { describe, expect } from "vitest";
-import { onImportForm, onImportSummaryForm } from "../src/importThreads.js";
+import { onImportForm, onImportSummaryForm } from "../src/ui/threads/imports/importThreads.js";
 import { it as devvitIt } from "./support/devvitTest.js";
 import { fieldNamed } from "./support/formFields.js";
 import { readStoredThreadConfigs, readChanges, refreshJobsFor } from "./support/harnessManagement.js";

@@ -1,7 +1,7 @@
 import type { ThreadConfig } from "./domain/threadConfig.js";
 import { alertOnce } from "./latchedAlert.js";
 import { UnreadableConfigError } from "./ports.js";
-import type { ConfigReadPorts } from "./ports.js";
+import type { ConfigurationPorts, ConfigReadPorts } from "./ports.js";
 
 /** Sends moderators one alert per broken stored copy; the latch lets concurrent readers agree on one sender. */
 async function alertModeratorsOnce(ports: ConfigReadPorts, reason: string): Promise<void> {
@@ -45,4 +45,17 @@ export async function getThreadConfigs(ports: ConfigReadPorts): Promise<readonly
     }
 
     return configs;
+}
+
+/** Preserve the version and distinguish an uninitialised list from a list that cannot be edited. */
+type EditableList =
+    | Readonly<{ kind: "unreadable" }>
+    | Readonly<{ kind: "absent" | "readable"; configs: readonly ThreadConfig[]; listFingerprint: string }>;
+
+export async function readForManagement(ports: Pick<ConfigurationPorts, "threadConfigStore">): Promise<EditableList> {
+    const { list, listFingerprint } = await ports.threadConfigStore.read();
+    if (list.kind === "unreadable") {
+        return { kind: "unreadable" };
+    }
+    return { kind: list.kind, configs: list.kind === "readable" ? list.configs : [], listFingerprint };
 }

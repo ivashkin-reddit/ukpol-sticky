@@ -1,7 +1,7 @@
 import { reddit, redis } from "@devvit/web/server";
 import { T3 as asPostId } from "@devvit/web/shared";
 import { describe, expect, vi } from "vitest";
-import { rotationPorts } from "../src/composition.js";
+import { rotationPorts } from "../src/composition/index.js";
 import type { ThreadConfig } from "../src/configuration/index.js";
 import { startRefreshCheck } from "../src/rotation/index.js";
 import { listRefreshCheckCrons, listRefreshJobs, submitPostAt } from "./support/devvitHarness.js";

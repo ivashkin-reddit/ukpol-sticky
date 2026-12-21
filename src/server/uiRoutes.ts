@@ -1,17 +1,21 @@
 import type { UiResponse } from "@devvit/web/shared";
-import { onAddForm } from "../addThread.js";
-import type { DevvitContext } from "../composition.js";
-import { onDeleteForm } from "../deleteThread.js";
-import { onLivePostTextForm } from "../editLivePostText.js";
-import { onTextForm } from "../editTexts.js";
-import { onThreadForm } from "../editThread.js";
-import { onEndNowForm } from "../endNow.js";
-import { onHelpForm, onHelpMenu } from "../help.js";
-import { onImportForm, onImportSummaryForm } from "../importThreads.js";
-import { onPinForm, onPinMenu } from "../pinToSlot.js";
-import { onRotateNowForm } from "../rotateNow.js";
-import { onStatusForm, onStatusMenu } from "../status.js";
-import { onThreadsForm, onThreadsMenu } from "../threads.js";
+import type { DevvitContext } from "../composition/index.js";
+import { onHelpForm, onHelpMenu } from "../ui/help/index.js";
+import { onPinForm, onPinMenu } from "../ui/pins/index.js";
+import { onStatusForm, onStatusMenu } from "../ui/status/index.js";
+import {
+    onAddForm,
+    onDeleteForm,
+    onLivePostTextForm,
+    onTextForm,
+    onThreadForm,
+    onEndNowForm,
+    onImportForm,
+    onImportSummaryForm,
+    onRotateNowForm,
+    onThreadsForm,
+    onThreadsMenu,
+} from "../ui/threads/index.js";
 import {
     readAddFormEvent,
     readDeleteFormEvent,

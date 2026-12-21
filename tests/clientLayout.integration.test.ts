@@ -1,6 +1,6 @@
 import type { Form, UiResponse } from "@devvit/web/shared";
 import { describe, expect } from "vitest";
-import { GETTING_STARTED, topicText } from "../src/helpTopics.js";
+import { GETTING_STARTED, topicText } from "../src/ui/help/helpTopics.js";
 import { it as devvitIt } from "./support/devvitTest.js";
 import type { FormFieldView, FormView } from "./support/formViews.js";
 import { createHarnessWorld, WEB_USER_AGENT } from "./support/harnessWorld.js";

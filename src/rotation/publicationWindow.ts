@@ -18,7 +18,7 @@ export async function finishRecheck(name: string, journal: WriteJournal): Promis
     }
 }
 
-export async function heldUntil(name: string, journal: WriteJournal): Promise<Date | undefined> {
+export async function heldUntil(name: string, { journal }: Pick<RotationPorts, "journal">): Promise<Date | undefined> {
     const state = await journal.window(name);
     return state.held ? deadline(state) : undefined;
 }

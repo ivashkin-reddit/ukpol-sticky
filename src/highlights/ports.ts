@@ -2,7 +2,7 @@ import type { ChangeHistoryStore, PostRef } from "../changes/index.js";
 import type { HighlightLabel } from "./domain/labels.js";
 
 // What the highlights use cases need from outside the module. Adapters (adapters/) implement these; rotation supplies
-// ManagedPostLock; the composition root (src/composition.ts) wires them.
+// ManagedPostLock; the composition root (src/composition/index.ts) wires them.
 
 /** One pinned post, as the highlights list it. */
 export interface Highlight {

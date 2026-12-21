@@ -1,34 +1,10 @@
 import { readFileSync } from "node:fs";
 import type { UiResponse } from "@devvit/web/shared";
 import { describe, expect, it, vi } from "vitest";
-import type { onAddForm } from "../src/addThread.js";
-import type * as AddThread from "../src/addThread.js";
-import type { DevvitContext } from "../src/composition.js";
+import type { DevvitContext } from "../src/composition/index.js";
 import { BACKUP_JOB_NAME } from "../src/configuration/adapters/schedulerBackupJobs.js";
-import type { onDeleteForm } from "../src/deleteThread.js";
-import type * as DeleteThread from "../src/deleteThread.js";
-import type { onLivePostTextForm } from "../src/editLivePostText.js";
-import type * as EditLivePostText from "../src/editLivePostText.js";
-import type { onTextForm } from "../src/editTexts.js";
-import type * as EditTexts from "../src/editTexts.js";
-import type { onThreadForm } from "../src/editThread.js";
-import type * as EditThread from "../src/editThread.js";
-import type { onHelpForm, onHelpMenu } from "../src/help.js";
-import type * as Help from "../src/help.js";
-import { HELP_FORM_NAME } from "../src/helpForm.js";
-import type { onImportForm, onImportSummaryForm } from "../src/importThreads.js";
-import type * as ImportThreads from "../src/importThreads.js";
-import { PIN_FORM_NAME } from "../src/pinForm.js";
-import type { onPinForm, onPinMenu } from "../src/pinToSlot.js";
-import type * as PinToSlot from "../src/pinToSlot.js";
 import { REFRESH_CHECK_JOB_NAME, REFRESH_JOB_NAME } from "../src/rotation/adapters/schedulerRefreshJobs.js";
 import { createApp } from "../src/server/app.js";
-import type { onStatusForm, onStatusMenu } from "../src/status.js";
-import type * as Status from "../src/status.js";
-import { STATUS_FORM_NAME } from "../src/statusForm.js";
-import { THREAD_FORM_NAMES } from "../src/threadFields.js";
-import type { onThreadsForm, onThreadsMenu } from "../src/threads.js";
-import type * as Threads from "../src/threads.js";
 import type {
     onAppInstall,
     onAppUpgrade,
@@ -38,11 +14,35 @@ import type {
     onPostDelete,
     onRefreshCheck,
     onRefreshJob,
-} from "../src/triggers.js";
-import type * as Triggers from "../src/triggers.js";
+} from "../src/server/triggers.js";
+import type * as Triggers from "../src/server/triggers.js";
+import type { onHelpForm, onHelpMenu } from "../src/ui/help/help.js";
+import type * as Help from "../src/ui/help/help.js";
+import { HELP_FORM_NAME } from "../src/ui/help/helpForm.js";
+import { PIN_FORM_NAME } from "../src/ui/pins/pinForm.js";
+import type { onPinForm, onPinMenu } from "../src/ui/pins/pinToSlot.js";
+import type * as PinToSlot from "../src/ui/pins/pinToSlot.js";
+import type { onStatusForm, onStatusMenu } from "../src/ui/status/status.js";
+import type * as Status from "../src/ui/status/status.js";
+import { STATUS_FORM_NAME } from "../src/ui/status/statusForm.js";
+import type * as AddThread from "../src/ui/threads/creation/addThread.js";
+import type { onAddForm } from "../src/ui/threads/creation/addThread.js";
+import type * as EditLivePostText from "../src/ui/threads/editing/editLivePostText.js";
+import type { onLivePostTextForm } from "../src/ui/threads/editing/editLivePostText.js";
+import type * as EditTexts from "../src/ui/threads/editing/editTexts.js";
+import type { onTextForm } from "../src/ui/threads/editing/editTexts.js";
+import type * as EditThread from "../src/ui/threads/editing/editThread.js";
+import type { onThreadForm } from "../src/ui/threads/editing/editThread.js";
+import { THREAD_FORM_NAMES } from "../src/ui/threads/fields/threadFields.js";
+import type * as ImportThreads from "../src/ui/threads/imports/importThreads.js";
+import type { onImportForm, onImportSummaryForm } from "../src/ui/threads/imports/importThreads.js";
+import type * as DeleteThread from "../src/ui/threads/lifecycle/deleteThread.js";
+import type { onDeleteForm } from "../src/ui/threads/lifecycle/deleteThread.js";
+import type { onThreadsForm, onThreadsMenu } from "../src/ui/threads/threads.js";
+import type * as Threads from "../src/ui/threads/threads.js";
 import { createFakeDevvitContext } from "./support/fakeDevvitContext.js";
 
-vi.mock(import("../src/triggers.js"), (): Partial<typeof Triggers> => ({
+vi.mock(import("../src/server/triggers.js"), (): Partial<typeof Triggers> => ({
     onAppInstall: vi.fn<typeof onAppInstall>(),
     onAppUpgrade: vi.fn<typeof onAppUpgrade>(),
     onBackupJob: vi.fn<typeof onBackupJob>(),
@@ -53,47 +53,47 @@ vi.mock(import("../src/triggers.js"), (): Partial<typeof Triggers> => ({
     onRefreshJob: vi.fn<typeof onRefreshJob>(),
 }));
 
-vi.mock(import("../src/pinToSlot.js"), (): Partial<typeof PinToSlot> => ({
+vi.mock(import("../src/ui/pins/pinToSlot.js"), (): Partial<typeof PinToSlot> => ({
     onPinForm: vi.fn<typeof onPinForm>(async (): Promise<UiResponse> => await Promise.resolve({})),
     onPinMenu: vi.fn<typeof onPinMenu>(async (): Promise<UiResponse> => await Promise.resolve({})),
 }));
 
-vi.mock(import("../src/help.js"), (): Partial<typeof Help> => ({
+vi.mock(import("../src/ui/help/help.js"), (): Partial<typeof Help> => ({
     onHelpForm: vi.fn<typeof onHelpForm>(async (): Promise<UiResponse> => await Promise.resolve({})),
     onHelpMenu: vi.fn<typeof onHelpMenu>(async (): Promise<UiResponse> => await Promise.resolve({})),
 }));
 
-vi.mock(import("../src/status.js"), (): Partial<typeof Status> => ({
+vi.mock(import("../src/ui/status/status.js"), (): Partial<typeof Status> => ({
     onStatusForm: vi.fn<typeof onStatusForm>(async (): Promise<UiResponse> => await Promise.resolve({})),
     onStatusMenu: vi.fn<typeof onStatusMenu>(async (): Promise<UiResponse> => await Promise.resolve({})),
 }));
 
-vi.mock(import("../src/threads.js"), (): Partial<typeof Threads> => ({
+vi.mock(import("../src/ui/threads/threads.js"), (): Partial<typeof Threads> => ({
     onThreadsForm: vi.fn<typeof onThreadsForm>(async (): Promise<UiResponse> => await Promise.resolve({})),
     onThreadsMenu: vi.fn<typeof onThreadsMenu>(async (): Promise<UiResponse> => await Promise.resolve({})),
 }));
 
-vi.mock(import("../src/editThread.js"), (): Partial<typeof EditThread> => ({
+vi.mock(import("../src/ui/threads/editing/editThread.js"), (): Partial<typeof EditThread> => ({
     onThreadForm: vi.fn<typeof onThreadForm>(async (): Promise<UiResponse> => await Promise.resolve({})),
 }));
 
-vi.mock(import("../src/editTexts.js"), (): Partial<typeof EditTexts> => ({
+vi.mock(import("../src/ui/threads/editing/editTexts.js"), (): Partial<typeof EditTexts> => ({
     onTextForm: vi.fn<typeof onTextForm>(async (): Promise<UiResponse> => await Promise.resolve({})),
 }));
 
-vi.mock(import("../src/editLivePostText.js"), (): Partial<typeof EditLivePostText> => ({
+vi.mock(import("../src/ui/threads/editing/editLivePostText.js"), (): Partial<typeof EditLivePostText> => ({
     onLivePostTextForm: vi.fn<typeof onLivePostTextForm>(async (): Promise<UiResponse> => await Promise.resolve({})),
 }));
 
-vi.mock(import("../src/deleteThread.js"), (): Partial<typeof DeleteThread> => ({
+vi.mock(import("../src/ui/threads/lifecycle/deleteThread.js"), (): Partial<typeof DeleteThread> => ({
     onDeleteForm: vi.fn<typeof onDeleteForm>(async (): Promise<UiResponse> => await Promise.resolve({})),
 }));
 
-vi.mock(import("../src/addThread.js"), (): Partial<typeof AddThread> => ({
+vi.mock(import("../src/ui/threads/creation/addThread.js"), (): Partial<typeof AddThread> => ({
     onAddForm: vi.fn<typeof onAddForm>(async (): Promise<UiResponse> => await Promise.resolve({})),
 }));
 
-vi.mock(import("../src/importThreads.js"), (): Partial<typeof ImportThreads> => ({
+vi.mock(import("../src/ui/threads/imports/importThreads.js"), (): Partial<typeof ImportThreads> => ({
     onImportForm: vi.fn<typeof onImportForm>(async (): Promise<UiResponse> => await Promise.resolve({})),
     onImportSummaryForm: vi.fn<typeof onImportSummaryForm>(async (): Promise<UiResponse> => await Promise.resolve({})),
 }));

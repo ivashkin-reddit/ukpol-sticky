@@ -100,5 +100,5 @@ export async function preview(config: ThreadConfig, ports: RotationPorts): Promi
     const pins = (await ports.highlights.list()).map((item: Highlight): string => item.postId);
     const post = id === undefined ? undefined : await ports.posts.get(id);
     const custom = id !== undefined && (await ports.livePosts.getOwnText(id)) !== undefined;
-    return describe(config, { post, pins, held: await heldUntil(config.name, ports.journal), custom, now: new Date() });
+    return describe(config, { post, pins, held: await heldUntil(config.name, ports), custom, now: new Date() });
 }

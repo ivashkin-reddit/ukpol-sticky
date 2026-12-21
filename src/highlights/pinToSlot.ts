@@ -142,6 +142,14 @@ export async function pinToSlot(request: PinRequest, ports: HighlightsPorts): Pr
     return { kind: "changed", change: held.result };
 }
 
+/** A menu opened without a post or outside this subreddit has no valid pin target. */
+export async function readPinTarget(
+    postId: string | undefined,
+    { highlights }: Pick<HighlightsPorts, "highlights">,
+): Promise<PostRef | undefined> {
+    return postId === undefined ? undefined : await highlights.readPost(postId);
+}
+
 /** The highlights with titles and labels, and the post pinning `postId` would unpin, for the pin form. */
 export async function describeHighlights(postId: string, highlights: Highlights): Promise<HighlightsView> {
     const list = await highlights.list();

@@ -1,8 +1,8 @@
 import { reddit, redis, scheduler } from "@devvit/web/server";
 import { vi } from "vitest";
 import type { Mock } from "vitest";
-import type { DevvitContext } from "../../src/composition.js";
-import type { ModeratorEntry } from "../../src/moderators.js";
+import type { ModeratorEntry } from "../../src/access/adapters/redditModerators.js";
+import type { DevvitContext } from "../../src/composition/index.js";
 import type { ManagedPost } from "../../src/rotation/index.js";
 import { createApp } from "../../src/server/app.js";
 import { USER_AGENT_HEADER } from "../../src/server/clientLayout.js";
