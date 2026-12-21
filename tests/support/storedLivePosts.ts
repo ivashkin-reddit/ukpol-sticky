@@ -16,6 +16,8 @@ type StoredLivePosts = Omit<
     "forgetCommentCap" | "forgetOwnText" | "getCommentCap" | "getOwnText" | "setOwnText" | "storeCommentCap"
 >;
 
+const read = async <Value>(value: Value): Promise<Value> => await Promise.resolve(value);
+
 /** Live post records, handovers and endings kept in maps, as Redis keeps them: what is written is read back. */
 function createInMemoryLivePosts(
     livePostIds: Readonly<Record<string, string>>,
@@ -25,7 +27,6 @@ function createInMemoryLivePosts(
         handovers: new Map(),
         endings: new Map(),
     };
-    const read = async <Value>(value: Value): Promise<Value> => await Promise.resolve(value);
     return {
         store,
         livePosts: {
@@ -38,6 +39,9 @@ function createInMemoryLivePosts(
                 ]),
             set: async (configName: string, postId: string): Promise<void> => {
                 await read(store.livePostIds.set(configName, postId));
+            },
+            clearMapping: async (name: string): Promise<void> => {
+                await read(store.livePostIds.delete(name));
             },
             forget: async (configNames: readonly string[]): Promise<void> => {
                 for (const configName of configNames) {

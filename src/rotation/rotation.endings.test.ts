@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { createFakeRotationPorts } from "../../tests/support/fakeRotationPorts.js";
 import { silenceConsole } from "../../tests/support/silenceConsole.js";
-import { forgetDeletedPost } from "./rotation.js";
+import { forgetDeletedPost } from "./cleanup/deletions.js";
 
 // Unit tests run in milliseconds; a second is far beyond any legitimate run.
 const TEST_OPTIONS = { timeout: 1000 };
@@ -14,7 +14,7 @@ describe("forgetDeletedPost and endings", (): void => {
         const fakes = createFakeRotationPorts();
         fakes.livePosts.endings.mockResolvedValue({ budget: { postId: "t3_gone", finalNote: "" } });
 
-        await forgetDeletedPost("t3_gone", fakes.ports.livePosts);
+        await forgetDeletedPost("t3_gone", fakes.ports);
 
         expect(fakes.livePosts.forgetEnding).toHaveBeenCalledExactlyOnceWith("budget");
         expect(logSpy).toHaveBeenCalledWith(
@@ -29,7 +29,7 @@ describe("forgetDeletedPost and endings", (): void => {
         const fakes = createFakeRotationPorts();
         fakes.livePosts.endings.mockResolvedValue({ budget: { postId: "t3_live", finalNote: "" } });
 
-        await forgetDeletedPost("t3_gone", fakes.ports.livePosts);
+        await forgetDeletedPost("t3_gone", fakes.ports);
 
         expect(fakes.livePosts.forgetEnding).not.toHaveBeenCalled();
     });

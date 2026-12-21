@@ -1,7 +1,7 @@
 import { getPin, lifecycleOf } from "../configuration/index.js";
 import type { ThreadConfig } from "../configuration/index.js";
 import { isClearlyBelowCommentCap } from "./domain/rotationRules.js";
-import type { Ending, Handover, LivePosts, RotationPorts } from "./ports.js";
+import type { RotationPorts } from "./ports.js";
 import { forgetThreadConfigs } from "./publication/forgetThreadConfigs.js";
 import { withThreadLock } from "./publication/lockedRefresh.js";
 import type { ThreadRefresher } from "./publication/lockedRefresh.js";
@@ -199,65 +199,4 @@ export async function rotateIfCapReached(comment: NewComment, ports: RotationPor
         );
         await refreshThreadConfig(configName, ports);
     }
-}
-
-/**
- * A deleted post needs nothing more from a handover: a handover retiring it stops there, and one whose new post it
- * was is forgotten.
- */
-async function releaseDeletedPostFromHandovers(postId: string, livePosts: LivePosts): Promise<void> {
-    await Promise.all(
-        Object.entries(await livePosts.handovers()).map(
-            async ([configName, handover]: readonly [string, Handover]): Promise<void> => {
-                if (handover.newPostId === postId) {
-                    console.log(
-                        `Post ${postId} was deleted, so the handover of thread config ${configName} is forgotten.`,
-                    );
-                    await livePosts.forgetHandover(configName);
-                } else if (handover.oldPostId === postId) {
-                    console.log(
-                        `Post ${postId} was deleted, so the handover of thread config ${configName} will not retire it.`,
-                    );
-                    // The new post still takes the slot the handover kept for it.
-                    const { newPostId, slot } = handover;
-                    await livePosts.saveHandover(configName, { newPostId, ...(slot === undefined ? {} : { slot }) });
-                }
-            },
-        ),
-    );
-}
-
-/** A deleted post needs no ending: an ending of it is forgotten. */
-async function releaseDeletedPostFromEndings(postId: string, livePosts: LivePosts): Promise<void> {
-    await Promise.all(
-        Object.entries(await livePosts.endings()).map(
-            async ([configName, ending]: readonly [string, Ending]): Promise<void> => {
-                if (ending.postId === postId) {
-                    console.log(
-                        `Post ${postId} was deleted, so the ending of thread config ${configName} is forgotten.`,
-                    );
-                    await livePosts.forgetEnding(configName);
-                }
-            },
-        ),
-    );
-}
-
-/**
- * A deleted or removed post that was a live post stops being recorded, and its comment cap is forgotten; no
- * unfinished handover acts on it any more, and no unfinished ending. Return the former thread name for older pins
- * that did not record it. The next refresh check publishes the replacement.
- */
-export async function forgetDeletedPost(postId: string, livePosts: LivePosts): Promise<string | undefined> {
-    const configName = findConfigNameOfLivePost(await livePosts.all(), postId);
-    if (configName !== undefined) {
-        await livePosts.forget([configName], [postId]);
-        console.log(
-            `Live post ${postId} of thread config ${configName} was removed or deleted, so it is forgotten; the next refresh check, within the hour, publishes its replacement.`,
-        );
-    }
-
-    await releaseDeletedPostFromHandovers(postId, livePosts);
-    await releaseDeletedPostFromEndings(postId, livePosts);
-    return configName;
 }

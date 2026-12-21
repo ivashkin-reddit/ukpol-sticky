@@ -12,7 +12,8 @@ import {
     threadFailureAlert,
 } from "../../tests/support/rotationFixtures.js";
 import { silenceConsole } from "../../tests/support/silenceConsole.js";
-import { forgetDeletedPost, rotateIfCapReached } from "./rotation.js";
+import { forgetDeletedPost } from "./cleanup/deletions.js";
+import { rotateIfCapReached } from "./rotation.js";
 
 // Rotation's response to events on posts: a comment that may reach a live post's comment cap, and a deleted post.
 
@@ -232,17 +233,18 @@ describe(forgetDeletedPost, (): void => {
         "forgets a deleted live post and its comment cap, and logs that the refresh check replaces it",
         TEST_OPTIONS,
         async (): Promise<void> => {
-            expect.assertions(2);
+            expect.assertions(3);
 
             const logSpy = silenceConsole("log");
             const fakes = createFakeRotationPorts();
             fakes.livePosts.all.mockResolvedValue({ alpha: "t3_alpha", beta: "t3_beta" });
 
-            await forgetDeletedPost("t3_alpha", fakes.ports.livePosts);
+            await forgetDeletedPost("t3_alpha", fakes.ports);
 
-            expect(fakes.livePosts.forget).toHaveBeenCalledExactlyOnceWith(["alpha"], ["t3_alpha"]);
+            expect(fakes.livePosts.clearMapping).toHaveBeenCalledExactlyOnceWith("alpha");
+            expect(fakes.livePosts.forgetCommentCap).toHaveBeenCalledExactlyOnceWith("t3_alpha");
             expect(logSpy).toHaveBeenCalledExactlyOnceWith(
-                "Live post t3_alpha of thread config alpha was removed or deleted, so it is forgotten; the next refresh check, within the hour, publishes its replacement.",
+                "Deleted live post t3_alpha of thread config alpha was detached. Its next refresh will resume any recorded handover.",
             );
         },
     );
@@ -253,7 +255,7 @@ describe(forgetDeletedPost, (): void => {
         const fakes = createFakeRotationPorts();
         fakes.livePosts.all.mockResolvedValue({ beta: "t3_beta" });
 
-        await forgetDeletedPost("t3_other", fakes.ports.livePosts);
+        await forgetDeletedPost("t3_other", fakes.ports);
 
         expect(fakes.livePosts.forget).not.toHaveBeenCalled();
     });
@@ -271,7 +273,7 @@ describe(forgetDeletedPost, (): void => {
                 alpha: { newPostId: "t3_new", oldPostId: "t3_old", endNoteId: "t1_note", slot: 2 },
             });
 
-            await forgetDeletedPost("t3_old", fakes.ports.livePosts);
+            await forgetDeletedPost("t3_old", fakes.ports);
 
             expect(fakes.livePosts.saveHandover).toHaveBeenCalledExactlyOnceWith("alpha", {
                 newPostId: "t3_new",
@@ -289,7 +291,7 @@ describe(forgetDeletedPost, (): void => {
         // Its rotation stopped before recording the new post as live.
         fakes.livePosts.handovers.mockResolvedValue({ alpha: { newPostId: "t3_new", oldPostId: "t3_old" } });
 
-        await forgetDeletedPost("t3_new", fakes.ports.livePosts);
+        await forgetDeletedPost("t3_new", fakes.ports);
 
         expect(fakes.livePosts.forgetHandover).toHaveBeenCalledExactlyOnceWith("alpha");
     });

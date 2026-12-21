@@ -176,7 +176,7 @@ describe(forgetDeletedPost, (): void => {
             await redis.set("CommentCap:t3_alpha", "150");
             await redis.set("CommentCap:t3_beta", "250");
 
-            await forgetDeletedPost("t3_alpha", rotationPorts(HARNESS_CONTEXT).livePosts);
+            await forgetDeletedPost("t3_alpha", rotationPorts(HARNESS_CONTEXT));
 
             await expect(redis.hGetAll("StickyPostStore")).resolves.toStrictEqual({ beta: "t3_beta" });
             await expect(redis.get("CommentCap:t3_alpha")).resolves.toBeUndefined();
@@ -190,7 +190,7 @@ describe(forgetDeletedPost, (): void => {
         await redis.hSet("StickyPostStore", { beta: "t3_beta" });
         await redis.set("CommentCap:t3_other", "100");
 
-        await forgetDeletedPost("t3_other", rotationPorts(HARNESS_CONTEXT).livePosts);
+        await forgetDeletedPost("t3_other", rotationPorts(HARNESS_CONTEXT));
 
         await expect(redis.hGetAll("StickyPostStore")).resolves.toStrictEqual({ beta: "t3_beta" });
         await expect(redis.get("CommentCap:t3_other")).resolves.toBe("100");

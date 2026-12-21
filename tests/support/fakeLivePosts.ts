@@ -9,6 +9,7 @@ export interface FakeLivePosts {
     readonly get: Mock<LivePosts["get"]>;
     readonly configNames: Mock<LivePosts["configNames"]>;
     readonly set: Mock<LivePosts["set"]>;
+    readonly clearMapping: Mock<LivePosts["clearMapping"]>;
     readonly forget: Mock<LivePosts["forget"]>;
     readonly getCommentCap: Mock<LivePosts["getCommentCap"]>;
     readonly storeCommentCap: Mock<LivePosts["storeCommentCap"]>;
@@ -40,6 +41,7 @@ export function createFakeLivePosts(stored: Partial<LivePosts>): FakeLivePosts {
         get: vi.fn<LivePosts["get"]>(stored.get ?? resolving(undefined)),
         configNames: vi.fn<LivePosts["configNames"]>(stored.configNames ?? resolving([])),
         set: vi.fn<LivePosts["set"]>(stored.set ?? resolving(undefined)),
+        clearMapping: vi.fn<LivePosts["clearMapping"]>(stored.clearMapping ?? resolving(undefined)),
         forget: vi.fn<LivePosts["forget"]>(stored.forget ?? resolving(undefined)),
         getCommentCap: vi.fn<LivePosts["getCommentCap"]>(stored.getCommentCap ?? resolving(undefined)),
         storeCommentCap: vi.fn<LivePosts["storeCommentCap"]>(stored.storeCommentCap ?? resolving(undefined)),

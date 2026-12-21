@@ -94,6 +94,8 @@ export interface LivePosts {
     /** The names of the thread configs that have a live post, an unfinished handover or an unfinished ending. */
     readonly configNames: () => Promise<readonly string[]>;
     readonly set: (configName: string, postId: string) => Promise<void>;
+    /** Detach only the live mapping under its thread lock, preserving recovery state. */
+    readonly clearMapping: (name: string) => Promise<void>;
     /**
      * Stops recording the named thread configs' live posts, unfinished handovers and unfinished endings, and forgets the
      * comment caps and own text of the given posts.

@@ -5,6 +5,28 @@ import { cleanDeleted, maintainHistory } from "./historyMaintenance.js";
 const OPTIONS = { timeout: 1000 };
 
 describe("deletion and idle maintenance", (): void => {
+    it(
+        "defers cleanup under contention and keeps the successor after a concurrent handover",
+        OPTIONS,
+        async (): Promise<void> => {
+            expect.assertions(4);
+
+            const { fakes, store } = createStoredRotationPorts([], { one: "t3_old" });
+            store.handovers.set("one", { oldPostId: "t3_old", newPostId: "t3_new", slot: 2 });
+            await fakes.ports.threadLocks.tryLock("one");
+
+            await expect(cleanDeleted("t3_old", fakes.ports)).rejects.toThrow("waiting for thread config one");
+            expect(fakes.changeHistory.store.queueCleanup).toHaveBeenCalledExactlyOnceWith("t3_old");
+
+            store.livePostIds.set("one", "t3_new");
+            await fakes.ports.threadLocks.unlock("one");
+            await cleanDeleted("t3_old", fakes.ports);
+
+            expect(store.livePostIds.get("one")).toBe("t3_new");
+            expect(store.handovers.get("one")).toStrictEqual({ newPostId: "t3_new", slot: 2 });
+        },
+    );
+
     it("remembers a failed cleanup by ID and retries at the next idle check", OPTIONS, async (): Promise<void> => {
         expect.assertions(4);
 

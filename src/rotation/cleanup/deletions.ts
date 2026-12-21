@@ -1,50 +1,126 @@
 import { oldestKept } from "../../changes/index.js";
 import type { RotationPorts, Handover, Ending, PendingWrite } from "../ports.js";
 
-type State = Pick<RotationPorts, "journal" | "livePosts">;
+type State = Pick<RotationPorts, "journal" | "livePosts" | "threadLocks">;
 
-async function releaseWrite(id: string, ports: State): Promise<void> {
-    const writes = Object.entries(await ports.journal.all());
-    await Promise.all(
-        writes.map(async ([name, op]: readonly [string, PendingWrite]): Promise<void> => {
-            if (op.result === id || (op.kind !== "post" && op.parent === id)) {
-                await ports.journal.clear(name);
-            } else if (op.kind === "post" && op.parent === id) {
-                const withoutParent = { ...op };
-                delete withoutParent.parent;
-                await ports.journal.store(name, withoutParent);
-            }
-        }),
-    );
+interface References {
+    readonly live: Readonly<Record<string, string>>;
+    readonly handovers: Readonly<Record<string, Handover>>;
+    readonly endings: Readonly<Record<string, Ending>>;
+    readonly writes: Readonly<Record<string, PendingWrite>>;
 }
-export async function releaseDeletedPost(id: string, ports: State): Promise<void> {
-    await releaseWrite(id, ports);
-    await ports.livePosts.forgetOwnText(id);
-    await ports.livePosts.forgetCommentCap(id);
-}
-export async function forgetDeletedNote(id: string, ports: State): Promise<void> {
-    const [handovers, endings, writes] = await Promise.all([
+
+async function readReferences(ports: State): Promise<References> {
+    const [live, handovers, endings, writes] = await Promise.all([
+        ports.livePosts.all(),
         ports.livePosts.handovers(),
         ports.livePosts.endings(),
         ports.journal.all(),
     ]);
-    const removed = (name: string): boolean => writes[name]?.result === id;
-    await Promise.all([
-        ...Object.entries(handovers).map(async ([name, handover]: readonly [string, Handover]): Promise<void> => {
-            if (handover.endNoteId === id || removed(name)) {
-                await ports.livePosts.saveHandover(name, { ...handover, endNoteId: undefined, noteDeleted: true });
-            }
-        }),
-        ...Object.entries(endings).map(async ([name, ending]: readonly [string, Ending]): Promise<void> => {
-            if (ending.finalNoteId === id || removed(name)) {
-                await ports.livePosts.saveEnding(name, { postId: ending.postId, finalNote: "" });
-            }
-        }),
+    return { live, handovers, endings, writes };
+}
+
+function referencedNames(id: string, refs: References): string[] {
+    const { live, handovers, endings, writes } = refs;
+    const names = new Set([
+        ...Object.keys(live),
+        ...Object.keys(handovers),
+        ...Object.keys(endings),
+        ...Object.keys(writes),
     ]);
-    if (Object.keys(writes).some(removed)) {
-        await releaseWrite(id, ports);
+    return [...names].filter((name: string): boolean =>
+        [
+            live[name],
+            handovers[name]?.oldPostId,
+            handovers[name]?.newPostId,
+            handovers[name]?.endNoteId,
+            endings[name]?.postId,
+            endings[name]?.finalNoteId,
+            writes[name]?.result,
+            writes[name]?.parent,
+        ].includes(id),
+    );
+}
+
+type Deleted = Readonly<{ id: string; name: string; refs: References }>;
+async function removeFromHandover({ id, name, refs }: Deleted, { livePosts }: State): Promise<void> {
+    const handover = refs.handovers[name];
+    const write = refs.writes[name];
+    if (handover?.newPostId === id) {
+        await livePosts.forgetHandover(name);
+    } else if (handover?.oldPostId === id) {
+        const { newPostId, slot } = handover;
+        await livePosts.saveHandover(name, { newPostId, ...(slot === undefined ? {} : { slot }) });
+    } else if (
+        handover !== undefined &&
+        (handover.endNoteId === id || (write?.result === id && write.kind === "endNote"))
+    ) {
+        await livePosts.saveHandover(name, { ...handover, endNoteId: undefined, noteDeleted: true });
     }
 }
+async function removeFromEnding({ id, name, refs }: Deleted, { livePosts }: State): Promise<void> {
+    const ending = refs.endings[name];
+    const write = refs.writes[name];
+    if (ending?.postId === id) {
+        await livePosts.forgetEnding(name);
+        console.log(`Post ${id} was deleted, so the ending of thread config ${name} is forgotten.`);
+    } else if (
+        ending !== undefined &&
+        (ending.finalNoteId === id || (write?.result === id && write.kind === "finalNote"))
+    ) {
+        await livePosts.saveEnding(name, { postId: ending.postId, finalNote: "" });
+    }
+}
+async function removeFromJournal({ id, name, refs }: Deleted, { journal }: State): Promise<void> {
+    const write = refs.writes[name];
+    if (write?.result === id || (write?.parent === id && write.kind !== "post")) {
+        await journal.clear(name);
+    } else if (write?.parent === id) {
+        const withoutParent = { ...write };
+        delete withoutParent.parent;
+        await journal.store(name, withoutParent);
+    }
+}
+async function removeReferences(deleted: Deleted, ports: State): Promise<void> {
+    const { id, name, refs } = deleted;
+    if (!id.startsWith("t1_")) {
+        await ports.livePosts.forgetOwnText(id);
+        await ports.livePosts.forgetCommentCap(id);
+    }
+    await removeFromHandover(deleted, ports);
+    await removeFromEnding(deleted, ports);
+    await removeFromJournal(deleted, ports);
+    // Removing one post must never discard a recorded successor or a different ending.
+    if (refs.live[name] === id) {
+        await ports.livePosts.clearMapping(name);
+        console.log(
+            `Deleted live post ${id} of thread config ${name} was detached. Its next refresh will resume any recorded handover.`,
+        );
+    }
+}
+
+/** Discover affected locks first. All mutation decisions use the state read after acquisition. */
+export async function forgetDeletedPost(id: string, ports: State): Promise<string | undefined> {
+    const refs = await readReferences(ports);
+    const names = referencedNames(id, refs);
+    await Promise.all(
+        names.map(async (name: string): Promise<void> => {
+            if (!(await ports.threadLocks.tryLock(name))) {
+                throw new Error(`Deletion cleanup for ${id} is waiting for thread config ${name}.`);
+            }
+            try {
+                await removeReferences({ id, name, refs: await readReferences(ports) }, ports);
+            } finally {
+                await ports.threadLocks.unlock(name);
+            }
+        }),
+    );
+    return names.find(
+        (name: string): boolean =>
+            refs.live[name] === id || refs.handovers[name]?.oldPostId === id || refs.handovers[name]?.newPostId === id,
+    );
+}
+
 export async function expireAttribution(ports: RotationPorts, now: Date): Promise<void> {
     const posts = await ports.livePosts.all();
     const cutoff = oldestKept(now);

@@ -1,16 +1,14 @@
 import type { RotationPorts } from "../ports.js";
-import { forgetDeletedPost } from "../rotation.js";
-import { expireAttribution, forgetDeletedNote, releaseDeletedPost } from "./deletions.js";
+import { expireAttribution, forgetDeletedPost } from "./deletions.js";
 
 async function clean(id: string, ports: RotationPorts): Promise<void> {
     if (id.startsWith("t1_")) {
-        await forgetDeletedNote(id, ports);
+        await forgetDeletedPost(id, ports);
         return;
     }
     let name: string | undefined;
     try {
-        name = await forgetDeletedPost(id, ports.livePosts);
-        await releaseDeletedPost(id, ports);
+        name = await forgetDeletedPost(id, ports);
     } finally {
         await ports.changeHistory.removePostTitle(id, name);
     }

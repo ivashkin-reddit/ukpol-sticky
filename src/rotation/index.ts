@@ -53,7 +53,8 @@ export type {
     RotateNowRequest,
     UnsavedChange,
 } from "./management/lifecycle.js";
-export { forgetDeletedPost, refreshThreadConfig, rotateIfCapReached } from "./rotation.js";
+export { forgetDeletedPost } from "./cleanup/deletions.js";
+export { refreshThreadConfig, rotateIfCapReached } from "./rotation.js";
 export type { NewComment } from "./rotation.js";
 export { findLivePostLink } from "./status/livePostLink.js";
 export type { LivePostLink } from "./status/livePostLink.js";

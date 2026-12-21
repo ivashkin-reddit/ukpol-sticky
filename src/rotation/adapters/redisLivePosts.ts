@@ -168,6 +168,9 @@ export function redisLivePosts(redis: LivePostsRedis): LivePosts {
         set: async (configName: string, postId: string): Promise<void> => {
             await redis.hSet(STICKY_POST_STORE, { [configName]: postId });
         },
+        clearMapping: async (name: string): Promise<void> => {
+            await redis.hDel(STICKY_POST_STORE, [name]);
+        },
         forget: async (configNames: readonly string[], postIds: readonly string[]): Promise<void> => {
             await forget(redis, configNames, postIds);
         },
