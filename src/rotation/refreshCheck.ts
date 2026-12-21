@@ -5,10 +5,10 @@ import { CHECK_RUNS_KEPT_DAYS, findMissedChecks, findSubjectCheckFinding } from 
 import type { CheckFinding, CheckSubject } from "./domain/refreshRules.js";
 import { forgetRemovedThreadConfigs } from "./forgetThreadConfigs.js";
 import type { Ending, Handover, PendingRefresh, RotationPorts } from "./ports.js";
-import { heldUntil } from "./publicationWindow.js";
-import { uncertain } from "./redditWrite.js";
-import { alertingOnRefreshFailure, describeFailure } from "./refreshFailures.js";
-import { describeThreadConfigs, requestThreadRefresh } from "./refreshSchedule.js";
+import { deadline } from "./publicationWindow.js";
+import { CHECK_REDDIT, uncertain } from "./redditWrite.js";
+import { alertingOnRefreshFailure, describeFailure, reportInterruptedWrite } from "./refreshFailures.js";
+import { describeThreadConfigs, requestThreadRefresh, scheduleNextRefresh } from "./refreshSchedule.js";
 import type { RequestPorts } from "./refreshSchedule.js";
 import { inRefreshOrder } from "./threadConfigOrder.js";
 import { hasDueTime } from "./triggers.js";
@@ -127,23 +127,50 @@ async function checkSchedule(config: ThreadConfig, snapshot: CheckSnapshot, port
     }
 }
 
+async function reviewInterrupted(name: string, ports: CheckPorts): Promise<void> {
+    if (!(await ports.threadLocks.tryLock(name))) {
+        return;
+    }
+    try {
+        if (uncertain(await ports.journal.read(name))) {
+            await reportInterruptedWrite(ports, name, CHECK_REDDIT);
+        }
+    } finally {
+        await ports.threadLocks.unlock(name);
+    }
+}
+
+async function checkHeld(name: string, snapshot: CheckSnapshot, ports: CheckPorts): Promise<boolean> {
+    const state = await ports.journal.window(name);
+    if (!state.held) {
+        return false;
+    }
+    const until = deadline(state);
+    if (until === undefined) {
+        await requestThreadRefresh(name, ports);
+    } else if (!pendingRunTimesOf(name, snapshot).some((at: Date): boolean => at.getTime() === until.getTime())) {
+        await scheduleNextRefresh(name, ports);
+    }
+    return true;
+}
+
 async function checkThread(config: ThreadConfig, snapshot: CheckSnapshot, ports: CheckPorts): Promise<void> {
     const write = await ports.journal.read(config.name);
     if (uncertain(write)) {
+        await reviewInterrupted(config.name, ports);
         return;
     }
-    if (!config.enabled && (write !== undefined || Object.hasOwn(snapshot.handovers, config.name))) {
+    if (write !== undefined || (!config.enabled && Object.hasOwn(snapshot.handovers, config.name))) {
         await requestThreadRefresh(config.name, ports);
         return;
     }
-    const until = await heldUntil(config.name, ports.journal);
     if (
-        until !== undefined &&
-        pendingRunTimesOf(config.name, snapshot).some((at: Date): boolean => at.getTime() === until.getTime())
+        !config.enabled ||
+        Object.hasOwn(snapshot.handovers, config.name) ||
+        !(await checkHeld(config.name, snapshot, ports))
     ) {
-        return;
+        await checkSchedule(config, snapshot, ports);
     }
-    await checkSchedule(config, snapshot, ports);
 }
 
 /** Checks one thread config; a failure is logged and returned, so it cannot stop the others. */

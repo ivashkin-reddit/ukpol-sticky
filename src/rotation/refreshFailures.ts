@@ -97,6 +97,22 @@ export async function alertingOnThreadFailure<Result>(
  * Runs `step`, which checks or schedules refreshes; if it fails, moderators are alerted (once until a refresh check
  * succeeds) and the failure is passed on.
  */
+export async function reportInterruptedWrite(
+    ports: ThreadFailureAlertPorts,
+    name: string,
+    reason: string,
+): Promise<void> {
+    await alertModerators(
+        ports.notifyModerators,
+        {
+            latch: ports.threadFailureAlert(name),
+            subject: `Sticky Manager needs a review of thread config ${name}`,
+            explanation: ["An interrupted post or note has no recorded result. Automatic publication is on hold."],
+        },
+        reason,
+    );
+}
+
 export async function alertingOnRefreshFailure(
     ports: RefreshFailureAlertPorts,
     step: () => Promise<void>,

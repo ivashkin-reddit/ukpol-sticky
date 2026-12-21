@@ -1,5 +1,6 @@
 import { Ajv } from "ajv";
 import type { RedisPort } from "../../platform/index.js";
+import { PUBLICATION_PERIOD_MS, MAX_POSTS } from "../domain/publicationRules.js";
 import type { PublicationWindow, PendingWrite, WriteJournal } from "../ports.js";
 
 export const PENDING_WRITES = "PendingRedditWrites";
@@ -27,7 +28,7 @@ function decode(raw: string): PendingWrite {
     }
     return value;
 }
-const LIMIT = 3;
+
 const validWindow = new Ajv().compile<PublicationWindow>({
     type: "object",
     required: ["posts", "held"],
@@ -36,7 +37,7 @@ const validWindow = new Ajv().compile<PublicationWindow>({
         held: { type: "boolean" },
         posts: {
             type: "array",
-            maxItems: LIMIT,
+            maxItems: MAX_POSTS,
             items: {
                 type: "object",
                 additionalProperties: false,
@@ -46,7 +47,8 @@ const validWindow = new Ajv().compile<PublicationWindow>({
         },
     },
 });
-const TTL = 900_000;
+// Keep a held check through two hourly repair opportunities if the scheduler loses the job.
+const HELD_TTL = 7_200_000;
 export function redisWriteJournal(
     redis: RedisPort<"get" | "del" | "set" | "hGet" | "hGetAll" | "hSetNX" | "hSet" | "hDel">,
 ): WriteJournal {
@@ -68,7 +70,9 @@ export function redisWriteJournal(
                 await redis.del(key);
                 return;
             }
-            await redis.set(key, JSON.stringify(value), { expiration: new Date(Date.now() + TTL) });
+            await redis.set(key, JSON.stringify(value), {
+                expiration: new Date(Date.now() + (value.held ? HELD_TTL : PUBLICATION_PERIOD_MS)),
+            });
         },
         read: async (name: string): Promise<PendingWrite | undefined> => {
             const stored = await redis.hGet(PENDING_WRITES, name);

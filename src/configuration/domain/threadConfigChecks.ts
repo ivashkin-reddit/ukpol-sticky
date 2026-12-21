@@ -149,12 +149,7 @@ function checkSchedulePair(config: ThreadConfig): ConfigProblem | undefined {
 function checkPostTime(config: ThreadConfig): ConfigProblem | undefined {
     return config.postTime == null || config.postTime === "" || POST_TIME.test(config.postTime)
         ? undefined
-        : {
-              kind: "invalidValue",
-              configName: config.name,
-              reason: "its post time is not a 24-hour UTC time such as 16:00",
-              field: "postTime",
-          };
+        : invalid(config, "its post time is not a 24-hour UTC time such as 16:00", "postTime");
 }
 
 function checkDateToken(config: ThreadConfig): ConfigProblem | undefined {

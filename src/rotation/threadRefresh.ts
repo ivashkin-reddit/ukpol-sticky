@@ -8,7 +8,7 @@ import type { RotationReason } from "./domain/rotationRules.js";
 import { endLivePost, endOnItsOwn, finishRecordedEnding } from "./ending.js";
 import { applyPinChange, placeLivePost } from "./livePostPins.js";
 import type { Handover, ManagedComment, ManagedPost, RotationPorts } from "./ports.js";
-import { guardPublication } from "./publicationWindow.js";
+import { finishRecheck, guardPublication } from "./publicationWindow.js";
 import { CancelledPublication, noteOnce, keepPost, postWrite, resumePost, submitOnce } from "./redditWrite.js";
 import { triggersOf } from "./triggers.js";
 
@@ -270,6 +270,9 @@ async function refreshRunning(config: ThreadConfig, finished: boolean, ports: Pu
     }
 
     const outcome = await refreshLivePost(await ports.posts.get(postId), config, ports);
+    if (outcome === "unchanged" || outcome === "updated") {
+        await finishRecheck(config.name, ports.journal);
+    }
     return finished && outcome === "unchanged" ? "resumed" : outcome;
 }
 

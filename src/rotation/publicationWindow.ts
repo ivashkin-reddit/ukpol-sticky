@@ -1,17 +1,23 @@
+import { PUBLICATION_PERIOD_MS, MAX_POSTS } from "./domain/publicationRules.js";
 import type { PendingWrite, WriteJournal, RotationPorts, PublicationWindow } from "./ports.js";
 
-const PERIOD = 900_000;
-const MAX_POSTS = 3;
 type Publication = PublicationWindow["posts"][number];
 function recent(state: PublicationWindow): readonly Publication[] {
-    return state.posts.filter((item: Publication): boolean => item.started > Date.now() - PERIOD);
+    return state.posts.filter((item: Publication): boolean => item.started > Date.now() - PUBLICATION_PERIOD_MS);
 }
-function deadline(state: PublicationWindow): Date | undefined {
+export function deadline(state: PublicationWindow): Date | undefined {
     const active = recent(state);
     return active.length < MAX_POSTS
         ? undefined
-        : new Date(Math.min(...active.map((item: Publication): number => item.started)) + PERIOD);
+        : new Date(Math.min(...active.map((item: Publication): number => item.started)) + PUBLICATION_PERIOD_MS);
 }
+export async function finishRecheck(name: string, journal: WriteJournal): Promise<void> {
+    const state = await journal.window(name);
+    if (state.held && deadline(state) === undefined) {
+        await journal.saveWindow(name, { posts: recent(state), held: false });
+    }
+}
+
 export async function heldUntil(name: string, journal: WriteJournal): Promise<Date | undefined> {
     const state = await journal.window(name);
     return state.held ? deadline(state) : undefined;
