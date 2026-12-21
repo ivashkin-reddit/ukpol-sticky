@@ -200,7 +200,7 @@ describe("an ending's recovery, on the harness", (): void => {
     );
 
     devvitIt(
-        "keeps an ended thread ended when an install restores it, publishing nothing",
+        "leaves an ended thread on the wiki at install, publishing nothing",
         TEST_OPTIONS,
         async (): Promise<void> => {
             expect.assertions(2);
@@ -220,9 +220,7 @@ describe("an ending's recovery, on the harness", (): void => {
 
             await world.deliver("/internal/triggers/app-install", { type: "AppInstall" });
 
-            await expect(readStoredThreadConfigs(world.context)).resolves.toStrictEqual([
-                { name: "budget", enabled: false, ended: true, title: "Budget day", maxComments: 500, body: "Budget" },
-            ]);
+            await expect(readStoredThreadConfigs(world.context)).resolves.toStrictEqual([]);
             expect(world.submitPost).not.toHaveBeenCalled();
         },
     );

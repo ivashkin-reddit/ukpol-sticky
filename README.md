@@ -10,7 +10,7 @@ Sticky Manager runs discussion threads for Reddit moderators. It can publish a f
 
 ## Getting started
 
-Install [Sticky Manager](https://developers.reddit.com/apps/ukpol-megabot) in a subreddit you moderate. If you’re reinstalling, check **Status** first. An existing backup can bring back running threads automatically.
+Install [Sticky Manager](https://developers.reddit.com/apps/ukpol-megabot) in a subreddit you moderate. If you’re reinstalling, check **Status** first. Review the backup before bringing back any threads.
 
 Open the subreddit’s mod menu on Reddit’s current website or in the Reddit app. Old Reddit shows the first two stickies but has no app menus.
 
@@ -120,7 +120,7 @@ A backup covers settings and templates. It can’t undo a post, restore a commen
 4. **Check every deletion.** A missing name removes that thread from management. An old revision also rolls back other mods’ later edits. Keep a copy of the current backup if you might need it.
 5. Choose **Replace all thread configs** and press **Continue** only when the whole list is right. If the source or stored list changed, review the new preview. Check **Status** afterwards.
 
-If stored settings are unreadable, use a known-good, non-empty backup. A fresh install with no stored list tries to restore the latest backup automatically. Running threads can publish fresh posts, so check for previous posts and pins before reinstalling. If restore fails, try an earlier revision through Import.
+If stored settings are unreadable, use a known-good, non-empty backup. Installation alone never restores or publishes threads. Check for old posts and pins before using Import.
 
 ## Moving from the config page (2.0.0)
 

@@ -4,6 +4,7 @@ import type { ThreadConfig } from "./threadConfig.js";
 // The backup page's format: a comment header, then each thread config as a YAML document in the config page's format,
 // so Import, a restore and the config page's last revision all read it with readThreadConfigsText.
 
+export const BACKUP_SIGNATURE = "# Sticky Manager's backup of its thread configs.";
 export const BACKUP_PAGE = "stickymgr/backup";
 /** The longest backup page the app writes; the probe wrote 524,289 characters. */
 export const MAX_BACKUP_LENGTH = 500_000;
@@ -67,7 +68,7 @@ export function formatSavedAt(at: Date): string {
 function headerLines(header: BackupHeader): readonly string[] {
     const saved = `${formatSavedAt(header.savedAt)} by ${oneLine(header.by)}: ${cut(oneLine(header.what), MAX_WHAT_LENGTH)}`;
     return [
-        "# Sticky Manager's backup of its thread configs.",
+        BACKUP_SIGNATURE,
         `# Saved ${saved}.`,
         "# Sticky Manager rewrites this page after every change, so edits here are lost.",
         "# Change threads in the subreddit's mod menu: Sticky Manager threads.",

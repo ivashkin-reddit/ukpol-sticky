@@ -1,12 +1,12 @@
 import type { WikiPagePermissionLevel, WikiPageRevisionId } from "@devvit/web/server";
 import type { SubredditNamePort } from "../../platform/index.js";
-import { BACKUP_PAGE } from "../domain/backupFormat.js";
+import { BACKUP_PAGE, BACKUP_SIGNATURE } from "../domain/backupFormat.js";
 import type { BackupPage, BackupRevision, PageRevision } from "../ports.js";
 import { MODS_ONLY } from "./wikiPermissions.js";
 
 // The first revision of a new backup page, written before the page is made mod-only, so no thread config is ever on a
 // page others can read.
-const FIRST_REVISION = "# Sticky Manager's backup of its thread configs.";
+const FIRST_REVISION = BACKUP_SIGNATURE;
 // Reddit's wiki revision IDs are UUIDs; anything else names no revision.
 const REVISION_ID = /^[\da-f]{8}-[\da-f]{4}-[\da-f]{4}-[\da-f]{4}-[\da-f]{12}$/iv;
 

@@ -6,8 +6,7 @@ import { silenceConsole } from "../../tests/support/silenceConsole.js";
 import { writeBackupPage } from "./domain/backupFormat.js";
 import type { BackupHeader } from "./domain/backupFormat.js";
 import type { ThreadConfig } from "./domain/threadConfig.js";
-import { readThreadConfigsText } from "./domain/threadConfigsText.js";
-import { restoreFromBackup } from "./restore.js";
+import { inspectRecovery } from "./restore.js";
 
 // Unit tests run in milliseconds; a second is far beyond any legitimate run.
 const TEST_OPTIONS = { timeout: 1000 };
@@ -21,148 +20,62 @@ function backupHolding(content: string, author = "ukpol-sticky"): FakeConfigurat
     return { backupRevisions: [{ revisionId: backupRevisionId(9), content, reason: "a reason", author }] };
 }
 
-describe(restoreFromBackup, (): void => {
-    it(
-        "restores the backup page's thread configs when none are stored, through the change path",
-        TEST_OPTIONS,
-        async (): Promise<void> => {
-            expect.assertions(4);
+describe(inspectRecovery, (): void => {
+    it("leaves eleven running definitions on the wiki for review", TEST_OPTIONS, async (): Promise<void> => {
+        expect.assertions(1);
 
-            const logSpy = silenceConsole("log");
-            const fakes = createFakeConfigurationPorts(backupHolding(writeBackupPage([THREAD_A, THREAD_B], HEADER)));
+        silenceConsole("log");
+        silenceConsole("warn");
+        const configs = Array.from({ length: 11 }, (_unused, index): ThreadConfig => ({
+            ...THREAD_A,
+            name: `trial-${String(index)}`,
+        }));
+        const fakes = createFakeConfigurationPorts(backupHolding(writeBackupPage(configs, HEADER)));
 
-            await expect(restoreFromBackup(fakes.ports)).resolves.toBe("restored");
-            expect(fakes.storedConfigs()).toStrictEqual([THREAD_A, THREAD_B]);
-            expect(fakes.changeHistory.add.mock.lastCall?.[0]).toMatchObject({
-                kind: "replace",
-                moderator: undefined,
-                source: "restore",
-                revisionId: backupRevisionId(9),
-                added: ["a", "b"],
-            });
-            expect(logSpy).toHaveBeenCalledWith(
-                `Restored 2 thread configs from backup page revision ${backupRevisionId(9)}, last written by u/ukpol-sticky.`,
-            );
-        },
-    );
+        await inspectRecovery(fakes.ports);
+        await inspectRecovery(fakes.ports);
 
-    it(
-        "requests the running threads' refreshes, so each publishes a new live post",
-        TEST_OPTIONS,
-        async (): Promise<void> => {
-            expect.assertions(1);
+        expect([
+            fakes.threadConfigStore.commit.mock.calls.length,
+            fakes.threadRefreshes.request.mock.calls.length,
+        ]).toStrictEqual([0, 0]);
+    });
 
-            silenceConsole("log");
-            const fakes = createFakeConfigurationPorts(backupHolding(writeBackupPage([THREAD_A, THREAD_B], HEADER)));
+    it("offers review without starting any threads", TEST_OPTIONS, async (): Promise<void> => {
+        expect.assertions(2);
 
-            await restoreFromBackup(fakes.ports);
+        const fakes = createFakeConfigurationPorts(backupHolding(writeBackupPage([THREAD_A, THREAD_B], HEADER)));
 
-            expect(fakes.threadRefreshes.request).toHaveBeenCalledExactlyOnceWith(
-                "a",
-                "it was restored from the backup page",
-            );
-        },
-    );
+        await expect(inspectRecovery(fakes.ports)).resolves.toStrictEqual({
+            kind: "review",
+            revisionId: backupRevisionId(9),
+        });
+        expect(fakes.storedConfigs()).toBeUndefined();
+    });
 
     it("leaves stored thread configs alone", TEST_OPTIONS, async (): Promise<void> => {
         expect.assertions(2);
 
-        silenceConsole("log");
         const fakes = createFakeConfigurationPorts({
-            ...backupHolding(writeBackupPage([THREAD_B], HEADER)),
-            storedConfigs: [THREAD_A],
+            ...backupHolding(writeBackupPage([THREAD_A], HEADER)),
+            storedConfigs: [],
         });
 
-        await expect(restoreFromBackup(fakes.ports)).resolves.toBe("stored");
-        expect(fakes.storedConfigs()).toStrictEqual([THREAD_A]);
+        await expect(inspectRecovery(fakes.ports)).resolves.toStrictEqual({ kind: "stored" });
+        expect(fakes.backupPage.read).not.toHaveBeenCalled();
     });
 
-    it("does nothing more when delivered twice", TEST_OPTIONS, async (): Promise<void> => {
-        expect.assertions(2);
+    it("distinguishes absence from a foreign page and a failed read", TEST_OPTIONS, async (): Promise<void> => {
+        expect.assertions(3);
 
-        silenceConsole("log");
-        const fakes = createFakeConfigurationPorts(backupHolding(writeBackupPage([THREAD_A], HEADER)));
+        silenceConsole("warn");
+        const fakes = createFakeConfigurationPorts(backupHolding("another app"));
 
-        await restoreFromBackup(fakes.ports);
+        await expect(inspectRecovery(createFakeConfigurationPorts().ports)).resolves.toStrictEqual({ kind: "new" });
+        await expect(inspectRecovery(fakes.ports)).resolves.toStrictEqual({ kind: "unrecognised" });
 
-        await expect(restoreFromBackup(fakes.ports)).resolves.toBe("stored");
-        expect(fakes.threadConfigStore.commit).toHaveBeenCalledExactlyOnceWith(
-            [THREAD_A],
-            fakes.changeHistory.add.mock.lastCall?.[0],
-        );
+        fakes.backupPage.read.mockRejectedValueOnce(new Error("offline"));
+
+        await expect(inspectRecovery(fakes.ports)).resolves.toStrictEqual({ kind: "unavailable" });
     });
-
-    it("starts empty without a backup page", TEST_OPTIONS, async (): Promise<void> => {
-        expect.assertions(2);
-
-        const logSpy = silenceConsole("log");
-
-        await expect(restoreFromBackup(createFakeConfigurationPorts().ports)).resolves.toBe("none");
-        expect(logSpy).toHaveBeenCalledExactlyOnceWith(
-            "There is no backup page stickymgr/backup, so Sticky Manager starts with no thread configs.",
-        );
-    });
-
-    it("starts empty from a backup page that holds no thread configs", TEST_OPTIONS, async (): Promise<void> => {
-        expect.assertions(2);
-
-        silenceConsole("log");
-        const fakes = createFakeConfigurationPorts(backupHolding(writeBackupPage([], HEADER)));
-
-        await expect(restoreFromBackup(fakes.ports)).resolves.toBe("none");
-        expect(fakes.threadConfigStore.commit).not.toHaveBeenCalled();
-    });
-
-    it("stores nothing, and alerts once, when the page fails the checks", TEST_OPTIONS, async (): Promise<void> => {
-        expect.assertions(4);
-
-        const errorSpy = silenceConsole("error");
-        const fakes = createFakeConfigurationPorts(backupHolding("name: [unclosed", "mod_user"));
-        const read = readThreadConfigsText("name: [unclosed");
-        const problem =
-            read.kind === "invalid" && read.problem.kind === "invalidYaml" ? read.problem.errors.join(" ") : "";
-
-        await expect(restoreFromBackup(fakes.ports)).resolves.toBe("failed");
-
-        await restoreFromBackup(fakes.ports);
-
-        expect(fakes.storedConfigs()).toBeUndefined();
-        expect(fakes.notifyModerators).toHaveBeenCalledExactlyOnceWith({
-            subject: "Sticky Manager could not restore its thread configs",
-            bodyMarkdown: [
-                `The backup page stickymgr/backup could not be restored: ${problem}`,
-                "Sticky Manager starts with no thread configs. In the subreddit's mod menu, open Sticky Manager threads and use Import to bring them in, from an earlier backup revision, say.",
-            ].join("\n\n"),
-        });
-        expect(errorSpy).toHaveBeenCalledWith(
-            `Could not restore backup page revision ${backupRevisionId(9)}, last written by u/mod_user: ${problem}`,
-        );
-    });
-
-    it(
-        "alerts the problems a restored list keeps, other than over ten running",
-        TEST_OPTIONS,
-        async (): Promise<void> => {
-            expect.assertions(1);
-
-            silenceConsole("log");
-            silenceConsole("warn");
-            const shared = [
-                { ...THREAD_A, slot: 2 },
-                { ...THREAD_B, slot: 2 },
-            ];
-            const fakes = createFakeConfigurationPorts(backupHolding(writeBackupPage(shared, HEADER)));
-
-            await restoreFromBackup(fakes.ports);
-
-            expect(fakes.notifyModerators).toHaveBeenCalledExactlyOnceWith({
-                subject: "Sticky Manager's thread configs break rules it now checks",
-                bodyMarkdown: [
-                    "Sticky Manager stored these thread configs as they were, but they break rules it now checks:",
-                    "* a and b both ask for slot 2; each pinned thread needs its own slot.",
-                    "Fix them in the subreddit's mod menu: Sticky Manager threads. Until then, changes that do not involve them still save.",
-                ].join("\n\n"),
-            });
-        },
-    );
 });

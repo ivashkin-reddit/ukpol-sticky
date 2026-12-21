@@ -14,7 +14,7 @@ The app checks your Reddit ID and moderator permissions, uses the client type to
 
 - **Other mods** can see recent actions, including usernames, times, settings and post titles. Change history covers up to 50 entries from the past 90 days, trimmed on each new entry.
 - **Deleted posts** lose their copied title in change history when Reddit sends the app a deletion event. The action and post ID stay. For posts the app can match to a thread it published, it also keeps the thread name.
-- **Wiki backups** on `stickymgr/backup` include settings, text and who made the latest change. The page is mod-only. Removing a thread or uninstalling the app doesn’t erase posts, modmail or wiki history. Reinstalling can restore settings.
+- **Wiki backups** on `stickymgr/backup` include settings, text and who made the latest change. The page is mod-only. Removing a thread or uninstalling the app doesn’t erase posts, modmail or wiki history. After reinstalling, a moderator can choose to restore settings.
 - **The developer** can read Devvit logs for troubleshooting. These can include usernames, client details, thread names, post IDs and errors.
 
 ## Questions or deletion requests

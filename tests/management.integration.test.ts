@@ -262,10 +262,10 @@ describe("own text, import and restore on the harness", (): void => {
     );
 
     devvitIt(
-        "restores the thread configs from the backup page at an install delivered twice, once",
+        "leaves the backup untouched after two installs, the hourly check and a backup job",
         TEST_OPTIONS,
         async (): Promise<void> => {
-            expect.assertions(4);
+            expect.assertions(5);
 
             freezeDate("2026-11-15T10:00:00Z");
             silenceConsole("log");
@@ -276,11 +276,20 @@ describe("own text, import and restore on the harness", (): void => {
             await expect(
                 world.deliverTwice("/internal/triggers/app-install", { type: "AppInstall" }),
             ).resolves.toStrictEqual([200, 200]);
-            await expect(readStoredThreadConfigs(world.context)).resolves.toMatchObject([
-                { name: "wc-12" },
-                { name: "wc-13" },
-            ]);
-            await expect(readChanges(world.context, "replace")).resolves.toHaveLength(1);
+
+            await world.deliver("/internal/jobs/refresh-check", { name: "RefreshCheck" });
+            await world.deliver("/internal/jobs/backup-page", { name: "WriteBackupPage" });
+
+            expect([
+                await redis.get("Configuration"),
+                await readChanges(world.context, "replace"),
+                await refreshJobsFor("wc-12"),
+                await refreshJobsFor("wc-13"),
+            ]).toStrictEqual([undefined, [], [], []]);
+            expect(world.submitPost).not.toHaveBeenCalled();
+            await expect(configurationPorts(world.context).backupPage.read()).resolves.toMatchObject({
+                content: backup,
+            });
             await expect(redis.hKeys("AppliedMigrations")).resolves.toStrictEqual([
                 "refresh-records-per-thread",
                 "retire-config-page",

@@ -4,7 +4,6 @@ import {
     catchUpBackup,
     checkRunningCount,
     recordEveryMigration,
-    restoreFromBackup,
     retireConfigPage,
     runMigrations,
     writeBackup,
@@ -127,15 +126,12 @@ export async function onPostDelete(event: PostDeleteEvent, context: RotationCont
 }
 
 /**
- * Install: the refresh check starts first, as it recovers from any failure after it. A new installation has nothing to
- * migrate, so every migration is recorded before anything can fail; then the thread configs are restored from the
- * backup page, as after a reinstall, or the app starts with none.
+ * Install records migrations but never applies wiki content. Only an authorised manager can restore it.
  */
 export async function onAppInstall(_event: unknown, context: ManagementContext): Promise<void> {
     const ports = configurationPorts(context);
     await startRefreshCheck(rotationPorts(context).refreshJobs);
     await recordEveryMigration(migrationsFor(context), ports, new Date());
-    await restoreFromBackup(ports);
 }
 
 /**

@@ -58,7 +58,7 @@ Fresh installs mark existing migrations as complete before restore. Upgrades run
 - [earlierReleases.integration.test.ts](tests/earlierReleases.integration.test.ts): "reads a backup page as 2.0.0 writes it, as Import does"
 - [retirement.test.ts](src/configuration/retirement.test.ts): "applies a revision nothing applied, marks the page retired once, backs up and writes the notice"
 - [retirement.test.ts](src/configuration/retirement.test.ts): "never reads its own notice as thread configs"
-- [restore.test.ts](src/configuration/restore.test.ts): "restores the backup page's thread configs when none are stored, through the change path"
+- [restore.test.ts](src/configuration/restore.test.ts): "offers review without starting any threads"
 - [restore.test.ts](src/configuration/restore.test.ts): "leaves stored thread configs alone"
 
 </details>
@@ -80,7 +80,7 @@ Normalise optional values with `withoutUnset` before comparing. An unchanged sav
 
 ### At most ten threads run
 
-Reject a change that would start an eleventh thread. A restore or migration may reveal more than ten already running. Preserve them, alert once and permit corrections that reduce the problem. Count running threads separately from saved pin settings. Across the list, enforce unique numbered slots, at most six configured pins and the backup size budget. A pause does not free a configured pin.
+Reject a change that would start an eleventh thread. A migration may reveal more than ten already running. Preserve them, alert once and permit corrections that reduce the problem. Count running threads separately from saved pin settings. Across the list, enforce unique numbered slots, at most six configured pins and the backup size budget. A pause does not free a configured pin.
 
 **Implementation** · [listProblems.ts](src/configuration/domain/listProblems.ts) · [runningCount.ts](src/configuration/runningCount.ts)
 
@@ -112,7 +112,7 @@ Bind edits to the thread the form opened. Compare the expected fingerprint with 
 
 A save requests `WriteBackupPage`. The job reads current storage, serialises writes under a lock and checks again for changes during the write. Several saves can share one wiki revision. Keep the page mod-only before writing settings. An absent or unreadable list must never overwrite the backup.
 
-A failed write leaves the saved settings intact. Record the failure and let the hourly check catch up. On install restore only when the stored list is absent. Import requires a preview of the entire replacement list.
+A failed write leaves the saved settings intact. Record the failure and let the hourly check catch up. Never apply a backup on installation. Import requires a preview of the entire replacement list.
 
 **Implementation** · [backup.ts](src/configuration/backup.ts) · [wikiBackupPage.ts](src/configuration/adapters/wikiBackupPage.ts) · [restore.ts](src/configuration/restore.ts)
 
@@ -219,7 +219,7 @@ Ignore ordinary rotation triggers for paused and ended threads and cancel unnece
 - [rotation.test.ts](src/rotation/rotation.test.ts): "neither refreshes nor forgets a paused thread config: its pending refresh is cancelled and none is recorded"
 - [threadRefresh.unfinishedEnding.test.ts](src/rotation/threadRefresh.unfinishedEnding.test.ts): "is finished by the refresh of a paused thread, which then stops refreshing it"
 - [lifecycle.rotateNow.test.ts](src/rotation/lifecycle.rotateNow.test.ts): "refuses %s"
-- [lifecycle.endings.integration.test.ts](tests/lifecycle.endings.integration.test.ts): "keeps an ended thread ended when an install restores it, publishing nothing"
+- [lifecycle.endings.integration.test.ts](tests/lifecycle.endings.integration.test.ts): "leaves an ended thread on the wiki at install, publishing nothing"
 
 </details>
 
@@ -446,7 +446,7 @@ On a replay, compare the intended effect with current state. Recognise a complet
 <summary>Evidence and regression tests</summary>
 
 - [changePath.test.ts](src/configuration/changePath.test.ts): "answers a repeated submission of %s as repeated, writing nothing"
-- [restore.test.ts](src/configuration/restore.test.ts): "does nothing more when delivered twice"
+- [restore.test.ts](src/configuration/restore.test.ts): "leaves eleven running definitions on the wiki for review"
 - [migrations.test.ts](src/configuration/migrations.test.ts): "runs nothing a second time"
 - [retirement.integration.test.ts](tests/retirement.integration.test.ts): "moves the config page's thread configs into the app once, however often it is delivered"
 

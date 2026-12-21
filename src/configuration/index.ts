@@ -63,8 +63,8 @@ export type {
     ThreadConfigStore,
     ThreadRefreshes,
 } from "./ports.js";
-export { restoreFromBackup } from "./restore.js";
-export type { RestoreOutcome } from "./restore.js";
+export { inspectRecovery } from "./restore.js";
+export type { RecoveryState } from "./restore.js";
 export { CONFIG_PAGE_NOTICE_START, configPageNotice, retireConfigPage } from "./retirement.js";
 export { checkRunningCount } from "./runningCount.js";
 export { getThreadConfigs } from "./storedConfigs.js";

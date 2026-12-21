@@ -57,7 +57,7 @@ A thread’s **pin setting** determines where new posts go. A fixed slot and “
 - A **fingerprint** identifies the contents a form or job saw. A **conflict** means the thread changed while a form was open. A **stale preview** means the import needs another review. A **repeated** submission already had its intended effect.
 - The **applied thread config** records what the last refresh used. Comparing it with the stored settings tells the app when it needs to act on a save.
 - The **change history** records actions through Sticky Manager, including who acted, when and why. Automatic endings name the app and the trigger. Reddit’s mod log and wiki histories are separate records.
-- The **backup page**, `stickymgr/backup`, is a mod-only YAML copy of the whole saved list. A background write can cover several saves. **Import** is a moderator’s reviewed replacement of the list. **Restore** is the install handler reading the latest backup when storage has no list.
+- The **backup page**, `stickymgr/backup`, is a mod-only YAML copy of the whole saved list. A background write can cover several saves. **Import** is a moderator’s reviewed replacement of the list. **Restore** is a manager reviewing a surviving backup after reinstall. Installation itself never applies that page.
 - The **config page**, `stickymgr/config`, belongs to the older wiki version. A **migration** is an upgrade step with a stable ID. One such step checks the final config page revision and retires the page.
 
 ## What moderators and developers can observe

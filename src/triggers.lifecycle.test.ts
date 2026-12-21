@@ -12,7 +12,6 @@ import {
     catchUpBackup,
     checkRunningCount,
     recordEveryMigration,
-    restoreFromBackup,
     retireConfigPage,
     runMigrations,
 } from "./configuration/index.js";
@@ -41,7 +40,6 @@ vi.mock(import("./configuration/index.js"), (): Partial<typeof Configuration> =>
     catchUpBackup: vi.fn<typeof catchUpBackup>(),
     checkRunningCount: vi.fn<typeof checkRunningCount>(),
     recordEveryMigration: vi.fn<typeof recordEveryMigration>(),
-    restoreFromBackup: vi.fn<typeof restoreFromBackup>(),
     retireConfigPage: vi.fn<typeof retireConfigPage>(),
     runMigrations: vi.fn<typeof runMigrations>(),
 }));
@@ -82,12 +80,12 @@ function migrationIds(migrations: readonly Migration[] | undefined): readonly st
 
 describe("install and upgrade", (): void => {
     it(
-        "starts the refresh check, records every migration, then restores from the backup page, on install",
+        "starts the refresh check, records every migration and leaves the backup untouched on install",
         TEST_OPTIONS,
         async (): Promise<void> => {
-            expect.assertions(5);
+            expect.assertions(3);
 
-            const { devvit, configuration, rotation } = wired();
+            const { devvit, rotation } = wired();
             await onAppInstall({}, devvit.context);
 
             expect(vi.mocked(startRefreshCheck)).toHaveBeenCalledExactlyOnceWith(rotation.ports.refreshJobs);
@@ -95,10 +93,7 @@ describe("install and upgrade", (): void => {
                 "refresh-records-per-thread",
                 "retire-config-page",
             ]);
-            expect(vi.mocked(restoreFromBackup)).toHaveBeenCalledExactlyOnceWith(configuration);
             expect(vi.mocked(startRefreshCheck)).toHaveBeenCalledBefore(vi.mocked(recordEveryMigration));
-            // Recorded first: a failed restore must never leave the retirement to run on a new installation.
-            expect(vi.mocked(recordEveryMigration)).toHaveBeenCalledBefore(vi.mocked(restoreFromBackup));
         },
     );
 
