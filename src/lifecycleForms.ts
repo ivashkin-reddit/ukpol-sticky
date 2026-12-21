@@ -81,6 +81,7 @@ export function layOutEndNow(view: EndNowView): Form {
 
 /** What the Rotate now form shows. */
 export interface RotateNowView {
+    readonly hold?: Date | undefined;
     readonly config: ThreadConfig;
     /** The thread's fingerprint as opened: the live post token carries one, though Rotate now checks only the post. */
     readonly fingerprint: string;
@@ -100,6 +101,9 @@ export function layOutRotateNow(view: RotateNowView): Form {
         title: `Rotate ${config.name} now?`,
         description: describe([
             `Rotate ${config.name} now: a new live post replaces "${livePost.title}", which is retired as at a scheduled rotation.`,
+            view.hold === undefined
+                ? undefined
+                : `Automatic posts are on hold until ${view.hold.toISOString()}. Rotate now bypasses this hold once.`,
             "Its next rotation counts from the new post.",
             config.sunset === true ? "Its sunset carries over to the new post." : undefined,
             view.unsavedEdits ? UNSAVED : undefined,

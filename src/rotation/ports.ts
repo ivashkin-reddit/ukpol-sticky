@@ -261,7 +261,13 @@ export interface PendingWrite {
     readonly manual: boolean;
 }
 
+export interface PublicationWindow {
+    readonly held: boolean;
+    readonly posts: readonly Readonly<{ attempt: string; started: number }>[];
+}
 export interface WriteJournal {
+    readonly window: (name: string) => Promise<PublicationWindow>;
+    readonly saveWindow: (name: string, state: PublicationWindow | undefined) => Promise<void>;
     readonly read: (name: string) => Promise<PendingWrite | undefined>;
     readonly all: () => Promise<Readonly<Record<string, PendingWrite>>>;
     readonly claim: (name: string, value: PendingWrite) => Promise<boolean>;

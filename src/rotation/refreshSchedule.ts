@@ -7,6 +7,7 @@ import { findDueTime } from "./domain/rotationRules.js";
 import { forgetRemovedThreadConfigs, forgetThreadConfigs } from "./forgetThreadConfigs.js";
 import type { ForgetPorts } from "./forgetThreadConfigs.js";
 import type { PendingRefresh, RefreshJobs, RefreshStatus, RefreshStatusStore, RotationPorts } from "./ports.js";
+import { heldUntil } from "./publicationWindow.js";
 import { uncertain } from "./redditWrite.js";
 import { alertingOnRefreshFailure } from "./refreshFailures.js";
 import type { RefreshFailureAlertPorts } from "./refreshFailures.js";
@@ -118,6 +119,20 @@ async function scheduleEnding(
  * A running thread follows findNextRefresh. A paused or ended thread only finishes an ending.
  * A deleted thread is forgotten.
  */
+async function scheduleRunning(config: ThreadConfig, failed: boolean, ports: SchedulePorts): Promise<void> {
+    const configName = config.name;
+    const held = await heldUntil(configName, ports.journal);
+    if (held !== undefined && !Object.hasOwn(await ports.livePosts.handovers(), configName)) {
+        await applyNextRefresh(
+            config,
+            { at: held, reason: "to recheck after three automatic posts in 15 minutes" },
+            ports,
+        );
+        return;
+    }
+    await applyNextRefresh(config, findNextRefresh(await readRefreshState(config, failed, ports), new Date()), ports);
+}
+
 async function scheduleThread(configName: string, failed: boolean, ports: SchedulePorts): Promise<void> {
     if (uncertain(await ports.journal.read(configName))) {
         await stopRefreshing(configName, ports, "review");
@@ -137,11 +152,7 @@ async function scheduleThread(configName: string, failed: boolean, ports: Schedu
             await scheduleEnding(config, { lifecycle, failed }, ports);
             return;
         case "running":
-            await applyNextRefresh(
-                config,
-                findNextRefresh(await readRefreshState(config, failed, ports), new Date()),
-                ports,
-            );
+            await scheduleRunning(config, failed, ports);
     }
 }
 

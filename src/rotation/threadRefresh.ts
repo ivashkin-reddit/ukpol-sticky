@@ -8,11 +8,13 @@ import type { RotationReason } from "./domain/rotationRules.js";
 import { endLivePost, endOnItsOwn, finishRecordedEnding } from "./ending.js";
 import { applyPinChange, placeLivePost } from "./livePostPins.js";
 import type { Handover, ManagedComment, ManagedPost, RotationPorts } from "./ports.js";
+import { guardPublication } from "./publicationWindow.js";
 import { noteOnce, keepPost, postWrite, resumePost, submitOnce } from "./redditWrite.js";
 import { triggersOf } from "./triggers.js";
 
 /** What a refresh did for one thread config. */
-export type ThreadOutcome = "ended" | "published" | "resumed" | "rotated" | "skipped" | "unchanged" | "updated";
+export type ThreadOutcome =
+    "held" | "ended" | "published" | "resumed" | "rotated" | "skipped" | "unchanged" | "updated";
 
 export type PublishPorts = Pick<
     RotationPorts,
@@ -131,7 +133,7 @@ async function finishHandover(context: HandoverContext): Promise<void> {
 }
 
 /** Publish and record the new ID and slot before releasing the old pin. */
-export async function rotateLivePost(
+async function publishReplacement(
     previousPost: ManagedPost | undefined,
     config: ThreadConfig,
     ports: PublishPorts & Readonly<{ manual?: boolean }>,
@@ -156,6 +158,19 @@ export async function rotateLivePost(
     const handover = await keepPost(config.name, write, ports);
     console.log(`Published live post ${entity.id} for thread config ${config.name}.`);
     await finishHandover({ config, handover, ports });
+}
+
+export async function rotateLivePost(
+    previousPost: ManagedPost | undefined,
+    config: ThreadConfig,
+    ports: PublishPorts & Readonly<{ manual?: boolean }>,
+): Promise<"published" | "rotated" | "held" | "skipped"> {
+    const verdict = ports.manual === true ? "publish" : await guardPublication(config.name, ports);
+    if (verdict !== "publish") {
+        return verdict;
+    }
+    await publishReplacement(previousPost, config, ports);
+    return previousPost === undefined ? "published" : "rotated";
 }
 
 function describeRotationReason(reason: RotationReason): string {
@@ -202,8 +217,7 @@ async function refreshLivePost(post: ManagedPost, config: ThreadConfig, ports: P
     console.log(
         `Rotating thread config ${config.name}: replacing live post ${post.id}, ${describeRotationReason(due.reason)}.`,
     );
-    await rotateLivePost(post, config, ports);
-    return "rotated";
+    return await rotateLivePost(post, config, ports);
 }
 
 /** Finishes the thread config's handover if a rotation left one unfinished; true when there was one. */
@@ -240,8 +254,7 @@ async function refreshEnded(config: ThreadConfig, resumed: boolean, ports: Publi
 async function refreshRunning(config: ThreadConfig, finished: boolean, ports: PublishPorts): Promise<ThreadOutcome> {
     const postId = await ports.livePosts.get(config.name);
     if (postId === undefined) {
-        await rotateLivePost(undefined, config, ports);
-        return "published";
+        return await rotateLivePost(undefined, config, ports);
     }
 
     const outcome = await refreshLivePost(await ports.posts.get(postId), config, ports);

@@ -12,6 +12,7 @@ import type {
     RefreshStatusStore,
     RetiredRefreshRecords,
     RotationPorts,
+    PublicationWindow,
     PendingWrite,
     ThreadConfigChanges,
 } from "../../src/rotation/index.js";
@@ -179,7 +180,14 @@ function createFakeRefreshJobs(configs: readonly ThreadConfig[]): FakeRotationPo
 
 function fakeJournal(): RotationPorts["journal"] {
     const writes = new Map<string, PendingWrite>();
+    const windows = new Map<string, PublicationWindow | undefined>();
     return {
+        window: async (name: string): Promise<PublicationWindow> =>
+            await Promise.resolve(windows.get(name) ?? { posts: [], held: false }),
+        saveWindow: async (name: string, state: PublicationWindow | undefined): Promise<void> => {
+            windows.set(name, state);
+            await Promise.resolve();
+        },
         read: async (name: string): Promise<PendingWrite | undefined> => await Promise.resolve(writes.get(name)),
         claim: async (name: string, value: PendingWrite): Promise<boolean> => {
             if (writes.has(name)) {

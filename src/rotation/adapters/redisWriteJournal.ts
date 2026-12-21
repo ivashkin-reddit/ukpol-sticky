@@ -1,6 +1,6 @@
 import { Ajv } from "ajv";
 import type { RedisPort } from "../../platform/index.js";
-import type { PendingWrite, WriteJournal } from "../ports.js";
+import type { PublicationWindow, PendingWrite, WriteJournal } from "../ports.js";
 
 export const PENDING_WRITES = "PendingRedditWrites";
 const schema = {
@@ -27,8 +27,49 @@ function decode(raw: string): PendingWrite {
     }
     return value;
 }
-export function redisWriteJournal(redis: RedisPort<"hGet" | "hGetAll" | "hSetNX" | "hSet" | "hDel">): WriteJournal {
+const LIMIT = 3;
+const validWindow = new Ajv().compile<PublicationWindow>({
+    type: "object",
+    required: ["posts", "held"],
+    additionalProperties: false,
+    properties: {
+        held: { type: "boolean" },
+        posts: {
+            type: "array",
+            maxItems: LIMIT,
+            items: {
+                type: "object",
+                additionalProperties: false,
+                required: ["attempt", "started"],
+                properties: { attempt: { type: "string" }, started: { type: "integer" } },
+            },
+        },
+    },
+});
+const TTL = 900_000;
+export function redisWriteJournal(
+    redis: RedisPort<"get" | "del" | "set" | "hGet" | "hGetAll" | "hSetNX" | "hSet" | "hDel">,
+): WriteJournal {
     return {
+        window: async (name: string): Promise<PublicationWindow> => {
+            const raw = await redis.get(`PublicationWindow:${name}`);
+            if (raw === undefined) {
+                return { held: false, posts: [] };
+            }
+            const state: unknown = JSON.parse(raw);
+            if (!validWindow(state)) {
+                throw new TypeError("Unreadable automatic publication window.");
+            }
+            return state;
+        },
+        saveWindow: async (name: string, value: PublicationWindow | undefined): Promise<void> => {
+            const key = `PublicationWindow:${name}`;
+            if (value === undefined) {
+                await redis.del(key);
+                return;
+            }
+            await redis.set(key, JSON.stringify(value), { expiration: new Date(Date.now() + TTL) });
+        },
         read: async (name: string): Promise<PendingWrite | undefined> => {
             const stored = await redis.hGet(PENDING_WRITES, name);
             return stored === undefined ? undefined : decode(stored);

@@ -14,7 +14,7 @@ import { layOutImport } from "./importForms.js";
 import { layOutEndNow, layOutRotateNow } from "./lifecycleForms.js";
 import { alreadyEndedToast } from "./lifecycleText.js";
 import type { Moderator } from "./moderators.js";
-import { readLivePost } from "./rotation/index.js";
+import { heldUntil, readLivePost } from "./rotation/index.js";
 import type { PendingWrite, LivePostView } from "./rotation/index.js";
 import { layOutLivePostText, layOutText } from "./textForms.js";
 import type { ThreadsContext } from "./threadAccess.js";
@@ -269,7 +269,13 @@ export async function showRotateNow(
         return await showThread(config.name, noticed(noLivePostNotice(config.name)), context);
     }
 
-    const form = layOutRotateNow({ config, fingerprint: fingerprint(config), livePost, unsavedEdits });
+    const form = layOutRotateNow({
+        hold: await heldUntil(config.name, rotationPorts(context).journal),
+        config,
+        fingerprint: fingerprint(config),
+        livePost,
+        unsavedEdits,
+    });
     return { showForm: { name: THREAD_FORM_NAMES.rotateNow, form } };
 }
 

@@ -15,6 +15,7 @@ export type {
     ManagedPost,
     OwnTextRecord,
     PendingRefresh,
+    PublicationWindow,
     PendingWrite,
     WriteJournal,
     Posts,
@@ -68,3 +69,5 @@ export type {
 } from "./threadStatus.js";
 
 export { reconcileWrite } from "./reconcileWrite.js";
+
+export { heldUntil } from "./publicationWindow.js";

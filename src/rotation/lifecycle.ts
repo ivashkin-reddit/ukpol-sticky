@@ -86,6 +86,7 @@ async function runRotateNow(
     const retired = await postRef(request.livePostId, ports);
     const outcome = await recordedRefresh(config, ports, rotateNowUnlocked(request.livePostId, request.moderator));
     switch (outcome) {
+        case "held":
         case "skipped":
             return { kind: "busy" };
         case "rotated":

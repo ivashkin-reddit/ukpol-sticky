@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import type { ThreadConfig } from "../configuration/index.js";
 import { fingerprint } from "../configuration/index.js";
 import type { ManagedPost, ManagedComment, Handover, PendingWrite, RotationPorts, WriteJournal } from "./ports.js";
+import { rememberPublication } from "./publicationWindow.js";
 
 type WritePorts = Pick<RotationPorts, "journal" | "livePosts">;
 export const CHECK_REDDIT =
@@ -33,6 +34,7 @@ export async function keepPost(name: string, pending: PendingWrite, ports: Write
         ...(pending.parent === undefined ? {} : { oldPostId: pending.parent }),
         ...(pending.slot === undefined ? {} : { slot: pending.slot }),
     };
+    await rememberPublication(name, pending, ports.journal);
     await ports.livePosts.saveHandover(name, handover);
     await ports.journal.clear(name);
     return handover;

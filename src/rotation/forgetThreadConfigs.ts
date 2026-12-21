@@ -34,6 +34,7 @@ async function forgetHeld(configName: string, ports: ForgetPorts): Promise<void>
     const postId = (await ports.livePosts.all())[configName];
     await ports.livePosts.forget([configName], postId === undefined ? [] : [postId]);
     await ports.appliedThreadConfigs.forget([configName]);
+    await ports.journal.saveWindow(configName, undefined);
     await ports.refreshStatus.forget([configName]);
     await ports.threadFailureAlert(configName).release();
     await ports.refreshJobs.cancelFor(configName);

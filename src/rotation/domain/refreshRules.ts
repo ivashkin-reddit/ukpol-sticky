@@ -11,6 +11,7 @@ const STUCK_AFTER_MINUTES = 10;
 
 /** Why a thread config's next refresh is scheduled, as its log line ends. */
 export type RefreshReason =
+    | "to recheck after three automatic posts in 15 minutes"
     | "to apply its stored thread config"
     | "to end it"
     | "to finish its ending"

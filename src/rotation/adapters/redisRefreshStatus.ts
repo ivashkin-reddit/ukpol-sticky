@@ -15,6 +15,8 @@ function getStatusKey(configName: string): string {
 /** A next refresh's reason as stored: a short code that stays stable whatever the reason's wording. */
 function encodeReason(reason: NextRefreshReason): string {
     switch (reason) {
+        case "to recheck after three automatic posts in 15 minutes":
+            return "hold";
         case "to apply its stored thread config":
             return "apply";
         case "to retry it after a failure":
@@ -37,6 +39,8 @@ function encodeReason(reason: NextRefreshReason): string {
 /** The reason a stored code names; undefined for none, or for a code this version does not know. */
 function decodeReason(code: string | undefined): NextRefreshReason | undefined {
     switch (code) {
+        case "hold":
+            return "to recheck after three automatic posts in 15 minutes";
         case "apply":
             return "to apply its stored thread config";
         case "retry":

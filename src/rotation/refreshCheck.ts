@@ -5,6 +5,7 @@ import { CHECK_RUNS_KEPT_DAYS, findMissedChecks, findSubjectCheckFinding } from 
 import type { CheckFinding, CheckSubject } from "./domain/refreshRules.js";
 import { forgetRemovedThreadConfigs } from "./forgetThreadConfigs.js";
 import type { Ending, Handover, PendingRefresh, RotationPorts } from "./ports.js";
+import { heldUntil } from "./publicationWindow.js";
 import { uncertain } from "./redditWrite.js";
 import { alertingOnRefreshFailure, describeFailure } from "./refreshFailures.js";
 import { describeThreadConfigs, requestThreadRefresh } from "./refreshSchedule.js";
@@ -99,10 +100,7 @@ async function findFinding(
     return findSubjectCheckFinding(await readSubject(config, snapshot, ports), snapshot.now);
 }
 
-async function checkThread(config: ThreadConfig, snapshot: CheckSnapshot, ports: CheckPorts): Promise<void> {
-    if (uncertain(await ports.journal.read(config.name))) {
-        return;
-    }
+async function checkSchedule(config: ThreadConfig, snapshot: CheckSnapshot, ports: CheckPorts): Promise<void> {
     const finding = await findFinding(config, snapshot, ports);
     if (finding === undefined) {
         return;
@@ -115,6 +113,20 @@ async function checkThread(config: ThreadConfig, snapshot: CheckSnapshot, ports:
     } else {
         console.log(line);
     }
+}
+
+async function checkThread(config: ThreadConfig, snapshot: CheckSnapshot, ports: CheckPorts): Promise<void> {
+    if (uncertain(await ports.journal.read(config.name))) {
+        return;
+    }
+    const until = await heldUntil(config.name, ports.journal);
+    if (
+        until !== undefined &&
+        pendingRunTimesOf(config.name, snapshot).some((at: Date): boolean => at.getTime() === until.getTime())
+    ) {
+        return;
+    }
+    await checkSchedule(config, snapshot, ports);
 }
 
 /** Checks one thread config; a failure is logged and returned, so it cannot stop the others. */
