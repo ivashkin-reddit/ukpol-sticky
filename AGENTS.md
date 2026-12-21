@@ -82,6 +82,12 @@ A key left empty in YAML parses as null, and ajv admits null for every optional 
 - npm reports blocked install scripts for `esbuild`, `protobufjs` and `core-js`. Build and tests work without them; leave them unapproved.
 - On Windows, `npm ci` fails with EPERM while an editor's ESLint server has loaded `@unrs/resolver-binding-*/*.node` (the import resolver's native module). Stop the ESLint server, or close the editor, first.
 
+## Private project records
+
+Keep plans, research, release notes for internal use and diagnostic captures in the main checkout's ignored `docs/` repository. All worktrees share it. Find the main checkout in the first entry of `git worktree list --porcelain`. Use that checkout's `docs/` even when a linked worktree has no local shortcut. Read its README before saving records.
+
+Check for `docs/.git` before running Git there. Stage and commit records separately with `git -C <main-checkout>/docs`. Never add those files, the directory link or a submodule to the application repository. Keep public documentation such as the moderator guide with the application.
+
 ## Git
 
 Commits are authored and committed as `ivashkin-reddit <ivashkin.r@pm.me>`; pushes and `gh` calls run as the `ivashkin-reddit` GitHub account. Local hooks enforce this: when one rejects, correct the identity and retry.
