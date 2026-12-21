@@ -144,7 +144,7 @@ describe(rotateLivePost, (): void => {
 
             const { fakes, oldPost } = await rotate(ROTATING_CONFIG);
 
-            expect(fakes.highlights.unpin).toHaveBeenCalledBefore(fakes.posts.publish);
+            expect(fakes.livePosts.saveHandover).toHaveBeenCalledBefore(fakes.highlights.unpin);
             expect(fakes.livePosts.set).toHaveBeenCalledBefore(oldPost.addComment);
             expect(oldPost.addComment).toHaveBeenCalledBefore(oldPost.lock);
             expect(fakes.livePosts.forgetCommentCap).toHaveBeenCalledExactlyOnceWith("t3_old");

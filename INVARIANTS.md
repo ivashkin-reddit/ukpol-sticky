@@ -165,7 +165,7 @@ Under the thread lock, verify both the live post ID and the text the moderator o
 
 ### Rotations and endings finish after failures
 
-After publication, record the handover and finish it through `finishHandover`. For each step check the recorded progress or Reddit’s current state before repeating it. Keep the outgoing post, replacement and note IDs distinct. A retry must finish distinguishing, pinning, commenting and locking only where still needed.
+Render and validate the title before publication. Keep the outgoing pin until the replacement is recorded and distinguished. After publication, record the handover and finish it through `finishHandover`. For each step check the recorded progress or Reddit’s current state before repeating it. Keep the outgoing post, replacement and note IDs distinct. A retry must finish distinguishing, pinning, commenting and locking only where still needed.
 
 For an ending, `endLivePost` records the target before retirement starts and records a final note’s ID once added. Finish a recorded ending before refresh, Rotate now or cleanup can reuse the thread. Clear the live mapping only if it still points to the post being ended. A later restart must survive an old retry.
 

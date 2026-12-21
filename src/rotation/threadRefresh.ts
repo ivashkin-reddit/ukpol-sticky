@@ -1,6 +1,7 @@
 import { getPin, lifecycleOf, publicationTitle, renderEndNote } from "../configuration/index.js";
 import type { ThreadConfig } from "../configuration/index.js";
-import { unpinPost } from "../highlights/index.js";
+import { slotOf, unpinPost } from "../highlights/index.js";
+import type { Highlight } from "../highlights/index.js";
 import { rotationSlot } from "./domain/pinRules.js";
 import { findDueAction } from "./domain/rotationRules.js";
 import type { RotationReason } from "./domain/rotationRules.js";
@@ -39,6 +40,16 @@ async function establishNewPost({ config, handover, ports }: HandoverContext): P
     const post = await ports.posts.get(handover.newPostId);
     if (post.distinguishedBy === undefined) {
         await post.distinguish();
+    }
+
+    // The replacement and its intended slot are durable. Retry an interrupted transfer by ID.
+    if (handover.oldPostId !== undefined) {
+        const released = await unpinPost(handover.oldPostId, ports.highlights);
+        if (released !== undefined) {
+            console.log(
+                `Unpinned retiring live post ${handover.oldPostId} of thread config ${config.name} from slot ${String(released)}.`,
+            );
+        }
     }
 
     const slot = handover.slot ?? rotationSlot(getPin(config), undefined);
@@ -103,35 +114,20 @@ async function finishHandover(context: HandoverContext): Promise<void> {
     await ports.livePosts.forgetHandover(config.name);
 }
 
-/** Unpins the retiring live post if it is pinned, wherever it sits; the slot it had. */
-async function unpinRetiringPost(
-    post: ManagedPost,
-    config: ThreadConfig,
-    ports: PublishPorts,
-): Promise<number | undefined> {
-    const slot = await unpinPost(post.id, ports.highlights);
-    if (slot !== undefined) {
-        console.log(
-            `Unpinned retiring live post ${post.id} of thread config ${config.name} from slot ${String(slot)}.`,
-        );
-    }
-
-    return slot;
-}
-
-/**
- * Publishes a new live post for the thread config, retiring the previous one if there is one. The old post first
- * gives up its slot, so pinning the replacement needs no seventh highlight; the replacement is published, and the
- * handover that remains, with the slot the replacement takes, is recorded before any of it starts, so a refresh after a
- * failure finishes it.
- */
+/** Publish and record the new ID and slot before releasing the old pin. */
 export async function rotateLivePost(
     previousPost: ManagedPost | undefined,
     config: ThreadConfig,
     ports: PublishPorts,
 ): Promise<void> {
     const title = publicationTitle(config.title, new Date());
-    const oldSlot = previousPost === undefined ? undefined : await unpinRetiringPost(previousPost, config, ports);
+    const oldSlot =
+        previousPost === undefined
+            ? undefined
+            : slotOf(
+                  (await ports.highlights.list()).map((entry: Highlight): string => entry.postId),
+                  previousPost.id,
+              );
     const newPost = await ports.posts.publish({ title, body: config.body });
     const slot = rotationSlot(getPin(config), oldSlot);
     const handover: Handover = {

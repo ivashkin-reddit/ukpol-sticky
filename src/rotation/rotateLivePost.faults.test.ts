@@ -218,6 +218,37 @@ describe("a rotation retried after one of its steps fails", (): void => {
 
 describe("a rotation whose handover keeps failing", (): void => {
     it(
+        "leaves the old highlight and discussion intact while the replacement cannot be distinguished",
+        TEST_OPTIONS,
+        async (): Promise<void> => {
+            expect.assertions(4);
+
+            silenceConsole("log");
+            silenceConsole("error");
+            const { fakes, oldPost, failFirstDistinguish, published } = threadDueForRotation();
+            failFirstDistinguish();
+            await expect(refreshThreadConfig(CONFIG.name, fakes.ports)).rejects.toThrow(STEP_FAILURE.message);
+            expect(fakes.highlights.current()).toStrictEqual(unlabelled("t3_other", "t3_old"));
+            expect(oldPost.post.locked).toBe(false);
+            await refreshThreadConfig(CONFIG.name, fakes.ports);
+            expect(published).toHaveLength(1);
+        },
+    );
+
+    it("keeps the old highlight when publication fails", TEST_OPTIONS, async (): Promise<void> => {
+        expect.assertions(3);
+
+        silenceConsole("log");
+        silenceConsole("error");
+        const { fakes, store } = threadDueForRotation();
+        fakes.posts.publish.mockRejectedValueOnce(STEP_FAILURE);
+
+        await expect(refreshThreadConfig(CONFIG.name, fakes.ports)).rejects.toThrow(STEP_FAILURE.message);
+        expect(store.livePostIds.get(CONFIG.name)).toBe("t3_old");
+        expect(fakes.highlights.current()).toStrictEqual(unlabelled("t3_other", "t3_old"));
+    });
+
+    it(
         "reports each refresh as failed, and keeps the alert claimed, until the handover is finished",
         TEST_OPTIONS,
         async (): Promise<void> => {
