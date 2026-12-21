@@ -16,6 +16,18 @@ function livePostsReturning(
 }
 
 describe(holdLivePostLock, (): void => {
+    it("refuses a stale mapping and releases the lock", TEST_OPTIONS, async (): Promise<void> => {
+        expect.assertions(3);
+
+        const fakes = createFakeRotationPorts([STICKY_CONFIG]);
+        fakes.livePosts.all.mockResolvedValueOnce(LIVE_POSTS).mockResolvedValue({ "sticky-thread": "t3_new" });
+        const run = vi.fn<() => Promise<void>>().mockResolvedValue(undefined);
+
+        await expect(holdLivePostLock("t3_sticky", run, fakes.ports)).resolves.toStrictEqual({ kind: "busy" });
+        expect(run).not.toHaveBeenCalled();
+        expect(fakes.threadLocks.unlock).toHaveBeenCalledExactlyOnceWith("sticky-thread");
+    });
+
     it("runs for a post no thread config manages, taking no lock", TEST_OPTIONS, async (): Promise<void> => {
         expect.assertions(2);
 

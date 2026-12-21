@@ -3,7 +3,7 @@ import type { PinAction, PinChange, PostRef, RecordedPost } from "../changes/ind
 import { labelName } from "./domain/labels.js";
 import type { HighlightLabel } from "./domain/labels.js";
 import { wouldUnpin } from "./domain/slotRules.js";
-import { placePost, unpinPost } from "./placement.js";
+import { placeFromSnapshot, unpinPost } from "./placement.js";
 import type { Placement } from "./placement.js";
 import type { Highlight, Highlights, HighlightsPorts, ThreadNameOf } from "./ports.js";
 
@@ -67,12 +67,10 @@ function recordPost(post: PostRef, threadNameOf: ThreadNameOf): RecordedPost {
     return configName === undefined ? ref : { ...ref, configName };
 }
 
+type PinDecision = PinChange | Extract<PinOutcome, { kind: "confirm" }> | undefined;
+
 /** Carries out the request; the change it made, or undefined when it changed nothing. */
-async function applyPin(
-    request: PinRequest,
-    highlights: Highlights,
-    threadNameOf: ThreadNameOf,
-): Promise<PinChange | undefined> {
+async function applyPin(request: PinRequest, highlights: Highlights, threadNameOf: ThreadNameOf): Promise<PinDecision> {
     const head: ChangeHead = {
         kind: "pin",
         at: new Date(),
@@ -83,35 +81,29 @@ async function applyPin(
         return await unpin(request, head, highlights);
     }
 
-    const placement = await placePost(
+    const before = await highlights.list();
+    const pending = wouldUnpin(postIds(before), request.post.id);
+    if (pending !== undefined && pending !== request.confirmedUnpin) {
+        return { kind: "confirm", wouldUnpin: await readRef(pending, highlights) };
+    }
+    const placement = await placeFromSnapshot(
         { postId: request.post.id, slot: request.slot, label: request.label },
         highlights,
+        before,
     );
-    if (!placement.changed) {
-        return undefined;
-    }
-
-    return {
-        ...head,
-        action: actionOf(placement),
-        fromSlot: placement.fromSlot,
-        toSlot: placement.toSlot,
-        label: labelName(request.label),
-        unpinned:
-            placement.unpinned === undefined
-                ? undefined
-                : recordPost(await readRef(placement.unpinned, highlights), threadNameOf),
-    };
-}
-
-/** The post pinning the request's post would unpin, when the moderator has not agreed to it; else undefined. */
-async function unconfirmedUnpin(request: PinRequest, highlights: Highlights): Promise<string | undefined> {
-    if (request.slot === undefined) {
-        return undefined;
-    }
-
-    const pending = wouldUnpin(postIds(await highlights.list()), request.post.id);
-    return pending === request.confirmedUnpin ? undefined : pending;
+    return placement.changed
+        ? {
+              ...head,
+              action: actionOf(placement),
+              fromSlot: placement.fromSlot,
+              toSlot: placement.toSlot,
+              label: labelName(request.label),
+              unpinned:
+                  placement.unpinned === undefined
+                      ? undefined
+                      : recordPost(await readRef(placement.unpinned, highlights), threadNameOf),
+          }
+        : undefined;
 }
 
 /**
@@ -120,14 +112,9 @@ async function unconfirmedUnpin(request: PinRequest, highlights: Highlights): Pr
  * Reddit would unpin; otherwise it asks. A change is recorded in the change history once made; no change, no record.
  */
 export async function pinToSlot(request: PinRequest, ports: HighlightsPorts): Promise<PinOutcome> {
-    const pending = await unconfirmedUnpin(request, ports.highlights);
-    if (pending !== undefined) {
-        return { kind: "confirm", wouldUnpin: await readRef(pending, ports.highlights) };
-    }
-
     const held = await ports.managedPostLock(
         request.post.id,
-        async (threadNameOf: ThreadNameOf): Promise<PinChange | undefined> =>
+        async (threadNameOf: ThreadNameOf): Promise<PinDecision> =>
             await applyPin(request, ports.highlights, threadNameOf),
     );
     if (held.kind === "busy") {
@@ -138,6 +125,9 @@ export async function pinToSlot(request: PinRequest, ports: HighlightsPorts): Pr
         return { kind: "unchanged" };
     }
 
+    if (held.result.kind === "confirm") {
+        return held.result;
+    }
     await ports.changeHistory.add(held.result);
     return { kind: "changed", change: held.result };
 }

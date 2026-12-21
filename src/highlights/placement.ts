@@ -61,13 +61,12 @@ async function reorderIfNeeded(
     return { order, reordered: true };
 }
 
-/**
- * Puts the post in its slot with its label: pins it if it is not pinned or its label differs (Reddit puts a newly
- * pinned post first), then reorders once so it sits in its slot, or last when the slot is past the end, with every
- * other post in its relative order. Safe to repeat: a post already in its slot with its label is left alone.
- */
-export async function placePost(target: PlaceTarget, highlights: Highlights): Promise<Placement> {
-    const before = await highlights.list();
+/** Manual pinning must act on exactly the snapshot whose displacement was approved. */
+export async function placeFromSnapshot(
+    target: PlaceTarget,
+    highlights: Highlights,
+    before: readonly Highlight[],
+): Promise<Placement> {
     const beforeOrder = postIds(before);
     const pinning = await pinIfNeeded(target, before, highlights);
     const reordering = await reorderIfNeeded(target, pinning.order, highlights);
@@ -78,6 +77,15 @@ export async function placePost(target: PlaceTarget, highlights: Highlights): Pr
         unpinned: beforeOrder.find((id: string): boolean => !pinning.order.includes(id)),
         changed: pinning.pinned || reordering.reordered,
     };
+}
+
+/**
+ * Puts the post in its slot with its label: pins it if it is not pinned or its label differs (Reddit puts a newly
+ * pinned post first), then reorders once so it sits in its slot, or last when the slot is past the end, with every
+ * other post in its relative order. Safe to repeat: a post already in its slot with its label is left alone.
+ */
+export async function placePost(target: PlaceTarget, highlights: Highlights): Promise<Placement> {
+    return await placeFromSnapshot(target, highlights, await highlights.list());
 }
 
 /** Unpins the post if it is pinned; its slot before, or undefined when it was not pinned. */

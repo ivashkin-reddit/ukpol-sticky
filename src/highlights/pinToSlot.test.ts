@@ -7,7 +7,7 @@ import type { FakeHighlights } from "../../tests/support/fakeHighlights.js";
 import type { PinChange } from "../changes/index.js";
 import type { PinRequest } from "./pinToSlot.js";
 import { describeHighlights, pinToSlot } from "./pinToSlot.js";
-import type { Highlight, HighlightsPorts } from "./ports.js";
+import type { Highlight, HighlightsPorts, ThreadNameOf } from "./ports.js";
 
 // Unit tests run in milliseconds; a second is far beyond any legitimate run.
 const TEST_OPTIONS = { timeout: 1000 };
@@ -58,6 +58,29 @@ function pinWorld(initial: readonly Highlight[], busy = false): PinWorld {
 }
 
 describe(pinToSlot, (): void => {
+    it("checks displacement after the managed lock is acquired", TEST_OPTIONS, async (): Promise<void> => {
+        expect.assertions(3);
+
+        const world = pinWorld(FULL);
+        const ports: HighlightsPorts = {
+            ...world.ports,
+            managedPostLock: async <Result>(
+                id: string,
+                run: (lookup: ThreadNameOf) => Promise<Result>,
+            ): Promise<Readonly<{ kind: "busy" }> | Readonly<{ kind: "ran"; result: Result }>> => {
+                world.highlights.list.mockResolvedValue(unlabelled("t3_a", "t3_b", "t3_c", "t3_d", "t3_e", "t3_g"));
+                return await world.ports.managedPostLock(id, run);
+            },
+        };
+
+        await expect(pinToSlot({ ...REQUEST, confirmedUnpin: "t3_f" }, ports)).resolves.toStrictEqual({
+            kind: "confirm",
+            wouldUnpin: { id: "t3_g", title: "Title of t3_g" },
+        });
+        expect(world.highlights.pin).not.toHaveBeenCalled();
+        expect(world.history.store.add).not.toHaveBeenCalled();
+    });
+
     it("pins a post into its slot with its label, and records the change", TEST_OPTIONS, async (): Promise<void> => {
         expect.assertions(3);
 

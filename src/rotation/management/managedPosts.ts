@@ -6,7 +6,7 @@ import type { RotationPorts } from "../ports.js";
 // A post as a managed thread's: whose live post it is, and the lock its refreshes hold, which a moderator's pin of it
 // holds too.
 
-/** The same snapshot identifies the lock to hold and both posts named by a pin change. */
+/** Resolve ownership again after locking, including posts involved in handovers. */
 async function managedPostNames(ports: Pick<RotationPorts, "livePosts">): Promise<ThreadNameOf> {
     const [livePosts, handovers] = await Promise.all([ports.livePosts.all(), ports.livePosts.handovers()]);
     const names = new Map<string, string>();
@@ -55,7 +55,17 @@ export async function holdLivePostLock<Result>(
         return { kind: "busy" };
     }
 
-    return { kind: "ran", result: await runHolding(configName, async (): Promise<Result> => await run(names), ports) };
+    return await runHolding(
+        configName,
+        async (): Promise<Readonly<{ kind: "busy" }> | Readonly<{ kind: "ran"; result: Result }>> => {
+            const current = await managedPostNames(ports);
+            if (current(postId) !== configName) {
+                return { kind: "busy" };
+            }
+            return { kind: "ran", result: await run(current) };
+        },
+        ports,
+    );
 }
 
 /** The thread config whose live post a post is, and how it pins its live posts. */
