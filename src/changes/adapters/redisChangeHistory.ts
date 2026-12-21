@@ -1,8 +1,9 @@
+import { addMinutes } from "date-fns";
 import { execOrConflict } from "../../platform/index.js";
 import type { RedisPort, RedisTransactionPort } from "../../platform/index.js";
 import { KEPT_CHANGES, oldestKept } from "../domain/changeRules.js";
 import type { Change } from "../domain/changeRules.js";
-import { recordedThreadName, withoutPostTitle } from "../domain/deletedPost.js";
+import { recordedThreadName, referencedPostIds, withoutPostTitle } from "../domain/deletedPost.js";
 import type { ChangeHistoryStore } from "../ports.js";
 import { parseChange } from "./changeRecords.js";
 
@@ -12,10 +13,18 @@ const CHANGE_HISTORY = "ChangeHistory";
 const MAX_EDIT_ATTEMPTS = 3;
 const REPAIR_KEY = "PendingDeletionIds";
 const BATCH = 50;
+// Bound the lifetime of deletion IDs while covering writes already in flight.
+const DELETION_MINUTES = 5;
+function deletionKey(id: string): string {
+    return `DeletedPost:${id}`;
+}
 
-export type HistoryEditTransaction = RedisTransactionPort<"exec" | "multi" | "unwatch" | "zAdd" | "zRem">;
-export type ChangeHistoryRedis = RedisPort<"zRem" | "zAdd" | "zRange" | "zRemRangeByRank" | "zRemRangeByScore"> &
-    Readonly<{ watch: (key: string) => Promise<HistoryEditTransaction> }>;
+export type HistoryEditTransaction = RedisTransactionPort<"exec" | "multi" | "unwatch" | "zAdd" | "zRem"> &
+    ChangeHistoryTransaction;
+export type ChangeHistoryRedis = RedisPort<
+    "get" | "set" | "zRem" | "zAdd" | "zRange" | "zRemRangeByRank" | "zRemRangeByScore"
+> &
+    Readonly<{ watch: (key: string, ...more: readonly string[]) => Promise<HistoryEditTransaction> }>;
 
 /** The commands that add a change, queued on another module's transaction. */
 export type ChangeHistoryTransaction = RedisTransactionPort<"zAdd" | "zRemRangeByRank" | "zRemRangeByScore">;
@@ -122,6 +131,38 @@ async function removePostTitle(
     await removePostTitle(redis, post, attempts - 1);
 }
 
+async function redactRecent(redis: ChangeHistoryRedis, change: Change, ids: readonly string[]): Promise<Change> {
+    const markers = await Promise.all(
+        ids.map(async (id: string): Promise<string | undefined> => await redis.get(deletionKey(id))),
+    );
+    return ids.reduce((safe: Change, id: string, index: number): Change => {
+        const marker = markers[index];
+        return marker === undefined ? safe : (withoutPostTitle(safe, id, marker === "" ? undefined : marker) ?? safe);
+    }, change);
+}
+
+async function tryAddWithPosts(redis: ChangeHistoryRedis, change: Change): Promise<"committed" | "conflict"> {
+    const ids = referencedPostIds(change);
+    const [first, ...others] = ids.map(deletionKey);
+    if (first === undefined) {
+        throw new Error("Expected a referenced post");
+    }
+    const transaction = await redis.watch(first, ...others);
+    const safe = await redactRecent(redis, change, ids);
+    await transaction.multi();
+    await addChangeInTransaction(transaction, safe);
+    return await execOrConflict(transaction);
+}
+async function addWithPosts(redis: ChangeHistoryRedis, change: Change, attempts = MAX_EDIT_ATTEMPTS): Promise<void> {
+    if ((await tryAddWithPosts(redis, change)) === "committed") {
+        return;
+    }
+    if (attempts === 1) {
+        throw new Error("Could not save change history after concurrent deletions.");
+    }
+    await addWithPosts(redis, change, attempts - 1);
+}
+
 /** The change history as one Redis sorted set; each add trims it to the last 50 changes within 30 days. */
 export function redisChangeHistory(redis: ChangeHistoryRedis): ChangeHistoryStore {
     return {
@@ -140,6 +181,10 @@ export function redisChangeHistory(redis: ChangeHistoryRedis): ChangeHistoryStor
             await redis.zRem(REPAIR_KEY, [id]);
         },
         add: async (change: Change): Promise<void> => {
+            if (referencedPostIds(change).length > 0) {
+                await addWithPosts(redis, change);
+                return;
+            }
             await redis.zAdd(CHANGE_HISTORY, encode(change));
             await redis.zRemRangeByScore(CHANGE_HISTORY, 0, oldestKept(change.at).getTime() - 1);
             await redis.zRemRangeByRank(CHANGE_HISTORY, 0, -(KEPT_CHANGES + 1));
@@ -147,6 +192,9 @@ export function redisChangeHistory(redis: ChangeHistoryRedis): ChangeHistoryStor
         all: async (): Promise<readonly Change[]> =>
             readMembers(await redis.zRange(CHANGE_HISTORY, 0, -1, { by: "rank" })),
         removePostTitle: async (postId: string, configName?: string): Promise<void> => {
+            await redis.set(deletionKey(postId), configName ?? "", {
+                expiration: addMinutes(new Date(), DELETION_MINUTES),
+            });
             // Most subreddit deletions concern no recorded post. Only a possible match needs a fresh read under WATCH.
             const members = await redis.zRange(CHANGE_HISTORY, 0, -1, { by: "rank" });
             if (members.some(({ member }: Member): boolean => member.includes(postId))) {

@@ -38,6 +38,7 @@ const LIVE_NAMES: readonly LiveName[] = [
     ["src/rotation/adapters/redisAppliedThreadConfigs.ts", '"PinsPlacedByName"'],
     ["src/rotation/adapters/redisWriteJournal.ts", '"PendingRedditWrites"'],
     ["src/rotation/adapters/redisWriteJournal.ts", "`PublicationWindow:"],
+    ["src/changes/adapters/redisChangeHistory.ts", "`DeletedPost:"],
     ["src/changes/adapters/redisChangeHistory.ts", '"PendingDeletionIds"'],
     [LIVE_POSTS, '"StickyPostStore"'],
     [LIVE_POSTS, '"PendingHandovers"'],

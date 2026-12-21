@@ -32,6 +32,18 @@ function redisHolding(members: readonly string[]): FakeRedis {
 }
 
 describe("redisChangeHistory().add", (): void => {
+    it("rechecks deletions when a marker changes during a write", TEST_OPTIONS, async (): Promise<void> => {
+        expect.assertions(2);
+
+        const { redis } = createFakeDevvitContext();
+        redis.transaction.exec.mockRejectedValueOnce(new Error("2 UNKNOWN: redis: transaction failed"));
+        redis.get.mockResolvedValueOnce(undefined).mockResolvedValueOnce(undefined).mockResolvedValueOnce("");
+        await redisChangeHistory(redis).add(CHANGE);
+
+        expect(redis.watch).toHaveBeenLastCalledWith("DeletedPost:t3_ama", "DeletedPost:t3_f");
+        expect(redis.transaction.zAdd.mock.lastCall?.[1]?.member).not.toContain("AMA with someone");
+    });
+
     it(
         "adds the change scored by its time, then drops changes past 30 days and beyond the last 50",
         TEST_OPTIONS,
@@ -42,16 +54,16 @@ describe("redisChangeHistory().add", (): void => {
 
             await redisChangeHistory(redis).add(CHANGE);
 
-            expect(redis.zAdd).toHaveBeenCalledExactlyOnceWith("ChangeHistory", {
+            expect(redis.transaction.zAdd).toHaveBeenCalledExactlyOnceWith("ChangeHistory", {
                 member: STORED_CHANGE,
                 score: CHANGE.at.getTime(),
             });
-            expect(redis.zRemRangeByScore).toHaveBeenCalledExactlyOnceWith(
+            expect(redis.transaction.zRemRangeByScore).toHaveBeenCalledExactlyOnceWith(
                 "ChangeHistory",
                 0,
                 new Date("2026-10-12T22:31:00Z").getTime() - 1,
             );
-            expect(redis.zRemRangeByRank).toHaveBeenCalledExactlyOnceWith("ChangeHistory", 0, -51);
+            expect(redis.transaction.zRemRangeByRank).toHaveBeenCalledExactlyOnceWith("ChangeHistory", 0, -51);
         },
     );
 });
@@ -143,7 +155,7 @@ describe("redisChangeHistory().all", (): void => {
 async function storedMember(change: Change): Promise<string> {
     const { redis } = createFakeDevvitContext();
     await redisChangeHistory(redis).add(change);
-    const member = redis.zAdd.mock.lastCall?.[1]?.member;
+    const member = redis.zAdd.mock.lastCall?.[1]?.member ?? redis.transaction.zAdd.mock.lastCall?.[1]?.member;
     if (member === undefined) {
         throw new Error("add stored no member");
     }

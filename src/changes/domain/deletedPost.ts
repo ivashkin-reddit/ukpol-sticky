@@ -1,5 +1,20 @@
 import type { Change, RecordedPost } from "./changeRules.js";
 
+export function referencedPostIds(change: Change): readonly string[] {
+    switch (change.kind) {
+        case "pin":
+            return change.unpinned === undefined ? [change.post.id] : [change.post.id, change.unpinned.id];
+        case "ownText":
+            return [change.post.id];
+        case "rotation":
+            return [change.published.id, change.retired.id];
+        case "move":
+        case "replace":
+        case "thread":
+            return [];
+    }
+}
+
 /** An older pin may lack a thread name even though another action identifies that exact post. */
 export function recordedThreadName(change: Change, postId: string): string | undefined {
     switch (change.kind) {

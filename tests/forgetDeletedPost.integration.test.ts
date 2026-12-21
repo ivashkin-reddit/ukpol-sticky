@@ -14,6 +14,33 @@ const TEST_OPTIONS = { timeout: 5000 };
 
 describe(onPostDelete, (): void => {
     devvitIt(
+        "redacts an in-flight pin whose history arrives after the deletion",
+        TEST_OPTIONS,
+        async (): Promise<void> => {
+            expect.assertions(2);
+
+            const history = changesPorts(HARNESS_CONTEXT);
+            await onPostDelete({ postId: "t3_other" }, HARNESS_CONTEXT);
+            await history.add({
+                kind: "pin",
+                at: new Date(),
+                moderator: "bob",
+                action: "pinned",
+                post: { id: "t3_keep", title: "Keep this" },
+                unpinned: { id: "t3_other", title: "Late private title" },
+                fromSlot: undefined,
+                toSlot: 1,
+                label: undefined,
+            });
+
+            expect(describeChanges(await history.all())).toContain("[deleted post t3_other]");
+            expect(JSON.stringify(await redis.zRange("ChangeHistory", 0, -1, { by: "rank" }))).not.toContain(
+                "Late private title",
+            );
+        },
+    );
+
+    devvitIt(
         "uses the same thread name in an older pin and a one-post edit for the same ID",
         TEST_OPTIONS,
         async (): Promise<void> => {
