@@ -5,7 +5,7 @@ import { CONFIG_PAGE } from "../domain/threadConfig.js";
 import type { ConfigPage, ConfigPageRevision } from "../ports.js";
 
 // WORKAROUND: WikiPagePermissionLevel.MODS_ONLY is written as its numeric value
-//   cause: @devvit/public-api 0.15.2 re-exports @devvit/reddit with `export type *`, and @devvit/reddit's package
+//   cause: @devvit/public-api 0.15.8 re-exports @devvit/reddit with `export type *`, and @devvit/reddit's package
 //          exports reach its models (where the WikiPagePermissionLevel enum lives) only as types, so the enum has no
 //          importable runtime value; `WikiPagePermissionLevel.MODS_ONLY` would be undefined at runtime.
 //   blocked: the enum value ships inside Devvit's published packages; this repo cannot export it.

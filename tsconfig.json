@@ -31,7 +31,7 @@
     "lib": ["ES2020", "ES2022.Error", "WebWorker"],
 
     // WORKAROUND: library declaration files are not type-checked
-    //   cause: @devvit/shared-types/schemas/config-file.v1.d.ts (0.15.2) references `AppConfigJson`, which it never declares or imports (TS2552).
+    //   cause: @devvit/shared-types/schemas/config-file.v1.d.ts (0.15.8) references `AppConfigJson`, which it never declares or imports (TS2552).
     //   blocked: the broken declaration ships inside Devvit's published package; it cannot be fixed from this repo.
     //   fix: Devvit declares or imports `AppConfigJson` in that file; then set "skipLibCheck": false.
     //   until: `npx tsc --skipLibCheck false` reports no errors under node_modules/@devvit.
