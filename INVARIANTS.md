@@ -225,7 +225,7 @@ Ignore ordinary rotation triggers for paused and ended threads and cancel unnece
 
 ### A manual pin affects the intended post
 
-Recheck the post and the displaced highlight before changing a full list. A confirmation for a different post authorises nothing. A manual move changes the highlights. An unchanged fixed slot must not undo that move during routine refresh. Apply the setting on rotation or an actual pin change. Keep subreddit and post lookups local to one request.
+For automatic placement, refuse to add a seventh highlight. Keep the handover pending, alert once and retry the same post after a slot is freed. For a manual pin, recheck the post and the displaced highlight before changing a full list. A confirmation for a different post authorises nothing. A manual move changes the highlights. An unchanged fixed slot must not undo that move during routine refresh. Apply the setting on rotation or an actual pin change. Keep subreddit and post lookups local to one request.
 
 **Implementation** · [pinToSlot.ts](src/highlights/pinToSlot.ts) · [redditHighlights.ts](src/highlights/adapters/redditHighlights.ts) · [pinRules.ts](src/rotation/domain/pinRules.ts)
 

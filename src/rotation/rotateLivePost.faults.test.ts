@@ -1,13 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
+import { DUE_THREAD_NAME, STEP_FAILURE, threadDueForRotation } from "../../tests/support/dueRotation.js";
 import { unlabelled } from "../../tests/support/fakeHighlights.js";
-import { createFakePost } from "../../tests/support/fakePosts.js";
-import type { FakePost } from "../../tests/support/fakePosts.js";
-import type { FakeRotationPorts } from "../../tests/support/fakeRotationPorts.js";
 import { silenceConsole } from "../../tests/support/silenceConsole.js";
-import { createStoredRotationPorts } from "../../tests/support/storedLivePosts.js";
-import type { LivePostStore } from "../../tests/support/storedLivePosts.js";
-import type { ThreadConfig } from "../configuration/index.js";
-import type { ManagedComment, ManagedPost } from "./ports.js";
 import { refreshThreadConfig } from "./rotation.js";
 
 // A rotation is a run of Reddit and Redis calls that cannot be made atomic. These tests fail each step once, retry
@@ -16,78 +10,6 @@ import { refreshThreadConfig } from "./rotation.js";
 
 // Unit tests run in milliseconds; a second is far beyond any legitimate run.
 const TEST_OPTIONS = { timeout: 1000 };
-
-const CONFIG: ThreadConfig = {
-    name: "mt",
-    enabled: true,
-    title: "Megathread",
-    maxComments: 100,
-    body: "Body",
-    sticky: true,
-    endNote: "Moved on",
-    lockOnRefresh: true,
-};
-const STEP_FAILURE = new Error("Reddit is down");
-
-interface Rotation {
-    readonly fakes: FakeRotationPorts;
-    readonly oldPost: FakePost;
-    /** Posts published successfully, in order. */
-    readonly published: FakePost[];
-    readonly store: LivePostStore;
-    /** Makes the first post published fail to be distinguished once. */
-    readonly failFirstDistinguish: () => void;
-}
-
-/**
- * A thread config whose live post t3_old is at its comment cap and pinned in slot 2, below t3_other, over stores that
- * keep what is written to them. Its replacement is pinned first by Reddit, then moved into slot 2 by a reorder.
- */
-function threadDueForRotation(): Rotation {
-    const { fakes, store } = createStoredRotationPorts(
-        [CONFIG],
-        { [CONFIG.name]: "t3_old" },
-        unlabelled("t3_other", "t3_old"),
-    );
-    const oldPost = createFakePost({
-        body: "Body",
-        createdAt: new Date("2026-04-21T09:00:00Z"),
-        id: "t3_old",
-        numberOfComments: 100,
-    });
-    const published: FakePost[] = [];
-    const postsById = new Map<string, FakePost>([[oldPost.post.id, oldPost]]);
-    fakes.posts.get.mockImplementation(async (postId: string): Promise<ManagedPost> => {
-        const post = postsById.get(postId)?.post;
-        return await (post === undefined ? Promise.reject(new Error(`no post ${postId}`)) : Promise.resolve(post));
-    });
-    fakes.posts.getComment.mockImplementation(async (commentId: string): Promise<ManagedComment> => {
-        const comment = oldPost.comment.id === commentId ? oldPost.comment : undefined;
-        return await (comment === undefined
-            ? Promise.reject(new Error(`no comment ${commentId}`))
-            : Promise.resolve(comment));
-    });
-    const publish = async (): Promise<ManagedPost> => {
-        const post = createFakePost({
-            body: "Body",
-            createdAt: new Date(),
-            id: `t3_new${String(published.length + 1)}`,
-            numberOfComments: 0,
-        });
-        published.push(post);
-        postsById.set(post.post.id, post);
-        return await Promise.resolve(post.post);
-    };
-    fakes.posts.publish.mockImplementation(publish);
-    const failFirstDistinguish = (): void => {
-        fakes.posts.publish.mockImplementationOnce(async (): Promise<ManagedPost> => {
-            const post = await publish();
-            published[0]?.distinguish.mockRejectedValueOnce(STEP_FAILURE);
-            return post;
-        });
-    };
-    return { fakes, oldPost, published, store, failFirstDistinguish };
-}
 
 type FailingStep =
     | "distinguish"
@@ -183,9 +105,9 @@ describe("a rotation retried after one of its steps fails", (): void => {
                     break;
             }
 
-            await expect(refreshThreadConfig(CONFIG.name, fakes.ports)).rejects.toThrow(STEP_FAILURE.message);
+            await expect(refreshThreadConfig(DUE_THREAD_NAME, fakes.ports)).rejects.toThrow(STEP_FAILURE.message);
 
-            await refreshThreadConfig(CONFIG.name, fakes.ports);
+            await refreshThreadConfig(DUE_THREAD_NAME, fakes.ports);
 
             const livePost = published.at(-1)?.post;
 
@@ -196,7 +118,7 @@ describe("a rotation retried after one of its steps fails", (): void => {
             // The newest post is the live post, distinguished, and holds the old post's slot below t3_other; the old
             // post is no longer pinned.
             expect([
-                store.livePostIds.get(CONFIG.name),
+                store.livePostIds.get(DUE_THREAD_NAME),
                 livePost?.distinguishedBy,
                 fakes.highlights.current(),
             ]).toStrictEqual([
@@ -227,10 +149,13 @@ describe("a rotation whose handover keeps failing", (): void => {
             silenceConsole("error");
             const { fakes, oldPost, failFirstDistinguish, published } = threadDueForRotation();
             failFirstDistinguish();
-            await expect(refreshThreadConfig(CONFIG.name, fakes.ports)).rejects.toThrow(STEP_FAILURE.message);
+
+            await expect(refreshThreadConfig(DUE_THREAD_NAME, fakes.ports)).rejects.toThrow(STEP_FAILURE.message);
             expect(fakes.highlights.current()).toStrictEqual(unlabelled("t3_other", "t3_old"));
             expect(oldPost.post.locked).toBe(false);
-            await refreshThreadConfig(CONFIG.name, fakes.ports);
+
+            await refreshThreadConfig(DUE_THREAD_NAME, fakes.ports);
+
             expect(published).toHaveLength(1);
         },
     );
@@ -243,8 +168,8 @@ describe("a rotation whose handover keeps failing", (): void => {
         const { fakes, store } = threadDueForRotation();
         fakes.posts.publish.mockRejectedValueOnce(STEP_FAILURE);
 
-        await expect(refreshThreadConfig(CONFIG.name, fakes.ports)).rejects.toThrow(STEP_FAILURE.message);
-        expect(store.livePostIds.get(CONFIG.name)).toBe("t3_old");
+        await expect(refreshThreadConfig(DUE_THREAD_NAME, fakes.ports)).rejects.toThrow(STEP_FAILURE.message);
+        expect(store.livePostIds.get(DUE_THREAD_NAME)).toBe("t3_old");
         expect(fakes.highlights.current()).toStrictEqual(unlabelled("t3_other", "t3_old"));
     });
 
@@ -259,22 +184,56 @@ describe("a rotation whose handover keeps failing", (): void => {
             const { fakes } = threadDueForRotation();
             fakes.highlights.pin.mockRejectedValueOnce(STEP_FAILURE);
 
-            await expect(refreshThreadConfig(CONFIG.name, fakes.ports)).rejects.toThrow(STEP_FAILURE.message);
+            await expect(refreshThreadConfig(DUE_THREAD_NAME, fakes.ports)).rejects.toThrow(STEP_FAILURE.message);
 
             fakes.highlights.pin.mockRejectedValueOnce(STEP_FAILURE);
 
-            await expect(refreshThreadConfig(CONFIG.name, fakes.ports)).rejects.toThrow(STEP_FAILURE.message);
+            await expect(refreshThreadConfig(DUE_THREAD_NAME, fakes.ports)).rejects.toThrow(STEP_FAILURE.message);
 
-            await refreshThreadConfig(CONFIG.name, fakes.ports);
+            await refreshThreadConfig(DUE_THREAD_NAME, fakes.ports);
 
             expect([
                 fakes.refreshStatus.recordFailure.mock.calls.length,
                 fakes.refreshStatus.recordSuccess.mock.calls.length,
             ]).toStrictEqual([2, 1]);
             expect(fakes.refreshStatus.recordSuccess).toHaveBeenCalledAfter(fakes.refreshStatus.recordFailure);
-            expect(fakes.threadFailureAlert(CONFIG.name).release).toHaveBeenCalledAfter(
+            expect(fakes.threadFailureAlert(DUE_THREAD_NAME).release).toHaveBeenCalledAfter(
                 fakes.refreshStatus.recordFailure,
             );
         },
     );
+
+    it("keeps one replacement pending until a moderator frees a highlight", TEST_OPTIONS, async (): Promise<void> => {
+        expect.assertions(5);
+
+        silenceConsole("log");
+        silenceConsole("error");
+        const { fakes, oldPost, published, store } = threadDueForRotation();
+        await fakes.highlights.unpin("t3_old");
+        await Promise.all(
+            ["t3_a", "t3_b", "t3_c", "t3_d", "t3_e"].map(async (id: string): Promise<void> => {
+                await fakes.highlights.pin(id, undefined);
+            }),
+        );
+        const full = fakes.highlights.current();
+
+        await expect(refreshThreadConfig(DUE_THREAD_NAME, fakes.ports)).rejects.toThrow("six highlights");
+        await expect(refreshThreadConfig(DUE_THREAD_NAME, fakes.ports)).rejects.toThrow("six highlights");
+        expect([
+            fakes.highlights.current(),
+            published.length,
+            oldPost.post.locked,
+            fakes.notifyModerators.mock.calls.length,
+            store.handovers.size,
+        ]).toStrictEqual([full, 1, false, 1, 1]);
+
+        await fakes.highlights.unpin("t3_c");
+        await refreshThreadConfig(DUE_THREAD_NAME, fakes.ports);
+
+        expect([published.length, store.handovers.size, oldPost.post.locked]).toStrictEqual([1, 0, true]);
+        expect(fakes.highlights.current().map((entry): string => entry.postId)).toStrictEqual([
+            ...full.filter((entry): boolean => entry.postId !== "t3_c").map((entry): string => entry.postId),
+            "t3_new1",
+        ]);
+    });
 });

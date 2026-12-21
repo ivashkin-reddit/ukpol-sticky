@@ -131,21 +131,31 @@ describe("rotateLivePost's pins", (): void => {
         );
     });
 
-    it("tells moderators which post Reddit unpinned to make room", TEST_OPTIONS, async (): Promise<void> => {
-        expect.assertions(2);
+    it("does not submit a seventh highlight when the old post is unpinned", TEST_OPTIONS, async (): Promise<void> => {
+        expect.assertions(1);
 
-        const fakes = await rotate({ ...CONFIG, slot: 1 }, unlabelled("t3_a", "t3_b", "t3_c", "t3_d", "t3_e", "t3_f"));
-
-        expect(fakes.highlights.current()).toStrictEqual([
-            REPLACEMENT,
-            ...unlabelled("t3_a", "t3_b", "t3_c", "t3_d", "t3_e"),
-        ]);
-        expect(fakes.notifyModerators).toHaveBeenCalledExactlyOnceWith({
-            subject: "Sticky Manager unpinned a post to pin thread config daily-thread",
-            bodyMarkdown: [
-                "Pinning thread config daily-thread's live post [Daily thread 2026-04-21](https://www.reddit.com/r/testsub/comments/replacement/daily_thread_20260421/) into slot 1 needed a seventh highlight, so Reddit unpinned [Probe 6](https://www.reddit.com/r/testsub/comments/f/).",
-                'Pin it again with "Pin to slot" if it should stay.',
-            ].join("\n\n"),
-        });
+        await expect(
+            rotate({ ...CONFIG, slot: 1 }, unlabelled("t3_a", "t3_b", "t3_c", "t3_d", "t3_e", "t3_f")),
+        ).rejects.toThrow("six highlights");
     });
+
+    it(
+        "replaces the outgoing pin on a full board without disturbing its neighbours",
+        TEST_OPTIONS,
+        async (): Promise<void> => {
+            expect.assertions(2);
+
+            const fakes = await rotate(
+                { ...CONFIG, sticky: true },
+                unlabelled("t3_a", "t3_b", "t3_old", "t3_c", "t3_d", "t3_e"),
+            );
+
+            expect(fakes.highlights.current()).toStrictEqual([
+                ...unlabelled("t3_a", "t3_b"),
+                REPLACEMENT,
+                ...unlabelled("t3_c", "t3_d", "t3_e"),
+            ]);
+            expect(fakes.notifyModerators).not.toHaveBeenCalled();
+        },
+    );
 });

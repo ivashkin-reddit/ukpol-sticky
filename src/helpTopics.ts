@@ -37,7 +37,7 @@ const ROTATION: HelpTopic = {
     label: "How rotation works",
     paragraphs: [
         "A live post rotates when its scheduled time arrives or when it reaches its comment cap, whichever comes first. A thread set to Only at the comment cap rotates only when it fills.",
-        "A rotation, in order: the old post is unpinned; the new post is published and, if the thread is pinned, pinned in its slot; the old post gets the end note, then is locked if the thread locks old posts.",
+        "Sticky Manager publishes, records and distinguishes the new post before releasing the old pin. If six other posts are pinned, free a slot so the app can finish the handover. It then adds any end note and locks the old post if requested.",
         "The six-hour rule: a daily post less than six hours old at its scheduled time stays up until the next day's time. This happens after a comment-cap rotation shortly before a scheduled one.",
         "Times are UTC. A saved body or pin reaches the live post within seconds; a new title shows from the next rotation, as Reddit can't change titles.",
         "If a rotation fails, while Reddit is down say, the app retries within 15 minutes and finishes it without repeating a step. Once an hour it also checks every running thread.",

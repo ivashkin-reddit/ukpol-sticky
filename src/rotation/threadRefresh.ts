@@ -32,6 +32,18 @@ interface HandoverContext {
     readonly ports: PublishPorts;
 }
 
+async function releaseOldPin({ config, handover, ports }: HandoverContext): Promise<void> {
+    // The replacement and its intended slot are durable. Retry an interrupted transfer by ID.
+    if (handover.oldPostId !== undefined) {
+        const released = await unpinPost(handover.oldPostId, ports.highlights);
+        if (released !== undefined) {
+            console.log(
+                `Unpinned retiring live post ${handover.oldPostId} of thread config ${config.name} from slot ${String(released)}.`,
+            );
+        }
+    }
+}
+
 /**
  * Distinguishes the new live post unless Reddit shows it done, and pins it in the handover's slot (for a handover
  * recorded before handovers kept a slot, the slot its thread config gives). Returns the new post as Reddit shows it.
@@ -42,15 +54,7 @@ async function establishNewPost({ config, handover, ports }: HandoverContext): P
         await post.distinguish();
     }
 
-    // The replacement and its intended slot are durable. Retry an interrupted transfer by ID.
-    if (handover.oldPostId !== undefined) {
-        const released = await unpinPost(handover.oldPostId, ports.highlights);
-        if (released !== undefined) {
-            console.log(
-                `Unpinned retiring live post ${handover.oldPostId} of thread config ${config.name} from slot ${String(released)}.`,
-            );
-        }
-    }
+    await releaseOldPin({ config, handover, ports });
 
     const slot = handover.slot ?? rotationSlot(getPin(config), undefined);
     if (slot !== undefined) {

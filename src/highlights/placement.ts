@@ -1,9 +1,14 @@
 import type { HighlightLabel } from "./domain/labels.js";
-import { placeInSlot, sameOrder, slotOf } from "./domain/slotRules.js";
+import { MAX_HIGHLIGHTS, placeInSlot, sameOrder, slotOf } from "./domain/slotRules.js";
 import type { Highlight, Highlights } from "./ports.js";
 
 /** Where to place a post: its slot, and the label it carries there (undefined for none). */
-export type PlaceTarget = Readonly<{ postId: string; slot: number; label: HighlightLabel | undefined }>;
+export type PlaceTarget = Readonly<{
+    postId: string;
+    slot: number;
+    label: HighlightLabel | undefined;
+    preserveOthers?: boolean;
+}>;
 
 /** What placing a post did. */
 export interface Placement {
@@ -29,6 +34,12 @@ async function pinIfNeeded(
     const current = before.find((entry: Highlight): boolean => entry.postId === target.postId);
     if (current !== undefined && current.label === target.label) {
         return { order: postIds(before), pinned: false };
+    }
+
+    if (target.preserveOthers === true && current === undefined && before.length >= MAX_HIGHLIGHTS) {
+        throw new Error(
+            "All six highlights are occupied. Free a slot for the new post. Sticky Manager will retry without publishing another.",
+        );
     }
 
     await highlights.pin(target.postId, target.label);

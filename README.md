@@ -45,7 +45,7 @@ A **refresh** checks one thread. It might publish its first post, apply an edit,
 
 For recurring threads the comment cap can trigger a rotation before the scheduled time. The six-hour rule applies only to daily scheduled rotations. For example, if a post fills up at 14:00 and the daily time is 16:00, the replacement skips today’s 16:00 rotation. Times stay in UTC throughout the year. In the UK, 16:00 UTC is 16:00 in winter and 17:00 during British Summer Time.
 
-At rotation the app unpins the outgoing post, publishes and distinguishes its replacement, then applies the thread’s pin setting. It adds the optional end note to the old post as a distinguished, pinned comment and locks that post if requested. These are separate Reddit actions. If you see only part of the change, [check Status](#status) before intervening.
+At rotation the app publishes, records and distinguishes the replacement before releasing the outgoing pin and applying the thread’s pin setting. It adds the optional end note to the old post as a distinguished, pinned comment and locks that post if requested. These are separate Reddit actions. If you see only part of the change, [check Status](#status) before intervening.
 
 ## Managing threads
 
@@ -229,7 +229,7 @@ Reddit displays up to six community highlights. Slots 1 and 2 also appear as the
 - **For one post**, open its mod menu and choose **Pin to slot**. Choose a slot and a label (Megathread, Announcement, Event or None), then **Save**. Choose **Not pinned** to unpin it. Positions are consecutive, so you can’t leave empty slots.
 - **For every rotation**, set **Pin** on the thread. A fixed slot takes effect on the running post when the change is applied and again on each rotation. A manual move can last until rotation. **Same slot as the last live post** follows the previous position where possible. Automatic pins use the Megathread label.
 
-When all slots are full, **To make room** names the post that would lose its pin. Confirm the displacement or keep that post pinned and cancel the new pin. If the highlights changed, check again. Automatic pinning can also displace the last highlight, in which case the app alerts the mods.
+When all slots are full, **To make room** names the post that would lose its pin. Confirm the displacement or keep that post pinned and cancel the new pin. If the highlights changed, check again. If all six slots belong to other posts, automatic placement waits and sends one alert. Free a slot and let the app retry with the same post. A simultaneous change on Reddit can still displace a highlight.
 
 ## Moderator alerts
 

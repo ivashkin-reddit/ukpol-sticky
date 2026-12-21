@@ -56,7 +56,10 @@ function describeFrom(fromSlot: number | undefined, toSlot: number): string {
  */
 export async function placeLivePost(placing: LivePostPlacement, ports: PinPorts): Promise<boolean> {
     const { config, post } = placing;
-    const placement = await placePost({ postId: post.id, slot: placing.slot, label: "megathread" }, ports.highlights);
+    const placement = await placePost(
+        { postId: post.id, slot: placing.slot, label: "megathread", preserveOthers: true },
+        ports.highlights,
+    );
     if (!placement.changed) {
         return false;
     }
