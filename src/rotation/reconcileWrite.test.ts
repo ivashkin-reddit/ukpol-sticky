@@ -53,4 +53,45 @@ describe(reconcileWrite, (): void => {
         await expect(reconcileWrite(request, fakes.ports)).resolves.toBe("refused");
         expect(fakes.posts.publish).toHaveBeenCalledTimes(2);
     });
+
+    it("keeps an unreadable result on hold for a new review", OPTIONS, async (): Promise<void> => {
+        expect.assertions(3);
+
+        silenceConsole("log");
+        silenceConsole("warn");
+        const { fakes } = threadDueForRotation();
+        fakes.posts.publish.mockRejectedValueOnce(STEP_FAILURE);
+
+        await expect(refreshThreadConfig(name, fakes.ports)).rejects.toBe(STEP_FAILURE);
+
+        const op = await fakes.journal.read(name);
+
+        await expect(
+            reconcileWrite({ token: op?.attempt ?? "", id: "t3_unknown", ...owner }, fakes.ports),
+        ).resolves.toBe("refused");
+        await expect(fakes.journal.read(name)).resolves.toStrictEqual(op);
+    });
+
+    it(
+        "attaches only the verified top-level end note and finishes without resubmitting it",
+        OPTIONS,
+        async (): Promise<void> => {
+            expect.assertions(5);
+
+            silenceConsole("log");
+            const { fakes, oldPost } = threadDueForRotation();
+            oldPost.addComment.mockRejectedValueOnce(STEP_FAILURE);
+
+            await expect(refreshThreadConfig(name, fakes.ports)).rejects.toBe(STEP_FAILURE);
+
+            const token = (await fakes.journal.read(name))?.attempt ?? "";
+            const request = { token, id: oldPost.comment.id, ...owner };
+            fakes.posts.getComment.mockResolvedValueOnce({ ...oldPost.comment, parentId: "t1_wrong" });
+
+            await expect(reconcileWrite(request, fakes.ports)).resolves.toBe("refused");
+            await expect(reconcileWrite(request, fakes.ports)).resolves.toBe("resolved");
+            expect(oldPost.addComment).toHaveBeenCalledExactlyOnceWith({ text: "Moved on" });
+            expect(oldPost.commentDistinguish).toHaveBeenCalledExactlyOnceWith(true);
+        },
+    );
 });

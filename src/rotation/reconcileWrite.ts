@@ -27,9 +27,23 @@ function matches(item: ManagedPost | ManagedComment, op: PendingWrite, request: 
         time <= Math.min(Date.now() + CLOCK_ROUNDING, op.started + ACCEPTANCE_WINDOW)
     );
 }
+async function readResult<T>(id: string, read: (thingId: string) => Promise<T>): Promise<T | undefined> {
+    try {
+        return await read(id);
+    } catch {
+        console.warn(`Could not verify Reddit result ${id}. The write remains on hold for moderator review.`);
+        return undefined;
+    }
+}
+
 async function verifyPost(op: PendingWrite, request: Decision, ports: RotationPorts): Promise<boolean> {
     const { id } = request;
-    if (id === undefined || !/^t3_[0-9a-z]+$/v.test(id) || Object.values(await ports.livePosts.all()).includes(id)) {
+    if (
+        id === undefined ||
+        id === op.parent ||
+        !/^t3_[0-9a-z]+$/v.test(id) ||
+        Object.values(await ports.livePosts.all()).includes(id)
+    ) {
         return false;
     }
     const claims = Object.values(await ports.journal.all());
@@ -46,8 +60,8 @@ async function verifyPost(op: PendingWrite, request: Decision, ports: RotationPo
     ) {
         return false;
     }
-    const post = await ports.posts.get(id);
-    return matches(post, op, request) && fingerprint([post.title, post.body]) === op.content;
+    const post = await readResult(id, ports.posts.get);
+    return post !== undefined && matches(post, op, request) && fingerprint([post.title, post.body]) === op.content;
 }
 async function verify(op: PendingWrite, request: Decision, ports: RotationPorts): Promise<boolean> {
     if (request.id === undefined) {
@@ -59,8 +73,9 @@ async function verify(op: PendingWrite, request: Decision, ports: RotationPorts)
     if (!/^t1_[0-9a-z]+$/v.test(request.id)) {
         return false;
     }
-    const comment = await ports.posts.getComment(request.id);
+    const comment = await readResult(request.id, ports.posts.getComment);
     return (
+        comment !== undefined &&
         matches(comment, op, request) &&
         comment.postId === op.parent &&
         comment.parentId === op.parent &&
