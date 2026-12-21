@@ -5,7 +5,7 @@ import { describeImportSummary } from "./importText.js";
 import type { SummarisedImport } from "./importText.js";
 import { shownText } from "./shownText.js";
 import { choiceField, describe, identityField, yamlField } from "./threadFieldLayouts.js";
-import { NEXT, REVISION_PREFIX, SOURCE_PASTE, THREAD_FIELDS } from "./threadFields.js";
+import { NEXT, REVISION_PREFIX, SOURCE_PASTE, START_FRESH, THREAD_FIELDS } from "./threadFields.js";
 import type { FieldHelp } from "./threadFields.js";
 import { summaryToken } from "./threadTokens.js";
 
@@ -24,6 +24,7 @@ const SUMMARY_PURPOSE = "What importing this source would change.";
 
 /** What the import form shows. */
 export interface ImportView {
+    readonly recovery?: boolean;
     /** The backup page's latest revisions, newest first. */
     readonly revisions: readonly BackupRevision[];
     /** The source chosen, when the form is shown again: SOURCE_PASTE, or REVISION_PREFIX and a revision's ID. */
@@ -38,14 +39,20 @@ export interface ImportView {
 export function layOutImport(view: ImportView): Form {
     const options: Option[] = [
         { label: PASTE_LABEL, value: SOURCE_PASTE },
+        ...(view.recovery === true ? [{ label: "Start fresh", value: START_FRESH }] : []),
         ...view.revisions.map((revision: BackupRevision): Option => ({
             label: revision.reason,
             value: `${REVISION_PREFIX}${revision.revisionId}`,
         })),
     ];
     return {
-        title: "Import thread configs",
-        description: describe([IMPORT_PURPOSE, view.notice]),
+        title: view.recovery === true ? "Review backup" : "Import thread configs",
+        description: describe([
+            view.recovery === true
+                ? "Settings were found on the backup page. Review a revision, paste corrected YAML or start fresh. Nothing has been restored."
+                : IMPORT_PURPOSE,
+            view.notice,
+        ]),
         fields: [
             choiceField(
                 {

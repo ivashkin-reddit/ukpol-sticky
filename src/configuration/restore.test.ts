@@ -46,7 +46,7 @@ describe(inspectRecovery, (): void => {
 
         const fakes = createFakeConfigurationPorts(backupHolding(writeBackupPage([THREAD_A, THREAD_B], HEADER)));
 
-        await expect(inspectRecovery(fakes.ports)).resolves.toStrictEqual({
+        await expect(inspectRecovery(fakes.ports)).resolves.toMatchObject({
             kind: "review",
             revisionId: backupRevisionId(9),
         });

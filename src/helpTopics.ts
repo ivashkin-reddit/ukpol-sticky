@@ -112,7 +112,7 @@ const IMPORTING: HelpTopic = {
     paragraphs: [
         "Sticky Manager updates the mod-only wiki page stickymgr/backup in the background. Quick saves can share a revision. Its reason names the latest change. Status shows whether the backup is up to date.",
         "Import thread configs, under Open on Sticky Manager threads, replaces every thread at once:\n1. Source: one of the backup page's last 25 revisions, or YAML pasted below. Choosing a revision undoes every change after it.\n2. Show what would change lists what it would add, change, delete, pause and resume. Nothing changes yet.\n3. Replace all thread configs makes the change.",
-        "If Sticky Manager can't read its stored threads, Import the latest backup revision to restore them. After reinstalling, review the backup before restoring any threads.",
+        "If Sticky Manager can't read its stored threads, Import the latest backup revision to restore them. After reinstalling, Restore paused creates no posts. Review restarting to confirm new posts separately. Start fresh replaces the backup after confirmation.",
     ],
     guideSection: "The backup page and Import",
 };

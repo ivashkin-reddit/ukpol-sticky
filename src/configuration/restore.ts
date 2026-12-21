@@ -3,19 +3,12 @@ import type { ConfigurationPorts } from "./ports.js";
 
 export type RecoveryState =
     | Readonly<{ kind: "stored" | "new" | "unavailable" | "unrecognised" }>
-    | Readonly<{ kind: "review"; revisionId: string }>;
+    | Readonly<{ kind: "review"; revisionId: string; listFingerprint: string }>;
 
-/** An empty saved list is intentional. Only an absent list needs a decision about a surviving wiki page. */
-export async function inspectRecovery(
-    ports: Pick<ConfigurationPorts, "threadConfigStore" | "backupPage">,
+async function inspectPage(
+    ports: Pick<ConfigurationPorts, "backupPage">,
+    listFingerprint: string,
 ): Promise<RecoveryState> {
-    if ((await ports.threadConfigStore.read()).list.kind !== "absent") {
-        return { kind: "stored" };
-    }
-    return await inspectPage(ports);
-}
-
-async function inspectPage(ports: Pick<ConfigurationPorts, "backupPage">): Promise<RecoveryState> {
     try {
         const page = await ports.backupPage.read();
         if (page === undefined) {
@@ -24,9 +17,20 @@ async function inspectPage(ports: Pick<ConfigurationPorts, "backupPage">): Promi
         if (page.content.split("\n", 1)[0]?.trim() !== BACKUP_SIGNATURE) {
             return { kind: "unrecognised" };
         }
-        return { kind: "review", revisionId: page.revisionId };
+        return { kind: "review", revisionId: page.revisionId, listFingerprint };
     } catch {
         console.warn("Could not check the backup page. Retry before creating any threads.");
         return { kind: "unavailable" };
     }
+}
+
+/** An empty saved list is intentional. Only an absent list needs a decision about a surviving wiki page. */
+export async function inspectRecovery(
+    ports: Pick<ConfigurationPorts, "threadConfigStore" | "backupPage">,
+): Promise<RecoveryState> {
+    const { list, listFingerprint } = await ports.threadConfigStore.read();
+    if (list.kind !== "absent") {
+        return { kind: "stored" };
+    }
+    return await inspectPage(ports, listFingerprint);
 }

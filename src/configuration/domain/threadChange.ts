@@ -286,7 +286,7 @@ export function planChange(stored: readonly ThreadConfig[], change: ThreadChange
         return { kind: "refused", problems: [applied.problem] };
     }
 
-    if (isEqual(applied.configs, current)) {
+    if (context.initialiseEmpty !== true && isEqual(applied.configs, current)) {
         return { kind: "unchanged" };
     }
 

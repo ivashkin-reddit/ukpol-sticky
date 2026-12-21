@@ -39,6 +39,8 @@ export type EntrySubject =
 
 /** When the change was made, and by which moderator. */
 export interface PlanContext {
+    /** An explicit Start fresh creates an empty list where no list existed. */
+    readonly initialiseEmpty?: boolean;
     readonly at: Date;
     /** Undefined for the app's own changes: a restore, or the config page's last revision at the upgrade. */
     readonly moderator: string | undefined;

@@ -1,6 +1,7 @@
 import type { UiResponse } from "@devvit/web/shared";
 import { showHelp } from "./help.js";
 import { MANAGING_THREADS } from "./helpTopics.js";
+import { offerRecovery } from "./recovery.js";
 import { authorise } from "./threadAccess.js";
 import type { ThreadsContext } from "./threadAccess.js";
 import { OPEN } from "./threadFields.js";
@@ -18,14 +19,16 @@ export type ThreadsFormEvent = Readonly<{ open: string | undefined }>;
 /** The subreddit menu item: the threads form. */
 export async function onThreadsMenu(_event: unknown, context: ThreadsContext): Promise<UiResponse> {
     const access = await authorise(context, "the threads menu");
-    return access.kind === "refused" ? access.response : await showThreads(context, undefined);
+    return access.kind === "refused"
+        ? access.response
+        : ((await offerRecovery(context)) ?? (await showThreads(context, undefined)));
 }
 
 /** What one of Open's actions opens: the add form, the import form or help; undefined for any other choice. */
 async function openAction(open: string | undefined, context: ThreadsContext): Promise<UiResponse | undefined> {
     switch (open) {
         case OPEN.add:
-            return await showAdd(FRESH, context);
+            return (await offerRecovery(context)) ?? (await showAdd(FRESH, context));
         case OPEN.import:
             return await showImport(FRESH, context);
         case OPEN.help:

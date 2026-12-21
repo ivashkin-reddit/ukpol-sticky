@@ -73,7 +73,15 @@ function configsOf(list: StoredList): readonly ThreadConfig[] {
 }
 
 function planFor(request: ChangeRequest, configs: readonly ThreadConfig[]): ChangePlan {
-    return planChange(configs, request.change, { at: new Date(), moderator: request.moderator });
+    return planChange(configs, request.change, {
+        at: new Date(),
+        moderator: request.moderator,
+        initialiseEmpty:
+            request.expected.kind === "absent" &&
+            request.change.kind === "replace" &&
+            request.change.source === "import" &&
+            request.change.configs.length === 0,
+    });
 }
 
 /**

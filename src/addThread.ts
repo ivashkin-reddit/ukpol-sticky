@@ -3,6 +3,7 @@ import { configurationPorts } from "./composition.js";
 import { changeThreadConfigs } from "./configuration/index.js";
 import type { ChangeOutcome, ThreadConfig } from "./configuration/index.js";
 import type { Moderator } from "./moderators.js";
+import { offerRecovery } from "./recovery.js";
 import { authorise } from "./threadAccess.js";
 import type { ThreadsContext } from "./threadAccess.js";
 import { answerUnsaved } from "./threadAnswers.js";
@@ -108,6 +109,10 @@ async function commitAdd(
     submitted: Readonly<{ moderator: Moderator; config: ThreadConfig; values: AddValues }>,
     context: ThreadsContext,
 ): Promise<UiResponse> {
+    const recovery = await offerRecovery(context);
+    if (recovery !== undefined) {
+        return recovery;
+    }
     const outcome = await changeThreadConfigs(
         {
             change: { kind: "add", config: submitted.config },

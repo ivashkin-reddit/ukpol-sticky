@@ -120,7 +120,11 @@ A backup covers settings and templates. It can’t undo a post, restore a commen
 4. **Check every deletion.** A missing name removes that thread from management. An old revision also rolls back other mods’ later edits. Keep a copy of the current backup if you might need it.
 5. Choose **Replace all thread configs** and press **Continue** only when the whole list is right. If the source or stored list changed, review the new preview. Check **Status** afterwards.
 
-If stored settings are unreadable, use a known-good, non-empty backup. Installation alone never restores or publishes threads. Check for old posts and pins before using Import.
+If stored settings are unreadable, use a known-good, non-empty backup. Installation alone never restores or publishes threads. If settings are missing and a Sticky Manager backup exists, open **Sticky Manager threads** and choose a revision or paste corrected YAML.
+
+- **Restore paused** brings settings back without creating posts. Ended threads stay ended. Resume individual threads when ready.
+- **Review restarting all previously running threads** lists the new posts and slots. Check for existing discussions before you choose **Confirm restart and publish**. Up to ten threads can run.
+- **Start fresh** asks before replacing the current backup with an empty list. Earlier revisions remain in wiki history. If the page is unavailable, retry. Move an unrelated page out of the way before saving.
 
 ## Moving from the config page (2.0.0)
 

@@ -13,6 +13,7 @@ import {
 } from "./importText.js";
 import type { SummarisedImport } from "./importText.js";
 import type { Moderator } from "./moderators.js";
+import { recover } from "./recovery.js";
 import { authorise } from "./threadAccess.js";
 import type { ThreadsContext } from "./threadAccess.js";
 import { NEXT, REVISION_PREFIX, SOURCE_PASTE, THREAD_FIELDS, THREAD_FORM_NAMES } from "./threadFields.js";
@@ -114,7 +115,10 @@ export async function onImportForm(event: ImportFormEvent, context: ThreadsConte
     const access = await authorise(context, "an import summary");
     return access.kind === "refused"
         ? access.response
-        : await summariseSubmitted({ source: event.source ?? SOURCE_PASTE, text: event.yaml ?? "" }, context);
+        : ((await recover(
+              { source: event.source ?? SOURCE_PASTE, yaml: event.yaml, moderator: access.moderator.username },
+              context,
+          )) ?? (await summariseSubmitted({ source: event.source ?? SOURCE_PASTE, text: event.yaml ?? "" }, context)));
 }
 
 /** An import confirmed: the summary as the form carried it, and the summary of the same source now. */
@@ -246,5 +250,16 @@ export async function onImportSummaryForm(event: ImportSummaryFormEvent, context
         return await showImport(noticed(FORM_UNREADABLE_NOTICE), context);
     }
 
-    return await confirmSubmitted({ moderator: access.moderator, token, event }, context);
+    return (
+        (await recover(
+            {
+                source: token.source,
+                yaml: event.yaml,
+                moderator: access.moderator.username,
+                submitted: event.summaryOf ?? "",
+                next: event.next,
+            },
+            context,
+        )) ?? (await confirmSubmitted({ moderator: access.moderator, token, event }, context))
+    );
 }
