@@ -1,59 +1,19 @@
-# Terms and Conditions
+# Sticky Manager terms of use
 
-Last updated: 3 November 2026
+Updated 21 December 2026 · Version with the **Sticky Manager threads** menu
 
-These terms cover Sticky Manager, the Reddit app published from this repository as **ukpol-megabot**. By installing, configuring or using the app, you agree to them.
+I maintain Sticky Manager (`ukpol-megabot`) in my spare time. The app posts and moderates through its own Reddit account.
 
-## What the app does
+## Your mod team
 
-Sticky Manager lets a subreddit's moderators run recurring threads, configured on the wiki page `stickymgr/config`. Following that configuration, it may:
+Use the app only where you have permission. Follow the [Reddit Rules](https://redditinc.com/policies/reddit-rules), [User Agreement](https://redditinc.com/policies/user-agreement) and your community’s rules. Your team is responsible for the text, schedules and actions it chooses.
 
-- publish posts, distinguish them, and edit their bodies;
-- sticky and unsticky posts;
-- add distinguished, pinned end-note comments;
-- lock posts when they are replaced;
-- schedule its own refreshes;
-- send the subreddit's moderators modmail when the configuration is rejected or a refresh fails.
+Starting a thread can publish it immediately. The app can edit posts, displace highlights, pin comments and lock discussions. Import can replace every thread setting. Check the preview before confirming.
 
-## Your responsibilities
+## What to expect
 
-You are responsible for ensuring that:
+Posts can be late, missed or duplicated. I can’t guarantee uptime or a support response time. For a time-sensitive event, have a mod check the subreddit and be ready to take over.
 
-- you have the moderator permissions needed to install and configure the app in your subreddit;
-- your use of the app complies with Reddit's [User Agreement](https://redditinc.com/policies/user-agreement), the [Reddit Rules](https://redditinc.com/policies/reddit-rules), the Devvit terms and applicable law;
-- the content you configure, including titles, bodies and end notes, is accurate, lawful and appropriate for your community.
+Pause a thread to stop rotations or uninstall the app to stop it across the subreddit. Uninstalling won’t undo earlier moderation actions.
 
-The app acts on the configuration you provide. You are responsible for that configuration and its results.
-
-## Acceptable use
-
-You must not use the app to:
-
-- break Reddit's rules or the law;
-- harass, abuse or target users;
-- post unlawful or infringing content;
-- interfere with Reddit, Devvit or the app itself.
-
-## Availability
-
-The app depends on Reddit and Devvit, and may stop working as intended if they change, fail, deprecate features or limit access. The app may change, or be withdrawn, at any time.
-
-## No warranty
-
-The app is provided "as is", without warranty of any kind. There is no guarantee that it will run without interruption, publish at exactly the scheduled time, or suit your community's needs.
-
-## Limitation of liability
-
-To the extent permitted by law, the maintainers are not liable for any loss or damage arising from use of the app. This includes missed, delayed or duplicate posts, moderation errors, and the effects of incorrect configuration.
-
-## Ending use
-
-You may stop using the app at any time by removing its configuration or uninstalling it. The maintainers may stop maintaining or publishing the app at any time.
-
-## Changes
-
-Changes to these terms are published in this repository, and the date at the top is updated. Continuing to use the app after a change means you accept the updated terms.
-
-## Contact
-
-Questions about these terms can be raised at <https://github.com/ivashkin-reddit/ukpol-sticky/issues>.
+See the [privacy policy](PRIVACY.md) for data and deletion requests. Report bugs at [GitHub Issues](https://github.com/ivashkin-reddit/ukpol-sticky/issues) without posting private details.

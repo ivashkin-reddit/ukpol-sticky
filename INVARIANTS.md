@@ -1,289 +1,509 @@
-# INVARIANTS.md
+# What a Sticky Manager change must preserve
 
-The guarantees Sticky Manager keeps in every subreddit it is installed on. A change that breaks one is wrong, whatever else it fixes; changing a guarantee itself is the user's decision.
+Use this file when changing how the app saves settings, acts on Reddit or recovers from a failure. Start at the operation you’re changing. Each section states what must survive, links the implementation and gives the tests that exercise it. A change to a guarantee needs the maintainer’s decision.
 
-Each guarantee names what breaks without it, the code that keeps it, and the tests that fail when it is broken. A guarantee added without a test says **No test yet**, a gap to close. [tests/invariants.test.ts](tests/invariants.test.ts) fails when a file linked here is gone or a quoted test title is no longer in it, so a commit that moves or renames what a citation names updates the citation too.
+[Settings](#stored-thread-configs) · [Live posts](#live-posts) · [Recovery](#refreshes-and-recovery) · [Moderators](#moderators) · [Security](#security) · [Stored names](#live-state)
+
+[The citation check](tests/invariants.test.ts) verifies that linked files and quoted test titles exist. Keep those exact titles when moving tests. Add a regression case for a new guarantee or mark the gap **No test yet**. [Contributing](CONTRIBUTING.md) explains the local checks and where live verification is needed.
 
 ## Stored thread configs
 
 ### The change path writes every change
 
-Every change to the stored thread configs (a form's save, an import, a restore, the move off the config page, an ending) goes through `changeThreadConfigs`, which commits the list and its change history entry in one transaction and retries a conflict. Nothing else writes the list.
+Use `changeThreadConfigs` for a form save, Import, restore, migration or automatic ending. Only that path may call `ThreadConfigStore.begin`. Watch the stored list, check the caller’s expectation, plan the change and commit the list and history entry together. On a conflict, read and plan again. After three attempts, return busy. This keeps two simultaneous saves from silently dropping one another.
 
-- **Breaks:** a change with no history entry, backup or refresh; one of two saves at once lost.
-- **Kept by:** [changePath.ts](src/configuration/changePath.ts), the only caller of `ThreadConfigStore.begin`, which a `no-restricted-syntax` rule in [eslint/architecture.mjs](eslint/architecture.mjs) keeps so. `rotation` reaches it through its `ThreadConfigChanges` port.
-- **Checked by:**
-    - [redisThreadConfigStore.test.ts](src/configuration/adapters/redisThreadConfigStore.test.ts): "reads the list under a watch, then queues the list and its entry in one transaction"
-    - [changePath.test.ts](src/configuration/changePath.test.ts): "starts again after a transaction conflict, and answers busy after three"
-    - [architecture.test.ts](tests/architecture.test.ts): "a transaction on the thread configs begun outside the change path"
+Rotation reaches the same path through `ThreadConfigChanges`. Request backup, alerts and refresh work after commit. If a follow-up fails, log it and retain the committed result. Otherwise a moderator might resubmit a change that already succeeded.
+
+**Implementation** · [changePath.ts](src/configuration/changePath.ts) · [eslint/architecture.mjs](eslint/architecture.mjs)
+
+<details>
+<summary>Evidence and regression tests</summary>
+
+- [redisThreadConfigStore.test.ts](src/configuration/adapters/redisThreadConfigStore.test.ts): "reads the list under a watch, then queues the list and its entry in one transaction"
+- [changePath.test.ts](src/configuration/changePath.test.ts): "starts again after a transaction conflict, and answers busy after three"
+- [architecture.test.ts](tests/architecture.test.ts): "a transaction on the thread configs begun outside the change path"
+- [changePath.followUps.test.ts](src/configuration/changePath.followUps.test.ts): "ask for the backup page's write, which its job makes, so the answer never waits for the wiki"
+- [changePath.followUps.test.ts](src/configuration/changePath.followUps.test.ts): "leave the change saved when they fail, each failure logged"
+
+</details>
 
 ### An unreadable list never reads as empty
 
-Stored thread configs are validated on every read. A list that fails throws, so refreshes and comment-cap rotations stop until moderators restore it with Import, and they get one moderator alert asking them to (the `UnreadableConfigAlertSent` key, claimed with NX).
+Distinguish absent, readable (including an empty list) and unreadable storage. Validate on read. If the list cannot be read, stop ordinary refreshes and cap rotations and alert moderators. Substituting an empty list would tell the app to forget every post. Preserve the backup for a deliberate Import. A fresh successful write rearms the alert.
 
-- **Breaks:** an empty list means every thread was deleted, so the next refresh would forget every live post.
-- **Kept by:** [redisConfigStore.ts](src/configuration/adapters/redisConfigStore.ts); [storedConfigs.ts](src/configuration/storedConfigs.ts) for the alert.
-- **Checked by:**
-    - [redisThreadConfigStore.test.ts](src/configuration/adapters/redisThreadConfigStore.test.ts): "reads %s as unreadable, saying why"
-    - [rotation.test.ts](src/rotation/rotation.test.ts): "fails, touching nothing, when the thread configs cannot be read"
-    - [unreadableConfig.integration.test.ts](tests/unreadableConfig.integration.test.ts): "alerts moderators once, and again after a fresh config was stored and then broke"
+**Implementation** · [redisConfigStore.ts](src/configuration/adapters/redisConfigStore.ts) · [storedConfigs.ts](src/configuration/storedConfigs.ts)
+
+<details>
+<summary>Evidence and regression tests</summary>
+
+- [redisThreadConfigStore.test.ts](src/configuration/adapters/redisThreadConfigStore.test.ts): "reads %s as unreadable, saying why"
+- [rotation.test.ts](src/rotation/rotation.test.ts): "fails, touching nothing, when the thread configs cannot be read"
+- [unreadableConfig.integration.test.ts](tests/unreadableConfig.integration.test.ts): "alerts moderators once, and again after a fresh config was stored and then broke"
+
+</details>
 
 ### Stored data stays readable across releases
 
-A schema change that rejects thread configs an earlier release stored ships with the migration that rewrites them. Import reads every format the backup page has held, upgrading an old document as it reads it.
+A release must read the thread configs and backup documents earlier releases wrote. A stricter reader needs a migration that can still read the old shape. Keep earlier fixtures and add a frozen fixture when the stored format changes.
 
-- **Breaks:** the upgrade leaves every subreddit's list unreadable, which stops every rotation until moderators act.
-- **Kept by:** the migrations in [triggers.ts](src/triggers.ts), which the upgrade and the hourly check run; [backupFormat.ts](src/configuration/domain/backupFormat.ts).
-- **Checked by:**
-    - [migrations.test.ts](src/configuration/migrations.test.ts): "runs each pending migration once, in order, and records it"
-    - [earlierReleases.integration.test.ts](tests/earlierReleases.integration.test.ts): "reads the thread configs 1.0.3 stored, for configuration and rotation alike"
-    - [earlierReleases.integration.test.ts](tests/earlierReleases.integration.test.ts): "reads a backup page as 2.0.0 writes it, as Import does"
-    - A release that changes what it stores adds a frozen fixture of its own there, and keeps the earlier ones.
+Fresh installs mark existing migrations as complete before restore. Upgrades run pending steps in order. A failed step stays pending for the hourly check. Record completion only after its work succeeds. The move from `stickymgr/config` must survive a retry without reading its own notice as YAML or losing the last applicable revision.
+
+**Implementation** · [triggers.ts](src/triggers.ts) · [backupFormat.ts](src/configuration/domain/backupFormat.ts) · [retirement.ts](src/configuration/retirement.ts) · [migrations.ts](src/configuration/migrations.ts)
+
+<details>
+<summary>Evidence and regression tests</summary>
+
+- [migrations.test.ts](src/configuration/migrations.test.ts): "runs each pending migration once, in order, and records it"
+- [earlierReleases.integration.test.ts](tests/earlierReleases.integration.test.ts): "reads the thread configs 1.0.3 stored, for configuration and rotation alike"
+- [earlierReleases.integration.test.ts](tests/earlierReleases.integration.test.ts): "reads a backup page as 2.0.0 writes it, as Import does"
+- [retirement.test.ts](src/configuration/retirement.test.ts): "applies a revision nothing applied, marks the page retired once, backs up and writes the notice"
+- [retirement.test.ts](src/configuration/retirement.test.ts): "never reads its own notice as thread configs"
+- [restore.test.ts](src/configuration/restore.test.ts): "restores the backup page's thread configs when none are stored, through the change path"
+- [restore.test.ts](src/configuration/restore.test.ts): "leaves stored thread configs alone"
+
+</details>
 
 ### A save changes only what it says
 
-Each thread config has one stored form (`withoutUnset`), so a save that changes nothing stores, records and refreshes nothing.
+Normalise optional values with `withoutUnset` before comparing. An unchanged save writes no list, history entry or refresh request. Preserve fields the form did not display. Text changes in the history record lengths for body and notes. The templates themselves belong in settings and backup.
 
-- **Breaks:** history entries and refreshes for changes nobody made.
-- **Kept by:** [withoutUnset.ts](src/configuration/domain/withoutUnset.ts), which `planChange` applies to the stored list and to every change.
-- **Checked by:**
-    - [threadChange.test.ts](src/configuration/domain/threadChange.test.ts): "reads %s as the form saves it, so a save of it changes nothing"
-    - [threadChange.test.ts](src/configuration/domain/threadChange.test.ts): "finds nothing to change in a save that changes nothing"
+**Implementation** · [withoutUnset.ts](src/configuration/domain/withoutUnset.ts) · [threadChange.ts](src/configuration/domain/threadChange.ts)
+
+<details>
+<summary>Evidence and regression tests</summary>
+
+- [threadChange.test.ts](src/configuration/domain/threadChange.test.ts): "reads %s as the form saves it, so a save of it changes nothing"
+- [threadChange.test.ts](src/configuration/domain/threadChange.test.ts): "finds nothing to change in a save that changes nothing"
+- [threadChange.test.ts](src/configuration/domain/threadChange.test.ts): "records a text edit as lengths, and refreshes the thread"
+
+</details>
 
 ### At most ten threads run
 
-No change starts an eleventh running thread. A list already over ten (a restore, the move off the config page) is stored with one moderator alert, and no thread can be added running or resumed until it is back to ten.
+Reject a change that would start an eleventh thread. A restore or migration may reveal more than ten already running. Preserve them, alert once and permit corrections that reduce the problem. Count running threads separately from saved pin settings. Across the list, enforce unique numbered slots, at most six configured pins and the backup size budget. A pause does not free a configured pin.
 
-- **Breaks:** the scale the user set on 2026-11-03: ten refreshes due together already take 10 of the scheduler's 60 deliveries a minute.
-- **Kept by:** `MAX_RUNNING` in [listProblems.ts](src/configuration/domain/listProblems.ts); [runningCount.ts](src/configuration/runningCount.ts) for the alert.
-- **Checked by:**
-    - [threadChange.list.test.ts](src/configuration/domain/threadChange.list.test.ts): "refuses an eleventh running thread with the roadmap's wording"
-    - [runningCount.test.ts](src/configuration/runningCount.test.ts): "alerts once while more than ten run, and lets go of the latch at ten"
+**Implementation** · [listProblems.ts](src/configuration/domain/listProblems.ts) · [runningCount.ts](src/configuration/runningCount.ts)
+
+<details>
+<summary>Evidence and regression tests</summary>
+
+- [threadChange.list.test.ts](src/configuration/domain/threadChange.list.test.ts): "refuses an eleventh running thread with the roadmap's wording"
+- [runningCount.test.ts](src/configuration/runningCount.test.ts): "alerts once while more than ten run, and lets go of the latch at ten"
+
+</details>
 
 ### A form acts on what its moderator saw
 
-A change is checked against the fingerprint of the thread, or of the list, that its form opened with. A change made since answers as a conflict naming who made it, and the form shows again with it merged; a list changed since an import's summary answers as stale.
+Bind edits to the thread the form opened. Compare the expected fingerprint with the watched version. On conflict show the latest values for untouched fields, retain the moderator’s own changes and call out overlapping edits. Require another intentional save. A validation error must keep the original version token, or a retry can silently accept a concurrent edit. Import also binds the source text and the **whole** stored list to the preview. A change to either requires review again.
 
-- **Breaks:** one moderator silently undoing another's change.
-- **Kept by:** `checkExpectation` in [changePath.ts](src/configuration/changePath.ts); [threadMerge.ts](src/threadMerge.ts).
-- **Checked by:**
-    - [changePath.test.ts](src/configuration/changePath.test.ts): "answers a conflict with the stored thread and who changed it"
-    - [changePath.test.ts](src/configuration/changePath.test.ts): "answers stale when %s"
+**Implementation** · [changePath.ts](src/configuration/changePath.ts) · [threadMerge.ts](src/threadMerge.ts) · [importing.ts](src/configuration/importing.ts)
+
+<details>
+<summary>Evidence and regression tests</summary>
+
+- [changePath.test.ts](src/configuration/changePath.test.ts): "answers a conflict with the stored thread and who changed it"
+- [changePath.test.ts](src/configuration/changePath.test.ts): "answers stale when %s"
+- [importing.test.ts](src/configuration/importing.test.ts): "summarises a paste against the stored list, changing nothing"
+- [importing.test.ts](src/configuration/importing.test.ts): "says when it would replace a stored list that cannot be read"
+
+</details>
+
+### The backup follows the committed list
+
+A save requests `WriteBackupPage`. The job reads current storage, serialises writes under a lock and checks again for changes during the write. Several saves can share one wiki revision. Keep the page mod-only before writing settings. An absent or unreadable list must never overwrite the backup.
+
+A failed write leaves the saved settings intact. Record the failure and let the hourly check catch up. On install restore only when the stored list is absent. Import requires a preview of the entire replacement list.
+
+**Implementation** · [backup.ts](src/configuration/backup.ts) · [wikiBackupPage.ts](src/configuration/adapters/wikiBackupPage.ts) · [restore.ts](src/configuration/restore.ts)
+
+<details>
+<summary>Evidence and regression tests</summary>
+
+- [backup.test.ts](src/configuration/backup.test.ts): "writes nothing for an absent list, so a fresh install keeps an old backup page"
+- [backup.test.ts](src/configuration/backup.test.ts): "writes nothing from an unreadable list, and says so"
+- [backup.test.ts](src/configuration/backup.test.ts): "writes again when the list changed during its write, then releases the lock"
+- [backup.test.ts](src/configuration/backup.test.ts): "records a failed write, which the hourly check retries, and releases the lock"
+- [wikiBackupPage.test.ts](src/configuration/adapters/wikiBackupPage.test.ts): "creates a missing page with its first line, makes it mod-only and listed, then writes the content"
+- [wikiBackupPage.test.ts](src/configuration/adapters/wikiBackupPage.test.ts): "makes an existing page mod-only again before writing to it"
+
+</details>
 
 ## Live posts
 
 ### One writer per thread
 
-A thread's live post is published, rotated, ended, given its own text or forgotten only by code holding the thread's lock. Code that finds the lock held leaves the post alone and says so. A moderator's pin of a managed post takes the same lock.
+Take the same per-thread lock for refresh, manual rotation, ending, own-text edits, forgetting a thread and changing a managed post’s pin. Recheck which post is live while holding it. If busy, leave the post alone and return the appropriate outcome. A skipped attempt differs from a completed action. Cover contention for every new writer. The two-minute expiry limits abandoned locks.
 
-- **Breaks:** two replacements for one thread; a pin interleaved with a rotation.
-- **Kept by:** `withThreadLock` in [lockedRefresh.ts](src/rotation/lockedRefresh.ts) (every refresh, Rotate now and End now); [ownText.ts](src/rotation/ownText.ts); [forgetThreadConfigs.ts](src/rotation/forgetThreadConfigs.ts); `holdLivePostLock` in [managedPosts.ts](src/rotation/managedPosts.ts).
-- **Checked by:**
-    - [rotation.concurrency.test.ts](src/rotation/rotation.concurrency.test.ts): "publish one replacement when two comments reach the comment cap together"
-    - [pinToSlot.test.ts](src/highlights/pinToSlot.test.ts): "is busy, pinning and recording nothing, while the managed thread's refresh holds its lock"
-    - [ownText.test.ts](src/rotation/ownText.test.ts): "refuses, writing nothing, while a refresh holds the thread's lock"
-    - [forgetThreadConfigs.test.ts](src/rotation/forgetThreadConfigs.test.ts): "forgets each thread config's live post holding its lock, and returns the names forgotten"
-    - A new writer needs a test of its own.
+**Implementation** · [lockedRefresh.ts](src/rotation/lockedRefresh.ts) · [ownText.ts](src/rotation/ownText.ts) · [forgetThreadConfigs.ts](src/rotation/forgetThreadConfigs.ts) · [managedPosts.ts](src/rotation/managedPosts.ts)
+
+<details>
+<summary>Evidence and regression tests</summary>
+
+- [rotation.concurrency.test.ts](src/rotation/rotation.concurrency.test.ts): "publish one replacement when two comments reach the comment cap together"
+- [pinToSlot.test.ts](src/highlights/pinToSlot.test.ts): "is busy, pinning and recording nothing, while the managed thread's refresh holds its lock"
+- [ownText.test.ts](src/rotation/ownText.test.ts): "refuses, writing nothing, while a refresh holds the thread's lock"
+- [forgetThreadConfigs.test.ts](src/rotation/forgetThreadConfigs.test.ts): "forgets each thread config's live post holding its lock, and returns the names forgotten"
+
+</details>
+
+### An own-text edit belongs to one post
+
+Under the thread lock, verify both the live post ID and the text the moderator opened. Record the own-text marker before asking Reddit to edit. If Reddit refuses, reinstate the previous marker or remove the new one. Add history after acceptance. When a moderator explicitly replaces own text with a new body, drop the marker before requesting the refresh.
+
+**Implementation** · [ownText.ts](src/rotation/ownText.ts) · [redisLivePosts.ts](src/rotation/adapters/redisLivePosts.ts)
+
+<details>
+<summary>Evidence and regression tests</summary>
+
+- [ownText.test.ts](src/rotation/ownText.test.ts): "records the own text before editing the post, then records the change and releases the lock"
+- [ownText.test.ts](src/rotation/ownText.test.ts): "keeps the previous own text when Reddit refuses its replacement"
+- [ownText.test.ts](src/rotation/ownText.test.ts): "reports a rotation since the form opened, with the live post now"
+- [ownText.test.ts](src/rotation/ownText.test.ts): "reports text changed since the form opened, with the thread's last change"
+- [changePath.followUps.test.ts](src/configuration/changePath.followUps.test.ts): "forget the live post's own text before requesting its refresh, when asked"
+
+</details>
 
 ### Rotations and endings finish after failures
 
-Every step after a rotation publishes its post runs in `finishHandover`, and first checks what Reddit shows or the handover records. Every ending goes through `endLivePost`, which records it in `PendingEndings` before any step, and its final note's comment once added. The next refresh finishes an interrupted rotation or ending without repeating a step; a new rotation or ending step follows the same rule.
+After publication, record the handover and finish it through `finishHandover`. For each step check the recorded progress or Reddit’s current state before repeating it. Keep the outgoing post, replacement and note IDs distinct. A retry must finish distinguishing, pinning, commenting and locking only where still needed.
 
-A recorded ending is finished before anything else acts on its thread's live post, whatever has happened to the thread since (started again, paused or deleted): every refresh and Rotate now finish it first, End now through `endLivePost`, and forgetting a deleted thread before it forgets. Finishing an ending forgets the thread's live post only while it is the post the ending names. A new action on a live post finishes a recorded ending first.
+For an ending, `endLivePost` records the target before retirement starts and records a final note’s ID once added. Finish a recorded ending before refresh, Rotate now or cleanup can reuse the thread. Clear the live mapping only if it still points to the post being ended. A later restart must survive an old retry.
 
-- **Breaks:** two live posts for one thread; a retired post left pinned; a final note posted twice; a stale ending that stops tracking a later live post, left open with nothing to rotate it.
-- **Kept by:** [threadRefresh.ts](src/rotation/threadRefresh.ts); [ending.ts](src/rotation/ending.ts); `rotateNowUnlocked` in [lifecycle.ts](src/rotation/lifecycle.ts); `forgetHeld` in [forgetThreadConfigs.ts](src/rotation/forgetThreadConfigs.ts).
-- **Checked by:**
-    - [rotateLivePost.faults.test.ts](src/rotation/rotateLivePost.faults.test.ts): "is finished by the retry when $failing fails"
-    - [ending.faults.test.ts](src/rotation/ending.faults.test.ts): "distinguishes the recorded final note again, adding no second one, after a failure"
-    - [lifecycle.endings.integration.test.ts](tests/lifecycle.endings.integration.test.ts): "finishes an ending a failed lock interrupted, adding the final note once"
-    - [threadRefresh.unfinishedEnding.test.ts](src/rotation/threadRefresh.unfinishedEnding.test.ts): "is finished by the refresh of a thread started again, which then publishes a new live post"
-    - [lifecycle.rotateNow.test.ts](src/rotation/lifecycle.rotateNow.test.ts): "finishes an ending recorded before the thread was started again, then publishes the replacement"
-    - [ending.test.ts](src/rotation/ending.test.ts): "keeps a live post published since the ending was recorded, forgetting only the ended post's records"
-    - [lifecycle.endings.integration.test.ts](tests/lifecycle.endings.integration.test.ts): "finishes the ending of a thread started again before Rotate now replaces its post, so the refresh keeps the new one"
+**Failure boundary.** A Reddit write and its Redis record cannot be committed together. If publication succeeds and recording fails, a retry can publish a duplicate. Check the live ID and actual posts before removing one.
 
-### A thread is deleted only once its ending is done
+**Implementation** · [threadRefresh.ts](src/rotation/threadRefresh.ts) · [ending.ts](src/rotation/ending.ts) · [lifecycle.ts](src/rotation/lifecycle.ts) · [forgetThreadConfigs.ts](src/rotation/forgetThreadConfigs.ts)
 
-End it first deletes only the ended version of the thread the moderator confirmed. A concurrent edit or restart stops the deletion. An ending left to a refresh, or failed, deletes nothing. The end change itself requests no refresh that could race End now for the lock. If End now finds the lock held, it requests a refresh unless one is already due at once. A plain delete leaves the live post as it is, so neither the delete form nor its handler takes one for an ended thread whose live post is still to end.
+<details>
+<summary>Evidence and regression tests</summary>
 
-- **Breaks:** a live post half ended, with no thread config left to finish it.
-- **Kept by:** `endThenDelete` in [lifecycle.ts](src/rotation/lifecycle.ts); `effectsOf` in [threadChange.ts](src/configuration/domain/threadChange.ts); `offersPlainDelete` in [deleteForm.ts](src/deleteForm.ts), which `takesPlainDelete` in [deleteThread.ts](src/deleteThread.ts) checks again.
-- **Checked by:**
-    - [lifecycle.endNow.test.ts](src/rotation/lifecycle.endNow.test.ts): "deletes nothing when the ending did not finish"
-    - [deleteThread.test.ts](src/deleteThread.test.ts): "refuses a plain delete of an ended thread whose live post is still to end, which the form does not offer"
-    - [threadChange.end.test.ts](src/configuration/domain/threadChange.end.test.ts): "ends the thread, clears its sunset, saves its final note, and asks for no refresh: its maker ends the live post"
-    - [lifecycle.integration.test.ts](tests/lifecycle.integration.test.ts): "ends a thread, then deletes it, once when delivered twice"
-    - [lifecycle.integration.test.ts](tests/lifecycle.integration.test.ts): "keeps a thread another moderator started again during End it first"
-    - [lifecycle.endings.integration.test.ts](tests/lifecycle.endings.integration.test.ts): "leaves one refresh to finish End now when a pin holds the lock"
+- [rotateLivePost.faults.test.ts](src/rotation/rotateLivePost.faults.test.ts): "is finished by the retry when $failing fails"
+- [ending.faults.test.ts](src/rotation/ending.faults.test.ts): "distinguishes the recorded final note again, adding no second one, after a failure"
+- [lifecycle.endings.integration.test.ts](tests/lifecycle.endings.integration.test.ts): "finishes an ending a failed lock interrupted, adding the final note once"
+- [threadRefresh.unfinishedEnding.test.ts](src/rotation/threadRefresh.unfinishedEnding.test.ts): "is finished by the refresh of a thread started again, which then publishes a new live post"
+- [lifecycle.rotateNow.test.ts](src/rotation/lifecycle.rotateNow.test.ts): "finishes an ending recorded before the thread was started again, then publishes the replacement"
+- [ending.test.ts](src/rotation/ending.test.ts): "keeps a live post published since the ending was recorded, forgetting only the ended post's records"
+- [lifecycle.endings.integration.test.ts](tests/lifecycle.endings.integration.test.ts): "finishes the ending of a thread started again before Rotate now replaces its post, so the refresh keeps the new one"
+
+</details>
+
+### End it first deletes only after a completed ending
+
+Plain deletion removes the config and releases tracking. It leaves the existing Reddit post alone. Both form and handler must refuse that option for an ended thread whose live post still needs retirement.
+
+**End it first** commits the end without racing its own refresh. If End now cannot acquire the lock, request a refresh unless an immediate one exists. A failed or deferred ending leaves the config in place. After a successful ending, delete only the exact ended version that was confirmed. A concurrent edit or restart wins.
+
+**Implementation** · [lifecycle.ts](src/rotation/lifecycle.ts) · [threadChange.ts](src/configuration/domain/threadChange.ts) · [deleteForm.ts](src/deleteForm.ts) · [deleteThread.ts](src/deleteThread.ts)
+
+<details>
+<summary>Evidence and regression tests</summary>
+
+- [lifecycle.endNow.test.ts](src/rotation/lifecycle.endNow.test.ts): "deletes nothing when the ending did not finish"
+- [deleteThread.test.ts](src/deleteThread.test.ts): "refuses a plain delete of an ended thread whose live post is still to end, which the form does not offer"
+- [threadChange.end.test.ts](src/configuration/domain/threadChange.end.test.ts): "ends the thread, clears its sunset, saves its final note, and asks for no refresh: its maker ends the live post"
+- [lifecycle.integration.test.ts](tests/lifecycle.integration.test.ts): "ends a thread, then deletes it, once when delivered twice"
+- [lifecycle.integration.test.ts](tests/lifecycle.integration.test.ts): "keeps a thread another moderator started again during End it first"
+- [lifecycle.endings.integration.test.ts](tests/lifecycle.endings.integration.test.ts): "leaves one refresh to finish End now when a pin holds the lock"
+
+</details>
 
 ### Paused and ended threads stay as they are
 
-A paused thread's live post is never rotated, and is ended only to finish an ending recorded before the thread was paused, which its moderators had already decided. An ended thread stays ended, through restores and upgrades, until a moderator starts it again.
+Ignore ordinary rotation triggers for paused and ended threads and cancel unnecessary jobs. A paused thread may finish an ending already recorded against its post. An ended thread may still have a post to retire. Restores and repeated events preserve these states until a moderator resumes or restarts the thread.
 
-- **Breaks:** a thread moderators stopped, changing under them.
-- **Kept by:** `refreshThreadConfig` and `findRunningThreadOf` in [rotation.ts](src/rotation/rotation.ts); `refreshUnlocked` in [threadRefresh.ts](src/rotation/threadRefresh.ts); `findRunningThreadConfig` in [refreshSchedule.ts](src/rotation/refreshSchedule.ts).
-- **Checked by:**
-    - [rotation.postEvents.test.ts](src/rotation/rotation.postEvents.test.ts): "leaves a paused thread config's live post alone, logging nothing"
-    - [rotation.test.ts](src/rotation/rotation.test.ts): "neither refreshes nor forgets a paused thread config: its pending refresh is cancelled and none is recorded"
-    - [threadRefresh.unfinishedEnding.test.ts](src/rotation/threadRefresh.unfinishedEnding.test.ts): "is finished by the refresh of a paused thread, which then stops refreshing it"
-    - [lifecycle.rotateNow.test.ts](src/rotation/lifecycle.rotateNow.test.ts): "refuses %s"
-    - [lifecycle.endings.integration.test.ts](tests/lifecycle.endings.integration.test.ts): "keeps an ended thread ended when an install restores it, publishing nothing"
+**Implementation** · [rotation.ts](src/rotation/rotation.ts) · [threadRefresh.ts](src/rotation/threadRefresh.ts) · [refreshSchedule.ts](src/rotation/refreshSchedule.ts)
+
+<details>
+<summary>Evidence and regression tests</summary>
+
+- [rotation.postEvents.test.ts](src/rotation/rotation.postEvents.test.ts): "leaves a paused thread config's live post alone, logging nothing"
+- [rotation.test.ts](src/rotation/rotation.test.ts): "neither refreshes nor forgets a paused thread config: its pending refresh is cancelled and none is recorded"
+- [threadRefresh.unfinishedEnding.test.ts](src/rotation/threadRefresh.unfinishedEnding.test.ts): "is finished by the refresh of a paused thread, which then stops refreshing it"
+- [lifecycle.rotateNow.test.ts](src/rotation/lifecycle.rotateNow.test.ts): "refuses %s"
+- [lifecycle.endings.integration.test.ts](tests/lifecycle.endings.integration.test.ts): "keeps an ended thread ended when an install restores it, publishing nothing"
+
+</details>
+
+### A manual pin affects the intended post
+
+Recheck the post and the displaced highlight before changing a full list. A confirmation for a different post authorises nothing. A manual move changes the highlights. An unchanged fixed slot must not undo that move during routine refresh. Apply the setting on rotation or an actual pin change. Keep subreddit and post lookups local to one request.
+
+**Implementation** · [pinToSlot.ts](src/highlights/pinToSlot.ts) · [redditHighlights.ts](src/highlights/adapters/redditHighlights.ts) · [pinRules.ts](src/rotation/domain/pinRules.ts)
+
+<details>
+<summary>Evidence and regression tests</summary>
+
+- [pinToSlot.test.ts](src/highlights/pinToSlot.test.ts): "changes and records nothing when unpinning a post that is not pinned"
+- [pinToSlot.test.ts](src/highlights/pinToSlot.test.ts): "asks to confirm, pinning nothing, when all six are taken and the moderator confirmed %s"
+- [pinToSlot.test.ts](src/highlights/pinToSlot.test.ts): "pins when the moderator confirmed the post Reddit unpins, and records it"
+- [redditHighlights.test.ts](src/highlights/adapters/redditHighlights.test.ts): "ask Reddit for the subreddit once, however many lists and reorders follow"
+- [redditHighlights.test.ts](src/highlights/adapters/redditHighlights.test.ts): "ask Reddit for a post once, to read it and then pin and unpin it"
+
+</details>
 
 ## Refreshes and recovery
 
-### Every running thread has a refresh to come
+### Publication time determines the next trigger
 
-Each running thread, and each thread with an ending left to finish (ended, paused or started again), has a pending refresh, or the hourly refresh check requests one. A refresh past its time is replaced.
+Compute daily and weekly times in UTC from the live post’s creation time. Allow at least six hours for daily scheduled replacement. On the configured weekday, a weekly post runs to that weekday next week. The comment cap can act earlier. A one-off ends on the first applicable limit. A sunset changes the automatic action to an ending.
 
-- **Breaks:** a thread that silently never rotates, or never ends.
-- **Kept by:** [refreshCheck.ts](src/rotation/refreshCheck.ts); [refreshSchedule.ts](src/rotation/refreshSchedule.ts).
-- **Checked by:**
-    - [refreshCheck.test.ts](src/rotation/refreshCheck.test.ts): "requests a refresh of a thread config with a schedule and none pending, and logs it as an error"
-    - [refreshCheck.test.ts](src/rotation/refreshCheck.test.ts): "replaces a refresh more than ten minutes past its time"
-    - [refreshCheck.lifecycle.test.ts](src/rotation/refreshCheck.lifecycle.test.ts): "requests a refresh of an ended thread that still has a live post, none pending"
-    - [refreshCheck.lifecycle.test.ts](src/rotation/refreshCheck.lifecycle.test.ts): "requests a refresh of a thread %s with an unfinished ending"
+**Implementation** · [rotationRules.ts](src/rotation/domain/rotationRules.ts) · [triggers.ts](src/rotation/triggers.ts)
+
+<details>
+<summary>Evidence and regression tests</summary>
+
+- [rotationRules.test.ts](src/rotation/domain/rotationRules.test.ts): "rotates a $schedule.kind post made at $postedAt at $rotatesAt"
+- [rotationRules.test.ts](src/rotation/domain/rotationRules.test.ts): "always rotates at the post time, at least six hours and less than thirty hours after creation"
+- [rotationRules.test.ts](src/rotation/domain/rotationRules.test.ts): "is the comment cap once reached, whatever the schedule"
+- [rotationRules.test.ts](src/rotation/domain/rotationRules.test.ts): "never comes due by time without a schedule"
+- [oneOff.integration.test.ts](tests/oneOff.integration.test.ts)
+
+</details>
+
+### Each thread has the work its state requires
+
+A running thread must have a way to reach its next trigger. A scheduled rotation or age limit needs timed work. A current cap-only thread can wait for a comment without a timed job. Missing posts, unapplied settings and unfinished handovers need prompt attention. A pending ending can still require work after a pause.
+
+The hourly check and Status use the same rules. Replace stuck jobs at least ten minutes overdue. Leave a near-term retry in place when it already covers the work. Replace only the named thread’s job and schedule the replacement before cancelling older jobs for that thread.
+
+**Implementation** · [refreshCheck.ts](src/rotation/refreshCheck.ts) · [refreshSchedule.ts](src/rotation/refreshSchedule.ts) · [refreshRules.ts](src/rotation/domain/refreshRules.ts) · [schedulerRefreshJobs.ts](src/rotation/adapters/schedulerRefreshJobs.ts)
+
+<details>
+<summary>Evidence and regression tests</summary>
+
+- [refreshCheck.test.ts](src/rotation/refreshCheck.test.ts): "requests a refresh of a thread config with a schedule and none pending, and logs it as an error"
+- [refreshCheck.test.ts](src/rotation/refreshCheck.test.ts): "replaces a refresh more than ten minutes past its time"
+- [refreshCheck.lifecycle.test.ts](src/rotation/refreshCheck.lifecycle.test.ts): "requests a refresh of an ended thread that still has a live post, none pending"
+- [refreshCheck.lifecycle.test.ts](src/rotation/refreshCheck.lifecycle.test.ts): "requests a refresh of a thread %s with an unfinished ending"
+- [refreshRules.test.ts](src/rotation/domain/refreshRules.test.ts): "needs no refresh for a thread config with a live post and no schedule"
+- [refreshRules.test.ts](src/rotation/domain/refreshRules.test.ts): "leaves a need now to a refresh of it due within the retry delay"
+- [schedulerRefreshJobs.test.ts](src/rotation/adapters/schedulerRefreshJobs.test.ts): "replaces one thread config's refreshes by scheduling the new one first, leaving others' alone"
+
+</details>
 
 ### A failed refresh is retried
 
-A refresh that fails schedules a retry, unless one is already pending, and records the failure in the thread's refresh status.
+Record the failed attempt and keep the last success visible. Request a retry about 15 minutes later, preserving an earlier suitable job. A newer saved version takes priority. Repeated failures must not keep pushing a retry back or create a rapid loop around an overdue rotation. Failure to reread Reddit must not prevent requesting a retry.
 
-- **Breaks:** a thread left broken until its next scheduled time; or, while Reddit is down, a reschedule per failure that churns the scheduler into its limit.
-- **Kept by:** `recordFailedRefresh` in [rotation.ts](src/rotation/rotation.ts); `scheduleRetry` in [refreshSchedule.ts](src/rotation/refreshSchedule.ts).
-- **Checked by:**
-    - [rotation.postEvents.test.ts](src/rotation/rotation.postEvents.test.ts): "schedules a retry fifteen minutes on when the rotation fails"
-    - [rotation.postEvents.test.ts](src/rotation/rotation.postEvents.test.ts): "leaves the retry to an earlier refresh already pending, so failures do not reschedule one by one"
-    - [rotation.outcome.test.ts](src/rotation/rotation.outcome.test.ts): "records a failed refresh with its failure"
-    - [rotation.outcome.test.ts](src/rotation/rotation.outcome.test.ts): "schedules the retry even while Reddit cannot read the live post"
-    - [threadRefresh.unfinishedEnding.test.ts](src/rotation/threadRefresh.unfinishedEnding.test.ts): "retries a paused thread's recorded ending after a failure"
+**Implementation** · [rotation.ts](src/rotation/rotation.ts) · [refreshSchedule.ts](src/rotation/refreshSchedule.ts)
+
+<details>
+<summary>Evidence and regression tests</summary>
+
+- [rotation.postEvents.test.ts](src/rotation/rotation.postEvents.test.ts): "schedules a retry fifteen minutes on when the rotation fails"
+- [rotation.postEvents.test.ts](src/rotation/rotation.postEvents.test.ts): "leaves the retry to an earlier refresh already pending, so failures do not reschedule one by one"
+- [rotation.outcome.test.ts](src/rotation/rotation.outcome.test.ts): "records a failed refresh with its failure"
+- [rotation.outcome.test.ts](src/rotation/rotation.outcome.test.ts): "schedules the retry even while Reddit cannot read the live post"
+- [threadRefresh.unfinishedEnding.test.ts](src/rotation/threadRefresh.unfinishedEnding.test.ts): "retries a paused thread's recorded ending after a failure"
+- [refreshRules.test.ts](src/rotation/domain/refreshRules.test.ts): "schedules the refresh five seconds after the rotation time"
+- [refreshRules.test.ts](src/rotation/domain/refreshRules.test.ts): "applies a stored version at once even after a failure, so the retry cannot replace the save's refresh"
+
+</details>
 
 ### The hourly refresh check leaves a record
 
-The check records each of its runs, the next run warns of any it missed, and the status shows them, so a lost log line is checked against stored state.
+Record each hourly run before repairs. Keep an eight-day window and derive gaps **between** runs. An old most-recent timestamp can signal a stall before a later run exposes a gap. Attempt migrations, thread repairs, backup catch-up and the running count check independently. A recorded run proves entry. Check each outcome separately.
 
-- **Breaks:** a dropped log line and a skipped run look the same.
-- **Kept by:** [redisRefreshCheckRuns.ts](src/rotation/adapters/redisRefreshCheckRuns.ts); [refreshCheck.ts](src/rotation/refreshCheck.ts).
-- **Checked by:**
-    - [refreshCheck.runs.test.ts](src/rotation/refreshCheck.runs.test.ts): "warns of the hourly run missed since the run before, naming both times"
+**Delivery boundary.** This Web adapter cancels prior hourly registrations before registering the new one. A rejection can leave no hourly check. A subsequent refresh can restart it, provided a refresh runs. Verify the next real minute-43 run after an upgrade. A successful scheduling call alone is insufficient.
+
+**Implementation** · [redisRefreshCheckRuns.ts](src/rotation/adapters/redisRefreshCheckRuns.ts) · [refreshCheck.ts](src/rotation/refreshCheck.ts) · [triggers.ts](src/triggers.ts)
+
+<details>
+<summary>Evidence and regression tests</summary>
+
+- [refreshCheck.runs.test.ts](src/rotation/refreshCheck.runs.test.ts): "warns of the hourly run missed since the run before, naming both times"
+- [schedulerRefreshJobs.test.ts](src/rotation/adapters/schedulerRefreshJobs.test.ts): "replaces the hourly refresh check with one at minute 43 of every hour, leaving other jobs alone"
+- [refreshRules.test.ts](src/rotation/domain/refreshRules.test.ts): "finds none between runs about an hour apart, a little late or delivered twice"
+- [refreshRules.test.ts](src/rotation/domain/refreshRules.test.ts): "finds a run missed between two runs two hours apart, due an hour after the first"
+
+</details>
 
 ## Moderators
 
-### Moderators hear of each problem once
+### Persistent problems alert once until recovery
 
-Every failure moderators must act on sends a moderator alert: an unreadable list, a failed refresh, more than ten running, a backup page or a migration that keeps failing. Each alert is latched, so it is sent once until the problem clears. Moderators never see the developer log.
+For persistent failures, claim the alert before sending modmail. Suppress repeats while the problem continues and release the latch when it clears. Keep refresh failure latches separate by thread. A provisional claim expires after ten minutes if the send never completes. A fresh displacement or rejected wiki revision is a distinct event.
 
-- **Breaks:** a problem nobody sees, or modmail for every failed retry.
-- **Kept by:** [redisAlertLatch.ts](src/notifications/adapters/redisAlertLatch.ts); [refreshFailures.ts](src/rotation/refreshFailures.ts).
-- **Checked by:**
-    - [refreshFailures.test.ts](src/rotation/refreshFailures.test.ts): "sends nothing while an earlier alert about the thread config stands"
-    - [rotation.outcome.test.ts](src/rotation/rotation.outcome.test.ts): "re-arms the thread config's failure alert once its refresh succeeds"
-    - [backup.test.ts](src/configuration/backup.test.ts): "alerts moderators once when the hourly write fails too, and lets the next failure alert again once one succeeds"
-    - [migrations.test.ts](src/configuration/migrations.test.ts): "stops at a failure, alerts once, leaves the rest for the next run, and never throws"
+**Implementation** · [redisAlertLatch.ts](src/notifications/adapters/redisAlertLatch.ts) · [refreshFailures.ts](src/rotation/refreshFailures.ts)
 
-### Every read-only text reads in full, on every client
+<details>
+<summary>Evidence and regression tests</summary>
 
-What a form shows but does not let a moderator change (help's topics, the status, the threads list, the import summary, Pin to slot's highlights) reads in full on desktop and mobile web and in Reddit's iOS and Android apps. Each is declared with `shownText`, as tall as its lines. The UI route edge moves it into the form's description for the apps, which draw a read-only box at one fixed size without scrolling. A list is never cut; only one long config problem or refresh failure is.
+- [refreshFailures.test.ts](src/rotation/refreshFailures.test.ts): "sends nothing while an earlier alert about the thread config stands"
+- [rotation.outcome.test.ts](src/rotation/rotation.outcome.test.ts): "re-arms the thread config's failure alert once its refresh succeeds"
+- [backup.test.ts](src/configuration/backup.test.ts): "alerts moderators once when the hourly write fails too, and lets the next failure alert again once one succeeds"
+- [migrations.test.ts](src/configuration/migrations.test.ts): "stops at a failure, alerts once, leaves the rest for the next run, and never throws"
 
-- **Breaks:** a moderator on a phone reads part of the status, the thread list or a help topic, and acts on what they could see. After 2.0.0 the forms are the only way to manage threads.
-- **Kept by:** [shownText.ts](src/shownText.ts) (`shownText`, `forApps`) and [clientLayout.ts](src/server/clientLayout.ts), called by `serveUiRoute` in [app.ts](src/server/app.ts). A `no-restricted-syntax` rule in [eslint/architecture.mjs](eslint/architecture.mjs) refuses a read-only text field built anywhere else.
-- **Checked by:**
-    - [shownText.test.ts](src/shownText.test.ts): "is shownText's, or an identity select, on the %s form"
-    - [shownText.apps.test.ts](src/shownText.apps.test.ts): "keeps no read-only text field, and every other field, on the %s form"
-    - [clientLayout.test.ts](src/server/clientLayout.test.ts): "moves read-only text into the description for %s"
-    - [clientLayout.integration.test.ts](tests/clientLayout.integration.test.ts): "gives the help topic in the description to %s"
-    - [architecture.test.ts](tests/architecture.test.ts): "a disabled paragraph built outside src/shownText.ts"
-    - [statusForm.lists.test.ts](src/statusForm.lists.test.ts): "shows every line of a long list"
-    - What a client draws only a playtest shows: the 2026-12-14 playtest read each form on desktop, mobile Chrome, the Android app and the iPhone.
+</details>
+
+### Read-only information remains available on each client
+
+Declare display text with `shownText`. On the web give the paragraph enough lines. At the route boundary move it into the description for Reddit’s native apps. Preserve the input fields and identity selects. Never cut a whole list to fit one client. Bound an individual long problem or refresh error where needed.
+
+Tests check the returned form structure. Check actual desktop and phone rendering with long lists and long values before relying on a layout change.
+
+**Implementation** · [shownText.ts](src/shownText.ts) · [clientLayout.ts](src/server/clientLayout.ts) · [app.ts](src/server/app.ts) · [eslint/architecture.mjs](eslint/architecture.mjs)
+
+<details>
+<summary>Evidence and regression tests</summary>
+
+- [shownText.test.ts](src/shownText.test.ts): "is shownText's, or an identity select, on the %s form"
+- [shownText.apps.test.ts](src/shownText.apps.test.ts): "keeps no read-only text field, and every other field, on the %s form"
+- [clientLayout.test.ts](src/server/clientLayout.test.ts): "moves read-only text into the description for %s"
+- [clientLayout.integration.test.ts](tests/clientLayout.integration.test.ts): "gives the help topic in the description to %s"
+- [architecture.test.ts](tests/architecture.test.ts): "a disabled paragraph built outside src/shownText.ts"
+- [statusForm.lists.test.ts](src/statusForm.lists.test.ts): "shows every line of a long list"
+
+</details>
 
 ## Security
 
 ### Least privilege
 
-`devvit.json` grants Redis and the Reddit API as the app account (`scope: "user"`, no `asUser`) and turns outbound HTTP off. The app holds no settings, tokens or keys. A permission is added only with a feature that uses it.
+Use the app account with Reddit `scope: "user"` and Redis. Keep outbound HTTP disabled. No action should impersonate the requesting moderator. Any additional permission needs a concrete use and a review of the data it exposes.
 
-- **Breaks:** a bug, or a compromised dependency, reaching what the app never needed.
-- **Kept by:** [devvit.json](devvit.json).
-- **Checked by:**
-    - [devvitConfig.test.ts](tests/devvitConfig.test.ts): "grants only the permissions the app uses, with no web view, outbound HTTP or outside endpoint" (it fails on any change to `devvit.json`, so each is deliberate)
+**Implementation** · [devvit.json](devvit.json)
+
+<details>
+<summary>Evidence and regression tests</summary>
+
+- [devvitConfig.test.ts](tests/devvitConfig.test.ts): "grants only the permissions the app uses, with no web view, outbound HTTP or outside endpoint" (it fails on any change to `devvit.json`, so each is deliberate)
+
+</details>
 
 ### One surface
 
-The routes `devvit.json` declares are the only ones the server answers: no web view (`post`), no `externalEndpoints`, and every other path or method gets 404.
+Serve only the POST routes declared in the manifest. An unknown path or method receives 404. Keep the menu and form handlers internal. The Web server has no public endpoint or custom post web view.
 
-- **Breaks:** an endpoint nobody reviewed.
-- **Kept by:** [app.ts](src/server/app.ts); [uiRoutes.ts](src/server/uiRoutes.ts).
-- **Checked by:**
-    - [app.test.ts](src/server/app.test.ts): "answers %s %s, which devvit.json does not declare, with HTTP 404"
-    - [devvitConfig.test.ts](tests/devvitConfig.test.ts): "declares %s, which the server serves"
+**Implementation** · [app.ts](src/server/app.ts) · [uiRoutes.ts](src/server/uiRoutes.ts)
+
+<details>
+<summary>Evidence and regression tests</summary>
+
+- [app.test.ts](src/server/app.test.ts): "answers %s %s, which devvit.json does not declare, with HTTP 404"
+- [devvitConfig.test.ts](tests/devvitConfig.test.ts): "declares %s, which the server serves"
+
+</details>
 
 ### Moderators only
 
-A mod UI route identifies the caller as a moderator of the subreddit before it reads anything else, by the moderator listing's entry whose ID is the request's user ID, and a management route (Pin to slot and the threads menu's) as one with the Everything or Posts permission. The status only reads: it writes, schedules and alerts nothing.
+Match the request user ID against the current subreddit’s moderator listing before reading managed data. A moderator with no permissions can still open Status and Help. Require Everything or Posts again on every management request. Status must never repair state, schedule work or alert moderators.
 
-- **Breaks:** someone other than the subreddit's moderators changing its pinned threads, or reading their state.
-- **Kept by:** `authoriseManager` in [moderators.ts](src/moderators.ts); [threadAccess.ts](src/threadAccess.ts); [status.ts](src/status.ts).
-- **Checked by:**
-    - [moderators.test.ts](src/moderators.test.ts): "identifies a moderator by the request's user ID, with their name and permissions from the listing"
-    - [moderators.test.ts](src/moderators.test.ts): "does not take an entry with the caller's name but another user ID for theirs"
-    - [threads.test.ts](src/threads.test.ts): "refuses %s to a caller who is not a moderator, before reading anything"
-    - [threads.test.ts](src/threads.test.ts): "refuses %s to a moderator without the Everything or Posts permission, before reading anything"
-    - [pinToSlot.test.ts](src/pinToSlot.test.ts): "refuses a caller who is not a moderator before reading anything"
-    - [status.test.ts](src/status.test.ts): "refuses a caller who is not a moderator before looking anything up"
-    - [threadStatus.test.ts](src/rotation/threadStatus.test.ts): "reads a thread config's live post, comments against its cap, refresh status and handover, and only reads"
+**Implementation** · [moderators.ts](src/moderators.ts) · [threadAccess.ts](src/threadAccess.ts) · [status.ts](src/status.ts)
+
+<details>
+<summary>Evidence and regression tests</summary>
+
+- [moderators.test.ts](src/moderators.test.ts): "identifies a moderator by the request's user ID, with their name and permissions from the listing"
+- [moderators.test.ts](src/moderators.test.ts): "does not take an entry with the caller's name but another user ID for theirs"
+- [threads.test.ts](src/threads.test.ts): "refuses %s to a caller who is not a moderator, before reading anything"
+- [threads.test.ts](src/threads.test.ts): "refuses %s to a moderator without the Everything or Posts permission, before reading anything"
+- [pinToSlot.test.ts](src/pinToSlot.test.ts): "refuses a caller who is not a moderator before reading anything"
+- [status.test.ts](src/status.test.ts): "refuses a caller who is not a moderator before looking anything up"
+- [threadStatus.test.ts](src/rotation/threadStatus.test.ts): "reads a thread config's live post, comments against its cap, refresh status and handover, and only reads"
+
+</details>
 
 ### Untrusted input
 
-Request bodies are narrowed from `unknown`, never cast, keeping each field only with the type its form submits. What a form names is checked again before it is used: a post ID is read from Reddit as this subreddit's; a thread is found in the stored list; a live post must be its thread's live post now, before it is read; a revision must be among those the backup page lists; a choice must be one the form offers. A paste's length is checked before it is parsed, and YAML anchors and aliases are refused. No page name comes from a request.
+Narrow request data from `unknown`. Treat even disabled fields as input. Check target IDs against this subreddit, the live post against the current mapping, actions against the thread’s current state and revision IDs against the backup page’s recent list. Page names are fixed. Check paste size before parsing YAML and refuse anchors and aliases. A fingerprint identifies a version and grants no permissions.
 
-- **Breaks:** a forged submission acting on a post, thread or page its form never showed.
-- **Kept by:** [requestBodies.ts](src/server/requestBodies.ts); [threadTokens.ts](src/threadTokens.ts); the handlers beside each form.
-- **Checked by:**
-    - [requestBodies.threads.test.ts](src/server/requestBodies.threads.test.ts): "read every field of %s mistyped body as absent"
-    - [threadTokens.test.ts](src/threadTokens.test.ts): "read %s as no thread"
-    - [lifecycle.rotateNow.test.ts](src/rotation/lifecycle.rotateNow.test.ts): "rotates nothing, and reads no post, when the live post is no longer the one the form showed"
-    - [importing.test.ts](src/configuration/importing.test.ts): "reads only a revision the backup page lists"
-    - [importing.test.ts](src/configuration/importing.test.ts): "refuses a paste over 500,000 characters before parsing it"
+**Implementation** · [requestBodies.ts](src/server/requestBodies.ts) · [threadTokens.ts](src/threadTokens.ts)
+
+<details>
+<summary>Evidence and regression tests</summary>
+
+- [requestBodies.threads.test.ts](src/server/requestBodies.threads.test.ts): "read every field of %s mistyped body as absent"
+- [threadTokens.test.ts](src/threadTokens.test.ts): "read %s as no thread"
+- [lifecycle.rotateNow.test.ts](src/rotation/lifecycle.rotateNow.test.ts): "rotates nothing, and reads no post, when the live post is no longer the one the form showed"
+- [importing.test.ts](src/configuration/importing.test.ts): "reads only a revision the backup page lists"
+- [importing.test.ts](src/configuration/importing.test.ts): "refuses a paste over 500,000 characters before parsing it"
+
+</details>
 
 ### No detail in responses
 
-Errors go to the developer log through `observed`. A trigger or task's response says only `ok` or `error`, and a mod UI route's failure a fixed message.
+Log an unexpected failure through `observed`, with the handler and elapsed time. Return a fixed failure response. Keep stack traces and raw exceptions out of HTTP responses. Validation feedback and the authorised moderator’s refresh status have their own wording.
 
-- **Breaks:** internal state shown to whoever can make a request fail.
-- **Kept by:** [observed.ts](src/observed.ts); [app.ts](src/server/app.ts).
-- **Checked by:**
-    - [app.test.ts](src/server/app.test.ts): "answers a handler's failure with a bare HTTP 500, after logging it"
-    - [app.uiRoutes.test.ts](src/server/app.uiRoutes.test.ts): "answers a failure of $path with a fixed message and no detail, after logging it"
+**Implementation** · [observed.ts](src/observed.ts) · [app.ts](src/server/app.ts)
+
+<details>
+<summary>Evidence and regression tests</summary>
+
+- [app.test.ts](src/server/app.test.ts): "answers a handler's failure with a bare HTTP 500, after logging it"
+- [app.uiRoutes.test.ts](src/server/app.uiRoutes.test.ts): "answers a failure of $path with a fixed message and no detail, after logging it"
+
+</details>
 
 ### Repeated delivery changes state once
 
-Devvit may deliver an event, task or form submission more than once, so every handler is safe to repeat: a second delivery changes nothing the first did not.
+On a replay, compare the intended effect with current state. Recognise a completed change, validate the original post and make recorded steps resumable. Test the second delivery after success and the next delivery after interruption. The publication gap described under handovers is a separate risk.
 
-- **Breaks:** duplicate posts, history entries, alerts or deletions.
-- **Kept by:** each handler, through the change path's repeat check and the stored state it reads first.
-- **Checked by:**
-    - [changePath.test.ts](src/configuration/changePath.test.ts): "answers a repeated submission of %s as repeated, writing nothing"
-    - [restore.test.ts](src/configuration/restore.test.ts): "does nothing more when delivered twice"
-    - [migrations.test.ts](src/configuration/migrations.test.ts): "runs nothing a second time"
-    - [retirement.integration.test.ts](tests/retirement.integration.test.ts): "moves the config page's thread configs into the app once, however often it is delivered"
-    - The integration tests deliver each route twice: [routes](tests/routes.integration.test.ts), [management](tests/management.integration.test.ts), [threads routes](tests/threadRoutes.integration.test.ts), [lifecycle](tests/lifecycle.integration.test.ts).
+**Implementation** · [changePath.ts](src/configuration/changePath.ts) · [triggers.ts](src/triggers.ts)
+
+**Replay tests** · [routes](tests/routes.integration.test.ts) · [management](tests/management.integration.test.ts) · [threads routes](tests/threadRoutes.integration.test.ts) · [lifecycle](tests/lifecycle.integration.test.ts)
+
+<details>
+<summary>Evidence and regression tests</summary>
+
+- [changePath.test.ts](src/configuration/changePath.test.ts): "answers a repeated submission of %s as repeated, writing nothing"
+- [restore.test.ts](src/configuration/restore.test.ts): "does nothing more when delivered twice"
+- [migrations.test.ts](src/configuration/migrations.test.ts): "runs nothing a second time"
+- [retirement.integration.test.ts](tests/retirement.integration.test.ts): "moves the config page's thread configs into the app once, however often it is delivered"
+
+</details>
+
+### Deleting a post removes its title from change history
+
+Change history reads at most 50 entries from the past 90 days. The next write trims the sorted set. Text edits record lengths. Pin changes can include titles, including a displaced post’s title.
+
+On a post deletion, release its live mapping, comment cap and affected handover or ending work. Remove the copied title from every matching post reference in stored history, including displaced posts, both sides of a rotation and one-post edits. Keep the moderator, time, action and post ID. Leave unrelated titles and moderator-written templates alone.
+
+Use the thread name and ID for a known app post. Capture the thread name for each managed post in a pin change while its ID is still known. Fall back to `[deleted post t3_456]` for other or unidentified posts. Never infer authorship from a title. Retry a conflicting write against fresh history so concurrent deletions cannot restore one another’s titles.
+
+**Implementation** · [deletedPost.ts](src/changes/domain/deletedPost.ts) · [redisChangeHistory.ts](src/changes/adapters/redisChangeHistory.ts) · [pinToSlot.ts](src/highlights/pinToSlot.ts) · [rotation.ts](src/rotation/rotation.ts) · [changeText.ts](src/changeText.ts)
+
+<details>
+<summary>Evidence and regression tests</summary>
+
+- [redisChangeHistory.test.ts](src/changes/adapters/redisChangeHistory.test.ts): "adds the change scored by its time, then drops changes past 90 days and beyond the last 50"
+- [forgetDeletedPost.integration.test.ts](tests/forgetDeletedPost.integration.test.ts): "forgets a deleted live post and its comment cap, keeping the others"
+- [forgetDeletedPost.integration.test.ts](tests/forgetDeletedPost.integration.test.ts): "removes a displaced post's title from storage while keeping the moderator action and the other post"
+- [forgetDeletedPost.integration.test.ts](tests/forgetDeletedPost.integration.test.ts): "keeps the thread name and ID across edits and rotations after the live post has changed"
+- [forgetDeletedPost.integration.test.ts](tests/forgetDeletedPost.integration.test.ts): "recognises an older pin from its live post ID before forgetting it"
+- [forgetDeletedPost.integration.test.ts](tests/forgetDeletedPost.integration.test.ts): "uses the same thread name in an older pin and a one-post edit for the same ID"
+- [highlights.integration.test.ts](tests/highlights.integration.test.ts): "status identifies a managed pin after rotation and treats a lookalike post as unknown"
+- [redisChangeHistory.test.ts](src/changes/adapters/redisChangeHistory.test.ts): "retries a conflicting deletion without restoring the other title"
+
+</details>
 
 ### Supply chain
 
-Dependencies install from the lockfile with install scripts blocked. CI fails on any `high` or `critical` audit finding, pins GitHub Actions to commit SHAs (kept current by Dependabot), and checks the server bundle holds no Blocks code.
+Install from the lockfile with dependency scripts blocked. Pin workflow actions to commit SHAs. Treat high and critical npm findings as CI failures. Inspect the built server map for the expected entry and accidental Blocks code. This check alone cannot assess every bundled dependency.
 
-- **Breaks:** a vulnerable or compromised package shipping in the app.
-- **Kept by:** [package-lock.json](package-lock.json); [.github/dependabot.yml](.github/dependabot.yml).
-- **Checked by:**
-    - [test.yml](.github/workflows/test.yml), on every push
-    - [checkServerBundle.mjs](scripts/checkServerBundle.mjs)
+**Implementation** · [package-lock.json](package-lock.json) · [.github/dependabot.yml](.github/dependabot.yml)
+
+<details>
+<summary>Evidence and regression tests</summary>
+
+- [test.yml](.github/workflows/test.yml)
+- [checkServerBundle.mjs](scripts/checkServerBundle.mjs)
+
+</details>
 
 ## Live state
 
 ### Live state keeps its names
 
-The Redis keys, the refresh status's stored reason codes, scheduler job names, refresh jobs' `configName` data and the wiki page `stickymgr/backup` that [AGENTS.md](AGENTS.md)'s Live state section lists keep their spelling. A rename ships with the migration that moves its data.
+Preserve the exact Redis keys, value shapes, stored reason codes, task names, refresh payload field `configName` and wiki paths across upgrades. A rename needs a migration for installed subreddits. A job without a thread name can come from an older release. Keep that path until the legacy jobs are accounted for.
 
-- **Breaks:** the upgrade orphans that data in every subreddit the app is installed on: live posts forgotten, history lost, the backup unread.
-- **Kept by:** the adapters AGENTS.md lists.
-- **Checked by:**
-    - [liveState.test.ts](tests/liveState.test.ts): "are kept: %s names %s", for every name, from a list that changes only with a migration.
-    - Each adapter's tests use its names literally too, as [redisLivePosts.test.ts](src/rotation/adapters/redisLivePosts.test.ts): "saves a handover as JSON in the PendingHandovers hash"
+[Agent guidance](AGENTS.md#live-state) links the stores. The live-state test fixes the public names independently of the adapters. Updating both sides of a test without a migration would hide orphaned data.
+
+**Implementation** · [redisLivePosts.ts](src/rotation/adapters/redisLivePosts.ts) · [redisMigrationLog.ts](src/configuration/adapters/redisMigrationLog.ts) · [schedulerRefreshJobs.ts](src/rotation/adapters/schedulerRefreshJobs.ts) · [schedulerBackupJobs.ts](src/configuration/adapters/schedulerBackupJobs.ts)
+
+<details>
+<summary>Evidence and regression tests</summary>
+
+- [liveState.test.ts](tests/liveState.test.ts): "are kept: %s names %s", for every name, from a list that changes only with a migration.
+- Each adapter's tests use its names literally too, as [redisLivePosts.test.ts](src/rotation/adapters/redisLivePosts.test.ts): "saves a handover as JSON in the PendingHandovers hash"
+
+</details>

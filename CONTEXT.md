@@ -1,149 +1,69 @@
-# Managed threads
+# Sticky Manager vocabulary
 
-A subreddit's moderators define recurring discussion threads; the app keeps each one's post current on Reddit, replacing it on a schedule or when it fills up, until the thread ends.
+Use these names in code, forms, logs and modmail. The [moderator guide](README.md) explains the controls. [Invariants](INVARIANTS.md) describes the behaviour a change must preserve.
 
-## Language
+## Follow one discussion
 
-### Defining threads
+Suppose `weekly-chat` is set to run on Sundays. A moderator changes this week’s wording, moves the post to slot 2 and then sets a sunset. There is still one **managed thread**, one **thread config** and one **live post**. The wording belongs to this post, the move affects the current highlights, and the sunset changes what the app will do next.
 
-**Thread config**:
-One moderator-written definition of a managed thread: its title, body, schedule, comment cap, slot, retirement options and lifecycle (a sunset, an age limit, a final note, and whether it has ended). Moderators edit them in the threads forms, or import them as YAML.
-_Avoid_: config (alone), sticky config, managed post
+| Term               | Meaning                                                                                                                                                   |
+| ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Managed thread** | A discussion the app manages under one name. It may span many Reddit posts or just one. “Megathread” is a possible title.                                 |
+| **Thread config**  | The saved settings and templates for that name. A different name identifies a different thread, even if the title is identical.                           |
+| **Live post**      | The Reddit post currently serving the thread. A new thread may be waiting for its first post. A retired post can still be visible on Reddit.              |
+| **Body**           | The reusable text for the live post and its successors.                                                                                                   |
+| **Own text**       | Text saved for this live post alone. Reddit holds the text. A record tied to the post ID tells refreshes to preserve it and names the moderator and time. |
+| **Date token**     | The `{{date …}}` expression in the title, formatted at publication. A change to the title takes effect on a later post.                                   |
 
-**Running**:
-A managed thread the app refreshes and rotates. At most ten run at once. A managed thread is running, paused or ended.
-_Avoid_: enabled, active
+## State and triggers
 
-**Paused**:
-A managed thread that keeps its slot and stops rotating. Its live post stays as it is. The only refresh it can need is to finish an ending recorded before it was paused.
-_Avoid_: disabled, inactive
+[`lifecycleOf`](src/configuration/domain/threadConfig.ts) derives three states. Deletion removes a thread config. A sunset is a setting on a recurring thread.
 
-**Ended**:
-A managed thread marked for retirement without a replacement. It stays listed while its ending finishes and afterwards, until a moderator deletes it or starts it again. It does not count toward the ten. Starting it again publishes a new live post.
-_Avoid_: closed, stopped, deleted
+| State       | Stored fields                          | What the app does                                                                                       |
+| ----------- | -------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| **Running** | `enabled: true`, no true `ended` flag  | Keeps the live post current. A running thread counts towards ten even while waiting for a post.         |
+| **Paused**  | `enabled: false`, no true `ended` flag | Keeps settings and any live post. Ordinary refreshes stop. An earlier recorded ending can still finish. |
+| **Ended**   | `ended: true` with `enabled: false`    | Finishes retiring the last post and retains the settings. Starting again makes a fresh post.            |
 
-**Sunset**:
-A managed thread marked to end at its next rotation trigger (its schedule or comment cap) instead of rotating. A moderator can cancel it until it fires.
-_Avoid_: retire (what happens to each outgoing post)
+Say **running**, **paused** and **ended** to moderators. Keep `enabled` for the actual field. An ended thread can still have an unfinished ending.
 
-**One-off thread**:
-A managed thread whose live post is never replaced: it ends when the post reaches its age limit or comment cap, whichever comes first, and has at least one of the two.
-_Avoid_: temporary thread, single thread
+- A **schedule** pairs a daily or weekly frequency with a UTC post time. It determines replacement times. A running thread can publish its first post immediately.
+- A **comment cap** is the threshold for replacing or ending the live post. A recurring thread always has a cap and may have no schedule.
+- A **sunset** turns the next automatic rotation trigger into an ending. It can be cancelled. A manual **Rotate now** carries the sunset forward.
+- A **one-off thread** ends when its **age limit** (1–720 whole hours since publication) or comment cap is reached. At least one limit is required. It has no recurring schedule.
 
-**Age limit**:
-How long a one-off thread's live post runs before it ends, in whole hours from 1 to 720.
-_Avoid_: duration, lifetime, TTL
+## What happens to a post
 
-**Schedule**:
-When a thread config's live post is due for rotation by time: daily, or weekly on a named day, at a UTC time. A thread config without one rotates only at its comment cap.
-_Avoid_: frequency (that is one part of a schedule), timer
+| Operation      | What it means                                                                                                                                   | What remains                                                                        |
+| -------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
+| **Refresh**    | One pass for a thread. It can finish pending work, create, update, rotate or end a post, or leave it alone.                                     | A result and, when needed, a next refresh.                                          |
+| **Rotation**   | Publish a replacement for the same managed thread.                                                                                              | A new live post.                                                                    |
+| **Handover**   | The work after publication. Distinguish and place the new post, then finish retiring the previous one.                                          | Progress recorded against the posts until the work completes.                       |
+| **Retirement** | The treatment of an outgoing post, whether it has a successor or not.                                                                           | The original Reddit post, with the appropriate note, pin and lock state.            |
+| **Ending**     | Retire the live post without a successor. A mod can request it or a limit can trigger it.                                                       | An ended thread. Pending work names the specific post, so it can survive a restart. |
+| **Deletion**   | Forget the thread config. Plain deletion leaves the Reddit post alone. **End it first** adds a separate, conditional deletion after retirement. | No managed thread under that name once deletion succeeds.                           |
 
-**Comment cap**:
-The number of comments at which a live post is rotated, whatever its schedule, or its managed thread ends, for a sunset or one-off thread.
-_Avoid_: max comments, limit
+An **end note** accompanies rotation. `{{new post}}` links to the replacement. A **final note** accompanies ending and has no replacement link. Both are optional distinguished, pinned comments. Locking is optional on rotation and mandatory on ending.
 
-**Date token**:
-The `{{date …}}` placeholder in a thread config's title, replaced with the post's creation date when the post is published.
-_Avoid_: date placeholder, template variable
+## Highlights and pins
 
-**Slot**:
-A place in the highlights, 1 to 6. A thread config can set the slot its live posts are pinned in; slots 1 and 2 are the two stickies old.reddit shows.
-_Avoid_: sticky slot, position
+**Highlights** are Reddit’s ordered list of up to six pinned posts. A **slot** is a position in that list. Old Reddit shows the first two as stickies. **Pin** and **unpin** describe actions. `sticky` is the saved field name.
 
-**Config problem**:
-A reason a change to the thread configs is refused, shown beside what it concerns. The thread configs stay as they were.
-_Avoid_: config error, validation failure
+A thread’s **pin setting** determines where new posts go. A fixed slot and “same slot as the last live post” are different policies. **Pin to slot** changes a specific post’s position or label. A **displaced post** is the highlight that loses its place when another post enters a full list. Always distinguish the configured slot from the actual slot.
 
-**Backup page**:
-The mod-only wiki page `stickymgr/backup`, holding every thread config after every change, and restored from after a reinstall.
-_Avoid_: export, snapshot
+## Saved changes and recovery
 
-**Import**:
-Replacing every thread config with YAML in the backup page's format, pasted or from an earlier backup.
-_Avoid_: upload, restore (that is the app's own, after a reinstall)
+- The **change path** accepts a proposed change, checks the version the moderator saw, plans the result and commits the list with its history entry. A **config problem** explains a rule the proposed settings break.
+- A **fingerprint** identifies the contents a form or job saw. A **conflict** means the thread changed while a form was open. A **stale preview** means the import needs another review. A **repeated** submission already had its intended effect.
+- The **applied thread config** records what the last refresh used. Comparing it with the stored settings tells the app when it needs to act on a save.
+- The **change history** records actions through Sticky Manager, including who acted, when and why. Automatic endings name the app and the trigger. Reddit’s mod log and wiki histories are separate records.
+- The **backup page**, `stickymgr/backup`, is a mod-only YAML copy of the whole saved list. A background write can cover several saves. **Import** is a moderator’s reviewed replacement of the list. **Restore** is the install handler reading the latest backup when storage has no list.
+- The **config page**, `stickymgr/config`, belongs to the older wiki version. A **migration** is an upgrade step with a stable ID. One such step checks the final config page revision and retires the page.
 
-**Config page**:
-The subreddit wiki page `stickymgr/config` that held the thread configs until version 2.0.0, which retired it: Sticky Manager reads it only once, at the upgrade, and leaves a notice on it.
-_Avoid_: config file, wiki config
+## What moderators and developers can observe
 
-### Keeping threads current
+**Refresh status** records the last attempt, last success and next expected work for one thread. The **refresh check** is the hourly job at minute 43 UTC. It records its run before trying repairs. A recorded start alone cannot establish that every repair succeeded.
 
-**Managed thread**:
-The series of posts that one thread config describes: recurring, or a single post for a one-off thread.
-_Avoid_: megathread (a moderator term for some, not all, managed threads), sticky post
+**Status** is the read-only mod view. It combines saved settings, refresh status, scheduler state, Reddit posts, backup progress and the latest changes. **Needs attention** marks a failed read, a failed refresh or work the check needs to recover. It can apply to an unfinished ending even after a pause.
 
-**Live post**:
-The Reddit post currently serving a thread config.
-_Avoid_: tracked post, sticky post, current thread
-
-**Own text**:
-Text a moderator set for one live post alone, which refreshes keep until that post rotates.
-_Avoid_: override, custom body
-
-**Rotation**:
-Replacing a thread config's live post with a new one: the old post is retired, the new one published. It happens when the live post is due, or when a moderator rotates the thread now.
-_Avoid_: refresh (that is a thread config's whole pass), recreation
-
-**Handover**:
-The rest of a rotation once the new live post is published: distinguishing it and pinning it in its slot, then retiring the old post. A handover that a failure interrupts is finished by the thread config's next refresh.
-_Avoid_: recovery, completion
-
-**Retirement**:
-What happens to the outgoing live post on rotation or ending. On rotation, it is unpinned, given its end note and locked, as its thread config asks; on ending, it is given its final note if the thread config has one, unpinned if pinned, and always locked.
-_Avoid_: archiving, closing
-
-**Ending**:
-Retiring a managed thread's live post with no replacement; the managed thread is then ended. It happens when a moderator ends it now, at the next rotation trigger of a sunset managed thread, or when a one-off thread reaches its age limit or comment cap. Like a handover, it is recorded before it starts, and a failure is finished by the thread config's next refresh.
-_Avoid_: closing, stopping, deleting (deleting removes the thread config)
-
-**End note**:
-The distinguished, pinned comment a retiring live post receives, usually pointing to its replacement: a `{{new post}}` token in it becomes a link to the replacement.
-_Avoid_: closing comment
-
-**Final note**:
-The distinguished, pinned comment a live post receives when its managed thread ends.
-_Avoid_: end note (that is the comment on rotation), closing comment
-
-**Refresh**:
-One pass over one running thread config: it finishes the thread config's unfinished handover, then rotates its live post if due (or ends it, for a sunset or one-off thread), publishes one if it has none, or brings its body up to date, unless the post has its own text. An ended thread config's refresh finishes its ending. Each thread config's refreshes are scheduled on their own.
-_Avoid_: update, sync
-
-**Applied thread config**:
-The version of a thread config that its last refresh applied. While the stored version differs, as after a saved change, the thread config needs a refresh at once.
-_Avoid_: dirty flag, pending changes
-
-**Refresh check**:
-The hourly check that each running thread config has the refresh it needs pending and on time. It requests a thread config's refresh when its stored version is not applied, it has no live post or its handover is unfinished, and no refresh of it is due soon; or when it is due by time (a schedule, or a one-off thread's age limit) and no refresh of it will run. It requests an ended thread config's refresh while its ending is unfinished. It forgets deleted thread configs, catches the backup page up, and finishes an unfinished upgrade. It records each of its runs, so the status can show when it last ran and any hourly run it missed.
-_Avoid_: safety net, heartbeat, cron job
-
-**Refresh status**:
-Whether a thread config's refreshes are running: how its last refresh ended, when one last succeeded, and when and why its next is due.
-_Avoid_: health, heartbeat
-
-**Status**:
-The moderators' read-only view of Sticky Manager: the refresh check's last run, the thread configs and the backup page, then each managed thread's live post, where it is pinned and comments against its comment cap, its own text, when and why its next refresh runs, how its last refresh ended, any unfinished handover, and the latest changes. Ended threads come after the paused ones.
-_Avoid_: dashboard, health
-
-**Needs attention**:
-A running thread config whose last refresh failed, whose live post or status cannot be read, or for which the refresh check would request a refresh. A paused or ended thread can also need attention while an ending is unfinished. The status lists threads needing attention first.
-_Avoid_: unhealthy, broken
-
-### Pinning posts
-
-**Highlights**:
-The subreddit's ordered list of up to six pinned posts (Reddit's community highlights). old.reddit shows only the first two, as its stickies.
-_Avoid_: stickies, sticky posts
-
-**Pin**:
-To put a post in the highlights, in a slot; to **unpin** takes it out. Moderators pin any post with "Pin to slot"; the app pins each pinned thread config's live posts.
-_Avoid_: sticky (as a verb; the `sticky` field keeps its name), highlight (as a verb)
-
-**Change history**:
-The changes made through the app: thread changes (endings, sunsets set and cancelled, and threads started again among them), Rotate now, imports, restores, the move off the config page, own texts and pins, with who made each and when. An ending Sticky Manager made on its own names Sticky Manager, and why. It keeps the last 50, none older than 90 days; the status shows the latest.
-_Avoid_: audit log, mod log (that is Reddit's)
-
-### Alerting moderators
-
-**Moderator alert**:
-A message to the subreddit's moderators about something they must act on, such as more than ten threads running.
-_Avoid_: notification (alone), modmail (that is one channel)
+A **moderator alert** is an actionable message, currently sent by modmail. An **alert latch** suppresses repeats of an ongoing problem until it clears. A **developer log** is diagnostic evidence. A missing line alone cannot tell you whether Reddit performed an action.
