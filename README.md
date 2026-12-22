@@ -2,7 +2,7 @@
 
 Sticky Manager runs discussion threads for Reddit moderators. It can publish a fresh post on a schedule or when a discussion fills up, move the pin, and leave a link from the old post to the new one. It can also close a one-off discussion without starting another. Posts and notes come from u/ukpol-megabot.
 
-**Which version do you have?** This guide covers the version with **Sticky Manager threads** in the subreddit mod menu. On the older wiki-based version, keep using `stickymgr/config` until the upgrade. [What changes at upgrade](#moving-from-the-config-page-200).
+**Which version do you have?** This guide covers the Devvit Web version with **Sticky Manager threads** in the subreddit mod menu. On the older wiki-based version, keep using `stickymgr/config` until the upgrade. [What changes at upgrade](#moving-from-the-config-page-200).
 
 **Before you start** · A running thread can publish immediately. Post time sets the next rotation. Choose **Paused** if the first post must wait. Import replaces the whole list, so check the preview before confirming.
 
@@ -34,7 +34,7 @@ Open the subreddit’s mod menu on Reddit’s current website or in the Reddit a
 
 A **managed thread** is the ongoing discussion. Its **thread config** holds the settings. Its **live post** is the Reddit post people are using now.
 
-A **refresh** checks one thread. It might publish its first post, apply an edit, finish an interrupted change or do nothing. A **rotation** replaces the live post. Each thread has its own refresh jobs, so one failed rotation needn’t delay the others.
+A **refresh** checks one thread. It might publish its first post, apply an edit, finish an interrupted change or do nothing. A **rotation** replaces the live post. Each thread has its own refresh jobs, so one failed rotation needn’t delay the others. Saving settings, updating the live post and writing the backup are separate steps. If a change isn’t visible yet, check **Status** before saving again.
 
 | Frequency               | What happens next                                                                                         |
 | ----------------------- | --------------------------------------------------------------------------------------------------------- |
@@ -55,7 +55,7 @@ At rotation the app publishes, records and distinguishes the replacement before 
 In **Sticky Manager threads**, select a thread by name under **Open** and press **Open**. Review its live post and settings. The **Then** choice determines what **Continue** does.
 
 - **Preview changes without saving** shows the result if this thread runs, including up to three scheduled dates. A cap, pause or sunset can change what happens.
-- **Save** applies settings. Starting, resuming or restarting opens a review first. Check it again if a setting, live post or highlight changed. Opening a text form this way saves the settings even if you later cancel the text edit.
+- **Save** applies settings. Starting, resuming or restarting opens a review first. If the thread, live post or highlights change before you confirm, you may see a fresh review. Check the post ID, title, dates and pin again. Opening a text form this way saves the settings even if you later cancel the text edit.
 - **Rotate now…**, **End now…** and **Delete…** open a confirmation. They discard unsaved settings on the first form. Save those separately if you want them to take effect.
 
 If another mod saved first, review the returned form. Fields you left alone pick up their changes. Fields you edited keep your values, including where you both edited the same field. Read the notes beside those fields before saving again. If a post rotated while you were editing it, reopen the thread and check the new post.
@@ -214,7 +214,7 @@ body: "Use this thread for live discussion."
 
 Open **Sticky Manager status** to see what needs attention first. Select **Open a live post** and press **Open** to check it on Reddit. Leave the selection blank and press **Open** to reload. Checking Status changes nothing.
 
-Status separates the last hourly start from the last successful completion. If a check is overdue by more than 90 minutes since the last success, verify the schedule and live posts.
+Status shows when the hourly check last started and when all its steps last succeeded. A recent start with an older completion can mean the check is still running or a step failed. If the last success was more than 90 minutes ago, verify the schedule and live posts.
 
 Status shows running, paused and ended threads, backup progress and the five latest changes. Each entry shows the post ID and actual slot, comments against the cap, who set recent own text, the last refresh result and what’s due next. After a failure, compare the last success with the last attempt. An unfinished handover means the replacement may already exist.
 
@@ -223,9 +223,9 @@ When Reddit reports a post deletion, **Latest changes** keeps the action, modera
 ### A rotation looks late
 
 1. **Check the posts.** Look in New as well as the highlights. Compare the post ID with Status. A new post can exist before it’s pinned. Check the old post for the note, link and lock.
-2. **Check the reason and time.** Is the thread running? Check UTC, the daily six-hour rule and the weekly publication day. A cap-only post may simply be waiting for comments.
+2. **Check the reason and time.** Is the thread running? Check UTC, the daily six-hour rule, the weekly publication day or the monthly calendar date. A cap-only post may simply be waiting for comments.
 3. **Check the last refresh.** A safe retry normally runs about 15 minutes later. **Check Reddit before retrying** needs a moderator instead. An earlier pending refresh can do that work. Avoid pressing Rotate now while a handover or ending is pending.
-4. **Check the hourly run.** At minute 43 UTC the app looks for missing or stuck jobs, unapplied changes, missing live posts and unfinished work. It also retries a lagging backup. Status shows the latest recorded run and gaps between runs over eight days. An old last run matters even if no gap is shown yet.
+4. **Check the hourly run.** At minute 43 UTC the app looks for missing or stuck jobs, unapplied changes, missing live posts and unfinished work. It also retries unfinished upgrades and a lagging backup. Status shows gaps between recorded starts over eight days. An old last run matters even if no gap is shown yet.
 5. **If it’s still stuck**, note the thread name, UTC times and any error. Contact the maintainer before reinstalling or creating a replacement. If a mod takes over manually, pause the thread and check New again to avoid two live discussions.
 
 Deleting a running thread’s post on Reddit can lead to a new one when the app detects the deletion. To stop the thread, pause, end or delete it in **Sticky Manager threads**.
@@ -237,7 +237,7 @@ Reddit displays up to six community highlights. Slots 1 and 2 also appear as the
 - **For one post**, open its mod menu and choose **Pin to slot**. Choose a slot and a label (Megathread, Announcement, Event or None), then **Save**. Choose **Not pinned** to unpin it. Positions are consecutive, so you can’t leave empty slots.
 - **For every rotation**, set **Pin** on the thread. A fixed slot takes effect on the running post when the change is applied and again on each rotation. A manual move can last until rotation. **Same slot as the last live post** follows the previous position where possible. Automatic pins use the Megathread label.
 
-When all slots are full, **To make room** names the post that would lose its pin. Confirm the displacement or keep that post pinned and cancel the new pin. If the highlights changed, check again. If all six slots belong to other posts, automatic placement waits and sends one alert. Free a slot and let the app retry with the same post. A simultaneous change on Reddit can still displace a highlight.
+When all slots are full, **To make room** names the post that would lose its pin. Confirm the displacement or keep that post pinned and cancel the new pin. The app checks again before pinning. If a different post would lose its place, review the new choice before confirming. If all six slots belong to other posts, automatic placement waits and sends one alert. Free a slot and let the app retry with the same post. A simultaneous change on Reddit can still displace a highlight.
 
 ## Moderator alerts
 
@@ -265,4 +265,6 @@ Check modmail alongside Status. The app suppresses repeat alerts for ongoing fai
 
 For public bug reports use [GitHub Issues](https://github.com/ivashkin-reddit/ukpol-sticky/issues). Include the action, approximate UTC time, expected result and what happened. Leave out private subreddit links, usernames, wiki contents and unredacted screenshots.
 
-[Privacy policy](PRIVACY.md) · [Terms of use](TERMS.md) · [Contributing](CONTRIBUTING.md) · [BSD 3-Clause licence](LICENSE)
+[Privacy policy](PRIVACY.md) · [Terms of use](TERMS.md) · [BSD 3-Clause licence](LICENSE)
+
+For contributors, see the [glossary](CONTEXT.md), [architecture and request paths](CONTRIBUTING.md#architecture), [behaviour and regression tests](INVARIANTS.md) and [local checks](CONTRIBUTING.md#run-locally).

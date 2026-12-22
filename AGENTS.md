@@ -20,18 +20,11 @@ This checkout is the **Devvit Web** version of `ukpol-megabot`. Moderators use R
 
 > A capability-aligned modular monolith, using domain-driven design for module boundaries and hexagonal architecture for internal separation of concerns.
 
-The [contributor guide](CONTRIBUTING.md#architecture) maps the request and import directions. Keep a single bounded context for managed threads. Give each rule one owner. Keep `src/` free of loose files.
+Keep one managed-threads bounded context. Use the [ownership and import table](CONTRIBUTING.md#import-directions) to choose the capability and the [request paths](CONTRIBUTING.md#how-a-request-runs) to find its callers. Keep `src/` free of loose files.
 
-| Capability                                  | Owns                                                                          | May import from                                   |
-| ------------------------------------------- | ----------------------------------------------------------------------------- | ------------------------------------------------- |
-| [Access](src/access/index.ts)               | Caller identity and permission decisions                                      | None                                              |
-| [Notifications](src/notifications/index.ts) | Delivery and [alert suppression](src/notifications/application/alertOnce.ts)  | None                                              |
-| [Changes](src/changes/index.ts)             | History, retention and redaction                                              | None                                              |
-| [Highlights](src/highlights/index.ts)       | Slot capacity, placement and displacement                                     | Changes                                           |
-| [Configuration](src/configuration/index.ts) | Settings, lifecycle rules, transactions, Import, backup and migration records | Changes, Notifications                            |
-| [Rotation](src/rotation/index.ts)           | Live posts, locks, publication, scheduling and recovery                       | Configuration, Changes, Highlights, Notifications |
-| [Moderation](src/moderation/index.ts)       | Start review, Pause all and delete eligibility                                | Configuration, Rotation                           |
-| [Maintenance](src/maintenance/index.ts)     | Install, upgrade, legacy jobs and hourly completion                           | Configuration types                               |
+- [Access](src/access/index.ts) decides who may act. [Moderation](src/moderation/index.ts) coordinates start review, Pause all and plain deletion checks. [Configuration](src/configuration/index.ts) owns lifecycle rules and commits the list. [Rotation](src/rotation/index.ts) owns live posts and supplies preview facts. Render them in [Threads](src/ui/threads/forms/previewText.ts).
+- [Highlights](src/highlights/index.ts) decides placement and displacement. [Changes](src/changes/index.ts) owns history, retention and redaction. [Notifications](src/notifications/index.ts) delivers alerts and suppresses repeats.
+- [Maintenance](src/maintenance/index.ts) orders install, upgrade and scheduled work. Its only cross-capability imports are Configuration types. Bind operations in [composition](src/composition/jobs.ts). Comments and deletion events go directly to Rotation through `bindEvents`.
 
 Use a capability’s `index.ts` from other capabilities. Inside it, import concrete files directly. Keep pure decisions in `domain/`, related use cases in [application workflows](CONTRIBUTING.md#workflows-inside-a-capability) and external contracts in `ports.ts`. Supply observations, clock values and identity explicitly. Domain imports from another capability are type-only, with one shared value for [highlight capacity](src/highlights/limits.ts). Configuration’s [codecs](src/configuration/codecs/) own YAML and schema checks. [Evaluation](src/configuration/application/evaluate.ts) supplies those checks and backup size to the domain. The [applied settings adapter](src/rotation/adapters/redisAppliedThreadConfigs.ts) reads the persisted format through [the codec entry point](src/configuration/codecs/index.ts). Other cross-module adapter imports are type-only.
 
@@ -46,7 +39,7 @@ Change [module and workflow permissions](eslint/layers.mjs), [capability rules](
 For a changed field or action, update the form, [prompts](src/ui/shared/fieldPrompts.ts), [Help](src/ui/help/helpTopics.ts) and the README together. Say what saving does in at most three short sentences. Name the next form when a choice opens one. Preserve Help’s exact section names and order in the README.
 
 - Register new forms in `EVERY_FORM` in [formViews.ts](tests/support/formViews.ts). Use [shownText](src/ui/shared/shownText.ts) for display text. [clientLayout.ts](src/server/clientLayout.ts) moves it to the description for native clients. Cut a single oversized error, never the list. Check long forms on desktop and mobile, including iOS.
-- Read disabled selects through [threadTokens.ts](src/ui/threads/fields/threadTokens.ts) as untrusted input. Revalidate the current thread, post, allowed action or backup revision. Reddit sends a blank number as 0. Keep 0 available to mean unset on optional numeric inputs.
+- Decode thread, live post and Import tokens through [threadTokens.ts](src/ui/threads/fields/threadTokens.ts) and treat disabled selects as untrusted input. Revalidate the current thread, post, allowed action or backup revision. Reddit sends a blank number as 0. Keep 0 available to mean unset on optional numeric inputs.
 - Keep the form’s original values available for [conflict merging](src/ui/threads/fields/threadMerge.ts). A redisplayed form must retain the moderator’s edits while exposing concurrent changes. Check a stale submission as well as a second delivery of a successful one.
 
 ## Changing a thread config
@@ -71,8 +64,8 @@ When changing scheduling, distinguish per-thread jobs from the hourly registrati
 [The independent inventory](tests/liveState.test.ts) fixes the Redis names, prefixes, reason codes, scheduler names, job payload field and backup page. Inspect the actual records before changing a reader or writer.
 
 - Settings, backup state and migration progress live in [configuration adapters](src/configuration/adapters/). The original `stickymgr/config` and its revision markers still matter to upgrades. `stickymgr/backup` holds the mod-only YAML history.
-- [Rotation adapters](src/rotation/adapters/) own applied versions, pins, live posts, own-text markers, pending work, locks, refresh records and old records still needed for upgrade.
-- Keep `PendingRedditWrites`, `PublicationWindow:`, `PendingDeletionIds`, `DeletedPost:` and the `hold` refresh reason in the live-state inventory. Exercise cleanup on an idle installation and keep raw records out of errors.
+- [Rotation adapters](src/rotation/adapters/) own applied versions, recorded slot choices, live posts, own-text markers, pending work, locks, refresh records and old records still needed for upgrade.
+- [Highlights adapters](src/highlights/adapters/) read and change Reddit’s actual pin order. Keep `PendingRedditWrites`, `PublicationWindow:`, `PendingDeletionIds`, `DeletedPost:` and the `hold` refresh reason in the live-state inventory. Exercise cleanup on an idle installation and keep raw records out of errors.
 - [Change history](src/changes/adapters/redisChangeHistory.ts) uses a sorted set. Route new post references through [deletion cleanup](src/changes/domain/deletedPost.ts). Test that the stored title disappears and Status retains only the appropriate thread name or deletion label and ID. [Composition](src/composition/ports.ts) names the alert latches.
 
 A rename or incompatible schema needs a migration. Append a stable ID to `migrationsFor` in [jobs.ts](src/maintenance/application/jobs.ts). Keep previous IDs in order. Exercise an old installation, a failure and retry, and a fresh install. Check [earlier release fixtures](tests/earlierReleases.integration.test.ts). Never change the inventory alone to silence a failure.
@@ -102,4 +95,4 @@ Check for `docs/.git` before running Git there. Stage and commit records separat
 
 ## Git
 
-Commits are authored and committed as `ivashkin-reddit <ivashkin.r@pm.me>`; pushes and `gh` calls run as the `ivashkin-reddit` GitHub account. Local hooks enforce this: when one rejects, correct the identity and retry.
+Author and commit as `ivashkin-reddit <ivashkin.r@pm.me>`. Ensure pushes and `gh` calls run as the `ivashkin-reddit` GitHub account. Local hooks enforce this: when one rejects, correct the identity and retry.

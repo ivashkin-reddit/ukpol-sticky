@@ -2,9 +2,32 @@
 
 Use this file when changing how the app saves settings, acts on Reddit or recovers from a failure. Start at the operation you’re changing. Each section states what must survive, links the implementation and gives the tests that exercise it. A change to a guarantee needs the maintainer’s decision.
 
-[Settings](#stored-thread-configs) · [Live posts](#live-posts) · [Recovery](#refreshes-and-recovery) · [Moderators](#moderators) · [Security](#security) · [Stored names](#live-state)
+[Architecture](#architecture) · [Settings](#stored-thread-configs) · [Live posts](#live-posts) · [Recovery](#refreshes-and-recovery) · [Moderators](#moderators) · [Security](#security) · [Stored names](#live-state)
 
 [The citation check](tests/invariants.test.ts) verifies that linked files and quoted test titles exist. Keep those exact titles when moving tests. Add a regression case for a new guarantee or mark the gap **No test yet**. [Contributing](CONTRIBUTING.md) explains the local checks and where live verification is needed.
+
+## Architecture
+
+### Each decision has one owner
+
+Use the [capability map](CONTRIBUTING.md#import-directions) and [workflow rules](CONTRIBUTING.md#workflows-inside-a-capability). Keep the same domain rules for previews, writes and scheduled work. Supply current time, identity and observations to pure rules. Application code calls ports. Composition supplies the implementations. Keep Redis, scheduler and Reddit clients out of decisions and forms.
+
+The server binds a fresh set of operations for each request. Help gets caller lookup and the subreddit name. Status can query but cannot repair. Pin to slot has one command plus its checks. Threads submits moderator decisions through bound operations. Recheck the caller on each request, including confirmations. Keep rules for imported types and re-exports covered alongside runtime calls.
+
+**Implementation** · [layers.mjs](eslint/layers.mjs) · [architecture.mjs](eslint/architecture.mjs) · [inbound.mjs](eslint/inbound.mjs) · [menus.ts](src/composition/menus.ts) · [jobs.ts](src/composition/jobs.ts) · [ports.ts](src/composition/ports.ts)
+
+<details>
+<summary>Evidence and regression tests</summary>
+
+- [architecture.test.ts](tests/architecture.test.ts) exercises permitted and forbidden capability dependencies.
+- [inboundArchitecture.test.ts](tests/inboundArchitecture.test.ts) checks the server, wiring, UI and internal workflow boundaries.
+- [inboundArchitecture.test.ts](tests/inboundArchitecture.test.ts): "rejects ambient domain input %s"
+- [app.test.ts](src/server/app.test.ts): "builds each request's context while serving it, so overlapping requests never share one"
+- [menus.test.ts](src/composition/menus.test.ts): "only gives Help a caller lookup and community name"
+- [menus.test.ts](src/composition/menus.test.ts): "only gives Status moderator queries"
+- [menus.test.ts](src/composition/menus.test.ts): "limits Pin to slot to a single command and its checks"
+
+</details>
 
 ## Stored thread configs
 
@@ -108,6 +131,24 @@ Bind edits to the thread the form opened. Compare the expected fingerprint with 
 
 </details>
 
+### A preview cannot start a thread
+
+Configuration plans the change. Rotation calculates the effect on the current post, pin, title, dates and any publication hold. The form renders these facts without writing settings or posting. On a start, resume or restart, Moderation checks the review against the proposed settings, current list, moderator, subreddit, app account and fresh preview facts. A changed review requires another look. An unchanged review still goes through the watched list transaction.
+
+Pause all uses the reviewed list version. A changed list invalidates that confirmation. A successful pause leaves existing posts and pins alone. An already submitted write can still need recovery.
+
+**Implementation** · [reviewStart.ts](src/moderation/application/reviewStart.ts) · [preview.ts](src/rotation/application/status/preview.ts) · [previewText.ts](src/ui/threads/forms/previewText.ts) · [lifecycle.ts](src/moderation/application/lifecycle.ts) · [threadChange.ts](src/configuration/domain/threadChange.ts)
+
+<details>
+<summary>Evidence and regression tests</summary>
+
+- [preview.test.ts](src/rotation/application/status/preview.test.ts): "returns facts to the form and keeps the review token stable for an open monthly preview"
+- [monthly.integration.test.ts](tests/monthly.integration.test.ts): "identifies the account, slot and rendered title before starting"
+- [monthly.integration.test.ts](tests/monthly.integration.test.ts): "shows three dates and leaves previewed changes unsaved"
+- [pauseAll.integration.test.ts](tests/pauseAll.integration.test.ts): "requires an up-to-date list, stops once and leaves live posts alone"
+
+</details>
+
 ### The backup follows the committed list
 
 A save requests `WriteBackupPage`. The job reads current storage, serialises writes under a lock and checks again for changes during the write. Several saves can share one wiki revision. Keep the page mod-only before writing settings. An absent or unreadable list must never overwrite the backup.
@@ -169,16 +210,22 @@ Render and validate the title before publication. Keep the outgoing pin until th
 
 For an ending, `endLivePost` records the target before retirement starts and records a final note’s ID once added. Finish a recorded ending before refresh, Rotate now or cleanup can reuse the thread. Clear the live mapping only if it still points to the post being ended. A later restart must survive an old retry.
 
-**Failure boundary.** Persist the intent before submitting a post or note and the ID immediately afterwards. Reuse a known ID on restart. Without one, stop automatic submission until an authorised moderator verifies an exact result or explicitly permits a retry. A new timeout requires another review. Never infer ownership from title alone.
+**Recovering an uncertain write**
 
-An automatic publication spends one allowance per attempt with a confirmed result. Defer a fourth within 15 minutes and re-evaluate when the oldest expires. Pause all checks the list version and leaves existing posts and pins in place. Recheck the config after claiming the write.
+Persist the intent before submitting a post or note and the ID immediately afterwards. Reuse a known ID on restart. Without one, stop automatic submission until an authorised moderator verifies an exact result or explicitly permits a retry. A new timeout requires another review. Verify the account, subreddit, creation time, removal state and content. For a note, verify the exact parent post and top-level reply. For a post, reject IDs already in use and overlapping attempts with identical content. If Reddit cannot return the item, keep the write on hold.
 
-**Implementation** · [threadRefresh.ts](src/rotation/application/publication/threadRefresh.ts) · [recoveryRules.ts](src/rotation/domain/recoveryRules.ts) · [ending.ts](src/rotation/application/publication/ending.ts) · [lifecycle.ts](src/rotation/application/management/lifecycle.ts) · [forgetThreadConfigs.ts](src/rotation/application/publication/forgetThreadConfigs.ts)
+An automatic publication spends one allowance per attempt with a confirmed result. Defer a fourth within 15 minutes and re-evaluate when the oldest expires. A manual rotation is separate. Recheck the config after claiming the write.
+
+**Implementation** · [threadRefresh.ts](src/rotation/application/publication/threadRefresh.ts) · [redditWrite.ts](src/rotation/application/publication/redditWrite.ts) · [publicationWindow.ts](src/rotation/application/publication/publicationWindow.ts) · [reconcileWrite.ts](src/rotation/application/management/reconcileWrite.ts) · [recoveryRules.ts](src/rotation/domain/recoveryRules.ts) · [ending.ts](src/rotation/application/publication/ending.ts) · [lifecycle.ts](src/rotation/application/management/lifecycle.ts) · [forgetThreadConfigs.ts](src/rotation/application/publication/forgetThreadConfigs.ts)
 
 <details>
 <summary>Evidence and regression tests</summary>
 
 - [handovers.integration.test.ts](tests/handovers.integration.test.ts): "preserves a recorded successor when the old post disappears before the mapping changes"
+- [reconcileWrite.test.ts](src/rotation/application/management/reconcileWrite.test.ts): "attaches a verified result after losing its acknowledgement, once"
+- [reconcileWrite.test.ts](src/rotation/application/management/reconcileWrite.test.ts): "attaches only the verified top-level end note and finishes without resubmitting it"
+- [reconcileWrite.test.ts](src/rotation/application/management/reconcileWrite.test.ts): "requires another decision after a second timeout"
+- [publicationWindow.test.ts](src/rotation/application/publication/publicationWindow.test.ts): "holds the fourth automatic post until the first leaves the window and alerts once"
 - [recoveryRules.test.ts](src/rotation/domain/recoveryRules.test.ts): "rejects a known result or an overlapping submission for identical content"
 - [rotateLivePost.faults.test.ts](src/rotation/application/publication/rotateLivePost.faults.test.ts): "is finished by the retry when $failing fails"
 - [ending.faults.test.ts](src/rotation/application/publication/ending.faults.test.ts): "distinguishes the recorded final note again, adding no second one, after a failure"
@@ -196,7 +243,7 @@ Plain deletion removes the config and releases tracking. It leaves the existing 
 
 **End it first** commits the end without racing its own refresh. If End now cannot acquire the lock, request a refresh unless an immediate one exists. A failed or deferred ending leaves the config in place. After a successful ending, delete only the exact ended version that was confirmed. A concurrent edit or restart wins.
 
-**Implementation** · [lifecycle.ts](src/rotation/application/management/lifecycle.ts) · [threadChange.ts](src/configuration/domain/threadChange.ts) · [deleteForm.ts](src/ui/threads/lifecycle/deleteForm.ts) · [deleteThread.ts](src/ui/threads/lifecycle/deleteThread.ts)
+**Implementation** · [lifecycle.ts](src/rotation/application/management/lifecycle.ts) · [threadChange.ts](src/configuration/domain/threadChange.ts) · [eligibility check](src/moderation/application/lifecycle.ts) · [deleteForm.ts](src/ui/threads/lifecycle/deleteForm.ts) · [deleteThread.ts](src/ui/threads/lifecycle/deleteThread.ts)
 
 <details>
 <summary>Evidence and regression tests</summary>
@@ -231,7 +278,7 @@ Ignore ordinary rotation triggers for paused and ended threads and cancel unnece
 
 For automatic placement, refuse to add a seventh highlight. Keep the handover pending, alert once and retry the same post after a slot is freed. For a manual pin, recheck managed ownership under the thread lock. Verify which post the final placement snapshot would displace before writing. If that post changed, ask for fresh confirmation. A confirmation for a different post authorises nothing. A manual move changes the highlights. An unchanged fixed slot must not undo that move during routine refresh. Apply the setting on rotation or an actual pin change. Keep subreddit and post lookups local to one request.
 
-**Implementation** · [pinToSlot.ts](src/highlights/application/pinToSlot.ts) · [redditHighlights.ts](src/highlights/adapters/redditHighlights.ts) · [pinRules.ts](src/rotation/domain/pinRules.ts)
+**Implementation** · [pinToSlot.ts](src/highlights/application/pinToSlot.ts) · [placement.ts](src/highlights/application/placement.ts) · [managedPosts.ts](src/rotation/application/management/managedPosts.ts) · [redditHighlights.ts](src/highlights/adapters/redditHighlights.ts) · [pinRules.ts](src/rotation/domain/pinRules.ts)
 
 <details>
 <summary>Evidence and regression tests</summary>
@@ -307,7 +354,7 @@ Record the failed attempt and keep the last success visible. For safe failures r
 
 ### The hourly refresh check leaves a record
 
-Record each hourly run before repairs. Keep an eight-day window and derive gaps **between** runs. An old most-recent timestamp can signal a stall before a later run exposes a gap. Attempt migrations, thread repairs, backup catch-up and the running count check independently. A recorded run proves entry. Only advance `RefreshCheckLastCompleted` after all steps succeed. Preserve the previous completion on failure.
+Record each hourly run before repairs. Keep an eight-day window and derive gaps **between** runs. An old most-recent timestamp can signal a stall before a later run exposes a gap. Maintenance attempts each step in order even after a failure. After recording the start, prune history and retry deletion cleanup, run migrations, check thread refreshes, catch up the backup and check the running count. A recorded start proves entry. Only advance `RefreshCheckLastCompleted` after all steps succeed. Preserve the previous completion on failure.
 
 **Delivery boundary.** Snapshot prior hourly IDs, register the replacement and only then cancel superseded IDs. Rejection leaves the old registration intact. A subsequent refresh can restart it, provided a refresh runs. Verify the next real minute-43 run after an upgrade. A successful scheduling call alone is insufficient.
 
@@ -356,8 +403,6 @@ Tests check the returned form structure. Check actual desktop and phone renderin
 <details>
 <summary>Evidence and regression tests</summary>
 
-- [menus.test.ts](src/composition/menus.test.ts): "only gives Help a caller lookup and community name"
-- [menus.test.ts](src/composition/menus.test.ts): "only gives Status moderator queries"
 - [shownText.test.ts](src/ui/shared/shownText.test.ts): "is shownText's, or an identity select, on the %s form"
 - [shownText.apps.test.ts](src/ui/shared/shownText.apps.test.ts): "keeps no read-only text field, and every other field, on the %s form"
 - [clientLayout.test.ts](src/server/clientLayout.test.ts): "moves read-only text into the description for %s"
@@ -448,7 +493,7 @@ Log an unexpected failure through `observed`, with the handler and elapsed time.
 
 ### Repeated delivery changes state once
 
-On a replay, compare the intended effect with current state. Recognise a completed change, validate the original post and make recorded steps resumable. Test the second delivery after success and the next delivery after interruption. The publication gap described under handovers is a separate risk.
+On a replay, compare the intended effect with current state. Recognise a completed change, validate the original post and make recorded steps resumable. Test the second delivery after success and the next delivery after interruption. Apply the [uncertain write checks](#rotations-and-endings-finish-after-failures) when Reddit may have accepted a submission.
 
 **Implementation** · [changePath.ts](src/configuration/application/changePath.ts) · [triggers.ts](src/server/triggers.ts)
 

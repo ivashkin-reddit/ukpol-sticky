@@ -34,24 +34,27 @@ While iterating, run a single file with `npx vitest --run tests/threadConflicts.
 
 Sticky Manager ships as one Devvit app. **Managed threads** is one bounded context. A comment cap, a live post and a rotation mean the same thing to the editor and the scheduler. Choose the module that owns the decision, then follow the request from the outside in.
 
+### How a request runs
+
+The [Web server](src/server/index.ts) receives a POST declared in [devvit.json](devvit.json). [Hono](src/server/app.ts) selects a route. The server reads the payload and asks [composition](src/composition/index.ts) for the operations that route needs. These are runtime calls. The import rules below explain how the code stays independent of Devvit.
+
 ```text
-Reddit POST
-    server/                         validation and dispatch
-      uiRoutes.ts  -> ui/           menus, navigation and rendering
-      triggers.ts                   event fields and job inputs
-            |
-    composition/                    bind operations for this request
-      menus.ts   -> moderation/     review starts, pause or delete
-      jobs.ts    -> maintenance/    install, upgrade and run checks
-            |
-    capability/index.ts             commands, queries and contracts
-      application/ -> domain/       pure decisions
-                   -> ports.ts      what the use case needs
-                         ^
-                      adapters/     Reddit, Redis, scheduler and wiki
+server/
+  uiRoutes.ts    bindHelp     -> ui/help       caller and community
+                 bindStatus   -> ui/status     caller and queries
+                 bindPin      -> ui/pins       checks and one pin command
+                 bindThreads  -> ui/threads    thread queries and commands
+  triggers.ts    bindEvents   -> rotation      comments and deletions
+                 bindJobs     -> maintenance   install, upgrade and scheduled work
 ```
 
+Follow a **Save and resume** from [Threads](src/ui/threads/index.ts). The handler checks the caller and reads the submitted fields. [Moderation](src/moderation/application/reviewStart.ts) uses Configuration’s change plan and asks Rotation for [preview facts](src/rotation/application/status/preview.ts). The [form](src/ui/threads/forms/previewText.ts) renders those facts. On confirmation the app checks them again. [Configuration](src/configuration/application/changePath.ts) commits the settings and history together, then requests follow-up work. [Rotation](src/rotation/application/rotation.ts) takes the thread lock before changing a live post.
+
+An **hourly check** takes a different path. [Maintenance](src/maintenance/application/hourly.ts) runs the steps supplied by [composition](src/composition/jobs.ts). It records the start, prunes history and retries deletion cleanup, runs pending migrations, checks refreshes, catches up the backup and checks the running count. A failed step leaves the others a chance to run. Only a successful pass advances the completion time.
+
 ### Import directions
+
+The eight capabilities below sit alongside four supporting directories. `server/` and `ui/` handle input and presentation. `composition/` connects use cases to adapters. [platform/](src/platform/index.ts) defines the narrow Devvit types those adapters need. Keep the root of `src/` free of loose files.
 
 | Capability                                  | Decision it owns                                                    | Allowed dependencies                              |
 | ------------------------------------------- | ------------------------------------------------------------------- | ------------------------------------------------- |
@@ -61,18 +64,21 @@ Reddit POST
 | [Highlights](src/highlights/index.ts)       | How to place a post and check displacement                          | Changes                                           |
 | [Configuration](src/configuration/index.ts) | Which settings are valid and how changes, backups and imports apply | Changes, Notifications                            |
 | [Rotation](src/rotation/index.ts)           | When to publish, hand over, end and recover live posts              | Configuration, Changes, Highlights, Notifications |
-| [Moderation](src/moderation/index.ts)       | When a moderator must review a start, pause or deletion             | Configuration, Rotation                           |
+| [Moderation](src/moderation/index.ts)       | Start review, Pause all and eligibility for plain deletion          | Configuration, Rotation                           |
 | [Maintenance](src/maintenance/index.ts)     | Which steps run on install, upgrade and each hourly check           | Configuration types                               |
 
-- [Server routes](src/server/uiRoutes.ts) use the entry points for [Threads](src/ui/threads/index.ts), [Status](src/ui/status/index.ts), [Pins](src/ui/pins/index.ts) and [Help](src/ui/help/index.ts). [Composition](src/composition/index.ts) creates [request-specific operations](src/composition/menus.ts). For example, Help gets the subreddit name and caller lookup. Status adds queries. Only the relevant menu gets a write command.
-- A menu may import operation types from composition and pure functions or display models from a capability’s `views.ts`. Keep each menu’s handling of untrusted form values at the edge. The application checks current state before committing a change. Threads has separate creation, editing, lifecycle, import and recovery workflows. Shared forms use fields. Client layout uses the shared read-only text renderer.
-- Use a declared dependency’s `index.ts` across capabilities. Domain rules take values as arguments and can import types from those interfaces. The only shared runtime value they import is [highlight capacity](src/highlights/limits.ts). The configuration [codecs](src/configuration/codecs/) translate stored and pasted data. [Evaluation](src/configuration/application/evaluate.ts) uses the same checks for previews and saves. Rotation’s applied settings adapter uses the [storage codec](src/configuration/codecs/index.ts). Other cross-module adapter imports are type-only.
-- A use case depends on its own ports. Only [composition](src/composition/ports.ts) builds concrete adapters. If a dependency would point back to the caller, define a port for the work the caller needs. For example, configuration requests `ThreadRefreshes` after a save and composition supplies rotation’s implementation.
-- [Triggers](src/server/triggers.ts) use [bound operations](src/composition/jobs.ts). An ordinary comment only needs rotation. An hourly check runs [ordered steps](src/maintenance/application/hourly.ts) across capabilities. Each gets a turn even when another fails.
+**Inside a capability**, add only the layers it needs. [Maintenance](src/maintenance/) coordinates operations supplied through a port. It needs no Redis adapter of its own.
+
+- `application/` combines decisions and calls ports. Use the public `index.ts` of a dependency in the table. Import local files directly within a capability. Keep `ports.ts` independent of the use cases that call it.
+- `domain/` takes time, identity and observations as arguments. It can use types from a declared dependency. The one shared value is [highlight capacity](src/highlights/limits.ts) for Highlights, Configuration and Rotation. Keep parsing and storage formats in Configuration’s [codecs](src/configuration/codecs/). [Evaluation](src/configuration/application/evaluate.ts) supplies validation and backup size to the planning rules.
+- `adapters/` implement the capability’s ports. Return data and expose explicit commands, as in [Reddit posts](src/rotation/adapters/redditPosts.ts). Cross-capability imports here are type-only except for the [applied settings reader](src/rotation/adapters/redisAppliedThreadConfigs.ts), which uses the [configuration codec](src/configuration/codecs/index.ts).
+- Only [composition](src/composition/ports.ts) builds outbound adapters. When a call would introduce a cycle, the caller defines the port. Configuration asks for `ThreadRefreshes` and composition supplies Rotation’s implementation. Highlights asks for `ManagedPostLock` so Rotation can recheck ownership under the thread lock.
+
+**At the edge**, [server routes](src/server/uiRoutes.ts) import menu entry points and the public composition interface. Each [menu binding](src/composition/menus.ts) limits what the handler can do. UI code takes operation types from composition, display models and pure helpers from capability `views.ts` files, and Devvit form types from `@devvit/web/shared`. Keep live clients out of the UI.
+
+[Threads](src/ui/threads/) dispatches to creation, editing, lifecycle, imports and recovery. Workflows reuse forms and fields. Forms can use fields. Two specific links connect workflows. Creation checks [backup recovery](src/ui/threads/imports/recovery.ts) and editing opens [lifecycle confirmations](src/ui/threads/lifecycle/lifecycleViews.ts). [Shared rendering](src/ui/shared/) stays independent of the workflows.
 
 ### Workflows inside a capability
-
-Use relative imports inside the module. Its `index.ts` is for callers outside it. A port describes the contract in domain terms and stays independent of the use cases that call it.
 
 The table lists which other workflows each one can import. They can all use their own module’s domain, ports and shared helpers.
 
@@ -87,17 +93,19 @@ The table lists which other workflows each one can import. They can all use thei
 
 In configuration, [migration](src/configuration/application/migration/) can use [backups](src/configuration/application/backups/). Backups stay independent of migration. Both use the same stored settings and validation rules.
 
-Keep tests beside the code they exercise. For a new dependency, check [the module and workflow map](eslint/layers.mjs), [the capability rules](eslint/architecture.mjs) and [inbound rules](eslint/inbound.mjs). Add an allowed and a forbidden example to the matching architecture suite. Run both with `npx vitest --run tests/architecture.test.ts tests/inboundArchitecture.test.ts`.
+Unit tests can reach their own module’s internals. For integration tests use public interfaces, adapters and the harness. Import another module’s `ports.ts` only for types in tests. For a new dependency, check [the module and workflow map](eslint/layers.mjs), [the capability rules](eslint/architecture.mjs) and [inbound rules](eslint/inbound.mjs). Add an allowed and a forbidden example to the matching architecture suite. Run both with `npx vitest --run tests/architecture.test.ts tests/inboundArchitecture.test.ts`.
 
 ## Find the right place to change
 
-| If you’re changing…                | Start here                                                                                                                                                                                                                        | Check it with                                                                                                                                                        |
-| ---------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| A menu, form or trigger            | [Devvit manifest](devvit.json), [server](src/server/app.ts), [UI routes](src/server/uiRoutes.ts) and [request readers](src/server/requestBodies.ts)                                                                               | [Route declarations](tests/devvitConfig.test.ts) and [thread routes](tests/threadRoutes.integration.test.ts)                                                         |
-| What mods can do or read           | [Permissions](src/access/domain/permissions.ts), the handler in [ui](src/ui/) and [field prompts](src/ui/shared/fieldPrompts.ts)                                                                                                  | An unauthorised request, a stale form and a successful save                                                                                                          |
-| Thread settings, Import or backups | [Thread config](src/configuration/domain/threadConfig.ts), [schema](src/configuration/codecs/schema.ts), [change path](src/configuration/application/changePath.ts) and [backup format](src/configuration/codecs/backupFormat.ts) | [Earlier releases](tests/earlierReleases.integration.test.ts), [conflicts](tests/threadConflicts.integration.test.ts) and a backup round trip                        |
-| Publication, retries or endings    | [Refresh rules](src/rotation/domain/refreshRules.ts), [thread refresh](src/rotation/application/publication/threadRefresh.ts) and [lifecycle](src/rotation/application/management/lifecycle.ts)                                   | [Handovers](tests/handovers.integration.test.ts), [endings](tests/lifecycle.endings.integration.test.ts) and [hourly checks](tests/refreshCheck.integration.test.ts) |
-| Pins and displacement              | [Highlights](src/highlights/index.ts) and [the pin form](src/ui/pins/pinForm.ts)                                                                                                                                                  | [Highlights integration](tests/highlights.integration.test.ts) and a full set of six highlights on a test subreddit                                                  |
+| If you’re changing…                      | Start here                                                                                                                                                                                                                        | Check it with                                                                                                                                                        |
+| ---------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A menu, form or trigger                  | [Devvit manifest](devvit.json), [server](src/server/app.ts), [UI routes](src/server/uiRoutes.ts) and [request readers](src/server/requestBodies.ts)                                                                               | [Route declarations](tests/devvitConfig.test.ts) and [thread routes](tests/threadRoutes.integration.test.ts)                                                         |
+| What mods can do or read                 | [Permissions](src/access/domain/permissions.ts), the handler in [ui](src/ui/) and [field prompts](src/ui/shared/fieldPrompts.ts)                                                                                                  | An unauthorised request, a stale form and a successful save                                                                                                          |
+| Thread settings, Import or backups       | [Thread config](src/configuration/domain/threadConfig.ts), [schema](src/configuration/codecs/schema.ts), [change path](src/configuration/application/changePath.ts) and [backup format](src/configuration/codecs/backupFormat.ts) | [Earlier releases](tests/earlierReleases.integration.test.ts), [conflicts](tests/threadConflicts.integration.test.ts) and a backup round trip                        |
+| Publication, retries or endings          | [Refresh rules](src/rotation/domain/refreshRules.ts), [thread refresh](src/rotation/application/publication/threadRefresh.ts) and [lifecycle](src/rotation/application/management/lifecycle.ts)                                   | [Handovers](tests/handovers.integration.test.ts), [endings](tests/lifecycle.endings.integration.test.ts) and [hourly checks](tests/refreshCheck.integration.test.ts) |
+| Start, pause or delete                   | [Start review](src/moderation/application/reviewStart.ts), [list and deletion checks](src/moderation/application/lifecycle.ts) and [thread lifecycle](src/configuration/domain/lifecycle.ts)                                      | [Monthly previews and starts](tests/monthly.integration.test.ts) and [endings](tests/lifecycle.endings.integration.test.ts)                                          |
+| Installation, upgrade or an hourly check | [Jobs](src/maintenance/application/jobs.ts), [hourly steps](src/maintenance/application/hourly.ts) and [bindings](src/composition/jobs.ts)                                                                                        | [An interrupted check](src/maintenance/application/hourly.test.ts) and [upgrade routes](src/server/triggers.lifecycle.test.ts)                                       |
+| Pins and displacement                    | [Highlights](src/highlights/index.ts) and [the pin form](src/ui/pins/pinForm.ts)                                                                                                                                                  | [Highlights integration](tests/highlights.integration.test.ts) and a full set of six highlights on a test subreddit                                                  |
 
 [CONTEXT.md](CONTEXT.md) defines the terms. [INVARIANTS.md](INVARIANTS.md) pairs the behaviour we rely on with tests. [AGENTS.md](AGENTS.md) covers code conventions and where related changes belong.
 

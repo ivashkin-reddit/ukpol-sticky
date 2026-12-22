@@ -1,6 +1,6 @@
 # Sticky Manager vocabulary
 
-Use these names in code, forms, logs and modmail. The [moderator guide](README.md) explains the controls. [Invariants](INVARIANTS.md) describes the behaviour a change must preserve.
+Sticky Manager has one bounded context, **managed threads**. Use these names consistently in code, forms, logs and modmail. The [moderator guide](README.md) explains the controls. The [capability map](CONTRIBUTING.md#import-directions) shows who owns each decision. The [invariants](INVARIANTS.md) link those decisions to tests.
 
 ## Follow one discussion
 
@@ -15,6 +15,8 @@ Suppose `weekly-chat` is set to run on Sundays. A moderator changes this week’
 | **Own text**       | Text saved for this live post alone. Reddit holds the text. A record tied to the post ID tells refreshes to preserve it and names the moderator and time. |
 | **Date token**     | The `{{date …}}` expression in the title, formatted at publication. A change to the title takes effect on a later post.                                   |
 
+A **live mapping** pairs the thread name with the current Reddit post ID. A **post snapshot** describes what Reddit returned for an ID at the time of a read. A **thread lock** lets one operation at a time change a managed post. A moderator can have an older snapshot open while a rotation changes the mapping.
+
 ## State and triggers
 
 [`lifecycleOf`](src/configuration/domain/threadConfig.ts) derives three states. Deletion removes a thread config. A sunset is a setting on a recurring thread.
@@ -25,7 +27,7 @@ Suppose `weekly-chat` is set to run on Sundays. A moderator changes this week’
 | **Paused**  | `enabled: false`, no true `ended` flag | Keeps settings and any live post. Ordinary refreshes stop. An earlier recorded ending can still finish. |
 | **Ended**   | `ended: true` with `enabled: false`    | Finishes retiring the last post and retains the settings. Starting again makes a fresh post.            |
 
-Say **running**, **paused** and **ended** to moderators. Keep `enabled` for the actual field. An ended thread can still have an unfinished ending.
+Say **running**, **paused** and **ended** to moderators. Keep `enabled` for the actual field. An ended thread can still have an unfinished ending. A [lifecycle choice](src/configuration/domain/lifecycle.ts) is the action requested on a form. The current state determines which choices are available.
 
 - A **schedule** pairs a daily, weekly or monthly frequency with a UTC post time. It determines replacement times. A running thread can publish its first post immediately.
 - A **comment cap** is the threshold for replacing or ending the live post. A recurring thread always has a cap and may have no schedule.
@@ -43,6 +45,8 @@ Say **running**, **paused** and **ended** to moderators. Keep `enabled` for the 
 | **Ending**     | Retire the live post without a successor. A mod can request it or a limit can trigger it.                                                       | An ended thread. Pending work names the specific post, so it can survive a restart. |
 | **Deletion**   | Forget the thread config. Plain deletion leaves the Reddit post alone. **End it first** adds a separate, conditional deletion after retirement. | No managed thread under that name once deletion succeeds.                           |
 
+Deleting a **post on Reddit** triggers [cleanup](src/rotation/application/cleanup/deletions.ts) of references to that ID. The thread config remains. A running thread can publish again. Deleting a **thread config** stops management of that discussion.
+
 An **end note** accompanies rotation. `{{new post}}` links to the replacement. A **final note** accompanies ending and has no replacement link. Both are optional distinguished, pinned comments. Locking is optional on rotation and mandatory on ending.
 
 ## Highlights and pins
@@ -51,14 +55,23 @@ An **end note** accompanies rotation. `{{new post}}` links to the replacement. A
 
 A thread’s **pin setting** determines where new posts go. A fixed slot and “same slot as the last live post” are different policies. **Pin to slot** changes a specific post’s position or label. A **displaced post** is the highlight that loses its place when another post enters a full list. Always distinguish the configured slot from the actual slot.
 
-A **publication hold** defers a fourth automatic post in a rolling 15 minutes for one thread. At release, a refresh checks the current post again. A **pending write** records the attempt to submit a post, end note or final note. A known result can be finished. An uncertain result needs **Check Reddit** and an explicit decision by a manager.
+## When publication stops
+
+| Situation             | What happens next                                                                                                                                                               |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Publication hold**  | After three automatic posts for one thread in 15 minutes, the fourth waits. When the oldest leaves the window, the app checks what’s due again.                                 |
+| **Pending write**     | The app recorded an attempt to submit a post, end note or final note. With a known ID, it can continue the handover or ending. An uncertain result requires **Check Reddit**.   |
+| **Check Reddit**      | A moderator with Posts or Everything supplies a result for verification or confirms nothing appeared and allows one retry. A second uncertain result requires another decision. |
+| **Waiting for a pin** | The replacement exists. All six slots belong to other posts. The app alerts moderators and retries placement with the same post.                                                |
 
 ## Saved changes and recovery
 
-A **draft** is a paused thread config. A template or duplicate starts as unsaved input with no live post, name or slot. A **preview** is a read-only description of what the settings would do. A **start review** binds the confirmation to the proposed settings, current list, moderator, installation, live post and highlights.
+A **draft** is a paused thread config. A template or duplicate starts as unsaved input with no live post, name or slot. A **preview** shows what the proposed settings would do. Rotation supplies [facts](src/rotation/application/status/preview.ts) such as the next dates and the likely effect on the live post. The [form](src/ui/threads/forms/previewText.ts) turns those facts into wording.
+
+A **start review** asks for confirmation before starting, resuming or restarting a thread. Its **review token** ties the proposed settings and preview to the current list, moderator, subreddit and app account. [Moderation](src/moderation/application/reviewStart.ts) checks the review again at confirmation. [Access](src/access/index.ts) decides who can act on each request.
 
 - The **change path** accepts a proposed change, checks the version the moderator saw, plans the result and commits the list with its history entry. A **config problem** explains a rule the proposed settings break.
-- A **fingerprint** identifies the contents a form or job saw. A **conflict** means the thread changed while a form was open. A **stale preview** means the import needs another review. A **repeated** submission already had its intended effect.
+- A **fingerprint** identifies the contents a form or job saw. A **conflict** means the thread changed while a form was open. A **stale preview** means the reviewed settings, source or circumstances have changed. A **repeated** submission already had its intended effect.
 - The **applied thread config** records what the last refresh used. Comparing it with the stored settings tells the app when it needs to act on a save.
 - The **change history** records actions through Sticky Manager, including who acted, when and why. Automatic endings name the app and the trigger. Reddit’s mod log and wiki histories are separate records.
 - The **backup page**, `stickymgr/backup`, is a mod-only YAML copy of the whole saved list. A background write can cover several saves. **Import** is a moderator’s reviewed replacement of the list. **Restore** is a manager reviewing a surviving backup after reinstall. Installation itself never applies that page.
@@ -66,7 +79,7 @@ A **draft** is a paused thread config. A template or duplicate starts as unsaved
 
 ## What moderators and developers can observe
 
-**Refresh status** records the last attempt, last success and next expected work for one thread. The **refresh check** is the hourly job at minute 43 UTC. It records its run before trying repairs. A recorded start alone cannot establish that every repair succeeded.
+**Refresh status** records the last attempt, last success and next expected work for one thread. The **refresh check** is the hourly job at minute 43 UTC. It records a **start** before trying repairs. [Maintenance](src/maintenance/application/hourly.ts) records a **completion** only when every step succeeds. A gap between starts indicates a missed run. A recent start with an older completion can mean the check is still running or a step failed.
 
 **Status** is the read-only mod view. It combines saved settings, refresh status, scheduler state, Reddit posts, backup progress and the latest changes. **Needs attention** marks a failed read, a failed refresh or work the check needs to recover. It can apply to an unfinished ending even after a pause.
 
