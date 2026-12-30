@@ -83,6 +83,8 @@ Fresh installs mark existing migrations as complete before restore. Upgrades run
 - [retirement.test.ts](src/configuration/application/migration/retirement.test.ts): "never reads its own notice as thread configs"
 - [restore.test.ts](src/configuration/application/backups/restore.test.ts): "offers review without starting any threads"
 - [restore.test.ts](src/configuration/application/backups/restore.test.ts): "leaves stored thread configs alone"
+- [blocksUpgrade.integration.test.ts](tests/blocksUpgrade.integration.test.ts): "replaces the global schedule once and preserves the current weekly post and slot"
+- [blocksUpgrade.integration.test.ts](tests/blocksUpgrade.integration.test.ts): "rotates once on the first Sunday after migration and keeps the previous sticky slot"
 
 </details>
 
@@ -237,6 +239,7 @@ An automatic publication spends one allowance per attempt with a confirmed resul
 - [lifecycle.rotateNow.test.ts](src/rotation/application/management/lifecycle.rotateNow.test.ts): "finishes an ending recorded before the thread was started again, then publishes the replacement"
 - [ending.test.ts](src/rotation/application/publication/ending.test.ts): "keeps a live post published since the ending was recorded, forgetting only the ended post's records"
 - [lifecycle.endings.integration.test.ts](tests/lifecycle.endings.integration.test.ts): "finishes the ending of a thread started again before Rotate now replaces its post, so the refresh keeps the new one"
+- [blocksUpgrade.integration.test.ts](tests/blocksUpgrade.integration.test.ts): "finishes a Blocks handover with its existing end note even on duplicate delivery"
 
 </details>
 
@@ -352,6 +355,7 @@ Record the failed attempt and keep the last success visible. For safe failures r
 - [threadRefresh.unfinishedEnding.test.ts](src/rotation/application/publication/threadRefresh.unfinishedEnding.test.ts): "retries a paused thread's recorded ending after a failure"
 - [refreshRules.test.ts](src/rotation/domain/refreshRules.test.ts): "schedules the refresh five seconds after the rotation time"
 - [refreshRules.test.ts](src/rotation/domain/refreshRules.test.ts): "applies a stored version at once even after a failure, so the retry cannot replace the save's refresh"
+- [candidate.integration.test.ts](tests/candidate.integration.test.ts): "recovers one rejected replacement during ten rotations, duplicate cap events and hourly backup catch-up"
 
 </details>
 
@@ -460,6 +464,8 @@ Match the request user ID against the current subreddit’s moderator listing be
 - [pinToSlot.test.ts](src/ui/pins/pinToSlot.test.ts): "refuses a caller who is not a moderator before reading anything"
 - [status.test.ts](src/ui/status/status.test.ts): "refuses a caller who is not a moderator before looking anything up"
 - [threadStatus.test.ts](src/rotation/application/status/threadStatus.test.ts): "reads a thread config's live post, comments against its cap, refresh status and handover, and only reads"
+- [moderatorAccess.integration.test.ts](tests/moderatorAccess.integration.test.ts): "allows reading but refuses changes with %s"
+- [moderatorAccess.integration.test.ts](tests/moderatorAccess.integration.test.ts): "rechecks Posts on a valid Pause all confirmation after the moderator loses it"
 
 </details>
 
