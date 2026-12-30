@@ -8,4 +8,10 @@ yarn-error.log*
 .vscode
 docs
 .env
+dist
+.worktrees
 .claude
+.codex
+.agents
+.aws
+.env.*

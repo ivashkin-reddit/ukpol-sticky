@@ -35,8 +35,9 @@ export default defineConfig(
         languageOptions: {
             parserOptions: {
                 projectService: {
-                    // The ESLint config runs on Node rather than in Devvit, so it is typed by tsconfig.node.json.
-                    allowDefaultProject: ["eslint.config.mjs", "eslint/*.mjs"],
+                    // The ESLint config and the build checks in scripts/ run on Node rather than in Devvit, so they
+                    // are typed by tsconfig.node.json.
+                    allowDefaultProject: ["eslint.config.mjs", "eslint/*.mjs", "scripts/*.mjs"],
                     defaultProject: "tsconfig.node.json",
                 },
                 tsconfigRootDir: import.meta.dirname,
@@ -53,15 +54,8 @@ export default defineConfig(
     tests,
 
     {
-        // Devvit loads the module named by `blocks.entry` in devvit.json through its default export.
-        files: ["src/main.ts"],
-        rules: {
-            "import-x/no-default-export": "off",
-        },
-    },
-    {
-        // ESLint and Vitest load their config files through the default export.
-        files: ["eslint.config.mjs", "vitest.config.ts"],
+        // ESLint, Vite and Vitest load their config files through the default export.
+        files: ["eslint.config.mjs", "vite.config.ts", "vitest.config.ts"],
         rules: {
             "import-x/no-default-export": "off",
         },

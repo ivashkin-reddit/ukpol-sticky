@@ -1,69 +1,22 @@
-# Privacy Policy
+# Sticky Manager privacy policy
 
-Last updated: 3 November 2026
+Updated 30 December 2026 · Version with the **Sticky Manager threads** menu
 
-This policy covers Sticky Manager, the Reddit app published from this repository as **ukpol-megabot**.
+Sticky Manager (`ukpol-megabot`) runs on Reddit’s Devvit platform. It has no permission to make external HTTP requests. I don’t sell data or use it for advertising.
 
-## Summary
+## If you comment
 
-Sticky Manager is a moderation tool. It reads its configuration from a subreddit wiki page and uses Reddit's Devvit APIs to publish and rotate recurring threads. It processes only what it needs for that job, stores no personal information, and sends nothing outside Reddit.
+The app receives comment events across the subreddit. It uses the post ID and comment count to check whether a thread is full, and the author’s name to skip its own comments. It doesn’t save comment text or commenters’ names from these events. A comment deletion can clear a reference to a note the app was still pinning.
 
-## Information the app processes
+## If you moderate
 
-- **The config page:** the content and revision IDs of the wiki page `stickymgr/config`.
-- **Wiki revision events:** the username of the moderator who saved the page, used only to address them in a modmail if the page is rejected. Other moderator actions are ignored.
-- **Comment events:** for each new comment in the subreddit, the post it was made on and its author's username. The app uses these only to count comments towards a thread's comment cap and to skip its own comments. It does not use or store comment text.
-- **Post deletion events:** the ID of the deleted post, so the app can stop tracking it.
-- **Managed posts:** the ID, creation time, body and comment count of each post the app manages.
-- **The subreddit's name.**
+The app checks your Reddit ID and moderator permissions, uses the client type to lay out forms and reads posts, highlights and wiki revisions. It keeps settings, templates, post and note IDs, schedules and recovery records in the subreddit’s app storage. To avoid duplicates, the app records attempts, times and content fingerprints until resolved. If you supply an ID in **Check Reddit**, it reads the post or comment to check the author, subreddit, time, content and, for a note, the parent post. It counts automatic posts per thread over 15 minutes. A deletion marker keeps the post ID and any matching thread name for five minutes so a delayed pin or edit can’t add the title back. If cleanup fails, the hourly check retries the ID for up to 30 days.
 
-## Information the app stores
+- **Other mods** can see recent actions, including usernames, times, settings and post titles. Change history covers up to 50 entries from the past 30 days. New entries and the hourly check trim it. If checks stop, a separate timer clears each inactive list (history or retry IDs) about 30 days after its last addition. For a one-post edit, Reddit holds the text. The app records the post ID, editor and time so it can preserve the edit. Once the edit is over 30 days old, the hourly check clears the editor’s name while keeping the edit in place. If the thread is busy, the next check tries again.
+- **Deleted posts** lose their copied title in change history when Reddit sends the app a deletion event. The action and post ID stay. For posts the app can match to a thread it published, it also keeps the thread name.
+- **Wiki backups** on `stickymgr/backup` include settings and text. The app creates the page with a generic setup line and reason. It sets mod-only access before writing settings or a change summary. New summaries omit the moderator’s username. Older revisions can include usernames or thread names. Removing a thread or uninstalling the app doesn’t erase posts, modmail or wiki history. After reinstalling, a moderator can choose to restore settings.
+- **The developer** can read Devvit logs for troubleshooting. Logs can include moderator usernames, client details, thread names, IDs, timings and error categories. The app leaves unexpected exception text out of new failure reports. Earlier records may contain more detail.
 
-The app keeps a small amount of state in the storage Devvit provides for each installation:
+## Questions or deletion requests
 
-- the accepted thread configs, and the IDs of the most recently accepted and rejected config page revisions;
-- the ID of each thread's current post, and its comment cap;
-- while a rotation is in progress, the IDs of the posts it is replacing and publishing, and of the end note it added, so an interrupted rotation can be finished;
-- the refresh status: when refreshes last ran and succeeded, how the last one ended, and when the next is due;
-- short-lived locks that stop two refreshes changing the same thread at once;
-- markers recording that moderators have already been alerted to an ongoing problem.
-
-None of this identifies a Reddit user.
-
-## How the information is used
-
-The app uses this information to:
-
-- check configuration changes;
-- publish, edit, distinguish, sticky, unsticky and lock managed posts, and add end-note comments;
-- detect when a thread reaches its comment cap or its scheduled time;
-- send the subreddit's moderators modmail when the configuration is rejected or a refresh fails;
-- schedule its next refresh.
-
-## Sharing
-
-The app runs entirely on Reddit's Devvit platform and makes no requests to services outside Reddit. It does not sell data, show ads, build profiles of users, or share data with third parties.
-
-## Retention
-
-- Locks expire after two minutes.
-- A rotation's record is deleted as soon as the rotation is finished.
-- A marker that moderators are being alerted expires after ten minutes, unless the alert was sent; then it is kept until the problem is over.
-- A post's comment-cap record is deleted when the post is replaced, and expires after 28 days in any case.
-- A thread's records are deleted when the thread is removed from the config page or its post is deleted.
-- Other state is kept until it is replaced.
-- Uninstalling the app deletes everything it stores in that subreddit.
-
-Reddit keeps its own records under the [Reddit Privacy Policy](https://www.reddit.com/policies/privacy-policy).
-
-## Your choices
-
-Moderators control the app through the config page, and can disable or remove threads, or uninstall the app, at any time. For data in your Reddit account, Reddit's own privacy policy applies.
-
-## Changes
-
-Changes to this policy are published in this repository, and the date at the top is updated.
-
-## Contact
-
-Questions about this policy can be raised at <https://github.com/ivashkin-reddit/ukpol-sticky/issues>.
+Message the developer on the [app page](https://developers.reddit.com/apps/ukpol-megabot) via Reddit with the subreddit and relevant post or action. Keep private details out of public issues. [Reddit’s Privacy Policy](https://www.reddit.com/policies/privacy-policy) covers Reddit’s own records.

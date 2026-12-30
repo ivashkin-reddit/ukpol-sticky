@@ -1,16 +1,42 @@
-import type { RedisPort } from "../../platform/index.js";
-import { checkThreadConfigSchema } from "../domain/threadConfig.js";
+import type { Change, MoveEntry } from "../../changes/index.js";
+import { execOrConflict } from "../../platform/index.js";
+import type { RedisPort, RedisTransactionPort } from "../../platform/index.js";
+import { checkThreadConfigSchema } from "../codecs/schema.js";
+import type { ConfigSaveEntry } from "../domain/changeEntry.js";
+import { fingerprint } from "../domain/fingerprint.js";
 import type { ThreadConfig } from "../domain/threadConfig.js";
 import { UnreadableConfigError } from "../ports.js";
-import type { ConfigStore } from "../ports.js";
+import type {
+    ConfigStore,
+    ListRead,
+    ListTransaction,
+    RetiredMarker,
+    RetirementRecord,
+    StoredList,
+    ThreadConfigStore,
+} from "../ports.js";
 
-// Live state in every installed subreddit, so these keys stay stable: the accepted thread configs, the config page
-// revision they came from, and the revision most recently rejected.
+// Live state in every installed subreddit, so these keys stay stable: the stored thread configs; the config page
+// revision they last came from and the revision most recently rejected, which the retirement deletes; and the
+// retirement's marker.
 const CONFIG_STORAGE = "Configuration";
 const LAST_REVISION_KEY = "LastRevision";
 const LAST_REJECTED_REVISION_KEY = "LastRejectedRevision";
+const CONFIG_PAGE_RETIRED = "ConfigPageRetired";
 
-export type ConfigStoreRedis = RedisPort<"get" | "set">;
+/** The commands the configuration adapters queue on a Redis transaction. */
+export type ConfigTransaction = RedisTransactionPort<
+    "del" | "exec" | "expire" | "multi" | "set" | "unwatch" | "zAdd" | "zRemRangeByRank" | "zRemRangeByScore"
+>;
+
+export type ConfigStoreRedis = RedisPort<"get" | "set"> &
+    Readonly<{ watch: (key: string, ...others: readonly string[]) => Promise<ConfigTransaction> }>;
+
+/** Adds a change history entry on a transaction; the changes adapter supplies it, so the entry's layout stays there. */
+export type AddChangeInTransaction = (
+    transaction: RedisTransactionPort<"expire" | "zAdd" | "zRemRangeByRank" | "zRemRangeByScore">,
+    change: Change,
+) => Promise<void>;
 
 function parseStoredJson(stored: string): unknown {
     try {
@@ -21,10 +47,7 @@ function parseStoredJson(stored: string): unknown {
             throw error;
         }
 
-        throw new UnreadableConfigError(
-            `Stored configuration (Redis key "${CONFIG_STORAGE}") is not JSON: ${error.message}`,
-            { cause: error },
-        );
+        throw new UnreadableConfigError(`Stored configuration (Redis key "${CONFIG_STORAGE}") is not JSON.`);
     }
 }
 
@@ -44,13 +67,140 @@ async function readConfigs(redis: ConfigStoreRedis): Promise<readonly ThreadConf
     return stored === undefined ? undefined : parseStoredConfigs(stored);
 }
 
+function readList(stored: string | undefined): StoredList {
+    if (stored === undefined) {
+        return { kind: "absent" };
+    }
+
+    try {
+        return { kind: "readable", configs: parseStoredConfigs(stored) };
+    } catch (error: unknown) {
+        if (error instanceof UnreadableConfigError) {
+            return { kind: "unreadable", reason: error.message };
+        }
+
+        throw error;
+    }
+}
+
+function toListRead(stored: string | undefined): ListRead {
+    return { list: readList(stored), listFingerprint: fingerprint(stored ?? null) };
+}
+
+/** Writes the list and its entry on `transaction`; "conflict" when the watched list changed since it was read. */
+async function commitList(
+    transaction: ConfigTransaction,
+    write: Readonly<{ configs: readonly ThreadConfig[]; entry: ConfigSaveEntry; addChange: AddChangeInTransaction }>,
+): Promise<"committed" | "conflict"> {
+    await transaction.multi();
+    await transaction.set(CONFIG_STORAGE, JSON.stringify(write.configs));
+    await write.addChange(transaction, write.entry);
+    return await execOrConflict(transaction);
+}
+
+/**
+ * The stored thread configs as a list a change replaces in one transaction: read under a watch with the plain client
+ * (a command on the transaction client before multi() returns the client, not a value), then the list and its change
+ * history entry written together, or neither when anything wrote the list meanwhile.
+ */
+export function redisThreadConfigStore(
+    redis: ConfigStoreRedis,
+    addChange: AddChangeInTransaction,
+    guards: readonly string[] = [],
+): ThreadConfigStore {
+    return {
+        read: async (): Promise<ListRead> => toListRead(await redis.get(CONFIG_STORAGE)),
+        begin: async (): Promise<ListTransaction> => {
+            const transaction = await redis.watch(CONFIG_STORAGE, ...guards);
+            return {
+                ...toListRead(await redis.get(CONFIG_STORAGE)),
+                commit: async (
+                    configs: readonly ThreadConfig[],
+                    entry: ConfigSaveEntry,
+                ): Promise<"committed" | "conflict"> => await commitList(transaction, { configs, entry, addChange }),
+                abandon: async (): Promise<void> => {
+                    await transaction.unwatch();
+                },
+            };
+        },
+    };
+}
+
+function isOptionalString(value: unknown): value is string | undefined {
+    return value === undefined || typeof value === "string";
+}
+
+/** The retirement marker as stored; a value that is not one throws, so the retirement stops rather than guess. */
+function readMarker(stored: string | undefined): RetiredMarker | undefined {
+    if (stored === undefined) {
+        return undefined;
+    }
+
+    const value: unknown = JSON.parse(stored);
+    if (
+        typeof value === "object" &&
+        value !== null &&
+        "at" in value &&
+        typeof value.at === "string" &&
+        isOptionalString("revisionId" in value ? value.revisionId : undefined) &&
+        "noticeWritten" in value &&
+        typeof value.noticeWritten === "boolean" &&
+        "problemsAlerted" in value &&
+        typeof value.problemsAlerted === "boolean"
+    ) {
+        const revisionId = "revisionId" in value && typeof value.revisionId === "string" ? value.revisionId : undefined;
+        return {
+            at: new Date(value.at),
+            revisionId,
+            noticeWritten: value.noticeWritten,
+            problemsAlerted: value.problemsAlerted,
+        };
+    }
+
+    throw new TypeError(`The stored retirement marker (Redis key "${CONFIG_PAGE_RETIRED}") is not one.`);
+}
+
+function writeMarker(marker: RetiredMarker): string {
+    return JSON.stringify({ ...marker, at: marker.at.toISOString() });
+}
+
+/**
+ * Marks the config page retired, adds the move to the change history and deletes the config page's revision records, in
+ * one transaction; "already" when a marker is stored, or another invocation stores one meanwhile.
+ */
+async function markRetired(
+    redis: ConfigStoreRedis,
+    retirement: Readonly<{ marker: RetiredMarker; entry: MoveEntry; addChange: AddChangeInTransaction }>,
+): Promise<"already" | "marked"> {
+    const transaction = await redis.watch(CONFIG_PAGE_RETIRED);
+    if ((await redis.get(CONFIG_PAGE_RETIRED)) !== undefined) {
+        await transaction.unwatch();
+        return "already";
+    }
+
+    await transaction.multi();
+    await transaction.set(CONFIG_PAGE_RETIRED, writeMarker(retirement.marker));
+    await retirement.addChange(transaction, retirement.entry);
+    await transaction.del(LAST_REVISION_KEY, LAST_REJECTED_REVISION_KEY);
+    return (await execOrConflict(transaction)) === "committed" ? "marked" : "already";
+}
+
+/** The config page's retirement in the subreddit's Redis: a marker, written once with its change history entry. */
+export function redisRetirementRecord(redis: ConfigStoreRedis, addChange: AddChangeInTransaction): RetirementRecord {
+    return {
+        read: async (): Promise<RetiredMarker | undefined> => readMarker(await redis.get(CONFIG_PAGE_RETIRED)),
+        markRetired: async (marker: RetiredMarker, entry: MoveEntry): Promise<"already" | "marked"> =>
+            await markRetired(redis, { marker, entry, addChange }),
+        update: async (marker: RetiredMarker): Promise<void> => {
+            await redis.set(CONFIG_PAGE_RETIRED, writeMarker(marker));
+        },
+    };
+}
+
 /** The configuration module's state in the subreddit's Redis. */
 export function redisConfigStore(redis: ConfigStoreRedis): ConfigStore {
     return {
         readConfigs: async (): Promise<readonly ThreadConfig[] | undefined> => await readConfigs(redis),
-        writeConfigs: async (configs: readonly ThreadConfig[]): Promise<void> => {
-            await redis.set(CONFIG_STORAGE, JSON.stringify(configs));
-        },
         readAcceptedRevision: async (): Promise<string | undefined> => await redis.get(LAST_REVISION_KEY),
         writeAcceptedRevision: async (revisionId: string): Promise<void> => {
             await redis.set(LAST_REVISION_KEY, revisionId);

@@ -45,41 +45,51 @@ describe(redisLivePosts, (): void => {
     });
 
     it(
-        "forgets live posts, their unfinished handovers and the comment caps of the given posts",
+        "forgets live posts, their unfinished handovers and endings, and the comment caps and own text of the given posts",
         TEST_OPTIONS,
         async (): Promise<void> => {
-            expect.assertions(3);
+            expect.assertions(2);
 
             const { redis } = createFakeDevvitContext();
             await redisLivePosts(redis).forget(["alpha", "beta"], ["t3_alpha", "t3_beta"]);
 
-            expect(redis.hDel).toHaveBeenNthCalledWith(1, "StickyPostStore", ["alpha", "beta"]);
-            expect(redis.hDel).toHaveBeenNthCalledWith(2, "PendingHandovers", ["alpha", "beta"]);
+            expect(redis.hDel.mock.calls).toStrictEqual([
+                ["StickyPostStore", ["alpha", "beta"]],
+                ["PendingHandovers", ["alpha", "beta"]],
+                ["PendingEndings", ["alpha", "beta"]],
+                ["OwnText", ["t3_alpha", "t3_beta"]],
+            ]);
             expect(redis.del).toHaveBeenCalledExactlyOnceWith("CommentCap:t3_alpha", "CommentCap:t3_beta");
         },
     );
 
-    it("deletes no comment cap when no post is given", TEST_OPTIONS, async (): Promise<void> => {
+    it("deletes no comment cap or own text when no post is given", TEST_OPTIONS, async (): Promise<void> => {
         expect.assertions(2);
 
         const { redis } = createFakeDevvitContext();
         await redisLivePosts(redis).forget(["alpha"], []);
 
-        expect(redis.hDel).toHaveBeenCalledWith("StickyPostStore", ["alpha"]);
+        expect(redis.hDel.mock.calls).toStrictEqual([
+            ["StickyPostStore", ["alpha"]],
+            ["PendingHandovers", ["alpha"]],
+            ["PendingEndings", ["alpha"]],
+        ]);
         expect(redis.del).not.toHaveBeenCalled();
     });
 
-    it("stores a comment cap that expires after 28 days", TEST_OPTIONS, async (): Promise<void> => {
-        expect.assertions(1);
+    it(
+        "keeps a comment cap until retirement, including months longer than 28 days",
+        TEST_OPTIONS,
+        async (): Promise<void> => {
+            expect.assertions(1);
 
-        freezeTime("2026-04-21T10:00:00Z");
-        const { redis } = createFakeDevvitContext();
-        await redisLivePosts(redis).storeCommentCap("t3_alpha", 200);
+            freezeTime("2026-04-21T10:00:00Z");
+            const { redis } = createFakeDevvitContext();
+            await redisLivePosts(redis).storeCommentCap("t3_alpha", 200);
 
-        expect(redis.set).toHaveBeenCalledExactlyOnceWith("CommentCap:t3_alpha", "200", {
-            expiration: new Date("2026-05-19T10:00:00.000Z"),
-        });
-    });
+            expect(redis.set).toHaveBeenCalledExactlyOnceWith("CommentCap:t3_alpha", "200");
+        },
+    );
 });
 
 describe("redisLivePosts().getCommentCap", (): void => {
@@ -108,7 +118,7 @@ describe("redisLivePosts().getCommentCap", (): void => {
         redis.get.mockResolvedValue('"150"');
 
         await expect(redisLivePosts(redis).getCommentCap("t3_alpha")).rejects.toThrow(
-            new TypeError('Comment cap for post t3_alpha is not a number: "150"'),
+            new TypeError("Comment cap for post t3_alpha is not a number."),
         );
     });
 
@@ -144,12 +154,12 @@ describe("redisLivePosts() handovers", (): void => {
         const { redis } = createFakeDevvitContext();
         redis.hGetAll.mockResolvedValue({
             alpha: JSON.stringify({ newPostId: "t3_new" }),
-            beta: JSON.stringify({ newPostId: "t3_b2", oldPostId: "t3_b1", endNoteId: "t1_b" }),
+            beta: JSON.stringify({ newPostId: "t3_b2", oldPostId: "t3_b1", endNoteId: "t1_b", slot: 2 }),
         });
 
         await expect(redisLivePosts(redis).handovers()).resolves.toStrictEqual({
             alpha: { newPostId: "t3_new" },
-            beta: { newPostId: "t3_b2", oldPostId: "t3_b1", endNoteId: "t1_b" },
+            beta: { newPostId: "t3_b2", oldPostId: "t3_b1", endNoteId: "t1_b", slot: 2 },
         });
         expect(redis.hGetAll).toHaveBeenCalledExactlyOnceWith("PendingHandovers");
     });
@@ -170,7 +180,18 @@ describe("redisLivePosts() handovers", (): void => {
         redis.hGetAll.mockResolvedValue({ alpha: JSON.stringify({ newPostId: 5 }) });
 
         await expect(redisLivePosts(redis).handovers()).rejects.toThrow(
-            new TypeError('The stored handover of thread config alpha is not a handover: {"newPostId":5}'),
+            new TypeError("The stored handover of thread config alpha is not a handover."),
+        );
+    });
+
+    it("rejects a stored handover whose slot is not a number", TEST_OPTIONS, async (): Promise<void> => {
+        expect.assertions(1);
+
+        const { redis } = createFakeDevvitContext();
+        redis.hGetAll.mockResolvedValue({ alpha: JSON.stringify({ newPostId: "t3_new", slot: "1" }) });
+
+        await expect(redisLivePosts(redis).handovers()).rejects.toThrow(
+            new TypeError("The stored handover of thread config alpha is not a handover."),
         );
     });
 });

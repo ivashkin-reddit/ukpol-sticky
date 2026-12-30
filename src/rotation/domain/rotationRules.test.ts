@@ -176,22 +176,33 @@ describe(findRotationReason, (): void => {
 
         expect(findRotationReason(MORNING_POST, CAP_ONLY, Date.parse("2030-01-01T00:00:00Z"))).toBeUndefined();
     });
+
+    it("never finds a thread without a comment cap due at one", TEST_OPTIONS, (): void => {
+        expect.assertions(1);
+
+        const busyPost = { ...MORNING_POST, numberOfComments: 5000 };
+        const uncapped = { schedule: undefined, commentCap: undefined };
+
+        expect(findRotationReason(busyPost, uncapped, Date.parse("2026-04-21T06:00:00Z"))).toBeUndefined();
+    });
 });
 
 describe(refreshOrder, (): void => {
-    it("keeps enabled thread configs only, sticky first, otherwise in page order", TEST_OPTIONS, (): void => {
+    it("keeps the running thread configs only, pinned first, otherwise in page order", TEST_OPTIONS, (): void => {
         expect.assertions(1);
 
         const first = { ...CAP_ONLY_CONFIG, name: "first" };
-        const disabled = { ...CAP_ONLY_CONFIG, name: "disabled", enabled: false, sticky: true };
-        const sticky = { ...CAP_ONLY_CONFIG, name: "sticky", sticky: true };
-        const last = { ...CAP_ONLY_CONFIG, name: "last", sticky: null };
+        const disabled = { ...CAP_ONLY_CONFIG, name: "disabled", enabled: false };
+        const pinned = { ...CAP_ONLY_CONFIG, name: "pinned" };
+        const last = { ...CAP_ONLY_CONFIG, name: "last" };
+        const rules = {
+            isRunning: (config: ThreadConfig): boolean => config.enabled,
+            isPinned: (config: ThreadConfig): boolean => config.name === "pinned" || config.name === "disabled",
+        };
 
-        expect(refreshOrder([first, disabled, sticky, last]).map((config): string => config.name)).toStrictEqual([
-            "sticky",
-            "first",
-            "last",
-        ]);
+        expect(refreshOrder([first, disabled, pinned, last], rules).map((config): string => config.name)).toStrictEqual(
+            ["pinned", "first", "last"],
+        );
     });
 });
 

@@ -1,6 +1,6 @@
 import { addMinutes } from "date-fns";
 import type { RedisPort } from "../../platform/index.js";
-import type { AlertLatch } from "../index.js";
+import type { AlertLatch } from "../ports.js";
 
 // An unconfirmed claim lapses this long after it is taken, so an alert whose sender died before sending it is sent by
 // a later claimant. Sending a modmail takes seconds, far inside it.

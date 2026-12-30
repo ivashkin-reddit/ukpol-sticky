@@ -46,8 +46,6 @@ export const strictness = defineConfig({
         "one-var": "off",
         "sort-keys": "off",
         "no-ternary": "off",
-        // Platform: the `v` flag needs ES2024; Devvit's shared tsconfig and its esbuild bundle target ES2020.
-        "regexp/require-unicode-sets-regexp": "off",
 
         // typescript-eslint, stricter options.
         "@typescript-eslint/strict-boolean-expressions": [
@@ -148,11 +146,38 @@ export const strictness = defineConfig({
                 // WORKAROUND: Date parameters count as readonly
                 //   cause: Date is a mutable built-in (setHours and friends), so no Date parameter can be deeply
                 //     readonly.
-                //   blocked: the immutable replacement, Temporal, is not in Devvit's ES2020 runtime or its TypeScript
-                //     lib.
+                //   blocked: the immutable replacement, Temporal, is not in Node 22, the runtime @devvit/start builds
+                //     the server for, or in TypeScript's ES2024 lib.
                 //   fix: carry instants as Temporal.Instant instead of Date.
-                //   until: Devvit's runtime and tsconfig lib include Temporal.
-                allow: [{ from: "lib", name: "Date" }],
+                //   until: Devvit Web's server build targets a Node release with Temporal, and the tsconfig lib
+                //     includes it.
+                allow: [
+                    { from: "lib", name: "Date" },
+                    // WORKAROUND: Hono's Context parameters count as readonly
+                    //   cause: Hono hands each route handler a Context, a class whose methods read the request's
+                    //     one-shot body stream and build the response, so no Context parameter can be readonly.
+                    //   blocked: the handler signature is Hono's, and every Node HTTP layer (node:http included)
+                    //     hands handlers a mutable request object.
+                    //   fix: Hono types the handler context as deeply readonly, or the routes stop taking one; then
+                    //     delete this entry.
+                    //   until: the rule passes src/server without this entry.
+                    { from: "package", package: "hono", name: "Context" },
+                    // WORKAROUND: Devvit's form and UI response types count as readonly
+                    //   cause: Devvit types a form's fields, a group's fields and a select's options and value as
+                    //     mutable arrays (Form, FormField and FormFieldGroup in @devvit/shared-types;
+                    //     UiResponse, which carries a Form, in @devvit/shared), so no parameter of them can be deeply
+                    //     readonly.
+                    //   blocked: the types are Devvit's, and the UI route edge must hand Devvit a Form of exactly
+                    //     them; a readonly copy could not be handed back without a cast.
+                    //   fix: Devvit types forms and UI responses as readonly; then delete these entries.
+                    //   until: the rule passes src/ui/shared/shownText.ts and src/server/clientLayout.ts without them.
+                    {
+                        from: "package",
+                        package: "@devvit/shared-types",
+                        name: ["Form", "FormField", "FormFieldGroup"],
+                    },
+                    { from: "package", package: "@devvit/shared", name: "UiResponse" },
+                ],
                 checkParameterProperties: true,
                 ignoreInferredTypes: false,
                 treatMethodsAsReadonly: false,
@@ -171,7 +196,15 @@ export const strictness = defineConfig({
         "import-x/no-extraneous-dependencies": [
             "error",
             {
-                devDependencies: ["**/*.test.ts", "tests/**", "vitest.config.ts", "eslint.config.mjs", "eslint/**"],
+                devDependencies: [
+                    "**/*.test.ts",
+                    "tests/**",
+                    "vite.config.ts",
+                    "vitest.config.ts",
+                    "eslint.config.mjs",
+                    "eslint/**",
+                    "scripts/**",
+                ],
                 includeInternal: true,
                 includeTypes: true,
             },

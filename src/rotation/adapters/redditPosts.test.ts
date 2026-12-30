@@ -11,7 +11,6 @@ const POST = createFakePost({
     createdAt: new Date("2026-04-21T10:00:00Z"),
     id: "t3_alpha",
     numberOfComments: 0,
-    stickied: false,
 }).post;
 
 describe(redditPosts, (): void => {
@@ -21,43 +20,59 @@ describe(redditPosts, (): void => {
         const fakes = createFakeDevvitContext("ukpolitics");
         fakes.reddit.submitPost.mockResolvedValue(POST);
 
-        await expect(redditPosts(fakes.context).publish({ title: "Title", body: "Body" })).resolves.toBe(POST);
+        const result = await redditPosts(fakes.context).publish({ title: "Title", body: "Body" });
+
+        expect(result).not.toBe(POST);
+        expect(result).toMatchObject({
+            id: POST.id,
+            body: POST.body,
+            authorName: POST.authorName,
+            createdAt: POST.createdAt,
+        });
         expect(fakes.reddit.submitPost).toHaveBeenCalledExactlyOnceWith({
             title: "Title",
             text: "Body",
             subredditName: "ukpolitics",
         });
-        expect(fakes.reddit.getCurrentSubredditName).not.toHaveBeenCalled();
     });
 
-    it("publishes to the current subreddit when the context names none", TEST_OPTIONS, async (): Promise<void> => {
-        expect.assertions(2);
+    it(
+        "rejects a stored ID that is not a post's or a comment's before calling Reddit",
+        TEST_OPTIONS,
+        async (): Promise<void> => {
+            expect.assertions(3);
 
-        const fakes = createFakeDevvitContext();
-        fakes.reddit.submitPost.mockResolvedValue(POST);
+            const fakes = createFakeDevvitContext();
+            const posts = redditPosts(fakes.context);
 
-        await redditPosts(fakes.context).publish({ title: "Title", body: "Body" });
-
-        expect(fakes.reddit.getCurrentSubredditName).toHaveBeenCalledExactlyOnceWith();
-        expect(fakes.reddit.submitPost).toHaveBeenCalledExactlyOnceWith({
-            title: "Title",
-            text: "Body",
-            subredditName: "currentsub",
-        });
-    });
+            await expect(posts.get("t1_beta")).rejects.toThrow("Expected link id to start with t3_, got t1_beta");
+            await expect(posts.getComment("t3_alpha")).rejects.toThrow(
+                "Expected comment id to start with t1_, got t3_alpha",
+            );
+            expect(fakes.reddit.getPostById).not.toHaveBeenCalled();
+        },
+    );
 
     it("gets a post by its ID", TEST_OPTIONS, async (): Promise<void> => {
-        expect.assertions(2);
+        expect.assertions(3);
 
         const fakes = createFakeDevvitContext();
         fakes.reddit.getPostById.mockResolvedValue(POST);
 
-        await expect(redditPosts(fakes.context).get("t3_alpha")).resolves.toBe(POST);
+        const result = await redditPosts(fakes.context).get("t3_alpha");
+
+        expect(result).not.toBe(POST);
+        expect(result).toMatchObject({
+            id: POST.id,
+            body: POST.body,
+            authorName: POST.authorName,
+            createdAt: POST.createdAt,
+        });
         expect(fakes.reddit.getPostById).toHaveBeenCalledExactlyOnceWith("t3_alpha");
     });
 
     it("reads a comment by its ID", TEST_OPTIONS, async (): Promise<void> => {
-        expect.assertions(2);
+        expect.assertions(3);
 
         const fakes = createFakeDevvitContext();
         const { comment } = createFakePost({
@@ -65,11 +80,18 @@ describe(redditPosts, (): void => {
             createdAt: new Date("2026-04-21T10:00:00Z"),
             id: "t3_alpha",
             numberOfComments: 1,
-            stickied: false,
         });
         fakes.reddit.getCommentById.mockResolvedValue(comment);
 
-        await expect(redditPosts(fakes.context).getComment("t1_alpha")).resolves.toBe(comment);
+        const result = await redditPosts(fakes.context).getComment("t1_alpha");
+
+        expect(result).not.toBe(comment);
+        expect(result).toMatchObject({
+            id: comment.id,
+            body: comment.body,
+            authorName: comment.authorName,
+            createdAt: comment.createdAt,
+        });
         expect(fakes.reddit.getCommentById).toHaveBeenCalledExactlyOnceWith("t1_alpha");
     });
 });

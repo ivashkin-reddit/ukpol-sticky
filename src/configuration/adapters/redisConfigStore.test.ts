@@ -22,18 +22,6 @@ function redisStoring(stored: string | undefined): FakeRedis {
     return redis;
 }
 
-function syntaxErrorFrom(text: string): SyntaxError {
-    try {
-        JSON.parse(text);
-    } catch (error: unknown) {
-        if (error instanceof SyntaxError) {
-            return error;
-        }
-    }
-
-    throw new Error(`Expected JSON.parse to reject ${text}`);
-}
-
 describe("redisConfigStore().readConfigs", (): void => {
     it("reads undefined when nothing is stored", TEST_OPTIONS, async (): Promise<void> => {
         expect.assertions(2);
@@ -53,7 +41,7 @@ describe("redisConfigStore().readConfigs", (): void => {
     });
 
     it(
-        "rejects as unreadable, keeping the parse error as the cause, when the stored text is not JSON",
+        "rejects as unreadable, without exposing the original record, when the stored text is not JSON",
         TEST_OPTIONS,
         async (): Promise<void> => {
             expect.assertions(2);
@@ -61,11 +49,9 @@ describe("redisConfigStore().readConfigs", (): void => {
             const reading = redisConfigStore(redisStoring("{")).readConfigs();
 
             await expect(reading).rejects.toThrow(
-                new UnreadableConfigError(
-                    `Stored configuration (Redis key "Configuration") is not JSON: ${syntaxErrorFrom("{").message}`,
-                ),
+                new UnreadableConfigError(`Stored configuration (Redis key "Configuration") is not JSON.`),
             );
-            await expect(reading).rejects.toHaveProperty("cause", syntaxErrorFrom("{"));
+            await expect(reading).rejects.not.toHaveProperty("cause");
         },
     );
 
@@ -88,15 +74,6 @@ describe("redisConfigStore().readConfigs", (): void => {
 });
 
 describe(redisConfigStore, (): void => {
-    it("writes thread configs as JSON", TEST_OPTIONS, async (): Promise<void> => {
-        expect.assertions(1);
-
-        const redis = redisStoring(undefined);
-        await redisConfigStore(redis).writeConfigs([MINIMAL_CONFIG]);
-
-        expect(redis.set).toHaveBeenCalledExactlyOnceWith("Configuration", JSON.stringify([MINIMAL_CONFIG]));
-    });
-
     it("keeps the accepted revision under LastRevision", TEST_OPTIONS, async (): Promise<void> => {
         expect.assertions(3);
 

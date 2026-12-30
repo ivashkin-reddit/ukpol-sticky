@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { createFakeDevvitContext } from "../../../tests/support/fakeDevvitContext.js";
+import type { NextRefreshReason } from "../domain/refreshRules.js";
 import { redisRefreshStatus } from "./redisRefreshStatus.js";
 
 // Unit tests run in milliseconds; a second is far beyond any legitimate run.
@@ -8,95 +9,149 @@ const TEST_OPTIONS = { timeout: 1000 };
 const AT = new Date("2026-04-21T12:30:05.000Z");
 
 describe(redisRefreshStatus, (): void => {
-    it("records a success, clearing any earlier failure", TEST_OPTIONS, async (): Promise<void> => {
-        expect.assertions(2);
+    it(
+        "records a thread config's success under its own key, clearing any earlier failure",
+        TEST_OPTIONS,
+        async (): Promise<void> => {
+            expect.assertions(2);
 
-        const { redis } = createFakeDevvitContext();
-        await redisRefreshStatus(redis).recordSuccess(AT);
+            const { redis } = createFakeDevvitContext();
+            await redisRefreshStatus(redis).recordSuccess("daily-thread", AT);
 
-        expect(redis.hSet).toHaveBeenCalledExactlyOnceWith("RefreshStatus", {
-            lastRefreshAt: "2026-04-21T12:30:05.000Z",
-            lastRefreshOutcome: "succeeded",
-            lastSuccessAt: "2026-04-21T12:30:05.000Z",
-        });
-        expect(redis.hDel).toHaveBeenCalledExactlyOnceWith("RefreshStatus", ["lastRefreshFailure"]);
-    });
+            expect(redis.hSet).toHaveBeenCalledExactlyOnceWith("RefreshStatus:daily-thread", {
+                lastRefreshAt: "2026-04-21T12:30:05.000Z",
+                lastRefreshOutcome: "succeeded",
+                lastSuccessAt: "2026-04-21T12:30:05.000Z",
+            });
+            expect(redis.hDel).toHaveBeenCalledExactlyOnceWith("RefreshStatus:daily-thread", ["lastRefreshFailure"]);
+        },
+    );
 
     it("records a failure, keeping the last success", TEST_OPTIONS, async (): Promise<void> => {
         expect.assertions(1);
 
         const { redis } = createFakeDevvitContext();
-        await redisRefreshStatus(redis).recordFailure(AT, "Reddit is down");
+        await redisRefreshStatus(redis).recordFailure("daily-thread", AT, "Reddit is down");
 
-        expect(redis.hSet).toHaveBeenCalledExactlyOnceWith("RefreshStatus", {
+        expect(redis.hSet).toHaveBeenCalledExactlyOnceWith("RefreshStatus:daily-thread", {
             lastRefreshAt: "2026-04-21T12:30:05.000Z",
             lastRefreshOutcome: "failed",
             lastRefreshFailure: "Reddit is down",
         });
     });
 
-    it("records when the next refresh is due, or that none is scheduled", TEST_OPTIONS, async (): Promise<void> => {
-        expect.assertions(2);
+    it(
+        "records when the next refresh is due and why, or that none is scheduled",
+        TEST_OPTIONS,
+        async (): Promise<void> => {
+            expect.assertions(2);
 
-        const { redis } = createFakeDevvitContext();
-        const refreshStatus = redisRefreshStatus(redis);
-        await refreshStatus.recordNextRefresh(AT);
-        await refreshStatus.recordNextRefresh(undefined);
+            const { redis } = createFakeDevvitContext();
+            const refreshStatus = redisRefreshStatus(redis);
+            await refreshStatus.recordNextRefresh("daily-thread", { at: AT, reason: "to rotate it" });
+            await refreshStatus.recordNextRefresh("daily-thread", undefined);
 
-        expect(redis.hSet).toHaveBeenCalledExactlyOnceWith("RefreshStatus", {
-            nextRefreshAt: "2026-04-21T12:30:05.000Z",
-        });
-        expect(redis.hDel).toHaveBeenCalledExactlyOnceWith("RefreshStatus", ["nextRefreshAt"]);
-    });
-});
+            expect(redis.hSet).toHaveBeenCalledExactlyOnceWith("RefreshStatus:daily-thread", {
+                nextRefreshAt: "2026-04-21T12:30:05.000Z",
+                nextRefreshReason: "rotate",
+            });
+            expect(redis.hDel).toHaveBeenCalledExactlyOnceWith("RefreshStatus:daily-thread", [
+                "nextRefreshAt",
+                "nextRefreshReason",
+            ]);
+        },
+    );
 
-describe("redisRefreshStatus().read", (): void => {
-    it("reads an empty status before the first refresh", TEST_OPTIONS, async (): Promise<void> => {
-        expect.assertions(1);
+    it.for<readonly [NextRefreshReason, string]>([
+        ["to apply its stored thread config", "apply"],
+        ["to retry it after a failure", "retry"],
+        ["to publish its live post", "publish"],
+        ["to finish its handover", "handover"],
+        ["to rotate it", "rotate"],
+        ["to end it", "end"],
+        ["to finish its ending", "ending"],
+        ["requested", "requested"],
+    ])(
+        "stores the reason %s as the stable code %s, and reads it back",
+        TEST_OPTIONS,
+        async ([reason, code]: readonly [NextRefreshReason, string]): Promise<void> => {
+            expect.assertions(2);
 
-        const { redis } = createFakeDevvitContext();
+            const { redis } = createFakeDevvitContext();
+            const refreshStatus = redisRefreshStatus(redis);
+            await refreshStatus.recordNextRefresh("daily-thread", { at: AT, reason });
+            redis.hGetAll.mockResolvedValue({ nextRefreshAt: "2026-04-21T12:30:05.000Z", nextRefreshReason: code });
 
-        await expect(redisRefreshStatus(redis).read()).resolves.toStrictEqual({
-            lastRefresh: undefined,
-            lastSuccessAt: undefined,
-            nextRefreshAt: undefined,
-        });
-    });
+            expect(redis.hSet).toHaveBeenCalledExactlyOnceWith("RefreshStatus:daily-thread", {
+                nextRefreshAt: "2026-04-21T12:30:05.000Z",
+                nextRefreshReason: code,
+            });
+            await expect(refreshStatus.read(["daily-thread"])).resolves.toStrictEqual({
+                "daily-thread": {
+                    lastRefresh: undefined,
+                    lastSuccessAt: undefined,
+                    nextRefreshAt: AT,
+                    nextRefreshReason: reason,
+                },
+            });
+        },
+    );
 
-    it("reads a failed refresh with its failure", TEST_OPTIONS, async (): Promise<void> => {
-        expect.assertions(2);
+    it(
+        "reads each named thread config's status, an unrecorded one as empty, and a bad date or unknown reason as absent",
+        TEST_OPTIONS,
+        async (): Promise<void> => {
+            expect.assertions(1);
 
-        const { redis } = createFakeDevvitContext();
-        redis.hGetAll.mockResolvedValue({
-            lastRefreshAt: "2026-04-21T12:30:05.000Z",
-            lastRefreshOutcome: "failed",
-            lastRefreshFailure: "Reddit is down",
-            lastSuccessAt: "2026-04-20T12:30:05.000Z",
-            nextRefreshAt: "2026-04-21T12:30:05.000Z",
-        });
+            const { redis } = createFakeDevvitContext();
+            redis.hGetAll.mockImplementation(
+                async (key: string): Promise<Record<string, string>> =>
+                    await Promise.resolve(
+                        key === "RefreshStatus:daily-thread"
+                            ? {
+                                  lastRefreshAt: "2026-04-21T12:30:05.000Z",
+                                  lastRefreshOutcome: "failed",
+                                  lastRefreshFailure: "Reddit is down",
+                                  lastSuccessAt: "not a date",
+                                  nextRefreshAt: "2026-04-21T12:45:05.000Z",
+                                  nextRefreshReason: "no-such-code",
+                              }
+                            : {},
+                    ),
+            );
 
-        await expect(redisRefreshStatus(redis).read()).resolves.toStrictEqual({
-            lastRefresh: { at: AT, outcome: "failed", failure: "Reddit is down" },
-            lastSuccessAt: new Date("2026-04-20T12:30:05.000Z"),
-            nextRefreshAt: AT,
-        });
-        expect(redis.hGetAll).toHaveBeenCalledExactlyOnceWith("RefreshStatus");
-    });
+            await expect(redisRefreshStatus(redis).read(["daily-thread", "weekly-thread"])).resolves.toStrictEqual({
+                "daily-thread": {
+                    lastRefresh: { at: AT, outcome: "failed", failure: "Reddit is down" },
+                    lastSuccessAt: undefined,
+                    nextRefreshAt: new Date("2026-04-21T12:45:05.000Z"),
+                    nextRefreshReason: undefined,
+                },
+                "weekly-thread": {
+                    lastRefresh: undefined,
+                    lastSuccessAt: undefined,
+                    nextRefreshAt: undefined,
+                    nextRefreshReason: undefined,
+                },
+            });
+        },
+    );
 
-    it("ignores fields it cannot read", TEST_OPTIONS, async (): Promise<void> => {
-        expect.assertions(1);
+    it(
+        "forgets the named thread configs' status, and touches nothing for none",
+        TEST_OPTIONS,
+        async (): Promise<void> => {
+            expect.assertions(1);
 
-        const { redis } = createFakeDevvitContext();
-        redis.hGetAll.mockResolvedValue({
-            lastRefreshAt: "2026-04-21T12:30:05.000Z",
-            lastRefreshOutcome: "unknown",
-            nextRefreshAt: "not a date",
-        });
+            const { redis } = createFakeDevvitContext();
+            const refreshStatus = redisRefreshStatus(redis);
+            await refreshStatus.forget([]);
+            await refreshStatus.forget(["daily-thread", "weekly-thread"]);
 
-        await expect(redisRefreshStatus(redis).read()).resolves.toStrictEqual({
-            lastRefresh: undefined,
-            lastSuccessAt: undefined,
-            nextRefreshAt: undefined,
-        });
-    });
+            expect(redis.del).toHaveBeenCalledExactlyOnceWith(
+                "RefreshStatus:daily-thread",
+                "RefreshStatus:weekly-thread",
+            );
+        },
+    );
 });

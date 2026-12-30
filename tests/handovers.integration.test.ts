@@ -1,5 +1,6 @@
 import { describe, expect } from "vitest";
-import { rotationPorts } from "../src/composition.js";
+import { rotationPorts } from "../src/composition/ports.js";
+import { cleanDeleted } from "../src/rotation/index.js";
 import { HARNESS_CONTEXT } from "./support/devvitHarness.js";
 import { it as devvitIt } from "./support/devvitTest.js";
 
@@ -7,6 +8,25 @@ import { it as devvitIt } from "./support/devvitTest.js";
 const TEST_OPTIONS = { timeout: 5000 };
 
 describe("unfinished handovers on Devvit's Redis", (): void => {
+    devvitIt(
+        "preserves a recorded successor when the old post disappears before the mapping changes",
+        TEST_OPTIONS,
+        async (): Promise<void> => {
+            expect.assertions(3);
+
+            const ports = rotationPorts(HARNESS_CONTEXT);
+            const { livePosts } = ports;
+            await livePosts.set("alpha", "t3_old");
+            await livePosts.saveHandover("alpha", { newPostId: "t3_new", oldPostId: "t3_old", slot: 2 });
+            await cleanDeleted("t3_old", ports);
+            await cleanDeleted("t3_old", ports);
+
+            await expect(livePosts.handovers()).resolves.toStrictEqual({ alpha: { newPostId: "t3_new", slot: 2 } });
+            await expect(livePosts.get("alpha")).resolves.toBeUndefined();
+            await expect(ports.journal.all()).resolves.toStrictEqual({});
+        },
+    );
+
     devvitIt(
         "are read back as saved, and name their thread configs among those with live state",
         TEST_OPTIONS,

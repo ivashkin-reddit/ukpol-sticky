@@ -1,15 +1,73 @@
 {
   "$schema": "https://developers.reddit.com/schema/config-file.v1.json",
   "name": "ukpol-megabot",
-  "blocks": {
-    "entry": "src/main.ts",
-    "triggers": ["onModAction", "onCommentCreate", "onPostDelete", "onAppInstall", "onAppUpgrade"]
+  "server": { "dir": "dist/server", "entry": "index.cjs" },
+  "triggers": {
+    "onCommentCreate": "/internal/triggers/comment-create",
+    "onCommentDelete": "/internal/triggers/comment-delete",
+    "onPostDelete": "/internal/triggers/post-delete",
+    "onAppInstall": "/internal/triggers/app-install",
+    "onAppUpgrade": "/internal/triggers/app-upgrade"
+  },
+  "scheduler": {
+    "tasks": {
+      "RefreshStickyPosts": "/internal/jobs/refresh",
+      "RefreshCheck": "/internal/jobs/refresh-check",
+      "WriteBackupPage": "/internal/jobs/backup-page"
+    }
+  },
+  "menu": {
+    "items": [
+      {
+        "label": "Sticky Manager status",
+        "description": "Managed threads, refreshes and the backup",
+        "forUserType": "moderator",
+        "location": "subreddit",
+        "endpoint": "/internal/menu/status"
+      },
+      {
+        "label": "Sticky Manager threads",
+        "description": "Edit, add and import managed threads",
+        "forUserType": "moderator",
+        "location": "subreddit",
+        "endpoint": "/internal/menu/threads"
+      },
+      {
+        "label": "Sticky Manager help",
+        "description": "How Sticky Manager works, topic by topic",
+        "forUserType": "moderator",
+        "location": "subreddit",
+        "endpoint": "/internal/menu/help"
+      },
+      {
+        "label": "Pin to slot",
+        "description": "Pin this post into a chosen highlight slot",
+        "forUserType": "moderator",
+        "location": "post",
+        "endpoint": "/internal/menu/pin"
+      }
+    ]
+  },
+  "forms": {
+    "statusForm": "/internal/forms/status",
+    "pinForm": "/internal/forms/pin",
+    "helpForm": "/internal/forms/help",
+    "threadsForm": "/internal/forms/threads",
+    "threadForm": "/internal/forms/thread",
+    "threadTextForm": "/internal/forms/thread-text",
+    "livePostTextForm": "/internal/forms/live-post-text",
+    "deleteThreadForm": "/internal/forms/delete-thread",
+    "endNowForm": "/internal/forms/end-now",
+    "rotateNowForm": "/internal/forms/rotate-now",
+    "addThreadForm": "/internal/forms/add-thread",
+    "importForm": "/internal/forms/import",
+    "importSummaryForm": "/internal/forms/import-summary"
   },
   "permissions": {
+    "http": { "enable": false },
     "redis": true,
-    "reddit": {
-      "enable": true,
-      "scope": "moderator"
-    }
-  }
+    "reddit": { "enable": true, "scope": "user" }
+  },
+  "scripts": { "build": "vite build", "dev": "vite build --watch" },
+  "dev": { "subreddit": "ukpol_megabot_dev" }
 }

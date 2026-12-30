@@ -1,0 +1,85 @@
+# Disposable test subreddit only. Import replaces ALL saved thread configs.
+# On an empty installation this starts seven posts and requests three pins.
+# Leave unrelated posts and active soak installations alone. All times are UTC.
+name: test-daily
+enabled: true
+title: "TEST Daily chat - {{date dd/MM/yyyy}}"
+frequency: daily
+postTime: "07:00"
+slot: 1
+maxComments: 50
+body: "Check the date, slot 1 and the handover after 07:00 UTC."
+endNote: "Please continue in {{new post}}."
+lockOnRefresh: true
+---
+name: test-weekly
+enabled: true
+title: "TEST Sunday questions"
+frequency: sundays
+postTime: "08:00"
+slot: 2
+maxComments: 50
+body: "Check Sunday rotation, slot 2 and the following Sunday in Status."
+endNote: "Next discussion: {{new post}}."
+lockOnRefresh: true
+---
+name: test-month-end
+enabled: true
+title: "TEST Month end - {{date MMMM yyyy}}"
+frequency: monthly
+monthly: "31"
+postTime: "09:00"
+slot: 3
+maxComments: 2
+body: "Two comments rotate early. Check that the next month-end date stays in place."
+endNote: "Next month-end thread: {{new post}}."
+lockOnRefresh: true
+---
+name: test-last-sunday
+enabled: true
+title: "TEST Last Sunday of the month"
+frequency: monthly
+monthly: last-sunday
+postTime: "10:00"
+maxComments: 50
+body: "Check the last Sunday date. This thread stays unpinned."
+---
+name: test-cap
+enabled: true
+title: "TEST Two-comment rotation"
+maxComments: 2
+body: "Add two ordinary comments. Expect one replacement, a locked old post and a link."
+endNote: "This thread reached its cap. Continue in {{new post}}."
+lockOnRefresh: true
+---
+name: test-sunset
+enabled: true
+sunset: true
+title: "TEST Sunset at two comments"
+maxComments: 2
+body: "Add two ordinary comments. Expect a final note and no replacement."
+finalNote: "Sunset reached. This discussion has ended."
+lockOnRefresh: true
+---
+name: test-one-off
+enabled: true
+title: "TEST One-hour event"
+frequency: one-off
+ageLimit: 1
+body: "Expect a final note after one hour and no replacement."
+finalNote: "This event has finished."
+lockOnRefresh: true
+---
+name: test-paused
+enabled: false
+title: "TEST Paused control"
+maxComments: 2
+body: "No post or refresh until a moderator resumes this thread."
+---
+name: test-ended
+enabled: false
+ended: true
+title: "TEST Ended control"
+frequency: one-off
+maxComments: 2
+body: "Expect no post after the initial check. Use Start again to restart."
