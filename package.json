@@ -12,6 +12,7 @@
     "test": "npm run test:unit",
     "test:unit": "vitest --run src",
     "test:integration": "vitest --run tests",
+    "test:rehearsal": "vitest --run tests/rotationRehearsal.integration.test.ts",
     "build": "vite build",
     "check:bundle": "node scripts/checkServerBundle.mjs"
   },
