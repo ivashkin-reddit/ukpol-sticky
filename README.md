@@ -148,7 +148,8 @@ A backup covers settings and templates. It can’t undo a post, restore a commen
 2. Under **Source**, pick one of the last 25 backup revisions or paste a complete YAML list. For a single mistake, consider editing that thread directly so you keep unrelated changes.
 3. Press **Show what would change**. Check the additions, changed fields, monthly rules, pauses, resumes, restarts and deletions. Starting an ended thread again creates a new post. Nothing has been saved yet.
 4. **Check every deletion.** A missing name removes that thread from management. An old revision also rolls back other mods’ later edits. Keep a copy of the current backup if you might need it.
-5. Choose **Replace all thread configs** and press **Continue** only when the whole list is right. If the source or stored list changed, review the new preview. If the settings already match on a repeat submission, the app leaves them alone. Check **Status** afterwards.
+5. Choose **Replace all thread configs** and press **Continue** only when the whole list is right. If the source or stored list changed, review the new preview. If the settings already match on a repeat submission, the app leaves them alone.
+6. Reload **Status**. If several threads are starting, give them time to publish and check the order in **Community highlights**. To move a post, use [Pin to slot](#pin-to-slot). You don’t need to import the list again.
 
 If stored settings are unreadable, choose a known-good backup with at least one thread. Blank or comment-only YAML can’t repair them. Installation alone never restores or publishes threads. If settings are missing and a Sticky Manager backup exists, open **Sticky Manager threads** and choose a revision or paste corrected YAML.
 
@@ -268,9 +269,11 @@ Reddit displays up to six community highlights. Slots 1 and 2 also appear as the
 - **For one post**, open its mod menu and choose **Pin to slot**. Choose a slot and a label (Megathread, Announcement, Event or None), then **Save**. Choose **Not pinned** to unpin it. Positions are consecutive, so you can’t leave empty slots.
 - **For every rotation**, set **Pin** on the thread. A fixed slot takes effect on the running post when the change is applied and again on each rotation. A manual move can last until rotation. **Same slot as the last live post** follows the previous position where possible. Automatic pins use the Megathread label.
 
-When several threads need the highlights at once, Sticky Manager moves one pin at a time. It queues another check within 15 seconds for each waiting thread. Reddit may take longer to run it. After an import, reload **Status** before trying again. If **Pin to slot** or **Rotate now** says the highlights are changing, reopen the action in a minute and check the current posts before trying again.
+When several threads need the highlights at once, Sticky Manager moves one pin at a time. It queues another check within 15 seconds for each waiting thread. Reddit may take longer to run it. If **Pin to slot** or **Rotate now** says the highlights are changing, reopen the action in a minute and check the current posts before trying again.
 
-When all slots are full, **To make room** names the post that would lose its pin. Confirm the displacement or keep that post pinned and cancel the new pin. The app checks again before pinning. If a different post would lose its place, review the new choice before confirming. If all six slots belong to other posts, automatic placement waits and sends one alert. Free a slot and let the app retry with the same post. A simultaneous change on Reddit can still displace a highlight.
+**Other pins can shift a post.** A weekly thread set to slot 2 can slide to slot 4 if two other posts move ahead of it. It then drops out of the two stickies on old Reddit. Once the moves finish, use **Pin to slot** to put it back or wait for its next rotation.
+
+When all slots are full, **To make room** names the post that would lose its pin. Confirm the displacement or keep that post pinned and cancel the new pin. The app checks again before pinning. If a different post would lose its place, review the new choice before confirming. If all six slots belong to other posts, the app keeps the new post and sends one alert. Free a slot and check **Status** for the next retry, normally about 15 minutes after the failed attempt. The app reuses the same post. A simultaneous change on Reddit can still displace a highlight.
 
 ## Moderator alerts
 
