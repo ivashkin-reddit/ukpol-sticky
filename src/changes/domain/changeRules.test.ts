@@ -86,14 +86,26 @@ describe(keptTitle, (): void => {
 });
 
 describe(lastChangeOf, (): void => {
+    it("does not attribute a conflict to an expired change before the next hourly trim", TEST_OPTIONS, (): void => {
+        expect.assertions(2);
+
+        const oldest = { ...THREAD_ENTRY, at: oldestKept(NOW) };
+        const before = { ...THREAD_ENTRY, at: new Date(oldest.at.getTime() - 1) };
+
+        expect(lastChangeOf("regular-mt", [oldest], NOW)).toStrictEqual(oldest);
+        expect(lastChangeOf("regular-mt", [before], NOW)).toBeUndefined();
+    });
+
     it("finds the newest entry naming the thread config, whatever its kind", TEST_OPTIONS, (): void => {
         expect.assertions(3);
 
         const changes = [OWN_TEXT_ENTRY, THREAD_ENTRY, REPLACE_ENTRY, MOVE_ENTRY];
 
-        expect(lastChangeOf("regular-mt", changes)).toStrictEqual(OWN_TEXT_ENTRY);
-        expect(lastChangeOf("regular-mt", [THREAD_ENTRY, REPLACE_ENTRY])).toStrictEqual(REPLACE_ENTRY);
-        expect(lastChangeOf("unnamed-mt", changes)).toBeUndefined();
+        expect(lastChangeOf("regular-mt", changes, OWN_TEXT_ENTRY.at)).toStrictEqual(OWN_TEXT_ENTRY);
+        expect(lastChangeOf("regular-mt", [THREAD_ENTRY, REPLACE_ENTRY], OWN_TEXT_ENTRY.at)).toStrictEqual(
+            REPLACE_ENTRY,
+        );
+        expect(lastChangeOf("unnamed-mt", changes, OWN_TEXT_ENTRY.at)).toBeUndefined();
     });
 
     it.for(["wc-01", "regular-mt", "old-mt", "quiet-mt", "back-mt"])(
@@ -102,7 +114,9 @@ describe(lastChangeOf, (): void => {
         (configName: string): void => {
             expect.assertions(1);
 
-            expect(lastChangeOf(configName, [REPLACE_ENTRY, MOVE_ENTRY, changeAt(NOW)])).toStrictEqual(REPLACE_ENTRY);
+            expect(
+                lastChangeOf(configName, [REPLACE_ENTRY, MOVE_ENTRY, changeAt(NOW)], OWN_TEXT_ENTRY.at),
+            ).toStrictEqual(REPLACE_ENTRY);
         },
     );
 });

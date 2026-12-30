@@ -180,7 +180,7 @@ export function bindThreads(context: DevvitContext): ThreadsContext {
         conflict: async (name, current): ReturnType<Management["conflict"]> => ({
             kind: "conflict",
             current,
-            lastChange: lastChangeOf(name, await configuration.changeHistory.all()),
+            lastChange: lastChangeOf(name, await configuration.changeHistory.all(), configuration.now()),
         }),
         preview: bind(preview, previewReads(rotation)),
         live: bind(readLivePost, textReads(rotation)),

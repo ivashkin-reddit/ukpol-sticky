@@ -98,6 +98,7 @@ describe(refreshThreadConfig, (): void => {
     it("leaves a live post's own text, and still renews its comment cap", TEST_OPTIONS, async (): Promise<void> => {
         expect.assertions(4);
 
+        freezeTime("2026-04-21T10:00:00Z");
         const logSpy = silenceConsole("log");
         const fakes = createFakeRotationPorts([{ ...STICKY_CONFIG, body: "New body" }]);
         fakes.livePosts.get.mockResolvedValue("t3_live");

@@ -8,6 +8,7 @@ import type { Handover, OwnTextRecord, RefreshStatus } from "../../ports.js";
 import { pendingRunTimesOf, readRecovery } from "../readPublicationWindow.js";
 import { inRefreshOrder } from "../threadConfigOrder.js";
 import { hasDueTime } from "../triggers.js";
+import { visibleOwnText } from "../visibleOwnText.js";
 import type { HourlyCheckStatus, StatusPorts, StatusSnapshot } from "./statusSnapshot.js";
 import { takeSnapshot } from "./statusSnapshot.js";
 
@@ -200,7 +201,7 @@ async function readThread(config: ThreadConfig, snapshot: StatusSnapshot, ports:
             ? { monthlySchedule: { rule: config.monthly, time: config.postTime } }
             : {}),
         pin: getPin(config),
-        ownText,
+        ownText: visibleOwnText(ownText, snapshot.now),
         ...facts,
         ...(await attentionOf(config, facts, { snapshot, ports })),
     };

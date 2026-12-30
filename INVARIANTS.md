@@ -208,13 +208,18 @@ A managed thread’s lock comes before the installation’s `HighlightLock`. Hol
 
 Under the thread lock, verify both the live post ID and the text the moderator opened. Record the own-text marker before asking Reddit to edit. If Reddit refuses, reinstate the previous marker or remove the new one. Add history after acceptance. When a moderator explicitly replaces own text with a new body, drop the marker before requesting the refresh.
 
+An edit exactly 30 days old still shows the editor. After that, omit the name from forms and new refresh logs even if storage cleanup is late. If Reddit refuses a replacement, recheck the deadline before restoring the marker.
+
 The hourly check reads the edit markers by post ID. A handover can leave the outgoing marker behind after the replacement becomes live. Once an edit is older than 30 days, re-read it under the thread lock and clear only the editor’s name. Preserve the marker and edit time. If the thread is busy, try again on the next check. A delivered deletion removes that post’s marker even if the live mapping has moved.
 
-**Implementation** · [ownText.ts](src/rotation/application/management/ownText.ts) · [redisLivePosts.ts](src/rotation/adapters/redisLivePosts.ts) · [historyMaintenance.ts](src/rotation/application/cleanup/historyMaintenance.ts)
+**Implementation** · [ownText.ts](src/rotation/application/management/ownText.ts) · [visibleOwnText.ts](src/rotation/application/visibleOwnText.ts) · [redisLivePosts.ts](src/rotation/adapters/redisLivePosts.ts) · [historyMaintenance.ts](src/rotation/application/cleanup/historyMaintenance.ts)
 
 <details>
 <summary>Evidence and regression tests</summary>
 
+- [ownTextRetention.integration.test.ts](tests/ownTextRetention.integration.test.ts): "hides an expired editor in Status and Threads even when the thread lock delays cleanup"
+- [ownTextRetention.integration.test.ts](tests/ownTextRetention.integration.test.ts): "a refresh before hourly cleanup protects the edit without logging its expired editor"
+- [ownText.test.ts](src/rotation/application/management/ownText.test.ts): "restores edit protection without an expired name after a refused replacement"
 - [ownTextRetention.integration.test.ts](tests/ownTextRetention.integration.test.ts): "expires both editor names during a stalled handover without losing edit protection"
 - [ownTextRetention.integration.test.ts](tests/ownTextRetention.integration.test.ts): "removes a deleted post's detached edit marker without touching its successor"
 - [ownTextRetention.integration.test.ts](tests/ownTextRetention.integration.test.ts): "retries detached attribution on the next idle check after lock contention"
@@ -557,7 +562,7 @@ On a replay, compare the intended effect with current state. Recognise a complet
 
 ### Deleting a post removes its title from change history
 
-Change history reads at most 50 entries from the past 30 days. Both a new write and the hourly check trim the sorted set. Failed deletion cleanup queues only IDs. A deleted note cannot be resubmitted to finish an interrupted retirement. Text edits record lengths. Pin changes can include titles, including a displaced post’s title.
+Status and conflict notices use at most the latest 50 changes from the past 30 days, even between hourly checks. Both a new write and the hourly check trim the sorted set. Failed deletion cleanup queues only IDs. A deleted note cannot be resubmitted to finish an interrupted retirement. Text edits record lengths. Pin changes can include titles, including a displaced post’s title.
 
 Keep a fallback expiry on `ChangeHistory` and `PendingDeletionIds` so an inactive installation can clear them even if hourly delivery stops. Add each new entry and its set’s expiry in one transaction. Allow one second beyond 30 days because Redis expiry takes whole seconds and the cutoff is inclusive. Continue pruning individual entries by score. In the hourly check, give a persistent set from an older build only the time left for its newest member. Watch the set and leave a newer writer’s deadline alone. During title cleanup, add the redacted copies before removing the originals so the set keeps its expiry even with a single entry.
 
@@ -575,6 +580,7 @@ Use the thread name and ID for a known app post. Capture the thread name for eac
 - [historyExpiry.integration.test.ts](tests/historyExpiry.integration.test.ts): "a new change and retry survive the previous deadline"
 - [historyExpiry.integration.test.ts](tests/historyExpiry.integration.test.ts): "pruning older stores sets the deadline from the newest member without renewing it"
 - [redisChangeHistory.test.ts](src/changes/adapters/redisChangeHistory.test.ts): "does not reapply a stale deadline after a concurrent add aborts EXEC"
+- [ownTextRetention.integration.test.ts](tests/ownTextRetention.integration.test.ts): "does not name an expired editor in a settings conflict before pruning"
 - [redisChangeHistory.test.ts](src/changes/adapters/redisChangeHistory.test.ts): "adds the change scored by its time, then drops changes past 30 days and beyond the last 50"
 - [forgetDeletedPost.integration.test.ts](tests/forgetDeletedPost.integration.test.ts): "forgets a deleted live post and its comment cap, keeping the others"
 - [forgetDeletedPost.integration.test.ts](tests/forgetDeletedPost.integration.test.ts): "removes a displaced post's title from storage while keeping the moderator action and the other post"

@@ -3,6 +3,7 @@ import type { Change, OwnTextEntry } from "../../../changes/index.js";
 import { fingerprint } from "../../../configuration/index.js";
 import { failureKind } from "../../../diagnostics/index.js";
 import type { ManagedPost, OwnTextRecord, RotationPorts } from "../../ports.js";
+import { visibleOwnText } from "../visibleOwnText.js";
 
 // A live post's own text: a moderator's text for one live post, set holding the thread config's lock so it never
 // lands mid-rotation, recorded before the post is edited so no refresh can undo it, and kept until the post rotates.
@@ -39,6 +40,7 @@ export type OwnTextOutcome =
 /** Keep the Reddit post beside the view so a save edits the very post it checked under the lock. */
 type PostText = Pick<ManagedPost, "id" | "title" | "body" | "numberOfComments">;
 interface TextReader<Post extends PostText> {
+    readonly now: RotationPorts["now"];
     readonly livePosts: Pick<RotationPorts["livePosts"], "get" | "getOwnText">;
     readonly posts: Readonly<{ get: (postId: string) => Promise<Post> }>;
 }
@@ -62,7 +64,7 @@ async function readEditablePost<Post extends PostText>(
         title: post.title,
         body: post.body ?? "",
         numberOfComments: post.numberOfComments,
-        ownText,
+        ownText: visibleOwnText(ownText, new Date(ports.now())),
     };
     return { post, view };
 }
@@ -83,10 +85,12 @@ async function editPost(request: OwnTextRequest, editable: EditablePost, ports: 
             `Reddit refused u/${request.moderator}'s text for live post ${post.id} of thread config ${request.configName}:`,
             failureKind(error),
         );
-        if (view.ownText === undefined) {
+        // The name can expire while Reddit considers the edit.
+        const previous = visibleOwnText(view.ownText, new Date(ports.now()));
+        if (previous === undefined) {
             await ports.livePosts.forgetOwnText(post.id);
         } else {
-            await ports.livePosts.setOwnText(post.id, view.ownText);
+            await ports.livePosts.setOwnText(post.id, previous);
         }
 
         return false;
@@ -143,7 +147,7 @@ async function setHoldingLock(request: OwnTextRequest, ports: OwnTextPorts): Pro
         : {
               kind: "changed",
               livePost,
-              lastChange: lastChangeOf(request.configName, await ports.changeHistory.all()),
+              lastChange: lastChangeOf(request.configName, await ports.changeHistory.all(), new Date(ports.now())),
           };
 }
 

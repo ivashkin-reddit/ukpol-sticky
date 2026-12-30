@@ -6,6 +6,7 @@ import { findDueAction } from "../../domain/rotationRules.js";
 import type { RotationReason } from "../../domain/rotationRules.js";
 import type { Handover, ManagedComment, ManagedPost, RotationPorts } from "../../ports.js";
 import { triggersOf } from "../triggers.js";
+import { visibleOwnText } from "../visibleOwnText.js";
 import { endLivePost, endOnItsOwn, finishRecordedEnding } from "./ending.js";
 import { applyPinChange, placeLivePost, recoverHandoverPin, releaseOldPin, replacementSlot } from "./livePostPins.js";
 import { finishRecheck, guardPublication } from "./publicationWindow.js";
@@ -184,7 +185,7 @@ function describeRotationReason(reason: RotationReason): string {
  * renewed, and its place in the highlights when its thread config's pin setting changed.
  */
 async function updateLivePost(post: ManagedPost, config: ThreadConfig, ports: PublishPorts): Promise<ThreadOutcome> {
-    const ownText = await ports.livePosts.getOwnText(post.id);
+    const ownText = visibleOwnText(await ports.livePosts.getOwnText(post.id), new Date(ports.now()));
     const bodyChanged = ownText === undefined && post.body?.trim() !== config.body.trim();
     if (bodyChanged) {
         console.log(`Updating the body of live post ${post.id} for thread config ${config.name}.`);

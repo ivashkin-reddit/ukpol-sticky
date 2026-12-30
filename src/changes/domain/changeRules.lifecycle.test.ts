@@ -47,6 +47,6 @@ describe("lastChangeOf and Rotate now", (): void => {
             published: { id: "t3_new", title: "New" },
         };
 
-        expect(lastChangeOf("regular-mt", [rotated])).toBeUndefined();
+        expect(lastChangeOf("regular-mt", [rotated], rotated.at)).toBeUndefined();
     });
 });

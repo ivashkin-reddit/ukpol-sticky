@@ -71,6 +71,7 @@ export function linkReads(ports: RotationPorts): Link {
 type TextRead = Parameters<typeof readLivePost>[1];
 export function textReads(ports: RotationPorts): TextRead {
     return {
+        now: ports.now,
         livePosts: { get: ports.livePosts.get, getOwnText: ports.livePosts.getOwnText },
         posts: {
             get: async (key: string): ReturnType<TextRead["posts"]["get"]> => {

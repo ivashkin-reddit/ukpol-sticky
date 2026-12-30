@@ -249,7 +249,8 @@ export function describeThreadLine(config: ThreadConfig): string {
 
 /** Who set a live post's own text, and when. */
 export function describeOwnText(record: OwnTextRecord): string {
-    return `has its own text (u/${record.moderator}, ${formatUtc(record.at)})`;
+    const by = record.moderator === "" ? "set " : `u/${record.moderator}, `;
+    return `has its own text (${by}${formatUtc(record.at)})`;
 }
 
 /** What the thread form's first line says of each lifecycle, with a live post and without one. */

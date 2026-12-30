@@ -76,7 +76,7 @@ const TEXT: HelpTopic = {
     paragraphs: [
         "Body: the text of the live post now and of every later post, up to 40,000 characters. A saved body reaches the live post within seconds.",
         "End note: up to 10,000 characters, posted as a pinned comment on each live post as it rotates. {{new post}} in it becomes a link to the new live post. Final note: pinned on the live post when the thread ends, instead.",
-        "One live post's own text: on the thread's form, Save, then open this live post's text form changes the current live post only, exactly as written ({{date …}} is not filled in). Refreshes keep it until the post rotates; the next post takes the body again. If the body then changes, the text form asks whether the new body replaces the own text now, or waits for the next rotation.",
+        "One live post's own text: on the thread's form, Save, then open this live post's text form changes the current live post only, exactly as written ({{date …}} is not filled in). Refreshes keep your edit until rotation. After 30 days the edit time stays visible without your username. If you change the body, choose whether to apply it now or at the next rotation.",
     ],
     guideSection: "A thread's text",
 };

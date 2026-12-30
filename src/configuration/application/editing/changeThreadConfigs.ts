@@ -95,7 +95,7 @@ async function checkThreadExpectation(
     return {
         kind: "conflict",
         current,
-        lastChange: lastChangeOf(expected.configName, await ports.changeHistory.all()),
+        lastChange: lastChangeOf(expected.configName, await ports.changeHistory.all(), ports.now()),
     };
 }
 

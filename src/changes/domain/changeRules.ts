@@ -186,10 +186,10 @@ function namesThreadConfig(change: Change, configName: string): boolean {
 }
 
 /** The newest change naming the thread config, for "who changed it since you opened it"; undefined when none is kept. */
-export function lastChangeOf(configName: string, changes: readonly Change[]): Change | undefined {
-    return changes
-        .filter((change: Change): boolean => namesThreadConfig(change, configName))
-        .toSorted((first: Change, second: Change): number => second.at.getTime() - first.at.getTime())[0];
+export function lastChangeOf(configName: string, changes: readonly Change[], now: Date): Change | undefined {
+    return latestKept(changes, now, KEPT_CHANGES).find((change: Change): boolean =>
+        namesThreadConfig(change, configName),
+    );
 }
 
 /** A replacement's groups in one line, leaving out empty ones: "added a, b; deleted c"; empty when it changed none. */

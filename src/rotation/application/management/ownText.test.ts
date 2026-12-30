@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { THREAD_ENTRY } from "../../../../tests/support/changeFixtures.js";
 import { freezeTime } from "../../../../tests/support/fakeClock.js";
 import { createFakePost } from "../../../../tests/support/fakePosts.js";
@@ -122,6 +122,7 @@ describe(setOwnText, (): void => {
     it("keeps the previous own text when Reddit refuses its replacement", TEST_OPTIONS, async (): Promise<void> => {
         expect.assertions(4);
 
+        freezeTime(NOW);
         silenceConsole("error");
         const { fakes, post } = fakesWithLivePost();
         const previous = { configName: DAILY_CONFIG.name, moderator: "earlier_mod", at: new Date(NOW) };
@@ -133,6 +134,27 @@ describe(setOwnText, (): void => {
         expect(fakes.changeHistory.add).not.toHaveBeenCalled();
         expect(fakes.threadLocks.unlock).toHaveBeenCalledExactlyOnceWith(DAILY_CONFIG.name);
     });
+
+    it(
+        "restores edit protection without an expired name after a refused replacement",
+        TEST_OPTIONS,
+        async (): Promise<void> => {
+            expect.assertions(2);
+
+            freezeTime("2026-12-15T10:02:00Z");
+            silenceConsole("error");
+            const { fakes, post } = fakesWithLivePost();
+            const previous = { configName: DAILY_CONFIG.name, moderator: "earlier_mod", at: new Date(NOW) };
+            await fakes.livePosts.setOwnText("t3_live", previous);
+            post.edit.mockImplementation(async (): Promise<never> => {
+                vi.setSystemTime(new Date("2026-12-15T10:02:00.001Z"));
+                return await Promise.reject(new Error("Reddit refused"));
+            });
+
+            await expect(setOwnText(REQUEST, fakes.ports)).resolves.toStrictEqual({ kind: "failed" });
+            await expect(fakes.livePosts.getOwnText("t3_live")).resolves.toStrictEqual({ ...previous, moderator: "" });
+        },
+    );
 
     it("refuses, writing nothing, while a refresh holds the thread's lock", TEST_OPTIONS, async (): Promise<void> => {
         expect.assertions(3);
@@ -180,6 +202,7 @@ describe(setOwnText, (): void => {
         async (): Promise<void> => {
             expect.assertions(2);
 
+            freezeTime(NOW);
             const { fakes, post } = fakesWithLivePost();
             const lastChange = { ...THREAD_ENTRY, configName: DAILY_CONFIG.name };
             await fakes.changeHistory.add(lastChange);
@@ -231,6 +254,7 @@ describe(readLivePost, (): void => {
     it("reads the live post from Reddit, with its own text", TEST_OPTIONS, async (): Promise<void> => {
         expect.assertions(1);
 
+        freezeTime(NOW);
         const { fakes } = fakesWithLivePost();
         const ownText = { configName: DAILY_CONFIG.name, moderator: "mod_user", at: new Date(NOW) };
         await fakes.livePosts.setOwnText("t3_live", ownText);

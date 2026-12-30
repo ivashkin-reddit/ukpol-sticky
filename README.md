@@ -90,7 +90,7 @@ If another mod saved first, review the returned form. Fields you left alone pick
 
 ### A thread's text
 
-**For this post only**, choose **Save, then open this live post's text form**. Edit **Text** and press **Save**. The app keeps this post’s own text through refreshes. The next post uses the thread’s body again. This is useful for a correction or a live update.
+**For this post only**, choose **Save, then open this live post's text form**. Edit **Text** and press **Save**. The app keeps this post’s own text through refreshes. The next post uses the thread’s body again. After 30 days, Threads and Status still show when you edited the post but omit your username.
 
 **For the thread**, choose **Save, then open the text form (body, end note, final note)**. Edit the fields and press **Save**.
 

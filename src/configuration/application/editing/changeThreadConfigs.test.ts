@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { THREAD_ENTRY } from "../../../../tests/support/changeFixtures.js";
+import { freezeTime } from "../../../../tests/support/fakeClock.js";
 import { createFakeConfigurationPorts } from "../../../../tests/support/fakeConfigurationPorts.js";
 import { silenceConsole } from "../../../../tests/support/silenceConsole.js";
 import type { ThreadEntry } from "../../../changes/index.js";
@@ -63,6 +64,8 @@ describe(changeThreadConfigs, (): void => {
 
     it("answers a conflict with the stored thread and who changed it", TEST_OPTIONS, async (): Promise<void> => {
         expect.assertions(2);
+
+        freezeTime(THEIR_ENTRY.at.toISOString());
 
         const fakes = createFakeConfigurationPorts({
             storedConfigs: [{ ...THREAD_A, title: "Theirs" }],

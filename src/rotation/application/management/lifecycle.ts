@@ -154,7 +154,7 @@ function isStored(outcome: ChangeOutcome): outcome is StoredChange {
 
 /** Another moderator changed the thread while the ending was in progress. */
 async function endingConflict(current: ThreadConfig, ports: RotationPorts): Promise<UnsavedEnding> {
-    const lastChange = lastChangeOf(current.name, await ports.changeHistory.all());
+    const lastChange = lastChangeOf(current.name, await ports.changeHistory.all(), new Date(ports.now()));
     return { kind: "unsaved", outcome: { kind: "conflict", current, lastChange } };
 }
 
