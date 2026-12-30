@@ -8,13 +8,13 @@ import type { WikiConfigPageContext } from "../configuration/adapters/wikiConfig
 import type { RedditHighlightsContext } from "../highlights/adapters/redditHighlights.js";
 import type { ModmailContext } from "../notifications/adapters/modmail.js";
 import type { AlertLatchRedis } from "../notifications/adapters/redisAlertLatch.js";
+import type { RedisLockClient } from "../platform/index.js";
 import type { RedditPostsContext } from "../rotation/adapters/redditPosts.js";
 import type { AppliedThreadConfigsRedis } from "../rotation/adapters/redisAppliedThreadConfigs.js";
 import type { LivePostsRedis } from "../rotation/adapters/redisLivePosts.js";
 import type { RefreshCheckRunsRedis } from "../rotation/adapters/redisRefreshCheckRuns.js";
 import type { RefreshStatusRedis } from "../rotation/adapters/redisRefreshStatus.js";
 import type { RetiredRefreshRecordsRedis } from "../rotation/adapters/redisRetiredRefreshRecords.js";
-import type { ThreadLocksRedis } from "../rotation/adapters/redisThreadLocks.js";
 import type { JournalRedis } from "../rotation/adapters/redisWriteJournal.js";
 import type { RefreshScheduler } from "../rotation/adapters/schedulerRefreshJobs.js";
 
@@ -41,7 +41,7 @@ export type RotationContext = ConfigurationContext &
             RefreshCheckRunsRedis &
             RefreshStatusRedis &
             RetiredRefreshRecordsRedis &
-            ThreadLocksRedis;
+            RedisLockClient;
         scheduler: RefreshScheduler;
     }>;
 
@@ -62,4 +62,4 @@ export type ManagementContext = ConfigurationContext & RotationContext;
 export type HighlightsContext = RedditHighlightsContext &
     ChangesContext &
     ConfigReadContext &
-    Readonly<{ redis: LivePostsRedis & ThreadLocksRedis }>;
+    Readonly<{ redis: LivePostsRedis & RedisLockClient }>;

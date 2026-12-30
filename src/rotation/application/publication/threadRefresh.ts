@@ -1,14 +1,13 @@
 import { fingerprint, getPin, lifecycleOf, publicationTitle, renderEndNote } from "../../../configuration/index.js";
 import type { ThreadConfig } from "../../../configuration/index.js";
-import { slotOf, unpinPost } from "../../../highlights/index.js";
-import type { Highlight } from "../../../highlights/index.js";
+import type { HighlightSession } from "../../../highlights/index.js";
 import { rotationSlot } from "../../domain/pinRules.js";
 import { findDueAction } from "../../domain/rotationRules.js";
 import type { RotationReason } from "../../domain/rotationRules.js";
 import type { Handover, ManagedComment, ManagedPost, RotationPorts } from "../../ports.js";
 import { triggersOf } from "../triggers.js";
 import { endLivePost, endOnItsOwn, finishRecordedEnding } from "./ending.js";
-import { applyPinChange, placeLivePost } from "./livePostPins.js";
+import { applyPinChange, placeLivePost, releaseOldPin, replacementSlot } from "./livePostPins.js";
 import { finishRecheck, guardPublication } from "./publicationWindow.js";
 import type { GuardPorts } from "./publicationWindow.js";
 import { CancelledPublication, noteOnce, keepPost, postWrite, resumePost, submitOnce } from "./redditWrite.js";
@@ -18,6 +17,7 @@ export type ThreadOutcome =
     "held" | "ended" | "published" | "resumed" | "rotated" | "skipped" | "unchanged" | "updated";
 
 export type PublishPorts = GuardPorts &
+    HighlightSession &
     Pick<
         RotationPorts,
         | "threadConfigs"
@@ -43,18 +43,6 @@ interface HandoverContext {
     readonly ports: PublishPorts;
 }
 
-async function releaseOldPin({ config, handover, ports }: HandoverContext): Promise<void> {
-    // The replacement and its intended slot are durable. Retry an interrupted transfer by ID.
-    if (handover.oldPostId !== undefined) {
-        const released = await unpinPost(handover.oldPostId, ports.highlights);
-        if (released !== undefined) {
-            console.log(
-                `Unpinned retiring live post ${handover.oldPostId} of thread config ${config.name} from slot ${String(released)}.`,
-            );
-        }
-    }
-}
-
 /**
  * Distinguishes the new live post unless Reddit shows it done, and pins it in the handover's slot (for a handover
  * recorded before handovers kept a slot, the slot its thread config gives). Returns the new post as Reddit shows it.
@@ -65,7 +53,7 @@ async function establishNewPost({ config, handover, ports }: HandoverContext): P
         await post.distinguish();
     }
 
-    await releaseOldPin({ config, handover, ports });
+    await releaseOldPin(config.name, handover.oldPostId, ports);
 
     const slot = handover.slot ?? rotationSlot(getPin(config), undefined);
     if (slot !== undefined) {
@@ -134,21 +122,20 @@ async function finishHandover(context: HandoverContext): Promise<void> {
     await ports.livePosts.forgetHandover(config.name);
 }
 
+type ReplacementPorts = PublishPorts & Readonly<{ manual?: boolean; rotationLog?: string }>;
+
 /** Publish and record the new ID and slot before releasing the old pin. */
 async function publishReplacement(
     previousPost: ManagedPost | undefined,
     config: ThreadConfig,
-    ports: PublishPorts & Readonly<{ manual?: boolean }>,
+    ports: ReplacementPorts,
 ): Promise<void> {
     const title = publicationTitle(config.title, new Date(ports.now()));
-    const oldSlot =
-        previousPost === undefined
-            ? undefined
-            : slotOf(
-                  (await ports.highlights.list()).map((entry: Highlight): string => entry.postId),
-                  previousPost.id,
-              );
-    const attempt = postWrite(previousPost?.id, rotationSlot(getPin(config), oldSlot), {
+    const slot = await replacementSlot(config, previousPost?.id, ports);
+    if (ports.rotationLog !== undefined) {
+        console.log(ports.rotationLog);
+    }
+    const attempt = postWrite(previousPost?.id, slot, {
         config,
         manual: ports.manual === true,
     });
@@ -176,7 +163,7 @@ async function publishReplacement(
 export async function rotateLivePost(
     previousPost: ManagedPost | undefined,
     config: ThreadConfig,
-    ports: PublishPorts & Readonly<{ manual?: boolean }>,
+    ports: ReplacementPorts,
 ): Promise<"published" | "rotated" | "held" | "skipped"> {
     const verdict = ports.manual === true ? "publish" : await guardPublication(config.name, ports);
     if (verdict !== "publish") {
@@ -227,10 +214,10 @@ async function refreshLivePost(post: ManagedPost, config: ThreadConfig, ports: P
         return (await endOnItsOwn(config, due.reason, ports)) === "ended" ? "ended" : "unchanged";
     }
 
-    console.log(
-        `Rotating thread config ${config.name}: replacing live post ${post.id}, ${describeRotationReason(due.reason)}.`,
-    );
-    return await rotateLivePost(post, config, ports);
+    return await rotateLivePost(post, config, {
+        ...ports,
+        rotationLog: `Rotating thread config ${config.name}: replacing live post ${post.id}, ${describeRotationReason(due.reason)}.`,
+    });
 }
 
 /** Finishes the thread config's handover if a rotation left one unfinished; true when there was one. */
@@ -241,6 +228,9 @@ export async function resumeHandover(config: ThreadConfig, ports: PublishPorts):
         return false;
     }
 
+    if (handover.slot !== undefined || getPin(config).kind !== "none") {
+        await ports.reserveHighlights();
+    }
     console.log(`Finishing the handover of thread config ${config.name} to live post ${handover.newPostId}.`);
     await finishHandover({ config, handover, ports });
     return true;

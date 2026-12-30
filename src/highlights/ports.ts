@@ -36,9 +36,17 @@ export type ManagedPostLock = <Result>(
     run: (threadNameOf: ThreadNameOf) => Promise<Result>,
 ) => Promise<Readonly<{ kind: "busy" }> | Readonly<{ kind: "ran"; result: Result }>>;
 
+/** Claim the installation's highlight list. Only the successful holder gets a release function. */
+export type HighlightLock = () => Promise<(() => Promise<void>) | undefined>;
+/** A single thread operation can need the list at more than one step. */
+export interface HighlightSession {
+    readonly reserveHighlights: () => Promise<void>;
+}
+
 /** Every port the highlights use cases take. */
 export interface HighlightsPorts {
     readonly highlights: Highlights;
+    readonly highlightLock: HighlightLock;
     readonly managedPostLock: ManagedPostLock;
     readonly changeHistory: ChangeHistoryStore;
 }

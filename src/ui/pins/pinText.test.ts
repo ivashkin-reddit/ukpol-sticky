@@ -78,7 +78,7 @@ describe("the pin toasts", (): void => {
         expect(PERMISSION_TOAST).toBe(
             "Pinning with Sticky Manager needs the Everything or Posts moderator permission.",
         );
-        expect(BUSY_TOAST).toBe("That thread is being refreshed. Try again in a minute.");
+        expect(BUSY_TOAST).toBe("The thread or highlights are changing. Try again in a minute.");
         expect(UNCHANGED_TOAST).toBe("Nothing to change.");
     });
 

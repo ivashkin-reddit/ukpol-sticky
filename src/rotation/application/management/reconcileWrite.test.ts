@@ -74,6 +74,29 @@ describe(reconcileWrite, (): void => {
         },
     );
 
+    it(
+        "keeps the explicit retry available while another thread changes the highlights",
+        OPTIONS,
+        async (): Promise<void> => {
+            expect.assertions(5);
+
+            silenceConsole("log");
+            const { fakes } = threadDueForRotation();
+            fakes.posts.publish.mockRejectedValueOnce(STEP_FAILURE);
+
+            await expect(refreshThreadConfig(name, fakes.ports)).rejects.toBe(STEP_FAILURE);
+
+            const pending = await fakes.journal.read(name);
+            const request = { ...owner, token: pending?.attempt ?? "", id: undefined };
+            fakes.highlights.highlightLock.mockResolvedValueOnce(undefined);
+
+            await expect(reconcileWrite(request, fakes.ports)).resolves.toBe("refused");
+            await expect(fakes.journal.read(name)).resolves.toStrictEqual(pending);
+            expect(fakes.posts.publish).toHaveBeenCalledExactlyOnceWith({ title: "Megathread", body: "Body" });
+            await expect(reconcileWrite(request, fakes.ports)).resolves.toBe("resolved");
+        },
+    );
+
     it("requires another decision after a second timeout", OPTIONS, async (): Promise<void> => {
         expect.assertions(4);
 

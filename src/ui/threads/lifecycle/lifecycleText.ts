@@ -24,7 +24,7 @@ export function rotateChangedToast(configName: string): string {
 }
 
 export function rotateBusyToast(configName: string): string {
-    return `${configName} is being refreshed now; nothing was rotated. Try again in a minute.`;
+    return `${configName} or the highlights are changing. Nothing was rotated. Try again in a minute.`;
 }
 
 export function notRunningToast(configName: string): string {

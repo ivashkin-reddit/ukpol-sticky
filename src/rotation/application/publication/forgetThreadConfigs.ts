@@ -1,3 +1,5 @@
+import { HighlightsBusy, withHighlightSession } from "../../../highlights/index.js";
+import type { HighlightSession } from "../../../highlights/index.js";
 import type { PendingRefresh, RotationPorts } from "../../ports.js";
 import { finishRecordedEnding } from "./ending.js";
 
@@ -5,6 +7,7 @@ export type ForgetPorts = Pick<
     RotationPorts,
     | "appliedThreadConfigs"
     | "highlights"
+    | "highlightLock"
     | "journal"
     | "now"
     | "nextAttempt"
@@ -31,7 +34,7 @@ function describeLeft(endedFirst: boolean, postId: string | undefined): string {
  * ending recorded and left unfinished is finished first, so no live post is left half ended with no thread to finish
  * it; if that fails, nothing is forgotten, and the next refresh check tries again.
  */
-async function forgetHeld(configName: string, ports: ForgetPorts): Promise<void> {
+async function forgetHeld(configName: string, ports: ForgetPorts & HighlightSession): Promise<void> {
     const endedFirst = await finishRecordedEnding(configName, ports);
     const postId = (await ports.livePosts.all())[configName];
     await ports.livePosts.forget([configName], postId === undefined ? [] : [postId]);
@@ -41,6 +44,11 @@ async function forgetHeld(configName: string, ports: ForgetPorts): Promise<void>
     await ports.threadFailureAlert(configName).release();
     await ports.refreshJobs.cancelFor(configName);
     console.log(`Forgot deleted thread config ${configName}; ${describeLeft(endedFirst, postId)}.`);
+}
+
+function leaveForCheck(configName: string): false {
+    console.log(`Left deleted thread config ${configName} for the next refresh check: the highlights are changing.`);
+    return false;
 }
 
 /** Forgets one thread config holding its lock; false, logged, while another invocation holds it. */
@@ -53,7 +61,14 @@ async function forgetLocked(configName: string, ports: ForgetPorts): Promise<boo
     }
 
     try {
-        await forgetHeld(configName, ports);
+        await withHighlightSession(ports.highlightLock, async (session: HighlightSession): Promise<void> => {
+            await forgetHeld(configName, { ...ports, ...session });
+        });
+    } catch (error: unknown) {
+        if (!(error instanceof HighlightsBusy)) {
+            throw error;
+        }
+        return leaveForCheck(configName);
     } finally {
         await ports.threadLocks.unlock(configName);
     }

@@ -1,6 +1,6 @@
 import type { ChangeHistoryStore } from "../changes/index.js";
 import type { ChangeOutcome, ChangeRequest, Pin, ThreadConfig } from "../configuration/index.js";
-import type { Highlights } from "../highlights/index.js";
+import type { Highlights, HighlightLock } from "../highlights/index.js";
 import type { AlertLatch, NotifyModerators } from "../notifications/index.js";
 import type { PublicationWindow } from "./domain/publicationRules.js";
 import type { PendingWrite, RedditIdentity } from "./domain/recoveryRules.js";
@@ -278,6 +278,7 @@ export interface RotationPorts {
     /** Where own text changes are recorded. */
     readonly changeHistory: ChangeHistoryStore;
     readonly highlights: Highlights;
+    readonly highlightLock: HighlightLock;
     readonly livePosts: LivePosts;
     readonly notifyModerators: NotifyModerators;
     readonly posts: Posts;

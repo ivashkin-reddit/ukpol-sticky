@@ -1,5 +1,7 @@
 import type { ThreadConfig } from "../../../configuration/index.js";
 import { failureKind } from "../../../diagnostics/index.js";
+import { withHighlightSession } from "../../../highlights/index.js";
+import type { HighlightSession } from "../../../highlights/index.js";
 import type { RotationPorts } from "../../ports.js";
 import { refreshUnlocked } from "./threadRefresh.js";
 import type { PublishPorts, ThreadOutcome } from "./threadRefresh.js";
@@ -10,7 +12,8 @@ import type { PublishPorts, ThreadOutcome } from "./threadRefresh.js";
 export type ThreadRefresher = (config: ThreadConfig, ports: PublishPorts) => Promise<ThreadOutcome>;
 
 /** The ports a refresh holding the thread config's lock uses. */
-export type LockedRefreshPorts = PublishPorts & Pick<RotationPorts, "threadLocks">;
+export type LockedRefreshPorts = Omit<PublishPorts, keyof HighlightSession> &
+    Pick<RotationPorts, "threadLocks" | "highlightLock">;
 
 /**
  * Runs `refresh` of a thread config whose lock this invocation holds, releasing the lock if it fails. A failure to
@@ -23,7 +26,11 @@ async function runHoldingLock(
     refresh: ThreadRefresher,
 ): Promise<ThreadOutcome> {
     try {
-        return await refresh(config, ports);
+        return await withHighlightSession(
+            ports.highlightLock,
+            async (session: HighlightSession): Promise<ThreadOutcome> =>
+                await refresh(config, { ...ports, ...session }),
+        );
     } catch (error: unknown) {
         await ports.threadLocks.unlock(config.name).catch((unlockError: unknown): void => {
             console.error(

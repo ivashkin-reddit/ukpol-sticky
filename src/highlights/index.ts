@@ -5,5 +5,6 @@
 export { MAX_HIGHLIGHTS } from "./limits.js";
 export { slotOf } from "./domain/slotRules.js";
 export { HIGHLIGHTS_OCCUPIED, placePost, unpinPost } from "./application/placement.js";
-export type { Highlight, Highlights, HighlightsPorts, ThreadNameOf } from "./ports.js";
+export { HighlightsBusy, withHighlightSession } from "./application/highlightSession.js";
+export type { HighlightLock, HighlightSession, Highlight, Highlights, HighlightsPorts, ThreadNameOf } from "./ports.js";
 export { readPinTarget, describeHighlights, pinToSlot } from "./application/pinToSlot.js";

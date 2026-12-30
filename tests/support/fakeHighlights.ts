@@ -1,12 +1,13 @@
 import { vi } from "vitest";
 import type { Mock } from "vitest";
 import type { PostRef } from "../../src/changes/index.js";
-import type { Highlight, Highlights, ThreadNameOf } from "../../src/highlights/index.js";
+import type { Highlight, HighlightLock, Highlights, ThreadNameOf } from "../../src/highlights/index.js";
 import type { ManagedPostLock } from "../../src/highlights/ports.js";
 import type { HighlightLabel } from "../../src/highlights/views.js";
 
 export interface FakeHighlights {
     readonly highlights: Highlights;
+    readonly highlightLock: Mock<HighlightLock>;
     readonly list: Mock<Highlights["list"]>;
     readonly pin: Mock<Highlights["pin"]>;
     readonly unpin: Mock<Highlights["unpin"]>;
@@ -76,6 +77,9 @@ export function createFakeHighlights(
                 ),
         );
     return {
+        highlightLock: vi
+            .fn<HighlightLock>()
+            .mockResolvedValue(vi.fn<() => Promise<void>>().mockResolvedValue(undefined)),
         highlights: { list, pin, unpin, reorder, readPost },
         list,
         pin,

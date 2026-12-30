@@ -1,6 +1,7 @@
 import { getPin, lifecycleOf } from "../../configuration/index.js";
 import type { ThreadConfig } from "../../configuration/index.js";
 import { failureKind } from "../../diagnostics/index.js";
+import { HighlightsBusy } from "../../highlights/index.js";
 import { isClearlyBelowCommentCap } from "../domain/rotationRules.js";
 import type { RotationPorts } from "../ports.js";
 import { forgetThreadConfigs } from "./publication/forgetThreadConfigs.js";
@@ -11,6 +12,7 @@ import { refreshUnlocked } from "./publication/threadRefresh.js";
 import type { ThreadOutcome } from "./publication/threadRefresh.js";
 import { alertingOnThreadFailure, describeFailure } from "./scheduling/refreshFailures.js";
 import {
+    deferForHighlights,
     findRunningThreadConfig,
     findThreadConfig,
     keepRefreshCheckRunning,
@@ -79,6 +81,21 @@ async function recordSucceededRefresh(
     console.log(`Refresh of thread config ${config.name} finished: ${result.outcome}.`);
 }
 
+/** Queue a fresh evaluation while still holding this thread's lock. Never replay a manual command. */
+function retryBusyHighlights(refresh: ThreadRefresher, ports: RotationPorts): ThreadRefresher {
+    return async (config, held): Promise<ThreadOutcome> => {
+        try {
+            return await refresh(config, held);
+        } catch (error: unknown) {
+            if (!(error instanceof HighlightsBusy)) {
+                throw error;
+            }
+            await deferForHighlights(config.name, ports);
+            return "skipped";
+        }
+    };
+}
+
 /**
  * Runs `refresh` of the thread config holding its lock, then records how it went; a skipped refresh leaves that to the
  * one refreshing it.
@@ -97,7 +114,7 @@ async function refreshAndRecord(
 
         return outcome;
     } catch (error: unknown) {
-        if (error instanceof CancelledPublication) {
+        if (error instanceof CancelledPublication || error instanceof HighlightsBusy) {
             return "skipped";
         }
         await recordFailedRefresh(config, { at: startedAt, error }, ports);
@@ -149,7 +166,7 @@ export async function refreshThreadConfig(configName: string, ports: RotationPor
         return;
     }
 
-    await recordedRefresh(config, ports, refreshUnlocked);
+    await recordedRefresh(config, ports, retryBusyHighlights(refreshUnlocked, ports));
 }
 
 /**

@@ -109,7 +109,7 @@ function answer(outcome: Exclude<PinOutcome, Readonly<{ kind: "confirm" }>>, acc
             console.log(`${who} chose what post ${access.post.id} already had, so Pin to slot changed nothing.`);
             return { showToast: UNCHANGED_TOAST };
         case "busy":
-            console.log(`${who} could not pin post ${access.post.id}: a refresh of its thread holds the lock.`);
+            console.log(`${who} could not pin post ${access.post.id}: its thread or the highlights are changing.`);
             return { showToast: BUSY_TOAST };
     }
 }

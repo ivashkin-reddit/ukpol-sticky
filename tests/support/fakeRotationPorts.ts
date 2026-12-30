@@ -1,7 +1,7 @@
 import { vi } from "vitest";
 import type { Mock } from "vitest";
 import type { ThreadConfig } from "../../src/configuration/index.js";
-import type { Highlight } from "../../src/highlights/index.js";
+import type { Highlight, HighlightSession } from "../../src/highlights/index.js";
 import type { AlertLatch, NotifyModerators } from "../../src/notifications/index.js";
 import type { RotationPorts } from "../../src/rotation/index.js";
 import type {
@@ -31,7 +31,7 @@ import type { FakeThreadLocks } from "./fakeThreadLocks.js";
 import type { CalledMock, Writes } from "./writes.js";
 
 export interface FakeRotationPorts {
-    readonly ports: RotationPorts;
+    readonly ports: RotationPorts & HighlightSession;
     readonly journal: RotationPorts["journal"];
     readonly appliedThreadConfigs: FakeAppliedThreadConfigs;
     readonly changeHistory: FakeChangeHistory;
@@ -78,7 +78,7 @@ export interface FakeRotationPorts {
 type RotationWriteMethods = Readonly<{
     appliedThreadConfigs: Readonly<Record<"forget" | "record", CalledMock>>;
     changeHistory: Readonly<Record<"add", CalledMock>>;
-    highlights: Readonly<Record<"pin" | "reorder" | "unpin", CalledMock>>;
+    highlights: Readonly<Record<"pin" | "reorder" | "unpin" | "highlightLock", CalledMock>>;
     livePosts: Readonly<
         Record<
             | "forget"
@@ -111,6 +111,7 @@ function listWrites(fakes: RotationWriteMethods): Writes {
         "appliedThreadConfigs.record": fakes.appliedThreadConfigs.record,
         "appliedThreadConfigs.forget": fakes.appliedThreadConfigs.forget,
         "changeHistory.add": fakes.changeHistory.add,
+        "highlights.highlightLock": fakes.highlights.highlightLock,
         "highlights.pin": fakes.highlights.pin,
         "highlights.unpin": fakes.highlights.unpin,
         "highlights.reorder": fakes.highlights.reorder,
@@ -264,6 +265,8 @@ export function createFakeRotationPorts(
                 return `attempt-${String(sequence)}`;
             },
             changeHistory: fakes.changeHistory.store,
+            highlightLock: fakes.highlights.highlightLock,
+            reserveHighlights: vi.fn<HighlightSession["reserveHighlights"]>().mockResolvedValue(undefined),
             highlights: fakes.highlights.highlights,
             refreshFailureAlert: fakes.refreshFailureAlert.latch,
             threadFailureAlert: (configName: string): AlertLatch => fakes.threadFailureAlert(configName).latch,

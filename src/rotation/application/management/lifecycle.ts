@@ -40,14 +40,12 @@ function rotateNowUnlocked(livePostId: string, moderator: string): ThreadRefresh
             return "unchanged";
         }
 
-        console.log(
-            `Rotating thread config ${config.name}: replacing live post ${livePostId}, because u/${moderator} rotated it now.`,
-        );
         await finishRecordedEnding(config.name, ports);
         const stillLive = (await ports.livePosts.get(config.name)) === livePostId;
         await rotateLivePost(stillLive ? await ports.posts.get(livePostId) : undefined, config, {
             ...ports,
             manual: true,
+            rotationLog: `Rotating thread config ${config.name}: replacing live post ${livePostId}, because u/${moderator} rotated it now.`,
         });
         return "rotated";
     };

@@ -1,5 +1,6 @@
 import { fingerprint, lifecycleOf } from "../../../configuration/index.js";
 import type { ThreadConfig } from "../../../configuration/index.js";
+import type { HighlightSession } from "../../../highlights/index.js";
 import { matches, conflicts } from "../../domain/recoveryRules.js";
 import type { PendingWrite, RotationPorts } from "../../ports.js";
 import { refreshUnlocked, rotateLivePost } from "../publication/threadRefresh.js";
@@ -70,7 +71,11 @@ async function current(config: ThreadConfig, op: PendingWrite, ports: RotationPo
             return op.parent === (await ports.livePosts.endings())[name]?.postId;
     }
 }
-async function applyDecision(config: ThreadConfig, op: PendingWrite, ports: RotationPorts): Promise<ThreadOutcome> {
+async function applyDecision(
+    config: ThreadConfig,
+    op: PendingWrite,
+    ports: RotationPorts & HighlightSession,
+): Promise<ThreadOutcome> {
     if (
         op.kind === "post" &&
         op.manual &&
@@ -121,7 +126,11 @@ async function recordDecision(name: string, op: PendingWrite, ports: RotationPor
     return true;
 }
 
-async function resolve(name: string, request: Decision, ports: RotationPorts): Promise<ThreadOutcome> {
+async function resolve(
+    name: string,
+    request: Decision,
+    ports: RotationPorts & HighlightSession,
+): Promise<ThreadOutcome> {
     const op = await ports.journal.read(name);
     const config = findThreadConfig(await ports.threadConfigs(), name);
     if (
@@ -134,6 +143,8 @@ async function resolve(name: string, request: Decision, ports: RotationPorts): P
     ) {
         return "skipped";
     }
+    // Never consume an explicit retry while another operation can prevent it.
+    await ports.reserveHighlights();
     const decision = request.id === undefined ? op : { ...op, result: request.id };
     if (!(await recordDecision(name, decision, ports))) {
         return "skipped";
@@ -157,7 +168,8 @@ export async function reconcileWrite(request: Decision, ports: RotationPorts): P
     const outcome = await recordedRefresh(
         config,
         ports,
-        async (): Promise<ThreadOutcome> => await resolve(config.name, request, ports),
+        async (_config, { reserveHighlights }): Promise<ThreadOutcome> =>
+            await resolve(config.name, request, { ...ports, reserveHighlights }),
     );
     return outcome === "skipped" ? "refused" : "resolved";
 }

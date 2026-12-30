@@ -51,6 +51,7 @@ function pinWorld(caller: Caller, initial: readonly Highlight[] = unlabelled("t3
             await Promise.resolve({ "sticky-thread": "t3_live" }),
     });
     vi.mocked(highlightsPorts).mockReturnValue({
+        highlightLock: highlights.highlightLock,
         highlights: highlights.highlights,
         managedPostLock: fakeManagedPostLock(busy),
         changeHistory: history.store,
@@ -272,17 +273,17 @@ describe(onPinForm, (): void => {
         },
     );
 
-    it("says the thread is being refreshed while its lock is held", TEST_OPTIONS, async (): Promise<void> => {
+    it("asks the moderator to try again while the thread lock is held", TEST_OPTIONS, async (): Promise<void> => {
         expect.assertions(2);
 
         const logSpy = silenceConsole("log");
         const world = pinWorld(POSTER, unlabelled("t3_w"), true);
 
         await expect(onPinForm(FORM, bindPin(world.context))).resolves.toStrictEqual({
-            showToast: "That thread is being refreshed. Try again in a minute.",
+            showToast: "The thread or highlights are changing. Try again in a minute.",
         });
         expect(logSpy).toHaveBeenCalledExactlyOnceWith(
-            "u/mod_user could not pin post t3_ama: a refresh of its thread holds the lock.",
+            "u/mod_user could not pin post t3_ama: its thread or the highlights are changing.",
         );
     });
 

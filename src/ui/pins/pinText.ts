@@ -5,7 +5,7 @@ import type { PinChange, PostRef } from "../../changes/views.js";
 const MAX_TOAST_TITLE = 60;
 
 export const PERMISSION_TOAST = "Pinning with Sticky Manager needs the Everything or Posts moderator permission.";
-export const BUSY_TOAST = "That thread is being refreshed. Try again in a minute.";
+export const BUSY_TOAST = "The thread or highlights are changing. Try again in a minute.";
 export const UNCHANGED_TOAST = "Nothing to change.";
 
 export function notModeratorToast(subredditName: string): string {

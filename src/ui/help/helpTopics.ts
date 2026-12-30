@@ -136,6 +136,7 @@ const PINS: HelpTopic = {
         "A thread's Pin setting puts each new live post in its slot at every rotation.",
         "Pin to slot, on any post's mod menu, pins that post into the slot you choose, with a label (Megathread, Announcement, Event or None), or unpins it. A thread's live post moved this way returns to the thread's slot at its next rotation.",
         "When all six slots are taken, pinning another post makes Reddit unpin one. The form names it, and won't save until you choose to unpin it to make room, or keep it pinned and pin nothing.",
+        "If two threads need the highlights at once, Sticky Manager checks the second one again automatically. If Pin to slot says the highlights are changing, reopen it in a minute and check the order before saving.",
         "Pin to slot needs the Everything or Posts permission. Each pin change is recorded, and the status shows the latest.",
     ],
     guideSection: "Pin to slot",

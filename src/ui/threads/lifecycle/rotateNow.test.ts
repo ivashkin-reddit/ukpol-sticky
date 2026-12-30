@@ -53,7 +53,11 @@ describe(onRotateNowForm, (): void => {
 
     it.for<readonly [string, RotateNowOutcome, string]>([
         ["changed", { kind: "changed" }, "regular-mt's live post changed since the form opened; nothing was rotated."],
-        ["busy", { kind: "busy" }, "regular-mt is being refreshed now; nothing was rotated. Try again in a minute."],
+        [
+            "busy",
+            { kind: "busy" },
+            "regular-mt or the highlights are changing. Nothing was rotated. Try again in a minute.",
+        ],
         ["notRunning", { kind: "notRunning" }, "regular-mt is not running, so it cannot rotate now."],
     ])("words the outcome %s", TEST_OPTIONS, async ([, outcome, toast]): Promise<void> => {
         expect.assertions(1);

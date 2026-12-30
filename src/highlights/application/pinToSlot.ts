@@ -4,6 +4,7 @@ import { labelName } from "../domain/labels.js";
 import type { HighlightLabel } from "../domain/labels.js";
 import { wouldUnpin } from "../domain/slotRules.js";
 import type { Highlight, Highlights, HighlightsPorts, ThreadNameOf } from "../ports.js";
+import { HighlightsBusy, withHighlightSession } from "./highlightSession.js";
 import { placeFromSnapshot, unpinPost } from "./placement.js";
 import type { Placement } from "./placement.js";
 
@@ -67,7 +68,7 @@ function recordPost(post: PostRef, threadNameOf: ThreadNameOf): RecordedPost {
     return configName === undefined ? ref : { ...ref, configName };
 }
 
-type PinDecision = PinChange | Extract<PinOutcome, { kind: "confirm" }> | undefined;
+type PinDecision = PinChange | Extract<PinOutcome, { kind: "confirm" | "busy" }> | undefined;
 
 /** Carries out the request; the change it made, or undefined when it changed nothing. */
 async function applyPin(request: PinRequest, highlights: Highlights, threadNameOf: ThreadNameOf): Promise<PinDecision> {
@@ -115,7 +116,15 @@ export async function pinToSlot(request: PinRequest, ports: HighlightsPorts): Pr
     const held = await ports.managedPostLock(
         request.post.id,
         async (threadNameOf: ThreadNameOf): Promise<PinDecision> =>
-            await applyPin(request, ports.highlights, threadNameOf),
+            await withHighlightSession(ports.highlightLock, async ({ reserveHighlights }): Promise<PinDecision> => {
+                await reserveHighlights();
+                return await applyPin(request, ports.highlights, threadNameOf);
+            }).catch((error: unknown): PinDecision => {
+                if (error instanceof HighlightsBusy) {
+                    return { kind: "busy" };
+                }
+                throw error;
+            }),
     );
     if (held.kind === "busy") {
         return held;
@@ -125,7 +134,7 @@ export async function pinToSlot(request: PinRequest, ports: HighlightsPorts): Pr
         return { kind: "unchanged" };
     }
 
-    if (held.result.kind === "confirm") {
+    if (held.result.kind === "confirm" || held.result.kind === "busy") {
         return held.result;
     }
     await ports.changeHistory.add(held.result);

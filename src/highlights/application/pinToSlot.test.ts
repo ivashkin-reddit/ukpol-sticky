@@ -48,6 +48,7 @@ function pinWorld(initial: readonly Highlight[], busy = false): PinWorld {
     const history = createFakeChangeHistory();
     return {
         ports: {
+            highlightLock: highlights.highlightLock,
             highlights: highlights.highlights,
             managedPostLock: fakeManagedPostLock(busy),
             changeHistory: history.store,
@@ -182,6 +183,24 @@ describe(pinToSlot, (): void => {
             const world = pinWorld(unlabelled("t3_a"), true);
 
             await expect(pinToSlot(REQUEST, world.ports)).resolves.toStrictEqual({ kind: "busy" });
+            expect(world.highlights.pin).not.toHaveBeenCalled();
+            expect(world.history.add).not.toHaveBeenCalled();
+        },
+    );
+
+    it(
+        "requires a fresh confirmation when a transfer interrupts a confirmed pin",
+        TEST_OPTIONS,
+        async (): Promise<void> => {
+            expect.assertions(4);
+
+            const world = pinWorld(FULL);
+            world.highlights.highlightLock.mockResolvedValueOnce(undefined);
+
+            await expect(pinToSlot({ ...REQUEST, confirmedUnpin: "t3_f" }, world.ports)).resolves.toStrictEqual({
+                kind: "busy",
+            });
+            expect(world.highlights.list).not.toHaveBeenCalled();
             expect(world.highlights.pin).not.toHaveBeenCalled();
             expect(world.history.add).not.toHaveBeenCalled();
         },

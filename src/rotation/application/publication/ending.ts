@@ -3,13 +3,15 @@ import type { EndingReason } from "../../../changes/index.js";
 import { fingerprint } from "../../../configuration/index.js";
 import type { ThreadConfig } from "../../../configuration/index.js";
 import { unpinPost } from "../../../highlights/index.js";
+import type { HighlightSession } from "../../../highlights/index.js";
 import type { Ending, ManagedComment, ManagedPost, RotationPorts } from "../../ports.js";
 import { noteOnce } from "./redditWrite.js";
 
 // An ending: a managed thread's live post retired with no replacement. Recorded first, so a refresh after a failure
 // finishes it without repeating a step (AGENTS.md, "Rotations finish after failures").
 
-export type EndingPorts = Pick<RotationPorts, "journal" | "now" | "nextAttempt" | "highlights" | "livePosts" | "posts">;
+export type EndingPorts = HighlightSession &
+    Pick<RotationPorts, "journal" | "now" | "nextAttempt" | "highlights" | "livePosts" | "posts">;
 
 /** What an ending Sticky Manager makes on its own uses: the ending's ports, and the change path to store it. */
 export type OwnEndingPorts = EndingPorts & Pick<RotationPorts, "threadConfigChanges">;
@@ -51,7 +53,7 @@ async function addFinalNote(post: ManagedPost, context: EndingContext): Promise<
 
 /** Unpins the post wherever it sits, and locks it unless Reddit shows it locked; what it did, for the log. */
 async function unpinAndLock(post: ManagedPost, ports: EndingPorts): Promise<readonly string[]> {
-    const slot = await unpinPost(post.id, ports.highlights);
+    const slot = await unpinPost(post.id, ports.highlights, ports);
     if (!post.locked) {
         await post.lock();
     }

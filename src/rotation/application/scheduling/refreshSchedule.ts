@@ -16,6 +16,8 @@ import type { RefreshFailureAlertPorts } from "./refreshFailures.js";
 
 // A refresh requested now, as after a config page save, runs a second later.
 const REQUESTED_REFRESH_DELAY_SECONDS = 1;
+// Even ten waiting threads can retry within the scheduler's 60 new jobs per minute.
+const HIGHLIGHT_RETRY_SECONDS = 15;
 
 export type SchedulePorts = ForgetPorts & Pick<RotationPorts, "posts">;
 
@@ -186,14 +188,33 @@ export async function scheduleRetry(configName: string, ports: SchedulePorts): P
     }
 }
 
-/** Requests a refresh of the thread config a second from now, replacing its pending ones, and records it. */
-export async function requestThreadRefresh(configName: string, ports: SchedulePorts): Promise<void> {
+async function requestAt(configName: string, refreshAt: Date, ports: SchedulePorts): Promise<void> {
     if (uncertain(await ports.journal.read(configName))) {
         return;
     }
-    const refreshAt = addSeconds(new Date(ports.now()), REQUESTED_REFRESH_DELAY_SECONDS);
     await ports.refreshJobs.replaceFor(configName, refreshAt);
     await ports.refreshStatus.recordNextRefresh(configName, { at: refreshAt, reason: "requested" });
+}
+
+/** Requests a refresh one second from now, replacing its pending ones. */
+export async function requestThreadRefresh(configName: string, ports: SchedulePorts): Promise<void> {
+    await requestAt(configName, addSeconds(new Date(ports.now()), REQUESTED_REFRESH_DELAY_SECONDS), ports);
+}
+
+/** Retry a busy list without treating contention as a failed refresh or counting the running job as its own retry. */
+export async function deferForHighlights(configName: string, ports: SchedulePorts): Promise<void> {
+    const now = new Date(ports.now());
+    const retry = addSeconds(now, HIGHLIGHT_RETRY_SECONDS);
+    const pending = await ports.refreshJobs.pending();
+    const queued = pending.some(
+        (job: PendingRefresh): boolean => job.configName === configName && job.runAt > now && job.runAt <= retry,
+    );
+    if (!queued) {
+        await requestAt(configName, retry, ports);
+    }
+    console.log(
+        `Deferred thread config ${configName}: another action is changing the highlights. A fresh check was requested by ${retry.toISOString()}.`,
+    );
 }
 
 /** Requests a refresh of the thread config soon, unless one of it already pending is due at once. */

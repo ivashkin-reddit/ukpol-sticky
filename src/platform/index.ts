@@ -1,4 +1,5 @@
 import type { RedisClient, SchedulerClient, TxClientLike } from "@devvit/web/server";
+import { addMinutes } from "date-fns";
 
 // The parts of Devvit Web's clients and request context that adapters use. Each adapter declares only what it calls;
 // Devvit's clients satisfy these types, and tests supply exact typed fakes for them.
@@ -34,4 +35,66 @@ export async function execOrConflict(transaction: RedisTransactionPort<"exec">):
 
         throw error;
     }
+}
+
+// Both kinds of lock expire if an invocation dies.
+const LOCK_TTL_MINUTES = 2;
+
+// A token's random part: Math.random() in base 36 (digits and lowercase letters), without its leading "0.".
+const TOKEN_RADIX = 36;
+const FRACTION_START = "0.".length;
+
+/** The parts of a Redis transaction that releasing a lock uses; Devvit's transaction client satisfies it. */
+export interface LockReleaseTransaction {
+    readonly multi: () => Promise<void>;
+    readonly del: (key: string) => Promise<unknown>;
+    readonly exec: () => Promise<unknown>;
+    readonly unwatch: () => Promise<unknown>;
+}
+
+export type RedisLockClient = RedisPort<"get" | "set"> &
+    Readonly<{ watch: (key: string) => Promise<LockReleaseTransaction> }>;
+
+/** Unique to one claim: the time it was taken, then a random part for claims in the same millisecond. */
+function createToken(now: Date): string {
+    return `${now.toISOString()} ${Math.random().toString(TOKEN_RADIX).slice(FRACTION_START)}`;
+}
+
+/**
+ * Deletes the lock only while it still holds `token`. A holder that outlived the expiry finds another invocation's
+ * token, or none, and leaves it: deleting it would let a third invocation in alongside the second. The watch makes the
+ * check and the delete one step; the transaction is discarded if the key changes in between.
+ */
+async function releaseIfHeld(
+    redis: RedisLockClient,
+    key: string,
+    { token, expired }: Readonly<{ token: string; expired: string }>,
+): Promise<void> {
+    const transaction = await redis.watch(key);
+    if ((await redis.get(key)) !== token) {
+        await transaction.unwatch();
+        console.error(expired);
+        return;
+    }
+
+    await transaction.multi();
+    await transaction.del(key);
+    await transaction.exec();
+}
+
+/** An NX claim owns only its own release. Redis returns an empty string on contention. */
+export async function claimRedisLock(
+    redis: RedisLockClient,
+    key: string,
+    expired: string,
+): Promise<(() => Promise<void>) | undefined> {
+    const now = new Date();
+    const token = createToken(now);
+    const claim = await redis.set(key, token, { nx: true, expiration: addMinutes(now, LOCK_TTL_MINUTES) });
+    if (claim !== "OK") {
+        return undefined;
+    }
+    return async (): Promise<void> => {
+        await releaseIfHeld(redis, key, { token, expired });
+    };
 }

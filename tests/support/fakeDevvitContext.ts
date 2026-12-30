@@ -12,7 +12,7 @@ import type {
     ModeratorsContext,
 } from "../../src/composition/ports.js";
 import type { ConfigTransaction } from "../../src/configuration/adapters/redisConfigStore.js";
-import type { LockReleaseTransaction } from "../../src/rotation/adapters/redisThreadLocks.js";
+import type { LockReleaseTransaction } from "../../src/platform/index.js";
 import type { AttachmentTransaction } from "../../src/rotation/adapters/redisWriteJournal.js";
 import type { FakeRedditPost } from "./fakePosts.js";
 

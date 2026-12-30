@@ -1,15 +1,55 @@
 import { getPin, markdownLink } from "../../../configuration/index.js";
 import type { ThreadConfig } from "../../../configuration/index.js";
-import type { Highlight } from "../../../highlights/index.js";
-import { placePost, unpinPost, MAX_HIGHLIGHTS } from "../../../highlights/index.js";
-import { pinChange } from "../../domain/pinRules.js";
+import type { Highlight, HighlightSession } from "../../../highlights/index.js";
+import { slotOf, placePost, unpinPost, MAX_HIGHLIGHTS } from "../../../highlights/index.js";
+import { pinChange, rotationSlot } from "../../domain/pinRules.js";
 import type { ManagedPost, RotationPorts } from "../../ports.js";
 
 // A managed thread's live post in the highlights: placed in its slot with the Megathread label, moved when its thread
 // config's pin setting changes, and moderators told when Reddit unpinned a post to make room.
 
 export type PinPorts = Pick<RotationPorts, "highlights" | "notifyModerators" | "posts">;
-export type PinChangePorts = PinPorts & Pick<RotationPorts, "appliedThreadConfigs">;
+export type PinChangePorts = PinPorts & HighlightSession & Pick<RotationPorts, "appliedThreadConfigs">;
+
+/** Read inherited positions under the same lock that protects releasing and replacing the outgoing pin. */
+export async function replacementSlot(
+    config: ThreadConfig,
+    previousId: string | undefined,
+    ports: HighlightSession & Pick<RotationPorts, "highlights">,
+): Promise<number | undefined> {
+    const pin = getPin(config);
+    if (pin.kind !== "none") {
+        await ports.reserveHighlights();
+    }
+    if (previousId === undefined || pin.kind === "slot") {
+        return rotationSlot(pin, undefined);
+    }
+    const previous = slotOf(
+        (await ports.highlights.list()).map((entry: Highlight): string => entry.postId),
+        previousId,
+    );
+    if (previous !== undefined && pin.kind === "none") {
+        await ports.reserveHighlights();
+    }
+    return rotationSlot(pin, previous);
+}
+
+/** The replacement and its intended slot are durable. Retry an interrupted transfer by ID. */
+export async function releaseOldPin(
+    configName: string,
+    previousId: string | undefined,
+    ports: HighlightSession & Pick<RotationPorts, "highlights">,
+): Promise<void> {
+    if (previousId === undefined) {
+        return;
+    }
+    const released = await unpinPost(previousId, ports.highlights, ports);
+    if (released !== undefined) {
+        console.log(
+            `Unpinned retiring live post ${previousId} of thread config ${configName} from slot ${String(released)}.`,
+        );
+    }
+}
 
 /** A thread config's live post, and the slot it goes in. */
 export interface LivePostPlacement {
@@ -99,6 +139,9 @@ async function unpinLivePost(post: ManagedPost, config: ThreadConfig, ports: Pin
  */
 export async function applyPinChange(post: ManagedPost, config: ThreadConfig, ports: PinChangePorts): Promise<boolean> {
     const update = pinChange(await ports.appliedThreadConfigs.readPinPlaced(config.name), getPin(config));
+    if (update.kind !== "none") {
+        await ports.reserveHighlights();
+    }
     switch (update.kind) {
         case "none":
             return false;

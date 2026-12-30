@@ -1,7 +1,7 @@
 import type { HighlightLabel } from "../domain/labels.js";
 import { placeInSlot, sameOrder, slotOf } from "../domain/slotRules.js";
 import { MAX_HIGHLIGHTS } from "../limits.js";
-import type { Highlight, Highlights } from "../ports.js";
+import type { Highlight, Highlights, HighlightSession } from "../ports.js";
 
 export const HIGHLIGHTS_OCCUPIED =
     "All six highlights are occupied. Free a slot for the new post. Sticky Manager will retry without publishing another.";
@@ -91,9 +91,14 @@ export async function placePost(target: PlaceTarget, highlights: Highlights): Pr
 }
 
 /** Unpins the post if it is pinned; its slot before, or undefined when it was not pinned. */
-export async function unpinPost(postId: string, highlights: Highlights): Promise<number | undefined> {
+export async function unpinPost(
+    postId: string,
+    highlights: Highlights,
+    session?: HighlightSession,
+): Promise<number | undefined> {
     const slot = slotOf(postIds(await highlights.list()), postId);
     if (slot !== undefined) {
+        await session?.reserveHighlights();
         await highlights.unpin(postId);
     }
 

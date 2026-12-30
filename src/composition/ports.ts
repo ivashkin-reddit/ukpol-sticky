@@ -23,6 +23,7 @@ import type {
     ThreadRefreshes,
 } from "../configuration/index.js";
 import { redditHighlights } from "../highlights/adapters/redditHighlights.js";
+import { redisHighlightLock } from "../highlights/adapters/redisHighlightLock.js";
 import type { HighlightsPorts, ThreadNameOf } from "../highlights/index.js";
 import { modmailNotifier } from "../notifications/adapters/modmail.js";
 import { redisAlertLatch } from "../notifications/adapters/redisAlertLatch.js";
@@ -142,6 +143,7 @@ export function rotationPorts(context: RotationContext): RotationPorts {
         appliedThreadConfigs: redisAppliedThreadConfigs(context.redis),
         changeHistory: changesPorts(context),
         highlights: redditHighlights(context),
+        highlightLock: redisHighlightLock(context.redis),
         livePosts: redisLivePosts(context.redis),
         now: (): number => Date.now(),
         nextAttempt: (): string => randomUUID(),
@@ -187,6 +189,7 @@ export function highlightsPorts(context: HighlightsContext): HighlightsPorts {
     const rotation = { livePosts: redisLivePosts(context.redis), threadLocks: redisThreadLocks(context.redis) };
     return {
         highlights: redditHighlights(context),
+        highlightLock: redisHighlightLock(context.redis),
         changeHistory: changesPorts(context),
         managedPostLock: async <Result>(
             postId: string,
