@@ -1,7 +1,7 @@
-import { fingerprint } from "../domain/fingerprint.js";
-import type { ListProblem } from "../domain/listProblems.js";
-import type { BackupStateView, ConfigurationPorts, StoredList } from "../ports.js";
-import { listProblems } from "./evaluate.js";
+import { fingerprint } from "../../domain/fingerprint.js";
+import type { ListProblem } from "../../domain/listProblems.js";
+import type { BackupStateView, ConfigurationPorts, StoredList } from "../../ports.js";
+import { listProblems } from "../evaluate.js";
 
 // The thread configs as the status shows them: the stored list, the problems it holds, and whether the backup page
 // holds it. It only reads: it stores nothing and alerts no one.
@@ -35,7 +35,10 @@ function describeBackup(list: StoredList, state: BackupStateView): BackupStatus 
 }
 
 export async function getThreadConfigsStatus(
-    ports: Pick<ConfigurationPorts, "backupState" | "threadConfigStore">,
+    ports: Readonly<{
+        threadConfigStore: Pick<ConfigurationPorts["threadConfigStore"], "read">;
+        backupState: Pick<ConfigurationPorts["backupState"], "read">;
+    }>,
 ): Promise<ThreadConfigsStatus> {
     const [{ list }, backup] = await Promise.all([ports.threadConfigStore.read(), ports.backupState.read()]);
     return {

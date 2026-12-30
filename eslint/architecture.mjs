@@ -172,7 +172,7 @@ policies.push(
 
 const ARCHITECTURE_FILES = ["src/**/*.ts", "tests/**/*.ts"];
 
-const CHANGE_PATH = "src/configuration/application/changePath.ts";
+const CHANGE_PATH = "src/configuration/application/editing/changeThreadConfigs.ts";
 const SHOWN_TEXT = "src/ui/shared/shownText.ts";
 
 /**
@@ -183,7 +183,7 @@ const CHANGE_PATH_RESTRICTION = {
     selector:
         "MemberExpression[property.name='begin']:matches([object.name='threadConfigStore'], [object.property.name='threadConfigStore'])",
     message:
-        "Only the change path (src/configuration/application/changePath.ts) begins a transaction on the thread configs; see INVARIANTS.md.",
+        "Only the change path (src/configuration/application/editing/changeThreadConfigs.ts) begins a transaction on the thread configs; see INVARIANTS.md.",
 };
 
 /**

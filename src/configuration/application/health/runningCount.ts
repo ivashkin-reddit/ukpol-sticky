@@ -1,15 +1,13 @@
-import { alertOnce } from "../../notifications/index.js";
-import { MAX_RUNNING } from "../domain/listProblems.js";
-import { lifecycleOf } from "../domain/threadConfig.js";
-import type { ThreadConfig } from "../domain/threadConfig.js";
-import type { ConfigurationPorts } from "../ports.js";
+import { alertOnce } from "../../../notifications/index.js";
+import { MAX_RUNNING } from "../../domain/listProblems.js";
+import { lifecycleOf } from "../../domain/threadConfig.js";
+import type { ThreadConfig } from "../../domain/threadConfig.js";
+import type { ConfigurationPorts } from "../../ports.js";
 
 // At most ten threads run at once. The upgrade can leave more running; moderators are alerted until they are ten.
 
-export type RunningCountPorts = Pick<
-    ConfigurationPorts,
-    "notifyModerators" | "threadConfigStore" | "tooManyRunningAlert"
->;
+export type RunningCountPorts = Pick<ConfigurationPorts, "notifyModerators" | "tooManyRunningAlert"> &
+    Readonly<{ threadConfigStore: Pick<ConfigurationPorts["threadConfigStore"], "read"> }>;
 
 /**
  * Alerts moderators once while more than ten threads run, as the upgrade can leave the list, and lets go of the

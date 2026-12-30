@@ -3,7 +3,7 @@ import type { ConfigPageProblem } from "../codecs/threadConfigsText.js";
 import { MAX_RUNNING } from "../domain/listProblems.js";
 import type { ListProblem } from "../domain/listProblems.js";
 import { MAX_SLOT } from "../domain/threadConfig.js";
-import type { ConfigProblem, ThreadField } from "../domain/threadConfigChecks.js";
+import type { ConfigProblem } from "../domain/threadConfigChecks.js";
 
 // A config problem in the places it is worded: the developer log, the status, the threads forms and the alerts.
 // Kept together, so they cannot drift apart.
@@ -97,43 +97,5 @@ export function describeListProblem(problem: ListProblem): string {
             return `A thread named ${problem.configName} already exists.`;
         case "deleted":
             return `${problem.configName} was deleted.`;
-    }
-}
-
-/** The form field a config problem belongs beside; undefined for one that belongs at the top of the form. */
-function configProblemField(problem: ConfigProblem): ThreadField | undefined {
-    switch (problem.kind) {
-        case "invalidValue":
-            return problem.field;
-        case "incompleteSchedule":
-            return "postTime";
-        case "invalidDateFormat":
-            return "title";
-        case "sharedSlot":
-        case "tooManyPinned":
-            return "pin";
-        case "duplicateNames":
-        case "invalidSchema":
-            return undefined;
-    }
-}
-
-/** The form field a problem belongs beside; undefined for one that belongs at the top of the form. */
-export function problemField(problem: ListProblem): ThreadField | "then" | undefined {
-    switch (problem.kind) {
-        case "config":
-            return configProblemField(problem.problem);
-        case "sharedSlot":
-        case "tooManyPinned":
-            return "pin";
-        case "tooManyRunning":
-            return "then";
-        case "backupTooLarge":
-            return "body";
-        case "nameTaken":
-            return "name";
-        case "pendingWrite":
-        case "deleted":
-            return undefined;
     }
 }

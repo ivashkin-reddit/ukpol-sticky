@@ -1,8 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
-import { createFakeConfigurationPorts } from "../../../tests/support/fakeConfigurationPorts.js";
-import type { ThreadConfig } from "../domain/threadConfig.js";
-import { UnreadableConfigError } from "../ports.js";
-import { getThreadConfigs } from "./storedConfigs.js";
+import { createFakeConfigurationPorts } from "../../../../tests/support/fakeConfigurationPorts.js";
+import type { ThreadConfig } from "../../domain/threadConfig.js";
+import { UnreadableConfigError } from "../../ports.js";
+import { getThreadConfigs } from "./loadStoredConfigs.js";
 
 // Unit tests run in milliseconds; a second is far beyond any legitimate run.
 const TEST_OPTIONS = { timeout: 1000 };

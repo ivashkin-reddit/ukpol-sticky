@@ -1,7 +1,7 @@
-import { alertOnce } from "../../notifications/index.js";
-import type { ThreadConfig } from "../domain/threadConfig.js";
-import { UnreadableConfigError } from "../ports.js";
-import type { ConfigurationPorts, ConfigReadPorts } from "../ports.js";
+import { alertOnce } from "../../../notifications/index.js";
+import type { ThreadConfig } from "../../domain/threadConfig.js";
+import { UnreadableConfigError } from "../../ports.js";
+import type { ConfigReadPorts } from "../../ports.js";
 
 /** Sends moderators one alert per broken stored copy; the latch lets concurrent readers agree on one sender. */
 async function alertModeratorsOnce(ports: ConfigReadPorts, reason: string): Promise<void> {
@@ -34,8 +34,7 @@ async function readStoredConfigs(ports: ConfigReadPorts): Promise<readonly Threa
 /**
  * The accepted thread configs, or an empty list when none has been stored yet.
  * A stored copy that cannot be read throws an UnreadableConfigError rather than reading as empty: an empty list means
- * "every thread config removed", and the next refresh would forget every live post. Moderators get one alert asking
- * them to re-save the config page, which stores a fresh, validated copy.
+ * "every thread config removed", and the next refresh would forget every live post. Moderators get one alert asking them to restore a backup with Import.
  */
 export async function getThreadConfigs(ports: ConfigReadPorts): Promise<readonly ThreadConfig[]> {
     const configs = await readStoredConfigs(ports);
@@ -45,17 +44,4 @@ export async function getThreadConfigs(ports: ConfigReadPorts): Promise<readonly
     }
 
     return configs;
-}
-
-/** Preserve the version and distinguish an uninitialised list from a list that cannot be edited. */
-type EditableList =
-    | Readonly<{ kind: "unreadable" }>
-    | Readonly<{ kind: "absent" | "readable"; configs: readonly ThreadConfig[]; listFingerprint: string }>;
-
-export async function readForManagement(ports: Pick<ConfigurationPorts, "threadConfigStore">): Promise<EditableList> {
-    const { list, listFingerprint } = await ports.threadConfigStore.read();
-    if (list.kind === "unreadable") {
-        return { kind: "unreadable" };
-    }
-    return { kind: list.kind, configs: list.kind === "readable" ? list.configs : [], listFingerprint };
 }

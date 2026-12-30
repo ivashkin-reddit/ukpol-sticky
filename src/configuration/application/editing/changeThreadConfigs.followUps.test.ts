@@ -1,11 +1,11 @@
 import { describe, expect, it, vi } from "vitest";
-import { createFakeConfigurationPorts } from "../../../tests/support/fakeConfigurationPorts.js";
-import { silenceConsole } from "../../../tests/support/silenceConsole.js";
-import { fingerprint } from "../domain/fingerprint.js";
-import type { ThreadChange } from "../domain/threadChange.js";
-import type { ThreadConfig } from "../domain/threadConfig.js";
-import type { ChangeRequest, Expectation } from "./changePath.js";
-import { changeThreadConfigs } from "./changePath.js";
+import { createFakeConfigurationPorts } from "../../../../tests/support/fakeConfigurationPorts.js";
+import { silenceConsole } from "../../../../tests/support/silenceConsole.js";
+import { fingerprint } from "../../domain/fingerprint.js";
+import type { ThreadChange } from "../../domain/threadChange.js";
+import type { ThreadConfig } from "../../domain/threadConfig.js";
+import type { ChangeRequest, Expectation } from "./changeThreadConfigs.js";
+import { changeThreadConfigs } from "./changeThreadConfigs.js";
 
 // What follows a saved change: refreshes, the backup page's write and the over-ten check, each logged if it fails.
 

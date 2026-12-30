@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import type { ThreadEntry } from "../../changes/index.js";
-import { describeRefreshReason } from "./changeLog.js";
+import type { ThreadEntry } from "../../../changes/index.js";
+import { describeRefreshReason } from "./describeConfigSave.js";
 
 // Unit tests run in milliseconds; a second is far beyond any legitimate run.
 const TEST_OPTIONS = { timeout: 1000 };

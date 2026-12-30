@@ -7,6 +7,26 @@ function edge(rule: string, file: string, target: string): ImportCase {
 }
 
 const FORBIDDEN_IMPORTS: readonly ImportCase[] = [
+    edge("queries cannot alert", "configuration/application/queries/readForManagement", "../health/loadStoredConfigs"),
+    edge(
+        "editing cannot load for refresh",
+        "configuration/application/editing/afterCommit",
+        "../health/loadStoredConfigs",
+    ),
+    edge("migration cannot run follow-ups", "configuration/application/migration/retirement", "../editing/afterCommit"),
+    {
+        rule: "aliases cannot save from backup",
+        file: "src/configuration/application/backups/backup.ts",
+        source: 'import {changeThreadConfigs as load} from "../editing/changeThreadConfigs.js";',
+    },
+    edge(
+        "status cannot save",
+        "configuration/application/queries/threadConfigsStatus",
+        "../editing/changeThreadConfigs",
+    ),
+    edge("backups cannot save", "configuration/application/backups/backup", "../editing/changeThreadConfigs"),
+    edge("preview cannot publish", "rotation/application/status/preview", "../publication/threadRefresh"),
+    edge("cleanup cannot refresh", "rotation/application/cleanup/deletions", "../rotation"),
     edge("maintenance cannot bypass its operations", "maintenance/application/jobs", "../../configuration/index"),
     edge("maintenance receives bound rotation operations", "maintenance/application/jobs", "../../rotation/index"),
     edge("changes does not depend on delivery", "changes/application/changeHistory", "../../notifications/index"),
@@ -31,7 +51,7 @@ const FORBIDDEN_IMPORTS: readonly ImportCase[] = [
     edge("cleanup cannot use status", "rotation/application/cleanup/deletions", "../status/threadStatus"),
     edge("management cannot call cleanup", "rotation/application/management/lifecycle", "../cleanup/deletions"),
     edge("backups cannot migrate", "configuration/application/backups/backup", "../migration/retirement"),
-    edge("changes cannot run backups", "configuration/application/changePath", "./backups/backup"),
+    edge("changes cannot run backups", "configuration/application/editing/changeThreadConfigs", "../backups/backup"),
     edge("internal imports skip the API", "rotation/application/publication/threadRefresh", "../../index"),
     edge("ports cannot call use cases", "rotation/ports", "./application/rotation"),
     edge("adapters cannot call use cases", "rotation/adapters/redditPosts", "../application/rotation"),
@@ -67,8 +87,8 @@ const FORBIDDEN_IMPORTS: readonly ImportCase[] = [
     },
     {
         rule: "a module does not import a module after it",
-        file: "src/configuration/application/storedConfigs.ts",
-        source: 'export { requestEveryThreadRefresh } from "../../rotation/index.js";',
+        file: "src/configuration/application/health/loadStoredConfigs.ts",
+        source: 'export { requestEveryThreadRefresh } from "../../../rotation/index.js";',
     },
     {
         rule: "changes does not import a module after it",
@@ -88,7 +108,7 @@ const FORBIDDEN_IMPORTS: readonly ImportCase[] = [
     {
         rule: "modules import each other only through index.ts",
         file: "src/rotation/application/rotation.ts",
-        source: 'export { getThreadConfigs } from "../../configuration/application/storedConfigs.js";',
+        source: 'export { getThreadConfigs } from "../../configuration/application/health/loadStoredConfigs.js";',
     },
     {
         rule: "a module's interface does not expose its adapters",
@@ -138,7 +158,7 @@ const FORBIDDEN_IMPORTS: readonly ImportCase[] = [
     {
         rule: "tests reach other modules only through their interfaces and adapters",
         file: "tests/support/defer.ts",
-        source: 'export { getThreadConfigs } from "../../src/configuration/application/storedConfigs.js";',
+        source: 'export { getThreadConfigs } from "../../src/configuration/application/health/loadStoredConfigs.js";',
     },
 ];
 
@@ -146,8 +166,17 @@ const ALLOWED_IMPORTS: readonly ImportCase[] = [
     edge("jobs can use publication", "rotation/application/scheduling/refreshCheck", "../publication/threadRefresh"),
     edge("refresh uses scheduling", "rotation/application/rotation", "./scheduling/refreshSchedule"),
     edge("management can refresh", "rotation/application/management/lifecycle", "../rotation"),
-    edge("cleanup can forget posts", "rotation/application/cleanup/deletions", "../rotation"),
-    edge("status reads publication", "rotation/application/status/threadStatus", "../publication/publicationWindow"),
+    edge("status uses shared reads", "rotation/application/status/threadStatus", "../readPublicationWindow"),
+    edge(
+        "migration can apply the last edit",
+        "configuration/application/migration/retirement",
+        "../editing/changeThreadConfigs",
+    ),
+    edge(
+        "committed settings can check counts",
+        "configuration/application/editing/afterCommit",
+        "../health/runningCount",
+    ),
     edge("migration can back up", "configuration/application/migration/retirement", "../backups/backup"),
     edge("the API exposes use cases", "rotation/index", "./application/management/lifecycle"),
     edge("adapters implement ports", "rotation/adapters/redditPosts", "../ports"),
@@ -240,7 +269,12 @@ describe("the change path and shown text rules", (): void => {
             BEGIN_TRANSACTION,
             ["no-restricted-syntax"],
         ],
-        ["the change path beginning one", "src/configuration/application/changePath.ts", BEGIN_TRANSACTION, []],
+        [
+            "the change path beginning one",
+            "src/configuration/application/editing/changeThreadConfigs.ts",
+            BEGIN_TRANSACTION,
+            [],
+        ],
         [
             "src/ui/shared/shownText.ts beginning one",
             "src/ui/shared/shownText.ts",
@@ -261,7 +295,7 @@ describe("the change path and shown text rules", (): void => {
         ],
         [
             "a disabled paragraph built in the change path",
-            "src/configuration/application/changePath.ts",
+            "src/configuration/application/editing/changeThreadConfigs.ts",
             DISABLED_PARAGRAPH,
             ["no-restricted-syntax"],
         ],

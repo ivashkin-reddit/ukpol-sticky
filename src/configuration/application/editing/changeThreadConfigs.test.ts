@@ -1,13 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { THREAD_ENTRY } from "../../../tests/support/changeFixtures.js";
-import { createFakeConfigurationPorts } from "../../../tests/support/fakeConfigurationPorts.js";
-import { silenceConsole } from "../../../tests/support/silenceConsole.js";
-import type { ThreadEntry } from "../../changes/index.js";
-import { fingerprint } from "../domain/fingerprint.js";
-import type { ThreadChange } from "../domain/threadChange.js";
-import type { ThreadConfig } from "../domain/threadConfig.js";
-import type { ChangeRequest, Expectation } from "./changePath.js";
-import { changeThreadConfigs } from "./changePath.js";
+import { THREAD_ENTRY } from "../../../../tests/support/changeFixtures.js";
+import { createFakeConfigurationPorts } from "../../../../tests/support/fakeConfigurationPorts.js";
+import { silenceConsole } from "../../../../tests/support/silenceConsole.js";
+import type { ThreadEntry } from "../../../changes/index.js";
+import { fingerprint } from "../../domain/fingerprint.js";
+import type { ThreadChange } from "../../domain/threadChange.js";
+import type { ThreadConfig } from "../../domain/threadConfig.js";
+import type { ChangeRequest, Expectation } from "./changeThreadConfigs.js";
+import { changeThreadConfigs } from "./changeThreadConfigs.js";
 
 // Unit tests run in milliseconds; a second is far beyond any legitimate run.
 const TEST_OPTIONS = { timeout: 1000 };

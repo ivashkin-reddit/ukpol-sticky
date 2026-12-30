@@ -37,16 +37,16 @@ Use `changeThreadConfigs` for a form save, Import, restore, migration or automat
 
 Rotation reaches the same path through `ThreadConfigChanges`. Request backup, alerts and refresh work after commit. If a follow-up fails, log it and retain the committed result. Otherwise a moderator might resubmit a change that already succeeded.
 
-**Implementation** · [changePath.ts](src/configuration/application/changePath.ts) · [eslint/architecture.mjs](eslint/architecture.mjs)
+**Implementation** · [changeThreadConfigs.ts](src/configuration/application/editing/changeThreadConfigs.ts) · [eslint/architecture.mjs](eslint/architecture.mjs)
 
 <details>
 <summary>Evidence and regression tests</summary>
 
 - [redisThreadConfigStore.test.ts](src/configuration/adapters/redisThreadConfigStore.test.ts): "reads the list under a watch, then queues the list and its entry in one transaction"
-- [changePath.test.ts](src/configuration/application/changePath.test.ts): "starts again after a transaction conflict, and answers busy after three"
+- [changeThreadConfigs.test.ts](src/configuration/application/editing/changeThreadConfigs.test.ts): "starts again after a transaction conflict, and answers busy after three"
 - [architecture.test.ts](tests/architecture.test.ts): "a transaction on the thread configs begun outside the change path"
-- [changePath.followUps.test.ts](src/configuration/application/changePath.followUps.test.ts): "ask for the backup page's write, which its job makes, so the answer never waits for the wiki"
-- [changePath.followUps.test.ts](src/configuration/application/changePath.followUps.test.ts): "leave the change saved when they fail, each failure logged"
+- [changeThreadConfigs.followUps.test.ts](src/configuration/application/editing/changeThreadConfigs.followUps.test.ts): "ask for the backup page's write, which its job makes, so the answer never waits for the wiki"
+- [changeThreadConfigs.followUps.test.ts](src/configuration/application/editing/changeThreadConfigs.followUps.test.ts): "leave the change saved when they fail, each failure logged"
 
 </details>
 
@@ -54,7 +54,7 @@ Rotation reaches the same path through `ThreadConfigChanges`. Request backup, al
 
 Distinguish absent, readable (including an empty list) and unreadable storage. Validate on read. If the list cannot be read, stop ordinary refreshes and cap rotations and alert moderators. Substituting an empty list would tell the app to forget every post. Preserve the backup for a deliberate Import. A fresh successful write rearms the alert.
 
-**Implementation** · [redisConfigStore.ts](src/configuration/adapters/redisConfigStore.ts) · [storedConfigs.ts](src/configuration/application/storedConfigs.ts)
+**Implementation** · [redisConfigStore.ts](src/configuration/adapters/redisConfigStore.ts) · [loadStoredConfigs.ts](src/configuration/application/health/loadStoredConfigs.ts)
 
 <details>
 <summary>Evidence and regression tests</summary>
@@ -105,13 +105,13 @@ Normalise optional values with `withoutUnset` before comparing. An unchanged sav
 
 Reject a change that would start an eleventh thread. A migration may reveal more than ten already running. Preserve them, alert once and permit corrections that reduce the problem. Count running threads separately from saved pin settings. Across the list, enforce unique numbered slots, at most six configured pins and the backup size budget. A pause does not free a configured pin.
 
-**Implementation** · [listProblems.ts](src/configuration/domain/listProblems.ts) · [runningCount.ts](src/configuration/application/runningCount.ts)
+**Implementation** · [listProblems.ts](src/configuration/domain/listProblems.ts) · [runningCount.ts](src/configuration/application/health/runningCount.ts)
 
 <details>
 <summary>Evidence and regression tests</summary>
 
 - [threadChange.list.test.ts](src/configuration/domain/threadChange.list.test.ts): "refuses an eleventh running thread with the roadmap's wording"
-- [runningCount.test.ts](src/configuration/application/runningCount.test.ts): "alerts once while more than ten run, and lets go of the latch at ten"
+- [runningCount.test.ts](src/configuration/application/health/runningCount.test.ts): "alerts once while more than ten run, and lets go of the latch at ten"
 
 </details>
 
@@ -119,13 +119,13 @@ Reject a change that would start an eleventh thread. A migration may reveal more
 
 Bind edits to the thread the form opened. Compare the expected fingerprint with the watched version. On conflict show the latest values for untouched fields, retain the moderator’s own changes and call out overlapping edits. Require another intentional save. A validation error must keep the original version token, or a retry can silently accept a concurrent edit. Import also binds the source text and the **whole** stored list to the preview. A change to either requires review again.
 
-**Implementation** · [changePath.ts](src/configuration/application/changePath.ts) · [threadMerge.ts](src/ui/threads/fields/threadMerge.ts) · [importing.ts](src/configuration/application/backups/importing.ts)
+**Implementation** · [changeThreadConfigs.ts](src/configuration/application/editing/changeThreadConfigs.ts) · [threadMerge.ts](src/ui/threads/fields/threadMerge.ts) · [importing.ts](src/configuration/application/backups/importing.ts)
 
 <details>
 <summary>Evidence and regression tests</summary>
 
-- [changePath.test.ts](src/configuration/application/changePath.test.ts): "answers a conflict with the stored thread and who changed it"
-- [changePath.test.ts](src/configuration/application/changePath.test.ts): "answers stale when %s"
+- [changeThreadConfigs.test.ts](src/configuration/application/editing/changeThreadConfigs.test.ts): "answers a conflict with the stored thread and who changed it"
+- [changeThreadConfigs.test.ts](src/configuration/application/editing/changeThreadConfigs.test.ts): "answers stale when %s"
 - [importing.test.ts](src/configuration/application/backups/importing.test.ts): "summarises a paste against the stored list, changing nothing"
 - [importing.test.ts](src/configuration/application/backups/importing.test.ts): "says when it would replace a stored list that cannot be read"
 
@@ -200,7 +200,7 @@ Under the thread lock, verify both the live post ID and the text the moderator o
 - [ownText.test.ts](src/rotation/application/management/ownText.test.ts): "keeps the previous own text when Reddit refuses its replacement"
 - [ownText.test.ts](src/rotation/application/management/ownText.test.ts): "reports a rotation since the form opened, with the live post now"
 - [ownText.test.ts](src/rotation/application/management/ownText.test.ts): "reports text changed since the form opened, with the thread's last change"
-- [changePath.followUps.test.ts](src/configuration/application/changePath.followUps.test.ts): "forget the live post's own text before requesting its refresh, when asked"
+- [changeThreadConfigs.followUps.test.ts](src/configuration/application/editing/changeThreadConfigs.followUps.test.ts): "forget the live post's own text before requesting its refresh, when asked"
 
 </details>
 
@@ -495,14 +495,14 @@ Log an unexpected failure through `observed`, with the handler and elapsed time.
 
 On a replay, compare the intended effect with current state. Recognise a completed change, validate the original post and make recorded steps resumable. Test the second delivery after success and the next delivery after interruption. Apply the [uncertain write checks](#rotations-and-endings-finish-after-failures) when Reddit may have accepted a submission.
 
-**Implementation** · [changePath.ts](src/configuration/application/changePath.ts) · [triggers.ts](src/server/triggers.ts)
+**Implementation** · [changeThreadConfigs.ts](src/configuration/application/editing/changeThreadConfigs.ts) · [triggers.ts](src/server/triggers.ts)
 
 **Replay tests** · [routes](tests/routes.integration.test.ts) · [management](tests/management.integration.test.ts) · [threads routes](tests/threadRoutes.integration.test.ts) · [lifecycle](tests/lifecycle.integration.test.ts)
 
 <details>
 <summary>Evidence and regression tests</summary>
 
-- [changePath.test.ts](src/configuration/application/changePath.test.ts): "answers a repeated submission of %s as repeated, writing nothing"
+- [changeThreadConfigs.test.ts](src/configuration/application/editing/changeThreadConfigs.test.ts): "answers a repeated submission of %s as repeated, writing nothing"
 - [restore.test.ts](src/configuration/application/backups/restore.test.ts): "leaves eleven running definitions on the wiki for review"
 - [migrations.test.ts](src/configuration/application/migration/migrations.test.ts): "runs nothing a second time"
 - [retirement.integration.test.ts](tests/retirement.integration.test.ts): "moves the config page's thread configs into the app once, however often it is delivered"

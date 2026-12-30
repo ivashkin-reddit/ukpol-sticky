@@ -1,10 +1,10 @@
 import { expectTypeOf, describe, expect, it } from "vitest";
-import { REPLACE_ENTRY, THREAD_ENTRY } from "../../../tests/support/changeFixtures.js";
-import type { ThreadEntry } from "../../changes/index.js";
-import type { ConfigSaveEntry, ChangeEffects } from "../domain/changeEntry.js";
-import type { ChangePlan } from "../domain/threadChange.js";
-import type { ListTransaction } from "../ports.js";
-import { describeRefreshReason, describeSaved } from "./changeLog.js";
+import { REPLACE_ENTRY, THREAD_ENTRY } from "../../../../tests/support/changeFixtures.js";
+import type { ThreadEntry } from "../../../changes/index.js";
+import type { ConfigSaveEntry, ChangeEffects } from "../../domain/changeEntry.js";
+import type { ChangePlan } from "../../domain/threadChange.js";
+import type { ListTransaction } from "../../ports.js";
+import { describeRefreshReason, describeSaved } from "./describeConfigSave.js";
 
 // Unit tests run in milliseconds; a second is far beyond any legitimate run.
 const TEST_OPTIONS = { timeout: 1000 };

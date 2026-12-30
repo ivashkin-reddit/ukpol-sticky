@@ -1,7 +1,7 @@
 // Read models, pure decisions and display values for the menus. Commands are request-bound.
 export { LISTED_REVISIONS } from "./application/backups/backup.js";
-export type { ChangeOutcome } from "./application/changePath.js";
-export { describeListProblem, describeTextProblem, problemField } from "./application/configProblemWording.js";
+export type { ChangeOutcome } from "./application/editing/changeThreadConfigs.js";
+export { describeListProblem, describeTextProblem } from "./application/configProblemWording.js";
 export { MAX_PASTE_LENGTH } from "./codecs/backupFormat.js";
 export type { ChangedThread } from "./domain/changeEntry.js";
 export { fingerprint } from "./domain/fingerprint.js";
@@ -26,7 +26,7 @@ export { describeFields } from "./application/fieldNames.js";
 export type { ImportSource, ImportSummary } from "./application/backups/importing.js";
 export type { BackupRevision } from "./ports.js";
 export type { RecoveryState } from "./application/backups/restore.js";
-export type { BackupStatus, ThreadConfigsStatus } from "./application/threadConfigsStatus.js";
+export type { BackupStatus, ThreadConfigsStatus } from "./application/queries/threadConfigsStatus.js";
 export {
     lifecycleAfter,
     offersPlainDelete,

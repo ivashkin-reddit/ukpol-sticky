@@ -10,7 +10,7 @@ import { checkDecodedConfigs } from "./threadConfigChecks.js";
 import { withoutUnset } from "./withoutUnset.js";
 
 // One change to the stored thread configs, planned: applied to the list, checked, and described for the change history
-// and for what must follow it. Pure: the change path (changePath.ts) reads, commits and follows up.
+// and for what must follow it. Pure: the change path (changeThreadConfigs.ts) reads, commits and follows up.
 
 export type { ThreadSettings, ThreadTexts };
 /** One change to the stored thread configs. */

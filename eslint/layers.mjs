@@ -15,19 +15,26 @@ export const CAPABILITY = `src/@(${Object.keys(DEPENDENCIES).join("|")})`;
 export const WORKFLOWS = {
     configuration: {
         "application/backups/**": [],
-        "application/migration/**": ["application/backups/**"],
+        "application/migration/**": [
+            "application/backups/**",
+            "application/editing/changeThreadConfigs.ts",
+            "application/health/runningCount.ts",
+        ],
+        "application/editing/**": ["application/health/runningCount.ts"],
+        "application/queries/**": [],
+        "application/health/**": [],
     },
     rotation: {
         "application/publication/**": [],
         "application/scheduling/**": ["application/publication/**"],
         "application/rotation.ts": ["application/publication/**", "application/scheduling/**"],
-        "application/status/**": ["application/publication/**"],
+        "application/status/**": [],
         "application/management/**": [
             "application/publication/**",
             "application/scheduling/**",
             "application/rotation.ts",
         ],
-        "application/cleanup/**": ["application/rotation.ts"],
+        "application/cleanup/**": [],
     },
 };
 

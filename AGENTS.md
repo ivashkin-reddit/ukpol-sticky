@@ -47,7 +47,7 @@ For a changed field or action, update the form, [prompts](src/ui/shared/fieldPro
 1. Update [ThreadConfig](src/configuration/domain/threadConfig.ts), the [Ajv schema](src/configuration/codecs/schema.ts), [field checks](src/configuration/domain/threadConfigChecks.ts) and any [whole-list rules](src/configuration/domain/listProblems.ts). An empty YAML value becomes null. Reflect allowed nulls in the type. An enum can exclude null.
 2. Check [normalisation](src/configuration/domain/withoutUnset.ts), [change planning](src/configuration/domain/threadChange.ts), [history](src/configuration/domain/changeEntry.ts) and [backup order](src/configuration/codecs/backupFormat.ts). Preserve an older stored list and backup in tests if the format changes.
 3. Carry the setting through [fields](src/ui/threads/fields/threadFields.ts), [layouts](src/ui/threads/fields/threadFieldLayouts.ts), [settings](src/ui/threads/fields/threadSettings.ts) and the relevant form reader. Test a save that edits a different field. Rebuilding a thread from a partial form must preserve hidden settings, notes and lifecycle flags.
-4. Update the prompt, topic, guide and YAML examples. Exercise preview, commit and a backup round trip. Keep [changeThreadConfigs](src/configuration/application/changePath.ts) the sole writer. Verify no-op, conflicting and repeated saves.
+4. Update the prompt, topic, guide and YAML examples. Exercise preview, commit and a backup round trip. Keep [changeThreadConfigs](src/configuration/application/editing/changeThreadConfigs.ts) the sole writer. Verify no-op, conflicting and repeated saves.
 
 ## Rotations finish after failures
 

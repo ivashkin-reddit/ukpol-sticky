@@ -1,8 +1,8 @@
-import { describeEndingReason, describeReplaceGroups, describeThreadAction } from "../../changes/index.js";
-import type { ReplaceEntry, ThreadEntry } from "../../changes/index.js";
-import type { ConfigSaveEntry, ChangeEffects } from "../domain/changeEntry.js";
-import type { ChangePlan } from "../domain/threadChange.js";
-import { describeFields } from "./fieldNames.js";
+import { describeEndingReason, describeReplaceGroups, describeThreadAction } from "../../../changes/index.js";
+import type { ReplaceEntry, ThreadEntry } from "../../../changes/index.js";
+import type { ConfigSaveEntry, ChangeEffects } from "../../domain/changeEntry.js";
+import type { ChangePlan } from "../../domain/threadChange.js";
+import { describeFields } from "../fieldNames.js";
 
 // The log lines for a saved change to the thread configs: who, what, and the work planned for it; and why it asks for each
 // refresh, which rotation's line for the request carries.

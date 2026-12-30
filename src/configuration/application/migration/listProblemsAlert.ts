@@ -1,6 +1,6 @@
-import type { ListProblem } from "../domain/listProblems.js";
-import type { ConfigurationPorts } from "../ports.js";
-import { describeListProblem } from "./configProblemWording.js";
+import type { ListProblem } from "../../domain/listProblems.js";
+import type { ConfigurationPorts } from "../../ports.js";
+import { describeListProblem } from "../configProblemWording.js";
 
 /**
  * One alert listing the problems a stored list holds under rules it was not checked against, as after a restore or the

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { createFakeConfigurationPorts } from "../../../tests/support/fakeConfigurationPorts.js";
-import { silenceConsole } from "../../../tests/support/silenceConsole.js";
-import type { ThreadConfig } from "../domain/threadConfig.js";
+import { createFakeConfigurationPorts } from "../../../../tests/support/fakeConfigurationPorts.js";
+import { silenceConsole } from "../../../../tests/support/silenceConsole.js";
+import type { ThreadConfig } from "../../domain/threadConfig.js";
 import { checkRunningCount } from "./runningCount.js";
 
 // Unit tests run in milliseconds; a second is far beyond any legitimate run.

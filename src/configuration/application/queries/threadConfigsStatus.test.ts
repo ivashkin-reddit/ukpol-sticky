@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { createFakeConfigurationPorts } from "../../../tests/support/fakeConfigurationPorts.js";
-import { thread } from "../../../tests/support/threadChangeFixtures.js";
-import { writesMade } from "../../../tests/support/writes.js";
-import { fingerprint } from "../domain/fingerprint.js";
-import type { ThreadConfig } from "../domain/threadConfig.js";
+import { createFakeConfigurationPorts } from "../../../../tests/support/fakeConfigurationPorts.js";
+import { thread } from "../../../../tests/support/threadChangeFixtures.js";
+import { writesMade } from "../../../../tests/support/writes.js";
+import { fingerprint } from "../../domain/fingerprint.js";
+import type { ThreadConfig } from "../../domain/threadConfig.js";
 import { getThreadConfigsStatus } from "./threadConfigsStatus.js";
 
 // Unit tests run in milliseconds; a second is far beyond any legitimate run.

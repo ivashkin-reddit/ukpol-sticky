@@ -5,8 +5,8 @@
 
 export { catchUpBackup, listBackupRevisions, writeBackup } from "./application/backups/backup.js";
 export type { BackupOutcome } from "./application/backups/backup.js";
-export { changeThreadConfigs } from "./application/changePath.js";
-export type { ChangeOutcome, ChangeRequest } from "./application/changePath.js";
+export { changeThreadConfigs } from "./application/editing/changeThreadConfigs.js";
+export type { ChangeOutcome, ChangeRequest } from "./application/editing/changeThreadConfigs.js";
 export { markdownLink, renderEndNote } from "./domain/endNoteTemplate.js";
 export { fingerprint } from "./domain/fingerprint.js";
 export { planChange } from "./application/evaluate.js";
@@ -23,7 +23,8 @@ export { UnreadableConfigError } from "./ports.js";
 export type { ConfigReadPorts, ConfigurationPorts, ThreadRefreshes } from "./ports.js";
 export { inspectRecovery } from "./application/backups/restore.js";
 export { retireConfigPage } from "./application/migration/retirement.js";
-export { checkRunningCount } from "./application/runningCount.js";
-export { getThreadConfigs, readForManagement } from "./application/storedConfigs.js";
-export { getThreadConfigsStatus } from "./application/threadConfigsStatus.js";
+export { checkRunningCount } from "./application/health/runningCount.js";
+export { readForManagement } from "./application/queries/readForManagement.js";
+export { getThreadConfigs } from "./application/health/loadStoredConfigs.js";
+export { getThreadConfigsStatus } from "./application/queries/threadConfigsStatus.js";
 export { offersPlainDelete } from "./domain/lifecycle.js";

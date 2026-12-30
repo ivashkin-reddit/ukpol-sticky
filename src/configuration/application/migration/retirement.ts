@@ -4,12 +4,12 @@ import type { ThreadConfig } from "../../domain/threadConfig.js";
 import type { ConfigPageRevision, ConfigurationPorts, RetiredMarker } from "../../ports.js";
 import { writeBackup } from "../backups/backup.js";
 import type { BackupPorts } from "../backups/backup.js";
-import { changeThreadConfigs } from "../changePath.js";
-import type { ChangePathPorts } from "../changePath.js";
+import { changeThreadConfigs } from "../editing/changeThreadConfigs.js";
+import type { ChangePathPorts } from "../editing/changeThreadConfigs.js";
 import { describeListProblem, summarizeProblem } from "../configProblemWording.js";
 import { listProblems } from "../evaluate.js";
-import { alertListProblems } from "../listProblemsAlert.js";
-import { checkRunningCount } from "../runningCount.js";
+import { alertListProblems } from "./listProblemsAlert.js";
+import { checkRunningCount } from "../health/runningCount.js";
 
 // The 2.0.0 upgrade moves the thread configs off the config page: the last revision nothing applied is applied, the
 // page is marked retired (once, with its change history entry), the first backup is written, and the page's content
