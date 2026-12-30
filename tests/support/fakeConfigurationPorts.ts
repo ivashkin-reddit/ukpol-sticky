@@ -151,6 +151,7 @@ function createFakeStore(
 /** Thread refreshes whose every method is a mock that resolves. */
 function createFakeThreadRefreshes(): FakeThreadRefreshes {
     const actions = {
+        matchesLivePost: vi.fn<ThreadRefreshes["matchesLivePost"]>().mockResolvedValue(true),
         request: vi.fn<ThreadRefreshes["request"]>().mockResolvedValue(undefined),
         stop: vi.fn<ThreadRefreshes["stop"]>().mockResolvedValue(undefined),
         forget: vi.fn<ThreadRefreshes["forget"]>().mockResolvedValue(undefined),

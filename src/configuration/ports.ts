@@ -72,7 +72,8 @@ export interface ListTransaction extends ListRead {
 
 /** Where the thread configs are stored, as the change path reads and replaces them. */
 export interface ThreadConfigStore {
-    readonly begin: () => Promise<ListTransaction>;
+    /** Watch post ownership as well for confirmations that refer to a particular live post. */
+    readonly begin: (watch?: "livePost") => Promise<ListTransaction>;
     readonly read: () => Promise<ListRead>;
 }
 
@@ -164,6 +165,8 @@ export interface RetirementRecord {
  */
 export interface ThreadRefreshes {
     readonly pendingWrites: () => Promise<readonly string[]>;
+    /** A handover can already have a successor before the live mapping switches. */
+    readonly matchesLivePost: (configName: string, postId: string | null) => Promise<boolean>;
     /**
      * A refresh of a running thread the change added, changed or resumed; `reason` says who or what asked, as "u/x
      * changed it", for the request's log line.

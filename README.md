@@ -117,6 +117,8 @@ Use one `{{date …}}` token in a **title**. It uses the publication date and a 
 
 To close a live post and remove its settings together, choose **Delete…** and select the option to end it first. Sticky Manager keeps the settings if the ending is incomplete or someone else edits the thread.
 
+**Check the post ID before confirming.** If the thread rotates, gains its first post or loses its live post while **End now** or **Delete** is open, Sticky Manager stops the action. Check **Status**, let any handover finish and reopen the thread to review the current post. Reopen forms left over from an app upgrade too.
+
 **Save and start again** starts an ended thread with a new post. Adding a deleted thread under the same name also starts afresh.
 
 **Pause all running threads** lists affected threads and any recorded work in progress. Posts or Everything moderators can confirm the list. A changed list needs a new review. A pause stops new posts and leaves existing pins alone unless a handover or ending is already under way. Check **Status** for a scheduled retry or a request to verify a post or note. Resume threads individually.

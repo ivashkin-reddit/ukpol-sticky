@@ -33,6 +33,16 @@ export async function threadsInProgress(ports: RecoveryPorts): Promise<readonly 
     return [...new Set([...Object.keys(handovers), ...Object.keys(endings), ...Object.keys(writes)])];
 }
 
+/** A successor can be durable before its pin succeeds and the live mapping switches. */
+export async function matchesLivePost(
+    name: string,
+    expected: string | null,
+    { livePosts }: Pick<RotationPorts, "livePosts">,
+): Promise<boolean> {
+    const [postId, handovers] = await Promise.all([livePosts.get(name), livePosts.handovers()]);
+    return (postId ?? null) === expected && !Object.hasOwn(handovers, name);
+}
+
 export async function pendingWriteNames({ journal }: Pick<RecoveryPorts, "journal">): Promise<readonly string[]> {
     return Object.keys(await journal.all());
 }

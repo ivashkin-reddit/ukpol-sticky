@@ -14,7 +14,7 @@ import { onTextForm } from "../editing/editTexts.js";
 import { onThreadForm } from "../editing/editThread.js";
 import type { ThreadFormEvent } from "../editing/editThread.js";
 import { settingsFieldFingerprints, textFieldFingerprints } from "../fields/threadMerge.js";
-import { livePostToken, threadToken } from "../fields/threadTokens.js";
+import { lifecycleToken, livePostToken, threadToken } from "../fields/threadTokens.js";
 import { onEndNowForm } from "../lifecycle/endNow.js";
 
 // A form shown again before its change reaches the change path (a value it does not take, a question to answer, an
@@ -118,7 +118,7 @@ describe("a form shown again before its change is checked", (): void => {
 
         silenceConsole("warn");
         const world = changedSince();
-        const opened = threadToken(fingerprint(REGULAR_MT), "regular-mt");
+        const opened = lifecycleToken(fingerprint(REGULAR_MT), "regular-mt", LIVE_POST_ID);
 
         const reshown = shown(
             await onEndNowForm(

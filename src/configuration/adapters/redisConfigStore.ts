@@ -106,12 +106,13 @@ async function commitList(
 export function redisThreadConfigStore(
     redis: ConfigStoreRedis,
     addChange: AddChangeInTransaction,
-    guards: readonly string[] = [],
+    guards: Readonly<{ always: readonly string[]; livePost: readonly string[] }> = { always: [], livePost: [] },
 ): ThreadConfigStore {
     return {
         read: async (): Promise<ListRead> => toListRead(await redis.get(CONFIG_STORAGE)),
-        begin: async (): Promise<ListTransaction> => {
-            const transaction = await redis.watch(CONFIG_STORAGE, ...guards);
+        begin: async (watch?: "livePost"): Promise<ListTransaction> => {
+            const postKeys = watch === "livePost" ? guards.livePost : [];
+            const transaction = await redis.watch(CONFIG_STORAGE, ...guards.always, ...postKeys);
             return {
                 ...toListRead(await redis.get(CONFIG_STORAGE)),
                 commit: async (

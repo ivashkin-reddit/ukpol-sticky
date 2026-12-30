@@ -120,7 +120,7 @@ describe("an ending's recovery, on the harness", (): void => {
 
             const { world, postId } = await managedWorld([REGULAR_MT]);
             const { threadLocks } = rotationPorts(world.context);
-            const body = endNowBody(REGULAR_MT, "end");
+            const body = endNowBody(REGULAR_MT, postId, { confirm: "end", finalNote: "" });
             await threadLocks.tryLock(REGULAR_MT.name);
 
             const first = await world.deliver("/internal/forms/end-now", body);
@@ -151,7 +151,10 @@ describe("an ending's recovery, on the harness", (): void => {
             silenceConsole("error");
             await failNextLock();
 
-            const ended = await world.deliver("/internal/forms/end-now", endNowBody(REGULAR_MT, "end", "Thanks."));
+            const ended = await world.deliver(
+                "/internal/forms/end-now",
+                endNowBody(REGULAR_MT, postId, { confirm: "end", finalNote: "Thanks." }),
+            );
             await world.deliver("/internal/jobs/refresh", REFRESH_JOB);
 
             expect(ended.body).toStrictEqual({
@@ -177,7 +180,10 @@ describe("an ending's recovery, on the harness", (): void => {
             const { world, postId } = await managedWorld([REGULAR_MT]);
             silenceConsole("error");
             await failNextLock();
-            await world.deliver("/internal/forms/end-now", endNowBody(REGULAR_MT, "end", "Thanks."));
+            await world.deliver(
+                "/internal/forms/end-now",
+                endNowBody(REGULAR_MT, postId, { confirm: "end", finalNote: "Thanks." }),
+            );
             const ended = await stored(world.context, "regular-mt");
             // Started again, with its refresh yet to run: postId is still its live post, and its ending still recorded.
             await confirmStart(

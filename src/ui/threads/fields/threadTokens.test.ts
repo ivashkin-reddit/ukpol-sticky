@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
+    lifecycleToken,
     livePostToken,
+    readLifecycleToken,
     readLivePostToken,
     readSummaryToken,
     readThreadToken,
@@ -15,6 +17,26 @@ const FP = "0123456789abcdef";
 const OTHER_FP = "fedcba9876543210";
 
 describe("the threads forms' tokens", (): void => {
+    it("binds a lifecycle confirmation to a post or its absence and refuses older tokens", TEST_OPTIONS, (): void => {
+        expect.assertions(5);
+
+        const configName = "live:one";
+
+        expect(readLifecycleToken(lifecycleToken(FP, configName, "t3_post"))).toStrictEqual({
+            fingerprint: FP,
+            configName,
+            postId: "t3_post",
+        });
+        expect(readLifecycleToken(lifecycleToken(FP, configName, null))).toStrictEqual({
+            fingerprint: FP,
+            configName,
+            postId: null,
+        });
+        expect(readLifecycleToken(threadToken(FP, configName))).toBeUndefined();
+        expect(readLifecycleToken(lifecycleToken(FP, configName, "t1_comment"))).toBeUndefined();
+        expect(readThreadToken(lifecycleToken(FP, configName, null))).toBeUndefined();
+    });
+
     it("carry a thread's fingerprint and any name, colons and newlines included", TEST_OPTIONS, (): void => {
         expect.assertions(3);
 

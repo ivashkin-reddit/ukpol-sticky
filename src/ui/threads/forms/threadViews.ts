@@ -8,8 +8,7 @@ import type { FieldHelp } from "../../shared/selectFields.js";
 import type { AddValues, SettingsValues, SlotHolder } from "../fields/threadFields.js";
 import { THREAD_FORM_NAMES } from "../fields/threadFields.js";
 import { deletedNotice, UNREADABLE_NOTICE } from "../fields/threadText.js";
-import { confirmationToken, readThreadToken } from "../fields/threadTokens.js";
-import type { ThreadToken } from "../fields/threadTokens.js";
+import { confirmationToken } from "../fields/threadTokens.js";
 import type { ThreadReads } from "./threadAccess.js";
 import { layOutAdd, layOutThread, layOutThreads } from "./threadForms.js";
 
@@ -93,17 +92,16 @@ export async function showMissing(
 }
 
 /** The thread a form submission names, and the thread as stored now; otherwise the threads form saying why not. */
-export type SubmittedThread =
-    | Readonly<{ kind: "found"; token: ThreadToken; current: ThreadConfig }>
+type SubmittedThread<Token> =
+    | Readonly<{ kind: "found"; token: Token; current: ThreadConfig }>
     | Readonly<{ kind: "missing"; response: UiResponse }>;
 
 /** Reads the thread a form carried, as untrusted input, and finds it in the stored list. */
-export async function readSubmittedThread(
-    value: string | undefined,
+export async function readSubmittedThread<Token extends Readonly<{ configName: string }>>(
+    token: Token | undefined,
     moderator: Moderator,
     context: ThreadReads,
-): Promise<SubmittedThread> {
-    const token = readThreadToken(value);
+): Promise<SubmittedThread<Token>> {
     if (token === undefined) {
         console.warn(`u/${moderator.username} submitted a threads form that names no thread.`);
         return { kind: "missing", response: await showThreads(context, FORM_UNREADABLE_NOTICE) };

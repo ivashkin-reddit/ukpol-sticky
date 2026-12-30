@@ -6,13 +6,14 @@ import type { EndThenDeleteOutcome } from "../../../rotation/views.js";
 import type { FieldHelp } from "../../shared/selectFields.js";
 import { CONFIRM, THREAD_FORM_PLACES, THREAD_FORM_SETTINGS } from "../fields/threadFields.js";
 import { deletedToast, keptToast } from "../fields/threadText.js";
-import type { ThreadToken } from "../fields/threadTokens.js";
+import { readLifecycleToken } from "../fields/threadTokens.js";
+import type { LifecycleToken } from "../fields/threadTokens.js";
 import type { ThreadFormContext } from "../forms/threadAccess.js";
 import { authorise } from "../forms/threadAccess.js";
 import type { Unsaved } from "../forms/threadAnswers.js";
 import { answerUnsaved } from "../forms/threadAnswers.js";
 import { readSubmittedThread, showThread } from "../forms/threadViews.js";
-import { endedAndDeletedToast, endedNotDeletedToast } from "./lifecycleText.js";
+import { changedPostToast, endedAndDeletedToast, endedNotDeletedToast } from "./lifecycleText.js";
 import { showDelete } from "./lifecycleViews.js";
 
 // Plain deletion forgets the settings and leaves any live post alone. End then delete runs through
@@ -28,6 +29,9 @@ async function answerDeleteUnsaved(
     context: ThreadFormContext<"deletion">,
 ): Promise<UiResponse> {
     const { configName } = unsaved;
+    if (outcome.kind === "stale") {
+        return { showToast: changedPostToast(configName) };
+    }
     const again = async (help: FieldHelp, notice: string | undefined): Promise<UiResponse> =>
         await showThread(configName, { values: undefined, help, notice }, context);
     const reshow = { moderator: unsaved.moderator.username, configName, what: unsaved.what };
@@ -41,7 +45,7 @@ async function answerDeleteUnsaved(
 }
 
 async function commitDelete(
-    token: ThreadToken,
+    token: LifecycleToken,
     moderator: Moderator,
     context: ThreadFormContext<"deletion">,
 ): Promise<UiResponse> {
@@ -49,6 +53,7 @@ async function commitDelete(
     const outcome = await context.deleteThread({
         configName,
         fingerprint: token.fingerprint,
+        postId: token.postId,
         moderator: moderator.username,
     });
     switch (outcome.kind) {
@@ -96,12 +101,12 @@ async function answerEndFirst(
 
 /** Ends the thread, then deletes it once the ending is done. */
 async function endFirst(
-    token: ThreadToken,
+    token: LifecycleToken,
     moderator: Moderator,
     context: ThreadFormContext<"deletion">,
 ): Promise<UiResponse> {
     const { configName } = token;
-    const request = { configName, fingerprint: token.fingerprint, moderator: moderator.username };
+    const request = { configName, fingerprint: token.fingerprint, postId: token.postId, moderator: moderator.username };
     return await answerEndFirst(await context.endThenDelete(request), { configName, moderator }, context);
 }
 
@@ -109,14 +114,14 @@ async function endFirst(
 async function decide(
     submission: Readonly<{
         confirm: string | undefined;
-        token: ThreadToken;
+        token: LifecycleToken;
         current: ThreadConfig;
         moderator: Moderator;
     }>,
     context: ThreadFormContext<"deletion">,
 ): Promise<UiResponse> {
     const { confirm, token, current, moderator } = submission;
-    if (confirm === CONFIRM.endThenDelete) {
+    if (confirm === CONFIRM.endThenDelete && token.postId !== null) {
         return await endFirst(token, moderator, context);
     }
 
@@ -145,7 +150,7 @@ export async function onDeleteForm(
         return access.response;
     }
 
-    const thread = await readSubmittedThread(event.thread, access.moderator, context);
+    const thread = await readSubmittedThread(readLifecycleToken(event.thread), access.moderator, context);
     return thread.kind === "missing"
         ? thread.response
         : await decide({ confirm: event.confirm, ...thread, moderator: access.moderator }, context);

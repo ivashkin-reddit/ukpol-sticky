@@ -237,7 +237,7 @@ describe("recovering a Reddit post after a restart", (): void => {
             mocks.reddit.linksAndComments.addPost(await submittedPost(world.context, replacement));
             const values = await review(world, NAME);
             const decision = { ...values, decision: ["attach"], resultId: replacement };
-            const deleted = await world.deliver("/internal/forms/delete-thread", deleteBody(CONFIG, "delete"));
+            const deleted = await world.deliver("/internal/forms/delete-thread", deleteBody(CONFIG, postId, "delete"));
             await world.deliver("/internal/forms/thread", threadFormBody(CONFIG, { then: ["save-pause"] }));
 
             expect(JSON.stringify(deleted.body)).toContain("before changing or deleting it");

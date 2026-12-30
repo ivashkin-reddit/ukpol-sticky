@@ -88,7 +88,7 @@ const PAUSING: HelpTopic = {
         "Running: Sticky Manager refreshes and rotates the thread. At most 10 threads run at once.",
         "Paused threads stop rotating and keep any slot reservation. A handover or ending already under way can still finish. Check Status for the next retry. Saved changes apply when the thread resumes.",
         "Resuming refreshes the thread at once, which rotates it if its time has passed.",
-        "Delete removes the settings and releases any slot reservation. It leaves Reddit posts, pins and locks alone. To close a live post too, choose to end it first. Deletion waits for the ending to finish and stops if someone edits the thread. A thread added later under the same name starts with a new post. To undo a deletion, Import the backup revision from before it.",
+        "Delete removes the settings and releases any slot reservation. It leaves Reddit posts, pins and locks alone. To close a live post too, choose to end it first. Deletion waits for the ending to finish. If someone edits the thread or the live post changes, reopen the thread and review it again. A thread added later under the same name starts with a new post. To undo a deletion, Import the backup revision from before it.",
     ],
     guideSection: "Running, paused, ended and deleted",
 };
@@ -98,7 +98,7 @@ const LIFECYCLE: HelpTopic = {
     label: "Ending threads, sunsets and one-off threads",
     paragraphs: [
         "Ending a thread retires its live post with no replacement: the post gets the thread's final note as a pinned comment, if it has one, and is unpinned and locked. The thread stays listed as ended until you delete it or choose Save and start again.",
-        "End now… (asks first), under Then, lets you edit the final note before ending the thread. If the live post is busy, the next refresh finishes the ending.",
+        "End now… (asks first), under Then, lets you edit the final note before ending the thread. If the post changes before you confirm, check Status and reopen the thread. A saved ending can finish on the next refresh.",
         "Save and sunset makes a recurring thread end at its next rotation instead of rotating. Save and cancel the sunset takes that back.",
         "A One-off thread has one live post, which ends at its age limit or its comment cap, whichever comes first.",
         "Rotate now… (asks first) replaces a running thread's live post straight away, as a scheduled rotation would.",

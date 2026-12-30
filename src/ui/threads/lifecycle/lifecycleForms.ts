@@ -6,17 +6,22 @@ import { choiceField, describe, identityField } from "../../shared/selectFields.
 import type { FieldHelp } from "../../shared/selectFields.js";
 import { finalNoteField } from "../fields/threadFieldLayouts.js";
 import { END_NOW, ROTATE_NOW, THREAD_FIELDS } from "../fields/threadFields.js";
-import { livePostToken } from "../fields/threadTokens.js";
-import { threadField } from "../forms/threadForms.js";
+import { lifecycleToken, livePostToken } from "../fields/threadTokens.js";
 
-// The forms that ask before a lifecycle action: End now and Rotate now. Each carries what it was opened for (End now
-// its thread and the thread's fingerprint, Rotate now the live post it would replace) and a required choice naming the
-// consequence.
+// The forms that ask before a lifecycle action: End now and Rotate now. Each carries the settings version
+// and the live post shown at review, including the absence of a post.
 
 const UNSAVED = "Your changes in the thread form were not saved.";
 
 /** The live post a lifecycle form names. */
 export type NamedPost = Pick<LivePostView, "postId" | "title">;
+
+export function lifecycleField(name: string, fingerprint: string, post: NamedPost | undefined): FormField {
+    return identityField(THREAD_FIELDS.thread, "Thread", {
+        label: post === undefined ? name : `${name} (${post.postId})`,
+        value: lifecycleToken(fingerprint, name, post?.postId ?? null),
+    });
+}
 
 /** What the End now form shows. */
 export interface EndNowView {
@@ -77,7 +82,7 @@ export function layOutEndNow(view: EndNowView): Form {
             view.unsavedEdits ? UNSAVED : undefined,
         ]),
         fields: [
-            threadField(config.name, view.fingerprint),
+            lifecycleField(config.name, view.fingerprint, livePost),
             finalNoteField(view.finalNote ?? config.finalNote ?? "", view.help),
             endChoice(view),
         ],

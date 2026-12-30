@@ -5,10 +5,10 @@ import type { LivePostView } from "../../../rotation/views.js";
 import { THREAD_PROMPTS } from "../../shared/fieldPrompts.js";
 import { choiceField, describe } from "../../shared/selectFields.js";
 import { CONFIRM, THREAD_FIELDS } from "../fields/threadFields.js";
-import { threadField } from "../forms/threadForms.js";
+import { lifecycleField } from "./lifecycleForms.js";
 
 // The delete form: what deleting forgets and keeps, and a required choice to end the thread first, delete it, or keep
-// it. It carries the thread and its fingerprint as opened.
+// it. It carries the settings version and the live post shown at review.
 
 type Option = Readonly<{ label: string; value: string }>;
 
@@ -77,7 +77,7 @@ export function layOutDelete(view: DeleteView): Form {
             view.unsavedEdits ? "Your changes in the thread form were not saved." : undefined,
         ]),
         fields: [
-            threadField(name, view.fingerprint),
+            lifecycleField(name, view.fingerprint, view.livePost),
             choiceField(
                 {
                     name: THREAD_FIELDS.confirm,

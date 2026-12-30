@@ -16,6 +16,7 @@ const TEST_OPTIONS = { timeout: 1000 };
 
 const ENDED: ThreadConfig = { ...DAILY_CONFIG, enabled: false, ended: true, finalNote: "Thanks." };
 const REQUEST = {
+    postId: "t3_live",
     configName: DAILY_CONFIG.name,
     fingerprint: fingerprint(DAILY_CONFIG),
     finalNote: "Thanks.",
@@ -59,7 +60,12 @@ describe(endThreadNow, (): void => {
             });
             expect(fakes.threadConfigChanges).toHaveBeenCalledExactlyOnceWith({
                 change: { kind: "end", configName: "daily-thread", finalNote: "Thanks.", endedBecause: undefined },
-                expected: { kind: "thread", configName: "daily-thread", fingerprint: REQUEST.fingerprint },
+                expected: {
+                    kind: "thread",
+                    configName: "daily-thread",
+                    fingerprint: REQUEST.fingerprint,
+                    postId: "t3_live",
+                },
                 moderator: "mod_user",
                 dropOwnText: false,
             });
@@ -77,7 +83,7 @@ describe(endThreadNow, (): void => {
         const fakes = endWorld();
         fakes.livePosts.get.mockReset().mockResolvedValue(undefined);
 
-        await expect(endThreadNow(REQUEST, fakes.ports)).resolves.toStrictEqual({
+        await expect(endThreadNow({ ...REQUEST, postId: null }, fakes.ports)).resolves.toStrictEqual({
             kind: "ended",
             livePostEnded: false,
         });
@@ -177,7 +183,12 @@ describe(endThenDelete, (): void => {
         const fakes = endWorld();
         const stored: ThreadConfig = { ...DAILY_CONFIG, finalNote: "Thanks." };
         fakes.threadConfigs.mockResolvedValue([stored]);
-        const request = { configName: "daily-thread", fingerprint: fingerprint(stored), moderator: "mod_user" };
+        const request = {
+            configName: "daily-thread",
+            fingerprint: fingerprint(stored),
+            postId: "t3_live",
+            moderator: "mod_user",
+        };
 
         await expect(endThenDelete(request, fakes.ports)).resolves.toStrictEqual({ kind: "deleted" });
         expect(fakes.threadConfigChanges.mock.calls[0]?.[0].change).toStrictEqual({
@@ -188,7 +199,7 @@ describe(endThenDelete, (): void => {
         });
         expect(fakes.threadConfigChanges.mock.lastCall?.[0]).toStrictEqual({
             change: { kind: "delete", configName: "daily-thread" },
-            expected: { kind: "thread", configName: "daily-thread", fingerprint: fingerprint(ENDED) },
+            expected: { kind: "thread", configName: "daily-thread", fingerprint: fingerprint(ENDED), postId: null },
             moderator: "mod_user",
             dropOwnText: false,
         });

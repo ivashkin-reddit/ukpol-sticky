@@ -9,7 +9,7 @@ import { fingerprint } from "../../../configuration/index.js";
 import { endThreadNow } from "../../../rotation/index.js";
 import type * as Rotation from "../../../rotation/index.js";
 import type { EndNowOutcome } from "../../../rotation/views.js";
-import { threadToken } from "../fields/threadTokens.js";
+import { lifecycleToken } from "../fields/threadTokens.js";
 import type { EndNowFormEvent } from "./endNow.js";
 import { onEndNowForm } from "./endNow.js";
 
@@ -31,7 +31,12 @@ const TEST_OPTIONS = { timeout: 1000 };
 const FINGERPRINT = fingerprint(REGULAR_MT);
 
 function submitted(fields: Partial<EndNowFormEvent> = {}): EndNowFormEvent {
-    return { thread: threadToken(FINGERPRINT, "regular-mt"), finalNote: "Thanks, all.", confirm: "end", ...fields };
+    return {
+        thread: lifecycleToken(FINGERPRINT, "regular-mt", "t3_live"),
+        finalNote: "Thanks, all.",
+        confirm: "end",
+        ...fields,
+    };
 }
 
 describe(onEndNowForm, (): void => {
@@ -47,6 +52,7 @@ describe(onEndNowForm, (): void => {
         expect(vi.mocked(endThreadNow).mock.lastCall?.[0]).toStrictEqual({
             configName: "regular-mt",
             fingerprint: FINGERPRINT,
+            postId: "t3_live",
             finalNote: "Thanks, all.",
             moderator: "mod_user",
         });

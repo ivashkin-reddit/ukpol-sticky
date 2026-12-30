@@ -7,7 +7,7 @@ import { fingerprint } from "../../src/configuration/index.js";
 import type { ThreadConfig } from "../../src/configuration/index.js";
 import { settingsValuesOf, THREAD_FIELDS } from "../../src/ui/threads/fields/threadFields.js";
 import { settingsFieldFingerprints } from "../../src/ui/threads/fields/threadMerge.js";
-import { livePostToken, threadToken } from "../../src/ui/threads/fields/threadTokens.js";
+import { lifecycleToken, livePostToken, threadToken } from "../../src/ui/threads/fields/threadTokens.js";
 import { listRefreshJobs, submitPostAt } from "./devvitHarness.js";
 import { freezeDate } from "./fakeClock.js";
 import { createHarnessWorld } from "./harnessWorld.js";
@@ -94,9 +94,13 @@ export function threadFormBody(
 }
 
 /** An End now form's submission for `config` as stored, choosing `confirm`, with `finalNote`. */
-export function endNowBody(config: ThreadConfig, confirm: string, finalNote = ""): Readonly<Record<string, unknown>> {
+export function endNowBody(
+    config: ThreadConfig,
+    postId: string | null,
+    { confirm, finalNote = "" }: Readonly<{ confirm: string; finalNote?: string }>,
+): Readonly<Record<string, unknown>> {
     return {
-        [THREAD_FIELDS.thread]: [threadToken(fingerprint(config), config.name)],
+        [THREAD_FIELDS.thread]: [lifecycleToken(fingerprint(config), config.name, postId)],
         [THREAD_FIELDS.finalNote]: finalNote,
         [THREAD_FIELDS.confirm]: [confirm],
     };
@@ -115,9 +119,13 @@ export function rotateNowBody(
 }
 
 /** A delete form's submission for `config` as stored, choosing `confirm`. */
-export function deleteBody(config: ThreadConfig, confirm: string): Readonly<Record<string, unknown>> {
+export function deleteBody(
+    config: ThreadConfig,
+    postId: string | null,
+    confirm: string,
+): Readonly<Record<string, unknown>> {
     return {
-        [THREAD_FIELDS.thread]: [threadToken(fingerprint(config), config.name)],
+        [THREAD_FIELDS.thread]: [lifecycleToken(fingerprint(config), config.name, postId)],
         [THREAD_FIELDS.confirm]: [confirm],
     };
 }

@@ -48,3 +48,7 @@ export function endedAndDeletedToast(configName: string): string {
 export function endedNotDeletedToast(configName: string): string {
     return `Ended ${configName}, but did not delete it: delete it once its live post is finished.`;
 }
+
+export function changedPostToast(name: string): string {
+    return `${name}'s live post changed. Nothing was saved. Reopen the thread to review it.`;
+}
