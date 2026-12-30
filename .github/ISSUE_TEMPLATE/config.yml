@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Private reports and deletion requests
+    url: https://developers.reddit.com/apps/ukpol-megabot
+    about: Message the developer listed on the app page privately on Reddit.

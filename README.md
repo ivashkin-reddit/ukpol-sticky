@@ -301,7 +301,11 @@ Check modmail alongside Status. The app suppresses repeat alerts for ongoing fai
 
 ## Support and project information
 
-For public bug reports use [GitHub Issues](https://github.com/ivashkin-reddit/ukpol-sticky/issues). Include the action, approximate UTC time, expected result and what happened. Leave out private subreddit links, usernames, wiki contents and unredacted screenshots.
+**Known limits.** Old Reddit shows only the first two stickies. Other pins can [shift a thread out of those slots](#pin-to-slot). A replacement can also appear in New while the pin or end note is still pending. On the menu version, [check Status](#a-rotation-looks-late) before asking for another post.
+
+**Private reports and deletion requests.** Message the developer listed on the [app page](https://developers.reddit.com/apps/ukpol-megabot) privately on Reddit. I maintain Sticky Manager in my spare time. For a time-sensitive discussion, have a moderator ready to take over.
+
+**Public bugs.** Use [GitHub Issues](https://github.com/ivashkin-reddit/ukpol-sticky/issues). Include the app version if known (or say whether you use the wiki or menus), Reddit client, approximate date and time in UTC, what you tried, what you expected and what happened. Leave out private links, usernames, modmail, wiki contents and full Status reports.
 
 [Privacy policy](PRIVACY.md) · [Terms of use](TERMS.md) · [BSD 3-Clause licence](LICENSE)
 
