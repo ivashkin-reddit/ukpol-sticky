@@ -3,7 +3,7 @@ import type { ThreadConfig } from "../../../configuration/index.js";
 import type { Highlight, HighlightSession } from "../../../highlights/index.js";
 import { slotOf, placePost, unpinPost, MAX_HIGHLIGHTS } from "../../../highlights/index.js";
 import { pinChange, rotationSlot } from "../../domain/pinRules.js";
-import type { ManagedPost, RotationPorts } from "../../ports.js";
+import type { Handover, ManagedPost, RotationPorts } from "../../ports.js";
 
 // A managed thread's live post in the highlights: placed in its slot with the Megathread label, moved when its thread
 // config's pin setting changes, and moderators told when Reddit unpinned a post to make room.
@@ -32,6 +32,43 @@ export async function replacementSlot(
         await ports.reserveHighlights();
     }
     return rotationSlot(pin, previous);
+}
+
+/** Prefer a replacement Reddit already shows in place. Otherwise inherit the outgoing position if still visible. */
+async function rememberInheritedSlot(
+    name: string,
+    handover: Handover,
+    ports: Pick<RotationPorts, "highlights" | "livePosts">,
+): Promise<Handover> {
+    const order = (await ports.highlights.list()).map((entry: Highlight): string => entry.postId);
+    const slot =
+        slotOf(order, handover.newPostId) ??
+        (handover.oldPostId === undefined ? undefined : slotOf(order, handover.oldPostId));
+    if (slot === undefined) {
+        return handover;
+    }
+
+    const recovered = { ...handover, slot };
+    await ports.livePosts.saveHandover(name, recovered);
+    return recovered;
+}
+
+/**
+ * Blocks recorded IDs without a slot. Recover an inherited position under the list lock before
+ * unpinning or relabelling can erase the evidence. A saved destination or fixed setting wins.
+ */
+export async function recoverHandoverPin(
+    config: ThreadConfig,
+    handover: Handover,
+    ports: HighlightSession & Pick<RotationPorts, "highlights" | "livePosts">,
+): Promise<Handover> {
+    const pin = getPin(config);
+    if (handover.slot !== undefined || pin.kind !== "none") {
+        await ports.reserveHighlights();
+    }
+    return handover.slot === undefined && pin.kind === "keepSlot"
+        ? await rememberInheritedSlot(config.name, handover, ports)
+        : handover;
 }
 
 /** The replacement and its intended slot are durable. Retry an interrupted transfer by ID. */

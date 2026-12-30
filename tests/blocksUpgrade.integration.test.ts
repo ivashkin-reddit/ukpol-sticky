@@ -237,7 +237,13 @@ describe("upgrades from Blocks 1.0.4 and 1.0.5 to Web", (): void => {
             await redis.hSet("PendingHandovers", {
                 weekly: JSON.stringify({ newPostId: postId, oldPostId, endNoteId: note.id }),
             });
-            await writeHarnessHighlights([{ postId: asPostId(postId) }]);
+            const before = asPostId("t3_first");
+            const after = asPostId("t3_event");
+            await writeHarnessHighlights([
+                { postId: before, highlightLabel: "ANNOUNCEMENT" },
+                { postId: asPostId(postId) },
+                { postId: after, highlightLabel: "EVENT" },
+            ]);
             await world.deliver("/internal/triggers/app-upgrade", { type: "AppUpgrade" });
 
             await expect(jobs()).resolves.toStrictEqual([{ data: JOB.data, runAt: "2027-01-05T12:00:05.000Z" }]);
@@ -254,11 +260,17 @@ describe("upgrades from Blocks 1.0.4 and 1.0.5 to Web", (): void => {
 
             expect({
                 live: await livePosts.all(),
+                pins: await readHarnessHighlights(),
                 handover: await livePosts.handovers(),
                 published: world.submitPost.mock.calls.length,
                 pending: await jobs(),
             }).toStrictEqual({
                 live: { weekly: postId },
+                pins: [
+                    { postId: before, highlightLabel: "ANNOUNCEMENT" },
+                    { postId: asPostId(postId), highlightLabel: "MEGATHREAD" },
+                    { postId: after, highlightLabel: "EVENT" },
+                ],
                 handover: {},
                 published: 0,
                 pending: [{ data: JOB.data, runAt: NEXT }],

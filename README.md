@@ -164,6 +164,8 @@ If stored settings are unreadable, choose a known-good backup with at least one 
 
 On an in-place upgrade from the wiki version, the app checks for a final unapplied revision of `stickymgr/config`. If that revision is invalid, the previous accepted settings remain in use. The app records the move, writes the backup and leaves a notice on the old page if it exists.
 
+If a rotation was partway through, check the replacement’s position in **Status**. For **Same slot as the last live post**, the app keeps a replacement that’s already pinned in place. Otherwise it uses the outgoing post’s position if still visible, or pins last if neither post is pinned. Only the first two slots appear on Old Reddit.
+
 After the move, use **Sticky Manager threads**. Check **Status** against your existing posts, read any modmail and reapply edits missed during the changeover. The old page’s history is still useful for comparison. If more than ten threads carried over, they can keep running while you bring the number down.
 
 ## Configuration reference

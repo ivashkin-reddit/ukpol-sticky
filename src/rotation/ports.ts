@@ -57,7 +57,7 @@ export interface Handover {
     readonly oldPostId?: string | undefined;
     /** The end note added to the old post, once added: finishing again distinguishes it rather than adding another. */
     readonly endNoteId?: string | undefined;
-    /** The slot to pin the new post in; undefined when its thread config is not pinned. */
+    /** Target slot, absent for unpinned posts and handovers from before the app stored positions. */
     readonly slot?: number | undefined;
 }
 

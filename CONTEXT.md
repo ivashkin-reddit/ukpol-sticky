@@ -53,7 +53,7 @@ An **end note** accompanies rotation. `{{new post}}` links to the replacement. A
 
 **Highlights** are Reddit’s ordered list of up to six pinned posts. A **slot** is a position in that list. Old Reddit shows the first two as stickies. **Pin** and **unpin** describe actions. `sticky` is the saved field name.
 
-A **highlight transfer** moves a pin from a retiring post to its replacement. All threads in the subreddit share the same ordered list. Sticky Manager takes turns changing it. Reddit moderators and other apps can still change it independently.
+A **highlight transfer** moves a pin from a retiring post to its replacement. A **recorded slot** is the target saved for an unfinished handover. Older records can lack it. All threads in the subreddit share the same ordered list. Sticky Manager takes turns changing it. Reddit moderators and other apps can still change it independently.
 
 A thread’s **pin setting** determines where new posts go. A fixed slot and “same slot as the last live post” are different policies. **Pin to slot** changes a specific post’s position or label. A **displaced post** is the highlight that loses its place when another post enters a full list. Always distinguish the configured slot from the actual slot.
 

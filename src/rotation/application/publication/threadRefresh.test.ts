@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { freezeTime } from "../../../../tests/support/fakeClock.js";
+import { unlabelled } from "../../../../tests/support/fakeHighlights.js";
 import { createFakePost, findingPostsById } from "../../../../tests/support/fakePosts.js";
 import type { FakePost, FakePostFields } from "../../../../tests/support/fakePosts.js";
 import { createFakeRotationPorts } from "../../../../tests/support/fakeRotationPorts.js";
@@ -156,6 +157,60 @@ describe("refreshThread with a handover its rotation left unfinished", (): void 
             expect(fakes.posts.getComment).toHaveBeenCalledExactlyOnceWith("t1_old");
             expect(oldPost.commentDistinguish).toHaveBeenCalledExactlyOnceWith(true);
             expect(fakes.livePosts.forgetHandover).toHaveBeenCalledExactlyOnceWith(RETIRING_CONFIG.name);
+        },
+    );
+
+    it(
+        "records the outgoing position before releasing a pin on a handover with no saved slot",
+        TEST_OPTIONS,
+        async (): Promise<void> => {
+            expect.assertions(4);
+
+            const handover = { newPostId: "t3_new", oldPostId: "t3_old", endNoteId: "t1_old" };
+            const { fakes } = unfinishedHandover(handover, { highlights: unlabelled("t3_a", "t3_old", "t3_b") });
+            const error = new Error("placement failed");
+            fakes.highlights.pin.mockRejectedValueOnce(error);
+
+            await expect(refreshThread(RETIRING_CONFIG, fakes.ports)).rejects.toBe(error);
+            expect(fakes.livePosts.saveHandover).toHaveBeenCalledExactlyOnceWith(RETIRING_CONFIG.name, {
+                ...handover,
+                slot: 2,
+            });
+            expect(fakes.livePosts.saveHandover).toHaveBeenCalledBefore(fakes.highlights.unpin);
+            expect(fakes.livePosts.forgetHandover).not.toHaveBeenCalled();
+        },
+    );
+
+    it("leaves both pins untouched if it cannot record the inherited slot", TEST_OPTIONS, async (): Promise<void> => {
+        expect.assertions(4);
+
+        const { fakes } = unfinishedHandover(
+            { newPostId: "t3_new", oldPostId: "t3_old" },
+            { highlights: unlabelled("t3_old", "t3_a") },
+        );
+        const error = new Error("store failed");
+        fakes.livePosts.saveHandover.mockRejectedValueOnce(error);
+
+        await expect(refreshThread(RETIRING_CONFIG, fakes.ports)).rejects.toBe(error);
+        expect(fakes.highlights.unpin).not.toHaveBeenCalled();
+        expect(fakes.highlights.pin).not.toHaveBeenCalled();
+        expect(fakes.highlights.reorder).not.toHaveBeenCalled();
+    });
+
+    it(
+        "prefers an explicit destination over the current position of a replacement",
+        TEST_OPTIONS,
+        async (): Promise<void> => {
+            expect.assertions(2);
+
+            const { fakes } = unfinishedHandover(
+                { newPostId: "t3_new", oldPostId: "t3_old", slot: 2, endNoteId: "t1_note" },
+                { highlights: unlabelled("t3_new", "t3_a", "t3_b") },
+            );
+            await refreshThread(RETIRING_CONFIG, fakes.ports);
+
+            expect(fakes.highlights.reorder).toHaveBeenCalledExactlyOnceWith(["t3_a", "t3_new", "t3_b"]);
+            expect(fakes.livePosts.saveHandover).not.toHaveBeenCalled();
         },
     );
 

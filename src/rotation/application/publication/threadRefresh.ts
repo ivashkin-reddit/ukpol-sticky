@@ -7,7 +7,7 @@ import type { RotationReason } from "../../domain/rotationRules.js";
 import type { Handover, ManagedComment, ManagedPost, RotationPorts } from "../../ports.js";
 import { triggersOf } from "../triggers.js";
 import { endLivePost, endOnItsOwn, finishRecordedEnding } from "./ending.js";
-import { applyPinChange, placeLivePost, releaseOldPin, replacementSlot } from "./livePostPins.js";
+import { applyPinChange, placeLivePost, recoverHandoverPin, releaseOldPin, replacementSlot } from "./livePostPins.js";
 import { finishRecheck, guardPublication } from "./publicationWindow.js";
 import type { GuardPorts } from "./publicationWindow.js";
 import { CancelledPublication, noteOnce, keepPost, postWrite, resumePost, submitOnce } from "./redditWrite.js";
@@ -223,14 +223,12 @@ async function refreshLivePost(post: ManagedPost, config: ThreadConfig, ports: P
 /** Finishes the thread config's handover if a rotation left one unfinished; true when there was one. */
 export async function resumeHandover(config: ThreadConfig, ports: PublishPorts): Promise<boolean> {
     await resumePost(config.name, ports);
-    const handover = (await ports.livePosts.handovers())[config.name];
-    if (handover === undefined) {
+    const recorded = (await ports.livePosts.handovers())[config.name];
+    if (recorded === undefined) {
         return false;
     }
 
-    if (handover.slot !== undefined || getPin(config).kind !== "none") {
-        await ports.reserveHighlights();
-    }
+    const handover = await recoverHandoverPin(config, recorded, ports);
     console.log(`Finishing the handover of thread config ${config.name} to live post ${handover.newPostId}.`);
     await finishHandover({ config, handover, ports });
     return true;

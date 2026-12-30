@@ -133,7 +133,7 @@ const PINS: HelpTopic = {
     label: "Pins, slots and Pin to slot",
     paragraphs: [
         "Reddit keeps up to six pinned posts, the subreddit's highlights, in slots 1 to 6. Old.reddit shows slots 1 and 2 as its two stickies.",
-        "A thread's Pin setting puts each new live post in its slot at every rotation.",
+        "Same slot as the last live post follows the previous pin. When resuming an old rotation, Sticky Manager keeps a replacement that's already pinned in place. If neither post has a slot, it pins last.",
         "Pin to slot, on any post's mod menu, pins that post into the slot you choose, with a label (Megathread, Announcement, Event or None), or unpins it. A thread's live post moved this way returns to the thread's slot at its next rotation.",
         "When all six slots are taken, pinning another post makes Reddit unpin one. The form names it, and won't save until you choose to unpin it to make room, or keep it pinned and pin nothing.",
         "If two threads need the highlights at once, Sticky Manager checks the second one again automatically. If Pin to slot says the highlights are changing, reopen it in a minute and check the order before saving.",
