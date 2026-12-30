@@ -56,14 +56,14 @@ function readState(state: Readonly<StoredState>): ListRead {
 
 /** A commit that stores the list when `take` lets it, adding its entry; "conflict" when `take` refuses. */
 function committing(
-    take: (configs: readonly ThreadConfig[]) => boolean,
+    take: (configs: readonly ThreadConfig[], entry: Change) => boolean,
     changeHistory: ChangeHistoryStore | undefined,
 ): Mock<ListTransaction["commit"]> {
     return vi
         .fn<ListTransaction["commit"]>()
         .mockImplementation(
             async (configs: readonly ThreadConfig[], entry: Change): Promise<"committed" | "conflict"> => {
-                if (!take(configs)) {
+                if (!take(configs, entry)) {
                     return "conflict";
                 }
 
@@ -84,18 +84,20 @@ export function createFakeThreadConfigStore(seed: StoredListSeed): FakeThreadCon
         conflictsLeft: seed.conflicts ?? 0,
     };
     const readNow = (): ListRead => readState(state);
-    const setStored = (configs: readonly ThreadConfig[]): void => {
+    let webSaved = false;
+    const setStored = (configs: readonly ThreadConfig[], webSave = true): void => {
+        webSaved ||= webSave;
         state.configs = configs;
         state.unreadable = undefined;
     };
     // A conflict while any are left, as when another change lands first; otherwise the list is stored.
-    const take = (configs: readonly ThreadConfig[]): boolean => {
+    const take = (configs: readonly ThreadConfig[], entry: Change): boolean => {
         if (state.conflictsLeft > 0) {
             state.conflictsLeft -= 1;
             return false;
         }
 
-        setStored(configs);
+        setStored(configs, entry.kind !== "replace" || entry.source !== "configPage");
         return true;
     };
     const commit = committing(take, seed.changeHistory);
@@ -103,11 +105,15 @@ export function createFakeThreadConfigStore(seed: StoredListSeed): FakeThreadCon
     const read = vi
         .fn<ThreadConfigStore["read"]>()
         .mockImplementation(async (): Promise<ListRead> => await Promise.resolve(readNow()));
-    const begin = vi
-        .fn<ThreadConfigStore["begin"]>()
-        .mockImplementation(
-            async (): Promise<ListTransaction> => await Promise.resolve({ ...readNow(), commit, abandon }),
-        );
+    const begin = vi.fn<ThreadConfigStore["begin"]>().mockImplementation(
+        async (): Promise<ListTransaction> =>
+            await Promise.resolve({
+                ...readNow(),
+                hasWebSave: async (): Promise<boolean> => await Promise.resolve(webSaved),
+                commit,
+                abandon,
+            }),
+    );
     return {
         store: { begin, read },
         begin,

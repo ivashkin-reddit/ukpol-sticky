@@ -121,7 +121,12 @@ async function checkExpectation(
     }
 }
 
-async function protectedPlan(plan: Planned, prior: readonly ThreadConfig[], ports: ChangePathPorts): Promise<Decision> {
+async function protectedPlan(plan: Planned, transaction: ListTransaction, ports: ChangePathPorts): Promise<Decision> {
+    if (plan.entry.kind === "replace" && plan.entry.source === "configPage" && (await transaction.hasWebSave())) {
+        return { kind: "stale" };
+    }
+
+    const prior = configsOf(transaction.list);
     for (const configName of await ports.threadRefreshes.pendingWrites()) {
         const before = prior.find((item: ThreadConfig): boolean => item.name === configName);
         const after = plan.configs.find((item: ThreadConfig): boolean => item.name === configName);
@@ -146,7 +151,7 @@ async function decide(request: ChangeRequest, transaction: ListTransaction, port
 
     const plan = planFor(request, configsOf(transaction.list), ports.now());
     if (plan.kind === "planned") {
-        return await protectedPlan(plan, configsOf(transaction.list), ports);
+        return await protectedPlan(plan, transaction, ports);
     }
 
     // An add the list already holds exactly is a repeated submission of it.

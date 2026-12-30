@@ -28,6 +28,7 @@ const REASON_CODES = ["apply", "hold", "retry", "publish", "handover", "rotate",
 
 const LIVE_NAMES: readonly LiveName[] = [
     [CONFIG_STORE, '"Configuration"'],
+    [CONFIG_STORE, '"WebConfigSaved"'],
     [CONFIG_STORE, '"LastRevision"'],
     [CONFIG_STORE, '"LastRejectedRevision"'],
     [CONFIG_STORE, '"ConfigPageRetired"'],

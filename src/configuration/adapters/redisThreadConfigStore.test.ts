@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { THREAD_ENTRY } from "../../../tests/support/changeFixtures.js";
+import { REPLACE_ENTRY, THREAD_ENTRY } from "../../../tests/support/changeFixtures.js";
 import { createFakeDevvitContext } from "../../../tests/support/fakeDevvitContext.js";
 import { fingerprint } from "../domain/fingerprint.js";
 import type { ThreadConfig } from "../domain/threadConfig.js";
@@ -27,7 +27,10 @@ describe("redisThreadConfigStore().begin", (): void => {
             expect(redis.watch).toHaveBeenCalledBefore(redis.get);
             expect(transaction.list).toStrictEqual({ kind: "readable", configs: [] });
             await expect(transaction.commit([CONFIG], THREAD_ENTRY)).resolves.toBe("committed");
-            expect(redis.transaction.set).toHaveBeenCalledExactlyOnceWith("Configuration", JSON.stringify([CONFIG]));
+            expect(redis.transaction.set.mock.calls).toStrictEqual([
+                ["Configuration", JSON.stringify([CONFIG])],
+                ["WebConfigSaved", "1"],
+            ]);
             expect(addChange).toHaveBeenCalledExactlyOnceWith(redis.transaction.transaction, THREAD_ENTRY);
         },
     );
@@ -50,6 +53,32 @@ describe("redisThreadConfigStore().begin", (): void => {
                 ["Configuration", "writes"],
                 ["Configuration", "writes", "posts", "handovers"],
             ]);
+        },
+    );
+
+    it(
+        "checks Web ownership under the list watch and keeps a wiki save distinct",
+        TEST_OPTIONS,
+        async (): Promise<void> => {
+            expect.assertions(4);
+
+            const { redis } = createFakeDevvitContext();
+            const store = redisThreadConfigStore(redis, vi.fn<AddChangeInTransaction>().mockResolvedValue(undefined));
+            const first = await store.begin();
+
+            await expect(first.hasWebSave()).resolves.toBe(false);
+
+            await first.commit([CONFIG], { ...REPLACE_ENTRY, source: "configPage" });
+
+            expect(redis.transaction.set).toHaveBeenCalledExactlyOnceWith("Configuration", JSON.stringify([CONFIG]));
+
+            const retry = await store.begin();
+            redis.get.mockResolvedValueOnce("1");
+
+            await expect(retry.hasWebSave()).resolves.toBe(true);
+            expect(redis.get).toHaveBeenLastCalledWith("WebConfigSaved");
+
+            await retry.abandon();
         },
     );
 
