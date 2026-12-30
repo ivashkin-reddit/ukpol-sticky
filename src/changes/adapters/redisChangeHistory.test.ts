@@ -68,6 +68,54 @@ describe("redisChangeHistory().add", (): void => {
     );
 });
 
+describe("change history expiry during a write", (): void => {
+    it("leaves a writer's new deadline alone if it arrived before WATCH", TEST_OPTIONS, async (): Promise<void> => {
+        expect.assertions(3);
+
+        const redis = redisHolding([STORED_CHANGE]);
+        redis.expireTime.mockResolvedValueOnce(-1).mockResolvedValueOnce(-2).mockResolvedValueOnce(1800000000);
+
+        await redisChangeHistory(redis).prune(CHANGE.at);
+
+        expect(redis.watch).toHaveBeenCalledExactlyOnceWith("ChangeHistory");
+        expect(redis.transaction.unwatch).toHaveBeenCalledExactlyOnceWith();
+        expect(redis.transaction.expire).not.toHaveBeenCalled();
+    });
+
+    it(
+        "does not reapply a stale deadline after a concurrent add aborts EXEC",
+        TEST_OPTIONS,
+        async (): Promise<void> => {
+            expect.assertions(3);
+
+            const { redis } = createFakeDevvitContext();
+            redis.expireTime.mockResolvedValueOnce(-2).mockResolvedValue(-1);
+            redis.zRange.mockResolvedValue([{ member: "t3_older", score: CHANGE.at.getTime() }]);
+            redis.transaction.exec.mockRejectedValueOnce(new Error("2 UNKNOWN: redis: transaction failed"));
+
+            await redisChangeHistory(redis).prune(new Date("2026-11-12T22:31:00Z"));
+
+            expect(redis.watch).toHaveBeenCalledExactlyOnceWith("PendingDeletionIds");
+            expect(redis.transaction.expire).toHaveBeenCalledExactlyOnceWith("PendingDeletionIds", 2505601);
+            expect(redis.transaction.exec).toHaveBeenCalledExactlyOnceWith();
+        },
+    );
+
+    it("retries the same deletion with its timer in the transaction", TEST_OPTIONS, async (): Promise<void> => {
+        expect.assertions(4);
+
+        const { redis } = createFakeDevvitContext();
+        redis.transaction.exec.mockRejectedValueOnce(new Error("2 UNKNOWN: redis: transaction failed"));
+
+        await redisChangeHistory(redis).queueCleanup("t3_post");
+
+        expect(redis.watch).toHaveBeenCalledTimes(2);
+        expect(redis.transaction.zAdd.mock.lastCall?.[1]?.member).toBe("t3_post");
+        expect(redis.transaction.expire).toHaveBeenLastCalledWith("PendingDeletionIds", 2592001);
+        expect(redis.transaction.exec).toHaveBeenCalledTimes(2);
+    });
+});
+
 describe("redisChangeHistory().removePostTitle", (): void => {
     it("skips a transaction for a deletion unrelated to the history", TEST_OPTIONS, async (): Promise<void> => {
         expect.assertions(1);
@@ -80,7 +128,7 @@ describe("redisChangeHistory().removePostTitle", (): void => {
     });
 
     it("retries a conflicting deletion without restoring the other title", TEST_OPTIONS, async (): Promise<void> => {
-        expect.assertions(3);
+        expect.assertions(4);
 
         const alreadyEdited = JSON.stringify({ ...CHANGE, unpinned: { id: "t3_f", deleted: true } });
         const redis = redisHolding([alreadyEdited]);
@@ -93,6 +141,7 @@ describe("redisChangeHistory().removePostTitle", (): void => {
         const replacement = redis.transaction.zAdd.mock.lastCall?.[1]?.member;
 
         expect(redis.transaction.zRem).toHaveBeenLastCalledWith("ChangeHistory", [alreadyEdited]);
+        expect(redis.transaction.zAdd).toHaveBeenCalledBefore(redis.transaction.zRem);
         expect(replacement).toContain("t3_ama");
         expect(replacement).not.toMatch(/AMA with someone|Probe 6/v);
     });
@@ -200,10 +249,11 @@ describe("redisChangeHistory, for thread changes, replacements, the move and own
 });
 
 describe(addChangeInTransaction, (): void => {
-    it("queues the add and both trims on the caller's transaction", TEST_OPTIONS, async (): Promise<void> => {
-        expect.assertions(3);
+    it("queues the add, trims and idle expiry on the caller's transaction", TEST_OPTIONS, async (): Promise<void> => {
+        expect.assertions(4);
 
         const transaction = {
+            expire: vi.fn<ChangeHistoryTransaction["expire"]>(),
             zAdd: vi.fn<ChangeHistoryTransaction["zAdd"]>(),
             zRemRangeByRank: vi.fn<ChangeHistoryTransaction["zRemRangeByRank"]>(),
             zRemRangeByScore: vi.fn<ChangeHistoryTransaction["zRemRangeByScore"]>(),
@@ -221,5 +271,6 @@ describe(addChangeInTransaction, (): void => {
             new Date("2026-10-16T10:02:00Z").getTime() - 1,
         );
         expect(transaction.zRemRangeByRank).toHaveBeenCalledExactlyOnceWith("ChangeHistory", 0, -51);
+        expect(transaction.expire).toHaveBeenCalledExactlyOnceWith("ChangeHistory", 2592001);
     });
 });

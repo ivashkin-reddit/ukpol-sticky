@@ -16,6 +16,8 @@ import type { LockReleaseTransaction } from "../../src/rotation/adapters/redisTh
 import type { AttachmentTransaction } from "../../src/rotation/adapters/redisWriteJournal.js";
 import type { FakeRedditPost } from "./fakePosts.js";
 
+const KEY_NOT_FOUND = -2;
+
 /** The transaction commands used by configuration, history, post recovery and thread locks. */
 export type TransactionClient = ConfigTransaction &
     HistoryEditTransaction &
@@ -30,6 +32,7 @@ export interface FakeTransaction {
     readonly unwatch: Mock<ConfigTransaction["unwatch"]>;
     readonly hSet: Mock<AttachmentTransaction["hSet"]>;
     readonly set: Mock<ConfigTransaction["set"]>;
+    readonly expire: Mock<ConfigTransaction["expire"]>;
     readonly zAdd: Mock<ConfigTransaction["zAdd"]>;
     readonly zRem: Mock<HistoryEditTransaction["zRem"]>;
     readonly zRemRangeByRank: Mock<ConfigTransaction["zRemRangeByRank"]>;
@@ -47,6 +50,7 @@ export interface FakeRedis {
     readonly hSetNX: Mock<RedisClient["hSetNX"]>;
     readonly set: Mock<RedisClient["set"]>;
     readonly watch: Mock<(key: string) => Promise<TransactionClient>>;
+    readonly expireTime: Mock<RedisClient["expireTime"]>;
     readonly zAdd: Mock<RedisClient["zAdd"]>;
     readonly zRange: Mock<RedisClient["zRange"]>;
     readonly zRem: Mock<RedisClient["zRem"]>;
@@ -148,6 +152,7 @@ function createFakeTransaction(): FakeTransaction {
         unwatch: vi.fn<ConfigTransaction["unwatch"]>(),
         hSet: vi.fn<AttachmentTransaction["hSet"]>(),
         set: vi.fn<ConfigTransaction["set"]>(),
+        expire: vi.fn<ConfigTransaction["expire"]>(),
         zAdd: vi.fn<ConfigTransaction["zAdd"]>(),
         zRem: vi.fn<HistoryEditTransaction["zRem"]>(),
         zRemRangeByRank: vi.fn<ConfigTransaction["zRemRangeByRank"]>(),
@@ -173,6 +178,7 @@ export function createFakeDevvitContext(subredditName = "testsub", userId?: stri
         hSetNX: vi.fn<RedisClient["hSetNX"]>().mockResolvedValue(1),
         set: vi.fn<RedisClient["set"]>().mockResolvedValue("OK"),
         watch: vi.fn<(key: string) => Promise<TransactionClient>>().mockResolvedValue(transaction.transaction),
+        expireTime: vi.fn<RedisClient["expireTime"]>().mockResolvedValue(KEY_NOT_FOUND),
         zAdd: vi.fn<RedisClient["zAdd"]>().mockResolvedValue(1),
         zRem: vi.fn<RedisClient["zRem"]>().mockResolvedValue(0),
         zRange: vi.fn<RedisClient["zRange"]>().mockResolvedValue([]),

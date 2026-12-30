@@ -551,6 +551,8 @@ On a replay, compare the intended effect with current state. Recognise a complet
 
 Change history reads at most 50 entries from the past 30 days. Both a new write and the hourly check trim the sorted set. Failed deletion cleanup queues only IDs. A deleted note cannot be resubmitted to finish an interrupted retirement. Text edits record lengths. Pin changes can include titles, including a displaced post’s title.
 
+Keep a fallback expiry on `ChangeHistory` and `PendingDeletionIds` so an inactive installation can clear them even if hourly delivery stops. Add each new entry and its set’s expiry in one transaction. Allow one second beyond 30 days because Redis expiry takes whole seconds and the cutoff is inclusive. Continue pruning individual entries by score. In the hourly check, give a persistent set from an older build only the time left for its newest member. Watch the set and leave a newer writer’s deadline alone. During title cleanup, add the redacted copies before removing the originals so the set keeps its expiry even with a single entry.
+
 On deletion, re-read references while holding the thread lock. Clear only the deleted ID’s mapping, comment cap and references. If a previous post disappears between recording its successor and updating the live mapping, preserve the successor and its slot so the next refresh finishes the handover without publishing again. Remove the copied title from every matching post reference in stored history, including displaced posts, both sides of a rotation and one-post edits. Keep the moderator, time, action and post ID. Leave unrelated titles and moderator-written templates alone.
 
 Use the thread name and ID for a known app post. Capture the thread name for each managed post in a pin change while its ID is still known. Fall back to `[deleted post t3_456]` for other or unidentified posts. Never infer authorship from a title. Retry a conflicting write against fresh history so concurrent deletions cannot restore one another’s titles.
@@ -560,6 +562,11 @@ Use the thread name and ID for a known app post. Capture the thread name for eac
 <details>
 <summary>Evidence and regression tests</summary>
 
+- [historyExpiry.integration.test.ts](tests/historyExpiry.integration.test.ts): "expire after thirty days without another write or hourly check"
+- [historyExpiry.integration.test.ts](tests/historyExpiry.integration.test.ts): "redacting the only title keeps the original expiry"
+- [historyExpiry.integration.test.ts](tests/historyExpiry.integration.test.ts): "a new change and retry survive the previous deadline"
+- [historyExpiry.integration.test.ts](tests/historyExpiry.integration.test.ts): "pruning older stores sets the deadline from the newest member without renewing it"
+- [redisChangeHistory.test.ts](src/changes/adapters/redisChangeHistory.test.ts): "does not reapply a stale deadline after a concurrent add aborts EXEC"
 - [redisChangeHistory.test.ts](src/changes/adapters/redisChangeHistory.test.ts): "adds the change scored by its time, then drops changes past 30 days and beyond the last 50"
 - [forgetDeletedPost.integration.test.ts](tests/forgetDeletedPost.integration.test.ts): "forgets a deleted live post and its comment cap, keeping the others"
 - [forgetDeletedPost.integration.test.ts](tests/forgetDeletedPost.integration.test.ts): "removes a displaced post's title from storage while keeping the moderator action and the other post"

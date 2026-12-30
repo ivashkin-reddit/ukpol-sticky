@@ -26,7 +26,7 @@ const CONFIG_PAGE_RETIRED = "ConfigPageRetired";
 
 /** The commands the configuration adapters queue on a Redis transaction. */
 export type ConfigTransaction = RedisTransactionPort<
-    "del" | "exec" | "multi" | "set" | "unwatch" | "zAdd" | "zRemRangeByRank" | "zRemRangeByScore"
+    "del" | "exec" | "expire" | "multi" | "set" | "unwatch" | "zAdd" | "zRemRangeByRank" | "zRemRangeByScore"
 >;
 
 export type ConfigStoreRedis = RedisPort<"get" | "set"> &
@@ -34,7 +34,7 @@ export type ConfigStoreRedis = RedisPort<"get" | "set"> &
 
 /** Adds a change history entry on a transaction; the changes adapter supplies it, so the entry's layout stays there. */
 export type AddChangeInTransaction = (
-    transaction: RedisTransactionPort<"zAdd" | "zRemRangeByRank" | "zRemRangeByScore">,
+    transaction: RedisTransactionPort<"expire" | "zAdd" | "zRemRangeByRank" | "zRemRangeByScore">,
     change: Change,
 ) => Promise<void>;
 
