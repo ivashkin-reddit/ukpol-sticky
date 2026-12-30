@@ -32,10 +32,7 @@ export type LivePostStatus =
 export interface ReadableThreadStatus {
     readonly kind: "readable";
     readonly configName: string;
-    /**
-     * Whether it runs; a paused thread keeps its live post but is neither refreshed nor rotated, and an ended one has
-     * had its live post ended.
-     */
+    /** Ordinary rotation stops on pause. A recorded handover or ending can still finish. */
     readonly lifecycle: ThreadLifecycle;
     /** Whether it ends at its next rotation trigger instead of rotating. */
     readonly sunset: boolean;

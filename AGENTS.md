@@ -61,6 +61,8 @@ Claim a pending write in [redditWrite.ts](src/rotation/application/publication/r
 
 When changing scheduling, distinguish per-thread jobs from the hourly registration. Read [refresh rules](src/rotation/domain/refreshRules.ts) and [the Web adapter](src/rotation/adapters/schedulerRefreshJobs.ts). Both job types schedule first. Snapshot previous hourly IDs before registering a replacement and never cancel the accepted ID. Test rejected replacements separately. Preserve the fallback for a legacy job with no `configName`.
 
+Route a pause through [pauseRefreshes](src/rotation/application/scheduling/refreshSchedule.ts). Preserve timely retries for accepted work. The [hourly check and Status](src/rotation/application/readPublicationWindow.ts) share the same assessment of missing jobs. Test [a pause during recovery](tests/pausedRecovery.integration.test.ts) and verify that an unknown result still waits for a moderator.
+
 ## Live state
 
 [The independent inventory](tests/liveState.test.ts) fixes the Redis names, prefixes, reason codes, scheduler names, job payload field and backup page. Inspect the actual records before changing a reader or writer.

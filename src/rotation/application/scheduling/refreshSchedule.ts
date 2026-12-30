@@ -1,11 +1,17 @@
-import { addSeconds } from "date-fns";
 import { isOneOff, lifecycleOf } from "../../../configuration/index.js";
 import type { ThreadConfig } from "../../../configuration/index.js";
 import { uncertain } from "../../domain/recoveryRules.js";
-import { findEndedRefresh, findNextRefresh, isDueAtOnce, isRetryToCome } from "../../domain/refreshRules.js";
+import { findInactiveRefresh, findNextRefresh, isRetryToCome } from "../../domain/refreshRules.js";
 import type { NextRefresh, ThreadRefreshState } from "../../domain/refreshRules.js";
 import { findDueTime } from "../../domain/rotationRules.js";
-import type { PendingRefresh, RefreshJobs, RefreshStatus, RefreshStatusStore, RotationPorts } from "../../ports.js";
+import type {
+    PendingWrite,
+    PendingRefresh,
+    RefreshJobs,
+    RefreshStatus,
+    RefreshStatusStore,
+    RotationPorts,
+} from "../../ports.js";
 import { forgetRemovedThreadConfigs, forgetThreadConfigs } from "../publication/forgetThreadConfigs.js";
 import type { ForgetPorts } from "../publication/forgetThreadConfigs.js";
 import { heldUntil } from "../readPublicationWindow.js";
@@ -13,11 +19,7 @@ import { inRefreshOrder } from "../threadConfigOrder.js";
 import { hasDueTime, triggersOf } from "../triggers.js";
 import { alertingOnRefreshFailure } from "./refreshFailures.js";
 import type { RefreshFailureAlertPorts } from "./refreshFailures.js";
-
-// A refresh requested now, as after a config page save, runs a second later.
-const REQUESTED_REFRESH_DELAY_SECONDS = 1;
-// Even ten waiting threads can retry within the scheduler's 60 new jobs per minute.
-const HIGHLIGHT_RETRY_SECONDS = 15;
+import { requestSoon } from "./threadRefreshes.js";
 
 export type SchedulePorts = ForgetPorts & Pick<RotationPorts, "posts">;
 
@@ -103,25 +105,55 @@ async function applyNextRefresh(
     console.log(`Next refresh of thread config ${configName} scheduled for ${next.at.toISOString()}, ${next.reason}.`);
 }
 
-/** Only a recorded ending can still need a paused thread's refresh. Its live post alone stays as it is. */
-async function scheduleEnding(
-    config: ThreadConfig,
-    state: Readonly<{ lifecycle: "ended" | "paused"; failed: boolean }>,
-    ports: SchedulePorts,
-): Promise<void> {
-    const { lifecycle, failed } = state;
-    const endingLeft =
-        Object.hasOwn(await ports.livePosts.handovers(), config.name) ||
-        (lifecycle === "ended" && (await ports.livePosts.get(config.name)) !== undefined) ||
-        Object.hasOwn(await ports.livePosts.endings(), config.name);
-    const next = findEndedRefresh({ failed, endingLeft }, new Date(ports.now()));
-    await (next === undefined ? stopRefreshing(config.name, ports, lifecycle) : applyNextRefresh(config, next, ports));
+async function hasPendingRetry(
+    configName: string,
+    now: Date,
+    ports: Pick<SchedulePorts, "refreshJobs">,
+): Promise<boolean> {
+    const pending = await ports.refreshJobs.pending();
+    return pending.some(
+        (refresh: PendingRefresh): boolean => refresh.configName === configName && isRetryToCome(refresh.runAt, now),
+    );
 }
 
-/**
- * A running thread follows findNextRefresh. A paused or ended thread can still finish recorded work.
- * A deleted thread is forgotten.
- */
+/** An acknowledged post can precede its handover record. Never publish another one to recover it. */
+async function remainingWork(
+    config: ThreadConfig,
+    write: PendingWrite | undefined,
+    ports: Pick<SchedulePorts, "livePosts">,
+): Promise<"handover" | "ending" | undefined> {
+    if (write !== undefined) {
+        return write.kind === "finalNote" ? "ending" : "handover";
+    }
+    if (Object.hasOwn(await ports.livePosts.handovers(), config.name)) {
+        return "handover";
+    }
+    const ending =
+        Object.hasOwn(await ports.livePosts.endings(), config.name) ||
+        (lifecycleOf(config) === "ended" && (await ports.livePosts.get(config.name)) !== undefined);
+    return ending ? "ending" : undefined;
+}
+
+type ScheduleCause = "pause" | "failure" | "next";
+
+async function scheduleInactive(
+    config: ThreadConfig,
+    state: Readonly<{ cause: ScheduleCause; write: PendingWrite | undefined; lifecycle: "paused" | "ended" }>,
+    ports: SchedulePorts,
+): Promise<void> {
+    const work = await remainingWork(config, state.write, ports);
+    const now = new Date(ports.now());
+    const next = findInactiveRefresh({ failed: state.cause === "failure", work }, now);
+    if (next === undefined) {
+        await stopRefreshing(config.name, ports, state.lifecycle);
+        return;
+    }
+    if (state.cause === "pause" && (await hasPendingRetry(config.name, now, ports))) {
+        return;
+    }
+    await applyNextRefresh(config, next, ports);
+}
+
 async function scheduleRunning(config: ThreadConfig, failed: boolean, ports: SchedulePorts): Promise<void> {
     const configName = config.name;
     const held = await heldUntil(configName, ports);
@@ -140,35 +172,49 @@ async function scheduleRunning(config: ThreadConfig, failed: boolean, ports: Sch
     );
 }
 
-async function scheduleThread(configName: string, failed: boolean, ports: SchedulePorts): Promise<void> {
-    if (uncertain(await ports.journal.read(configName))) {
+async function scheduleCurrent(
+    config: ThreadConfig,
+    state: Readonly<{ cause: ScheduleCause; write: PendingWrite | undefined }>,
+    ports: SchedulePorts,
+): Promise<void> {
+    const lifecycle = lifecycleOf(config);
+    if (lifecycle === "running") {
+        await scheduleRunning(config, state.cause === "failure", ports);
+    } else {
+        await scheduleInactive(config, { lifecycle, ...state }, ports);
+    }
+}
+
+async function scheduleThread(configName: string, cause: ScheduleCause, ports: SchedulePorts): Promise<void> {
+    // Read first, so thread configs that cannot be read fail before any pending refresh is replaced.
+    const config = findThreadConfig(await ports.threadConfigs(), configName);
+    // A delayed pause follow-up must not cancel work requested by a later save.
+    if (cause === "pause" && (config === undefined || lifecycleOf(config) !== "paused")) {
+        return;
+    }
+    const write = await ports.journal.read(configName);
+    if (uncertain(write)) {
         await stopRefreshing(configName, ports, "review");
         return;
     }
-    // Read first, so thread configs that cannot be read fail before any pending refresh is replaced.
-    const config = findThreadConfig(await ports.threadConfigs(), configName);
     if (config === undefined) {
         await forgetThreadConfigs([configName], ports);
-        return;
-    }
-
-    const lifecycle = lifecycleOf(config);
-    switch (lifecycle) {
-        case "paused":
-        case "ended":
-            await scheduleEnding(config, { lifecycle, failed }, ports);
-            return;
-        case "running":
-            await scheduleRunning(config, failed, ports);
+    } else {
+        await scheduleCurrent(config, { cause, write }, ports);
     }
 }
 
 /**
  * Schedules the thread config's next refresh, as after a refresh of it succeeded or at the upgrade; see
- * findNextRefresh and findEndedRefresh.
+ * findNextRefresh and findInactiveRefresh.
  */
 export async function scheduleNextRefresh(configName: string, ports: SchedulePorts): Promise<void> {
-    await scheduleThread(configName, false, ports);
+    await scheduleThread(configName, "next", ports);
+}
+
+/** Cancel ordinary work while keeping a timely retry for actions Reddit already accepted. */
+export async function pauseRefreshes(configName: string, ports: SchedulePorts): Promise<void> {
+    await scheduleThread(configName, "pause", ports);
 }
 
 /**
@@ -178,57 +224,8 @@ export async function scheduleNextRefresh(configName: string, ports: SchedulePor
  * does not count: the failed refresh's own job is still listed while it runs.
  */
 export async function scheduleRetry(configName: string, ports: SchedulePorts): Promise<void> {
-    const now = new Date(ports.now());
-    const pending = await ports.refreshJobs.pending();
-    const retryPending = pending.some(
-        (refresh: PendingRefresh): boolean => refresh.configName === configName && isRetryToCome(refresh.runAt, now),
-    );
-    if (!retryPending) {
-        await scheduleThread(configName, true, ports);
-    }
-}
-
-async function requestAt(configName: string, refreshAt: Date, ports: SchedulePorts): Promise<void> {
-    if (uncertain(await ports.journal.read(configName))) {
-        return;
-    }
-    await ports.refreshJobs.replaceFor(configName, refreshAt);
-    await ports.refreshStatus.recordNextRefresh(configName, { at: refreshAt, reason: "requested" });
-}
-
-/** Requests a refresh one second from now, replacing its pending ones. */
-export async function requestThreadRefresh(configName: string, ports: SchedulePorts): Promise<void> {
-    await requestAt(configName, addSeconds(new Date(ports.now()), REQUESTED_REFRESH_DELAY_SECONDS), ports);
-}
-
-/** Retry a busy list without treating contention as a failed refresh or counting the running job as its own retry. */
-export async function deferForHighlights(configName: string, ports: SchedulePorts): Promise<void> {
-    const now = new Date(ports.now());
-    const retry = addSeconds(now, HIGHLIGHT_RETRY_SECONDS);
-    const pending = await ports.refreshJobs.pending();
-    const queued = pending.some(
-        (job: PendingRefresh): boolean => job.configName === configName && job.runAt > now && job.runAt <= retry,
-    );
-    if (!queued) {
-        await requestAt(configName, retry, ports);
-    }
-    console.log(
-        `Deferred thread config ${configName}: another action is changing the highlights. A fresh check was requested by ${retry.toISOString()}.`,
-    );
-}
-
-/** Requests a refresh of the thread config soon, unless one of it already pending is due at once. */
-export async function requestSoon(
-    configName: string,
-    pending: readonly PendingRefresh[],
-    ports: SchedulePorts,
-): Promise<void> {
-    const now = new Date(ports.now());
-    const dueAtOnce = pending.some(
-        (refresh: PendingRefresh): boolean => refresh.configName === configName && isDueAtOnce(refresh.runAt, now),
-    );
-    if (!dueAtOnce) {
-        await requestThreadRefresh(configName, ports);
+    if (!(await hasPendingRetry(configName, new Date(ports.now()), ports))) {
+        await scheduleThread(configName, "failure", ports);
     }
 }
 

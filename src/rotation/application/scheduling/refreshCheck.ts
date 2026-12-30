@@ -11,8 +11,9 @@ import { pendingRunTimesOf, readRecovery } from "../readPublicationWindow.js";
 import { inRefreshOrder } from "../threadConfigOrder.js";
 import { hasDueTime } from "../triggers.js";
 import { alertingOnRefreshFailure, CheckFailures, reportInterruptedWrite } from "./refreshFailures.js";
-import { describeThreadConfigs, requestThreadRefresh, scheduleNextRefresh } from "./refreshSchedule.js";
+import { describeThreadConfigs, scheduleNextRefresh } from "./refreshSchedule.js";
 import type { RequestPorts } from "./refreshSchedule.js";
+import { requestThreadRefresh } from "./threadRefreshes.js";
 
 export type CheckPorts = RequestPorts;
 
@@ -150,6 +151,10 @@ async function checkThread(config: ThreadConfig, snapshot: CheckSnapshot, ports:
             return;
         case "resumeWrite":
         case "resumeHandover":
+            if (recovery.retryAt === undefined) {
+                await requestThreadRefresh(config.name, ports);
+            }
+            return;
         case "expiredHold":
             await requestThreadRefresh(config.name, ports);
             return;

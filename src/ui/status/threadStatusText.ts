@@ -55,6 +55,19 @@ export function describeThreadLivePost(status: ReadableThreadStatus, now: Date):
         case "running":
             return describeLivePost(status.livePost, status.pin, now);
         case "paused":
+            if (
+                status.handover !== undefined ||
+                status.attention.some(
+                    (reason: AttentionReason): boolean =>
+                        reason.kind === "resumeWrite" || reason.kind === "reviewWrite",
+                )
+            ) {
+                const current =
+                    livePost.kind === "none"
+                        ? "No live post recorded"
+                        : describeLivePost(livePost, { kind: "none" }, now);
+                return `${current} (paused with unfinished work)`;
+            }
             return status.livePost.kind === "none"
                 ? "None: one is published when the thread resumes."
                 : `${describeLivePost(status.livePost, { kind: "none" }, now)} (paused: it stays as it is until the thread resumes)`;
@@ -140,9 +153,13 @@ function describeFinding(finding: CheckFinding): string {
 export function describeAttention(reason: AttentionReason): string {
     switch (reason.kind) {
         case "resumeWrite":
-            return "A post or note was recorded. The hourly check requests a refresh to finish it.";
+            return reason.retryAt === undefined
+                ? "A post or note was recorded. The hourly check requests a refresh to finish it."
+                : `A post or note was recorded. Recovery scheduled for ${formatUtc(reason.retryAt)}.`;
         case "resumeHandover":
-            return "The hourly check requests a refresh to finish the handover.";
+            return reason.retryAt === undefined
+                ? "The hourly check requests a refresh to finish the handover."
+                : `Handover recovery scheduled for ${formatUtc(reason.retryAt)}.`;
         case "missingHold":
             return `The recheck due at ${formatUtc(reason.until)} is missing. The hourly check restores it.`;
         case "expiredHold":
@@ -150,7 +167,7 @@ export function describeAttention(reason: AttentionReason): string {
         case "reviewWrite":
             return "Check Reddit before retrying. Open Sticky Manager threads to review the result.";
         case "failed":
-            return "Its last refresh failed; it is retried within 15 minutes.";
+            return "Its last refresh failed. Check Next refresh for the retry.";
         case "check":
             return describeFinding(reason.finding);
         case "postUnreadable":

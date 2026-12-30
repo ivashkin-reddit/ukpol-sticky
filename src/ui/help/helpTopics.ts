@@ -49,7 +49,7 @@ export const MANAGING_THREADS: HelpTopic = {
     id: "managing-threads",
     label: "Managing threads",
     paragraphs: [
-        "Sticky Manager threads lists every thread with its state, schedule and pin. Choose a thread to edit, or start with a template or an unsaved copy. Pause all running threads keeps posts and pins in place. Check the list before confirming. Resume each thread separately.",
+        "Sticky Manager threads lists every thread with its state, schedule and pin. Choose a thread to edit, or start with a template or an unsaved copy. Pause all running threads stops new posts. Check the list for unfinished work before confirming. Resume each thread separately.",
         "A thread's form shows its live post, then its settings. Change any of them, then choose under Then what Continue does:\n- Preview changes without saving shows the title, post, notes, UTC dates and pin effects.\n- Save applies the settings. A start or resume asks for confirmation.\n- Save, then open the text form: saves, then opens the body, end note and final note.\n- Save, then open this live post's text form: saves, then opens the current live post's text alone.\n- Save and pause, or Save and resume; Save and sunset, or Save and cancel the sunset; Save and start again, for an ended thread.\n- Rotate now…, End now… and Delete… (asks first): each opens a form that asks before doing anything.",
         "If another moderator changed the thread while your form was open, it comes back showing their change with yours kept, and says who changed it and when. Save again to apply it. A problem with a value is shown beside its field.",
     ],
@@ -86,7 +86,7 @@ const PAUSING: HelpTopic = {
     label: "Pausing, resuming and deleting",
     paragraphs: [
         "Running: Sticky Manager refreshes and rotates the thread. At most 10 threads run at once.",
-        "Paused threads stop rotating and keep any slot reservation. Pausing leaves existing posts alone. An earlier ending can still finish. Saved changes apply when the thread resumes.",
+        "Paused threads stop rotating and keep any slot reservation. A handover or ending already under way can still finish. Check Status for the next retry. Saved changes apply when the thread resumes.",
         "Resuming refreshes the thread at once, which rotates it if its time has passed.",
         "Delete removes the settings and releases any slot reservation. It leaves Reddit posts, pins and locks alone. To close a live post too, choose to end it first. Deletion waits for the ending to finish and stops if someone edits the thread. A thread added later under the same name starts with a new post. To undo a deletion, Import the backup revision from before it.",
     ],

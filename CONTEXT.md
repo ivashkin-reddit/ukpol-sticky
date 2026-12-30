@@ -21,11 +21,11 @@ A **live mapping** pairs the thread name with the current Reddit post ID. A **po
 
 [`lifecycleOf`](src/configuration/domain/threadConfig.ts) derives three states. Deletion removes a thread config. A sunset is a setting on a recurring thread.
 
-| State       | Stored fields                          | What the app does                                                                                       |
-| ----------- | -------------------------------------- | ------------------------------------------------------------------------------------------------------- |
-| **Running** | `enabled: true`, no true `ended` flag  | Keeps the live post current. A running thread counts towards ten even while waiting for a post.         |
-| **Paused**  | `enabled: false`, no true `ended` flag | Keeps settings and any live post. Ordinary refreshes stop. An earlier recorded ending can still finish. |
-| **Ended**   | `ended: true` with `enabled: false`    | Finishes retiring the last post and retains the settings. Starting again makes a fresh post.            |
+| State       | Stored fields                          | What the app does                                                                               |
+| ----------- | -------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| **Running** | `enabled: true`, no true `ended` flag  | Keeps the live post current. A running thread counts towards ten even while waiting for a post. |
+| **Paused**  | `enabled: false`, no true `ended` flag | Keeps settings and any live post. Ordinary refreshes stop. Recorded work can still finish.      |
+| **Ended**   | `ended: true` with `enabled: false`    | Finishes retiring the last post and retains the settings. Starting again makes a fresh post.    |
 
 Say **running**, **paused** and **ended** to moderators. Keep `enabled` for the actual field. An ended thread can still have an unfinished ending. A [lifecycle choice](src/configuration/domain/lifecycle.ts) is the action requested on a form. The current state determines which choices are available.
 
@@ -83,6 +83,6 @@ A **start review** asks for confirmation before starting, resuming or restarting
 
 **Refresh status** records the last attempt, last success and next expected work for one thread. The **refresh check** is the hourly job at minute 43 UTC. It records a **start** before trying repairs. [Maintenance](src/maintenance/application/hourly.ts) records a **completion** only when every step succeeds. A gap between starts indicates a missed run. A recent start with an older completion can mean the check is still running or a step failed.
 
-**Status** is the read-only mod view. It combines saved settings, refresh status, scheduler state, Reddit posts, backup progress and the latest changes. **Needs attention** marks a failed read, a failed refresh or work the check needs to recover. It can apply to an unfinished ending even after a pause. A **publication recheck** is a queued refresh for the end of a hold. A missing or expired recheck needs recovery by the hourly check. A submitted write with an unknown result needs a moderator to verify it on Reddit.
+**Status** is the read-only mod view. It combines saved settings, refresh status, scheduler state, Reddit posts, backup progress and the latest changes. **Needs attention** marks a failed read, a failed refresh or work the check needs to recover. It can apply to an unfinished handover or ending even after a pause. A **publication recheck** is a queued refresh for the end of a hold. A missing or expired recheck needs recovery by the hourly check. A submitted write with an unknown result needs a moderator to verify it on Reddit.
 
 A **moderator alert** is an actionable message, currently sent by modmail. An **alert latch** suppresses repeats of an ongoing problem until it clears. A **developer log** is diagnostic evidence. A missing line alone cannot tell you whether Reddit performed an action.

@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { findEndedCheckFinding, findEndedRefresh, findNextRefresh, findSubjectCheckFinding } from "./refreshRules.js";
+import {
+    findEndedCheckFinding,
+    findInactiveRefresh,
+    findNextRefresh,
+    findSubjectCheckFinding,
+} from "./refreshRules.js";
 import type { CheckFinding, CheckSubject, ThreadCheckState } from "./refreshRules.js";
 
 // Unit tests run in milliseconds; a second is far beyond any legitimate run.
@@ -70,22 +75,26 @@ describe(findEndedCheckFinding, (): void => {
     });
 });
 
-describe(findEndedRefresh, (): void => {
+describe(findInactiveRefresh, (): void => {
     it(
         "finishes an ending at once, retries one that failed, and has none to schedule after it",
         TEST_OPTIONS,
         (): void => {
-            expect.assertions(3);
+            expect.assertions(4);
 
-            expect(findEndedRefresh({ failed: false, endingLeft: true }, NOW)).toStrictEqual({
+            expect(findInactiveRefresh({ failed: false, work: "handover" }, NOW)).toStrictEqual({
+                at: new Date("2026-12-08T10:00:05Z"),
+                reason: "to finish its handover",
+            });
+            expect(findInactiveRefresh({ failed: false, work: "ending" }, NOW)).toStrictEqual({
                 at: new Date("2026-12-08T10:00:05Z"),
                 reason: "to finish its ending",
             });
-            expect(findEndedRefresh({ failed: true, endingLeft: true }, NOW)).toStrictEqual({
+            expect(findInactiveRefresh({ failed: true, work: "ending" }, NOW)).toStrictEqual({
                 at: new Date("2026-12-08T10:15:05Z"),
                 reason: "to retry it after a failure",
             });
-            expect(findEndedRefresh({ failed: false, endingLeft: false }, NOW)).toBeUndefined();
+            expect(findInactiveRefresh({ failed: false, work: undefined }, NOW)).toBeUndefined();
         },
     );
 });

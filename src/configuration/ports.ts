@@ -169,7 +169,7 @@ export interface ThreadRefreshes {
      * changed it", for the request's log line.
      */
     readonly request: (configName: string, reason: string) => Promise<void>;
-    /** A paused thread's pending refresh cancelled. */
+    /** Stop ordinary refreshes on pause. Preserve recovery of work already sent to Reddit. */
     readonly stop: (configName: string) => Promise<void>;
     /** Everything recorded for deleted threads forgotten, each under its lock. */
     readonly forget: (configNames: readonly string[]) => Promise<void>;

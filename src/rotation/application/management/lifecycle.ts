@@ -8,7 +8,8 @@ import type { ThreadRefresher } from "../publication/lockedRefresh.js";
 import { resumeHandover, rotateLivePost } from "../publication/threadRefresh.js";
 import type { ThreadOutcome } from "../publication/threadRefresh.js";
 import { recordedRefresh } from "../rotation.js";
-import { findRunningThreadConfig, findThreadConfig, requestSoon } from "../scheduling/refreshSchedule.js";
+import { findRunningThreadConfig, findThreadConfig } from "../scheduling/refreshSchedule.js";
+import { requestSoon } from "../scheduling/threadRefreshes.js";
 
 // The lifecycle actions a moderator confirms: each runs in the form's request, under the thread's lock, is recorded as
 // a refresh is, and says what happened.

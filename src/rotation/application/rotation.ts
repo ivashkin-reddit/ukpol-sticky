@@ -12,7 +12,6 @@ import { refreshUnlocked } from "./publication/threadRefresh.js";
 import type { ThreadOutcome } from "./publication/threadRefresh.js";
 import { alertingOnThreadFailure, describeFailure } from "./scheduling/refreshFailures.js";
 import {
-    deferForHighlights,
     findRunningThreadConfig,
     findThreadConfig,
     keepRefreshCheckRunning,
@@ -20,6 +19,7 @@ import {
     scheduleRetry,
     stopRefreshing,
 } from "./scheduling/refreshSchedule.js";
+import { deferForHighlights } from "./scheduling/threadRefreshes.js";
 
 function findConfigNameOfLivePost(livePostIds: Readonly<Record<string, string>>, postId: string): string | undefined {
     return Object.entries(livePostIds).find(
@@ -155,7 +155,7 @@ export async function refreshThreadConfig(configName: string, ports: RotationPor
         return;
     }
 
-    // A paused thread is refreshed only to finish an ending recorded before it was paused.
+    // A paused thread can still finish a recorded handover, ending or post.
     if (
         lifecycleOf(config) === "paused" &&
         !Object.hasOwn(await ports.livePosts.endings(), configName) &&

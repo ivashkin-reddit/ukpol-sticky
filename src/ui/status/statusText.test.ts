@@ -219,7 +219,7 @@ describe(describeAttention, (): void => {
         ];
 
         expect(reasons.map(describeAttention)).toStrictEqual([
-            "Its last refresh failed; it is retried within 15 minutes.",
+            "Its last refresh failed. Check Next refresh for the retry.",
             "Its refresh due at 2026-04-21 09:00 UTC has not run; the refresh check replaces it within the hour.",
             "No refresh of it is pending; the refresh check requests one within the hour.",
             "Its saved thread config has not been applied; the refresh check requests a refresh within the hour.",

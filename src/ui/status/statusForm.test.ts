@@ -127,7 +127,7 @@ describe(layOutStatus, (): void => {
                             shownText(
                                 "thread-1-attention",
                                 "Needs attention",
-                                "Its last refresh failed; it is retried within 15 minutes.\nIts live post could not be read from Reddit.",
+                                "Its last refresh failed. Check Next refresh for the retry.\nIts live post could not be read from Reddit.",
                             ),
                         ],
                     },

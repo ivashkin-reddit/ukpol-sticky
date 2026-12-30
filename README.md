@@ -109,7 +109,7 @@ Use one `{{date …}}` token in a **title**. It uses the publication date and a 
 | What you want                           | Action                                 | Effect                                                                                                            |
 | --------------------------------------- | -------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
 | Keep a discussion going                 | **Running now** or **Save and resume** | A missing post can be published straight away. An overdue post can rotate on resume.                              |
-| Take a break                            | **Save and pause**                     | Keeps any slot reservation. Pausing leaves posts alone. An ending already underway can still finish.              |
+| Take a break                            | **Save and pause**                     | Keeps any slot reservation. A handover or ending already under way can still finish.                              |
 | Close the discussion                    | **End now…**                           | Closes any live post and keeps the settings. With no live post, this just marks the thread ended.                 |
 | Stop managing a post but leave it alone | **Delete…** and confirm plain deletion | Drops the settings and releases any slot reservation. Existing Reddit posts keep their actual pin and lock state. |
 
@@ -117,7 +117,7 @@ To close a live post and remove its settings together, choose **Delete…** and 
 
 **Save and start again** starts an ended thread with a new post. Adding a deleted thread under the same name also starts afresh.
 
-**Pause all running threads** lists affected threads and any recorded work in progress. Posts or Everything moderators can confirm the list. A changed list needs a new review. Existing posts and pins stay where they are. Reddit actions already under way can finish. Resume threads individually.
+**Pause all running threads** lists affected threads and any recorded work in progress. Posts or Everything moderators can confirm the list. A changed list needs a new review. A pause stops new posts and leaves existing pins alone unless a handover or ending is already under way. Check **Status** for a scheduled retry or a request to verify a post or note. Resume threads individually.
 
 Up to **10** threads can run at once. Paused and ended threads don’t count towards ten. Their saved pin settings still count towards the six configured pins. The slot picker marks their slots as reserved. Choose **Not pinned** on the paused or ended thread and save to free its slot.
 

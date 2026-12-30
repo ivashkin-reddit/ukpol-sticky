@@ -43,7 +43,7 @@ import {
     holdLivePostLock,
     pendingWriteNames,
     requestRefreshOf,
-    stopRefreshing,
+    pauseRefreshes,
 } from "../rotation/index.js";
 import type { RotationPorts } from "../rotation/index.js";
 import type {
@@ -105,7 +105,7 @@ function threadRefreshesOver(rotation: RotationPorts): ThreadRefreshes {
             await requestRefreshOf(configName, reason, rotation);
         },
         stop: async (configName: string): Promise<void> => {
-            await stopRefreshing(configName, rotation);
+            await pauseRefreshes(configName, rotation);
         },
         forget: async (configNames: readonly string[]): Promise<void> => {
             await forgetDeletedThreads(configNames, rotation);

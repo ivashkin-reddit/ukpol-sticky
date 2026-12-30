@@ -26,6 +26,6 @@ export async function readRecovery(
     facts: Readonly<{ handover: boolean; pending: readonly Date[]; now: Date }>,
     journal: Pick<WriteJournal, "read" | "window">,
 ): Promise<Recovery> {
-    const first = recoveryBeforeWindow(await journal.read(config.name), config.enabled, facts.handover);
+    const first = recoveryBeforeWindow(await journal.read(config.name), config.enabled, facts);
     return first ?? checkWindow(await journal.window(config.name), facts.pending, facts.now);
 }

@@ -140,7 +140,7 @@ Templates open paused and unpinned. A missing, unknown or ambiguous Start choice
 
 Moderation compares the saved and proposed lifecycle before allowing a save. A start requires a matching review. Inspection never writes. Configuration plans the change. Rotation calculates the effect on the current post, pin, title, dates and any publication hold. The form renders these facts without writing settings or posting. On a start, resume or restart, Moderation checks the review against the proposed settings, current list, moderator, subreddit, app account and fresh preview facts. A changed review requires another look. An unchanged review still goes through the watched list transaction.
 
-Pause all uses the reviewed list version. A changed list invalidates that confirmation. A successful pause leaves existing posts and pins alone. An already submitted write can still need recovery.
+Pause all uses the reviewed list version. A changed list invalidates that confirmation. A successful pause stops ordinary rotation. Only work already in progress can change posts and pins.
 
 **Implementation** · [reviewStart.ts](src/moderation/application/reviewStart.ts) · [preview.ts](src/rotation/application/status/preview.ts) · [previewText.ts](src/ui/threads/forms/previewText.ts) · [lifecycle.ts](src/moderation/application/lifecycle.ts) · [threadChange.ts](src/configuration/domain/threadChange.ts)
 
@@ -153,6 +153,9 @@ Pause all uses the reviewed list version. A changed list invalidates that confir
 - [preview.test.ts](src/rotation/application/status/preview.test.ts): "returns facts to the form and keeps the review token stable for an open monthly preview"
 - [monthly.integration.test.ts](tests/monthly.integration.test.ts): "identifies the account, slot and rendered title before starting"
 - [monthly.integration.test.ts](tests/monthly.integration.test.ts): "shows three dates and leaves previewed changes unsaved"
+- [pausedRecovery.integration.test.ts](tests/pausedRecovery.integration.test.ts): "keeps the existing %s retry through Pause all and an hourly check"
+- [pausedRecovery.integration.test.ts](tests/pausedRecovery.integration.test.ts): "leaves an unknown result for review after Pause all"
+- [refreshSchedule.paused.test.ts](src/rotation/application/scheduling/refreshSchedule.paused.test.ts): "leaves a newer resume's refresh in place when the pause follow-up arrives late"
 - [pauseAll.integration.test.ts](tests/pauseAll.integration.test.ts): "requires an up-to-date list, stops once and leaves live posts alone"
 
 </details>
@@ -296,7 +299,7 @@ Plain deletion removes the config and releases tracking. It leaves the existing 
 
 ### Paused and ended threads stay as they are
 
-Ignore ordinary rotation triggers for paused and ended threads and cancel unnecessary jobs. A paused thread may finish an ending already recorded against its post. An ended thread may still have a post to retire. Restores and repeated events preserve these states until a moderator resumes or restarts the thread.
+Ignore ordinary rotation triggers for paused and ended threads and cancel unnecessary jobs. A paused thread can still finish a recorded handover or ending. Keep a job already due within the retry delay. If none is suitable, schedule recovery for the recorded work, including a post ID saved before its handover. Unknown results wait for moderator review. A delayed pause must leave a newer resume alone. An ended thread may still have a post to retire. Restores and repeated events preserve these states until a moderator resumes or restarts the thread.
 
 **Implementation** · [rotation.ts](src/rotation/application/rotation.ts) · [threadRefresh.ts](src/rotation/application/publication/threadRefresh.ts) · [refreshSchedule.ts](src/rotation/application/scheduling/refreshSchedule.ts)
 
@@ -351,7 +354,7 @@ Compute daily, weekly and monthly times in UTC from the live post’s creation t
 
 ### Each thread has the work its state requires
 
-A running thread must have a way to reach its next trigger. A scheduled rotation or age limit needs timed work. A current cap-only thread can wait for a comment without a timed job. Missing posts, unapplied settings and unfinished handovers need prompt attention. A pending ending can still require work after a pause.
+A running thread must have a way to reach its next trigger. A scheduled rotation or age limit needs timed work. A current cap-only thread can wait for a comment without a timed job. Missing posts, unapplied settings and unfinished handovers need prompt attention. After a pause, keep recovery for recorded work separate from ordinary rotation. Use the actual pending jobs for recovery in Status and in the hourly check.
 
 The hourly check and Status share [the recovery decision](src/rotation/application/readPublicationWindow.ts). A hold is healthy only when a job for that thread is queued at the actual deadline. A missing or expired recheck needs repair. Recorded results and handovers can need completion even after pausing. An uncertain submission requires a moderator to verify what Reddit accepted. Status reports these facts without scheduling work. Replace stuck jobs at least ten minutes overdue. Leave a near-term retry in place when it already covers the work. Replace only the named thread’s job and schedule the replacement before cancelling older jobs for that thread.
 

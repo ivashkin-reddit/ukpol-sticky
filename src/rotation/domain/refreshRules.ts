@@ -82,21 +82,21 @@ export function findNextRefresh(state: ThreadRefreshState, now: Date): NextRefre
         : { at: runTime(state.dueTime.at, now), reason: state.dueTime.ends ? "to end it" : "to rotate it" };
 }
 
-/**
- * When an ended thread config's next refresh is due: at once while its ending is left to finish (a live post, or an
- * unfinished ending), after the retry delay when its refresh has just failed; undefined when nothing is left.
- */
-export function findEndedRefresh(
-    state: Readonly<{ failed: boolean; endingLeft: boolean }>,
+/** Only recorded work can continue after a pause. A handover finishes before any ending. */
+export function findInactiveRefresh(
+    state: Readonly<{ failed: boolean; work: "handover" | "ending" | undefined }>,
     now: Date,
 ): NextRefresh | undefined {
-    if (!state.endingLeft) {
+    if (state.work === undefined) {
         return undefined;
     }
 
     return state.failed
         ? { at: runTime(addMinutes(now, RETRY_DELAY_MINUTES), now), reason: "to retry it after a failure" }
-        : { at: runTime(now, now), reason: "to finish its ending" };
+        : {
+              at: runTime(now, now),
+              reason: state.work === "handover" ? "to finish its handover" : "to finish its ending",
+          };
 }
 
 /** Whether a refresh due at `runAt` can still be expected to run as of `now`: it is not long past its time. */
@@ -224,22 +224,27 @@ export function findSubjectCheckFinding(subject: CheckSubject, now: Date): Check
 
 /** A pending write takes priority over an ordinary schedule, even after a pause. */
 export type RecoveryReason =
-    | Readonly<{ kind: "reviewWrite" | "resumeWrite" | "resumeHandover" | "expiredHold" }>
+    | Readonly<{ kind: "reviewWrite" | "expiredHold" }>
+    | Readonly<{ kind: "resumeWrite" | "resumeHandover"; retryAt?: Date }>
     | Readonly<{ kind: "missingHold"; until: Date }>;
 export type Recovery = RecoveryReason | Readonly<{ kind: "ordinary" }> | Readonly<{ kind: "held"; until: Date }>;
 
 export function recoveryBeforeWindow(
     write: PendingWrite | undefined,
     enabled: boolean,
-    handover: boolean,
+    facts: Readonly<{ handover: boolean; pending: readonly Date[]; now: Date }>,
 ): Recovery | undefined {
-    if (write !== undefined) {
-        return { kind: uncertain(write) ? "reviewWrite" : "resumeWrite" };
+    if (uncertain(write)) {
+        return { kind: "reviewWrite" };
     }
-    if (!enabled && handover) {
-        return { kind: "resumeHandover" };
+    if (write !== undefined || (!enabled && facts.handover)) {
+        const retryAt = facts.pending.find((at: Date): boolean => isDueWithinRetryDelay(at, facts.now));
+        return {
+            kind: write === undefined ? "resumeHandover" : "resumeWrite",
+            ...(retryAt === undefined ? {} : { retryAt }),
+        };
     }
-    return enabled && !handover ? undefined : { kind: "ordinary" };
+    return enabled && !facts.handover ? undefined : { kind: "ordinary" };
 }
 
 export function hasRecheck(pending: readonly Date[], until: Date): boolean {

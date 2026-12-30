@@ -1,11 +1,29 @@
 import { describe, expect, it } from "vitest";
 import { createFakeRotationPorts } from "../../../../tests/support/fakeRotationPorts.js";
-import { DISABLED_CONFIG } from "../../../../tests/support/rotationFixtures.js";
+import { DAILY_CONFIG, DISABLED_CONFIG } from "../../../../tests/support/rotationFixtures.js";
 import { silenceConsole } from "../../../../tests/support/silenceConsole.js";
-import { scheduleNextRefresh } from "./refreshSchedule.js";
+import { pauseRefreshes, scheduleNextRefresh } from "./refreshSchedule.js";
 
 // Unit tests run in milliseconds; a second is far beyond any legitimate run.
 const TEST_OPTIONS = { timeout: 1000 };
+
+describe(pauseRefreshes, (): void => {
+    it(
+        "leaves a newer resume's refresh in place when the pause follow-up arrives late",
+        TEST_OPTIONS,
+        async (): Promise<void> => {
+            expect.assertions(3);
+
+            const { name } = DAILY_CONFIG;
+            const fakes = createFakeRotationPorts([DAILY_CONFIG]);
+            await pauseRefreshes(name, fakes.ports);
+
+            expect(fakes.refreshJobs.cancelFor).not.toHaveBeenCalled();
+            expect(fakes.refreshJobs.replaceFor).not.toHaveBeenCalled();
+            expect(fakes.refreshStatus.recordNextRefresh).not.toHaveBeenCalled();
+        },
+    );
+});
 
 describe(scheduleNextRefresh, (): void => {
     it(

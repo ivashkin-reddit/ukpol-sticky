@@ -10,7 +10,7 @@ export {
     requestEveryThreadRefresh,
     scheduleEveryThreadRefresh,
     startRefreshCheck,
-    stopRefreshing,
+    pauseRefreshes,
 } from "./application/scheduling/refreshSchedule.js";
 export { dropOwnText, forgetDeletedThreads, requestRefreshOf } from "./application/scheduling/threadRefreshes.js";
 export { findManagingThread, holdLivePostLock } from "./application/management/managedPosts.js";
