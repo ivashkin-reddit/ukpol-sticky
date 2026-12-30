@@ -190,7 +190,7 @@ Invalidate the recorded backup fingerprint before submitting a wiki write. Only 
 
 Take the same per-thread lock for refresh, manual rotation, ending, own-text edits, forgetting a thread and changing a managed post’s pin. Recheck which post is live while holding it. If busy, leave the post alone and return the appropriate outcome. A skipped attempt differs from a completed action. Cover contention for every new writer. The two-minute expiry limits abandoned locks.
 
-A managed thread’s lock comes before the installation’s `HighlightLock`. Hold the shared list across slot selection, release and placement. A different thread must never inherit an intermediate order. On contention, queue one fresh automatic check within 15 seconds, retain unfinished work and leave manual decisions to the moderator. A confirmed displacement is checked under the lock. Other tools and Reddit itself can still change the list.
+A managed thread’s lock comes before the installation’s `HighlightLock`. Hold the shared list across slot selection, release and placement. A different thread must never inherit an intermediate order. On contention, queue one fresh automatic check within 15 seconds, retain unfinished work and leave manual decisions to the moderator. The running delivery cannot count as that check, even if its scheduled time is still in the future. A confirmed displacement is checked under the lock. Other tools and Reddit itself can still change the list.
 
 **Implementation** · [highlightSession.ts](src/highlights/application/highlightSession.ts) · [redisHighlightLock.ts](src/highlights/adapters/redisHighlightLock.ts) · [lockedRefresh.ts](src/rotation/application/publication/lockedRefresh.ts) · [ownText.ts](src/rotation/application/management/ownText.ts) · [forgetThreadConfigs.ts](src/rotation/application/publication/forgetThreadConfigs.ts) · [managedPosts.ts](src/rotation/application/management/managedPosts.ts)
 
@@ -199,6 +199,7 @@ A managed thread’s lock comes before the installation’s `HighlightLock`. Hol
 
 - [rotation.concurrency.test.ts](src/rotation/application/rotation.concurrency.test.ts): "publish one replacement when two comments reach the comment cap together"
 - [overlappingPins.integration.test.ts](tests/overlappingPins.integration.test.ts): "keeps both scheduled slots when a second job arrives after the first old pin is released"
+- [overlappingPins.integration.test.ts](tests/overlappingPins.integration.test.ts): "replaces an early running job with one distinct retry when highlights are busy"
 - [overlappingPins.integration.test.ts](tests/overlappingPins.integration.test.ts): "defers only pin writers and shares one future retry across duplicate deliveries"
 - [reconcileWrite.test.ts](src/rotation/application/management/reconcileWrite.test.ts): "keeps the explicit retry available while another thread changes the highlights"
 - [pinToSlot.test.ts](src/highlights/application/pinToSlot.test.ts): "is busy, pinning and recording nothing, while the managed thread's refresh holds its lock"
@@ -613,7 +614,7 @@ Install from the lockfile with dependency scripts blocked. Pin workflow actions 
 
 ### Live state keeps its names
 
-Preserve the exact Redis keys, value shapes, stored reason codes, task names, refresh payload field `configName` and wiki paths across upgrades. A rename needs a migration for installed subreddits. A job without a thread name can come from an older release. Keep that path until the legacy jobs are accounted for.
+Preserve the exact Redis keys, value shapes, stored reason codes, task names, refresh payload field `configName` and wiki paths across upgrades. A rename needs a migration for installed subreddits. Each newly scheduled refresh carries a unique `deliveryId`. Exclude the running delivery from pending work by thread name and delivery ID. Keep other deliveries even at the same time. For a named job without an ID, exclude only untagged refreshes for that thread. A job without a thread name can come from an older release. Keep that path until the legacy jobs are accounted for.
 
 [Agent guidance](AGENTS.md#live-state) links the stores. The live-state test fixes the public names independently of the adapters. Updating both sides of a test without a migration would hide orphaned data.
 

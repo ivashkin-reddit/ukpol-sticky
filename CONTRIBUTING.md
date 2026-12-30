@@ -122,6 +122,8 @@ Unit tests can reach their own module’s internals. For integration tests use p
 
 Two jobs can hold different thread locks and still change the same ordered list. Use the [highlight session](src/highlights/application/highlightSession.ts) inside the thread lock when a pin can change. Keep the claim from the slot decision through placement. The [overlapping jobs test](tests/overlappingPins.integration.test.ts) starts another job in the gap after an unpin and checks both slots and the following day’s jobs.
 
+Devvit can start a refresh while the scheduler still lists it as due in the future. Each new refresh carries its own `deliveryId`. Pass it back to the scheduler adapter when handling the job. The overlap test also delivers a job 10 milliseconds early, then delivers its retry twice and checks that only one post appears.
+
 For a bug, reproduce it with a failing test before fixing it. Unit tests live beside the code. Integration tests in `tests/` use Devvit’s in-memory harness. The [highlight](tests/support/harnessHighlights.ts) and [moderation](tests/support/harnessModeration.ts) substitutes let tests check our decisions. Reddit still controls how actions and forms appear in the client.
 
 ## Check a risky change

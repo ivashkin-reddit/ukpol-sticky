@@ -32,6 +32,53 @@ describe(schedulerRefreshJobs, (): void => {
     );
 
     it(
+        "keeps a different delivery at the same time and ignores only the running task",
+        TEST_OPTIONS,
+        async (): Promise<void> => {
+            expect.assertions(2);
+
+            const { scheduler } = createFakeDevvitContext();
+            const current = { configName: "daily-thread", deliveryId: "first" };
+            scheduler.listJobs.mockResolvedValue([
+                { id: "one", name: REFRESH_JOB_NAME, data: current, runAt: RUN_AT },
+                {
+                    id: "two",
+                    name: REFRESH_JOB_NAME,
+                    data: { configName: "daily-thread", deliveryId: "second" },
+                    runAt: RUN_AT,
+                },
+                {
+                    id: "three",
+                    name: REFRESH_JOB_NAME,
+                    data: { configName: "weekly-thread", deliveryId: "first" },
+                    runAt: EARLIER_RUN_AT,
+                },
+            ]);
+
+            await expect(schedulerRefreshJobs(scheduler, current).pending()).resolves.toStrictEqual([
+                { configName: "weekly-thread", runAt: EARLIER_RUN_AT },
+                { configName: "daily-thread", runAt: RUN_AT },
+            ]);
+            await expect(schedulerRefreshJobs(scheduler).pending()).resolves.toHaveLength(3);
+        },
+    );
+
+    it("keeps a tagged retry during an older named delivery", TEST_OPTIONS, async (): Promise<void> => {
+        expect.assertions(1);
+
+        const { scheduler } = createFakeDevvitContext();
+        const older = { configName: "" };
+        scheduler.listJobs.mockResolvedValue([
+            { id: "one", name: REFRESH_JOB_NAME, data: older, runAt: EARLIER_RUN_AT },
+            { id: "two", name: REFRESH_JOB_NAME, data: { configName: "", deliveryId: "second" }, runAt: RUN_AT },
+        ]);
+
+        await expect(schedulerRefreshJobs(scheduler, older).pending()).resolves.toStrictEqual([
+            { configName: "", runAt: RUN_AT },
+        ]);
+    });
+
+    it(
         "reads a refresh whose data names no thread config as one from before the upgrade",
         TEST_OPTIONS,
         async (): Promise<void> => {
@@ -52,7 +99,7 @@ describe(schedulerRefreshJobs, (): void => {
         "replaces one thread config's refreshes by scheduling the new one first, leaving others' alone",
         TEST_OPTIONS,
         async (): Promise<void> => {
-            expect.assertions(3);
+            expect.assertions(4);
 
             const { scheduler } = createFakeDevvitContext();
             const runAt = new Date("2026-04-21T10:00:01Z");
@@ -67,10 +114,13 @@ describe(schedulerRefreshJobs, (): void => {
 
             await schedulerRefreshJobs(scheduler).replaceFor("daily-thread", runAt);
 
+            const deliveryId = scheduler.runJob.mock.lastCall?.[0].data?.["deliveryId"];
+
+            expect(deliveryId).toHaveLength(36);
             expect(scheduler.runJob).toHaveBeenCalledExactlyOnceWith({
                 name: "RefreshStickyPosts",
                 runAt,
-                data: { configName: "daily-thread" },
+                data: { configName: "daily-thread", deliveryId },
             });
             expect(scheduler.cancelJob).toHaveBeenCalledExactlyOnceWith("daily-old");
             expect(scheduler.runJob).toHaveBeenCalledBefore(scheduler.cancelJob);

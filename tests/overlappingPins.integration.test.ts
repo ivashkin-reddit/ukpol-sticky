@@ -1,9 +1,10 @@
+import type { ScheduledJob } from "@devvit/web/server";
 import { T3 as asPostId } from "@devvit/web/shared";
 import { describe, expect, vi } from "vitest";
 import { rotationPorts } from "../src/composition/ports.js";
 import type { ThreadConfig } from "../src/configuration/index.js";
 import { onAppInstall, onRefreshJob } from "../src/server/triggers.js";
-import { listRefreshJobs, submitPostAt } from "./support/devvitHarness.js";
+import { listRefreshJobs, submitPostAt, TEST_SUBREDDIT_NAME } from "./support/devvitHarness.js";
 import { it as devvitIt } from "./support/devvitTest.js";
 import { freezeDate } from "./support/fakeClock.js";
 import { harnessPost, readHarnessHighlights, writeHarnessHighlights } from "./support/harnessHighlights.js";
@@ -25,6 +26,14 @@ const BEFORE = "2026-12-29T08:00:05Z";
 const DUE = "2026-12-30T08:00:05Z";
 
 const TEST_OPTIONS = { timeout: 5000 };
+async function firstJob(): Promise<ScheduledJob> {
+    const [job] = await listRefreshJobs();
+    if (job === undefined) {
+        throw new Error("Missing scheduled refresh");
+    }
+    return job;
+}
+
 async function jobs(): Promise<string[]> {
     return (await listRefreshJobs())
         .map(
@@ -35,6 +44,49 @@ async function jobs(): Promise<string[]> {
 }
 
 describe("two thread configs rotating into the same highlights", (): void => {
+    devvitIt(
+        "replaces an early running job with one distinct retry when highlights are busy",
+        TEST_OPTIONS,
+        async (): Promise<void> => {
+            expect.assertions(5);
+
+            silenceConsole("log");
+            freezeDate("2026-12-30T15:28:52.216Z");
+            const world = createHarnessWorld(undefined);
+            const { context } = world;
+            await onAppInstall({}, context);
+            await seedThreadConfigs([FIRST]);
+            const ports = rotationPorts(context);
+            await ports.refreshJobs.replaceFor(FIRST.name, new Date("2026-12-30T15:28:53.216Z"));
+            const running = await firstJob();
+            await context.redis.set("HighlightLock", "another transfer");
+            vi.setSystemTime(new Date("2026-12-30T15:28:53.206Z"));
+            const path = "/internal/jobs/refresh";
+            const task = { name: running.name, data: running.data };
+
+            await expect(world.deliverTwice(path, task)).resolves.toStrictEqual([200, 200]);
+
+            const retry = await firstJob();
+
+            expect({
+                pending: await jobs(),
+                distinctDelivery: retry.data?.["deliveryId"] !== running.data?.["deliveryId"],
+            }).toStrictEqual({ pending: ["first 2026-12-30T15:29:08.206Z"], distinctDelivery: true });
+
+            await context.redis.del("HighlightLock");
+            vi.setSystemTime(retry.runAt);
+
+            await expect(world.deliverTwice(path, { name: retry.name, data: retry.data })).resolves.toStrictEqual([
+                200, 200,
+            ]);
+            expect(world.submitPost).toHaveBeenCalledExactlyOnceWith({
+                subredditName: TEST_SUBREDDIT_NAME,
+                title: FIRST.title,
+                text: FIRST.body,
+            });
+            await expect(jobs()).resolves.toStrictEqual(["first 2026-12-31T08:00:05.000Z"]);
+        },
+    );
     devvitIt(
         "defers only pin writers and shares one future retry across duplicate deliveries",
         TEST_OPTIONS,

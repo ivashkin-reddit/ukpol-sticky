@@ -3,12 +3,70 @@ import { freezeTime } from "../../../../tests/support/fakeClock.js";
 import { createFakeRotationPorts } from "../../../../tests/support/fakeRotationPorts.js";
 import { DAILY_CONFIG } from "../../../../tests/support/rotationFixtures.js";
 import { silenceConsole } from "../../../../tests/support/silenceConsole.js";
-import { dropOwnText, forgetDeletedThreads, requestRefreshOf } from "./threadRefreshes.js";
+import { deferForHighlights, dropOwnText, forgetDeletedThreads, requestRefreshOf } from "./threadRefreshes.js";
 
 // Unit tests run in milliseconds; a second is far beyond any legitimate run.
 const TEST_OPTIONS = { timeout: 1000 };
 
 const OWN_TEXT = { configName: "daily-thread", moderator: "mod_user", at: new Date("2026-11-15T09:00:00Z") };
+
+describe(deferForHighlights, (): void => {
+    const prefix = "Deferred thread config daily-thread: another action is changing the highlights.";
+
+    it("names the accepted retry and its due time", TEST_OPTIONS, async (): Promise<void> => {
+        expect.assertions(2);
+
+        freezeTime("2026-11-15T10:00:00Z");
+        const log = silenceConsole("log");
+        const fakes = createFakeRotationPorts([DAILY_CONFIG]);
+
+        await deferForHighlights("daily-thread", fakes.ports);
+
+        expect(fakes.refreshJobs.replaceFor).toHaveBeenCalledExactlyOnceWith(
+            "daily-thread",
+            new Date("2026-11-15T10:00:15Z"),
+        );
+        expect(log).toHaveBeenCalledExactlyOnceWith(`${prefix} Scheduled a refresh for 2026-11-15T10:00:15.000Z.`);
+    });
+
+    it("reports the actual time of an existing retry without moving it", TEST_OPTIONS, async (): Promise<void> => {
+        expect.assertions(2);
+
+        freezeTime("2026-11-15T10:00:00Z");
+        const log = silenceConsole("log");
+        const fakes = createFakeRotationPorts([DAILY_CONFIG]);
+        fakes.refreshJobs.pending.mockResolvedValue([
+            { configName: "daily-thread", runAt: new Date("2026-11-15T10:00:07Z") },
+        ]);
+
+        await deferForHighlights("daily-thread", fakes.ports);
+
+        expect(fakes.refreshJobs.replaceFor).not.toHaveBeenCalled();
+        expect(log).toHaveBeenCalledExactlyOnceWith(`${prefix} Kept the pending refresh at 2026-11-15T10:00:07.000Z.`);
+    });
+
+    it("does not claim a retry when a publication needs review", TEST_OPTIONS, async (): Promise<void> => {
+        expect.assertions(2);
+
+        freezeTime("2026-11-15T10:00:00Z");
+        const log = silenceConsole("log");
+        const fakes = createFakeRotationPorts([DAILY_CONFIG]);
+        await fakes.journal.claim("daily-thread", {
+            kind: "post",
+            attempt: "one",
+            started: Date.now(),
+            version: "current",
+            manual: false,
+        });
+
+        await deferForHighlights("daily-thread", fakes.ports);
+
+        expect(fakes.refreshJobs.replaceFor).not.toHaveBeenCalled();
+        expect(log).toHaveBeenCalledExactlyOnceWith(
+            `${prefix} No retry scheduled while a moderator needs to check a Reddit submission.`,
+        );
+    });
+});
 
 describe(requestRefreshOf, (): void => {
     it(

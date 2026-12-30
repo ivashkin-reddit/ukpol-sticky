@@ -16,7 +16,7 @@ import type { RefreshCheckRunsRedis } from "../rotation/adapters/redisRefreshChe
 import type { RefreshStatusRedis } from "../rotation/adapters/redisRefreshStatus.js";
 import type { RetiredRefreshRecordsRedis } from "../rotation/adapters/redisRetiredRefreshRecords.js";
 import type { JournalRedis } from "../rotation/adapters/redisWriteJournal.js";
-import type { RefreshScheduler } from "../rotation/adapters/schedulerRefreshJobs.js";
+import type { RefreshDelivery, RefreshScheduler } from "../rotation/adapters/schedulerRefreshJobs.js";
 
 export type { ModeratorsContext };
 
@@ -43,6 +43,7 @@ export type RotationContext = ConfigurationContext &
             RetiredRefreshRecordsRedis &
             RedisLockClient;
         scheduler: RefreshScheduler;
+        currentRefresh?: RefreshDelivery;
     }>;
 
 /**

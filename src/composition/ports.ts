@@ -152,7 +152,7 @@ export function rotationPorts(context: RotationContext): RotationPorts {
         posts: redditPosts(context),
         refreshCheckRuns: redisRefreshCheckRuns(context.redis),
         refreshFailureAlert: redisAlertLatch(context.redis, REFRESH_FAILURE_ALERT_KEY),
-        refreshJobs: schedulerRefreshJobs(context.scheduler),
+        refreshJobs: schedulerRefreshJobs(context.scheduler, context.currentRefresh),
         refreshStatus: redisRefreshStatus(context.redis),
         retiredRefreshRecords: redisRetiredRefreshRecords(context.redis),
         // Built when called: the change path's ports hold rotation ports of their own, for the refreshes it requests.

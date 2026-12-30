@@ -13,7 +13,7 @@ export type CommentCreateEvent = Readonly<{
 export type PostDeleteEvent = Readonly<{ postId?: string | undefined }>;
 
 /** A refresh job's thread config; absent for a job scheduled before refreshes were per thread config. */
-export type RefreshJobEvent = Readonly<{ configName?: string | undefined }>;
+export type RefreshJobEvent = NonNullable<RotationContext["currentRefresh"]>;
 
 /** The new comment, or undefined when it cannot count towards a comment cap. */
 function getCountedComment(event: CommentCreateEvent, appSlug: string): NewComment | undefined {
@@ -61,7 +61,7 @@ export async function onAppUpgrade(_event: unknown, context: RotationContext): P
 }
 
 export async function onRefreshJob(event: RefreshJobEvent, context: RotationContext): Promise<void> {
-    await bindJobs(context).refresh(event.configName);
+    await bindJobs({ ...context, currentRefresh: event }).refresh(event.configName);
 }
 
 export async function onBackupJob(_event: unknown, context: RotationContext): Promise<void> {
