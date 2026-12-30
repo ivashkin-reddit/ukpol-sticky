@@ -73,7 +73,7 @@ In **Sticky Manager threads**, select a thread by name under **Open** and press 
 - **Save** applies settings. Starting, resuming or restarting opens a review first. If the thread, live post or highlights change before you confirm, you may see a fresh review. Check the post ID, title, dates and pin again. Opening a text form this way saves the settings even if you later cancel the text edit.
 - **Rotate now…**, **End now…** and **Delete…** open a confirmation. They discard unsaved settings on the first form. Save those separately if you want them to take effect.
 
-If another mod saved first, review the returned form. Fields you left alone pick up their changes. Fields you edited keep your values, including where you both edited the same field. Read the notes beside those fields before saving again. If a post rotated while you were editing it, reopen the thread and check the new post.
+If another mod saved first, review the returned form. Fields you left alone pick up their changes. Fields you edited keep your values, including where you both edited the same field. Read the notes beside those fields before saving again. If you chose **Preview changes without saving**, check the merged fields and preview again. A further edit can bring the form back for another review. If a post rotated while you were editing it, reopen the thread and check the new post.
 
 ### A thread's settings
 

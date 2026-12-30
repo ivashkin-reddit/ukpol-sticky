@@ -128,7 +128,7 @@ For a bug, reproduce it with a failing test before fixing it. Unit tests live be
 
 ## Check a risky change
 
-Use the in-memory Devvit harness for fresh installation, reinstall and failure injection. Exercise a repeated request and a conflicting moderator change. For publication, interrupt before sending, after Reddit accepts and after recording the ID. For dates, include a leap year, a short month and an early cap. For deletion, check retained history and logs as well as the displayed result.
+Use the in-memory Devvit harness for fresh installation, reinstall and failure injection. Exercise a repeated request and a conflicting moderator change. Include Preview and a second save while the conflict form is being built. For publication, interrupt before sending, after Reddit accepts and after recording the ID. For dates, include a leap year, a short month and an early cap. For deletion, check retained history and logs as well as the displayed result.
 
 ### Rehearse nine thread configurations
 

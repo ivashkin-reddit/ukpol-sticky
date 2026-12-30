@@ -143,3 +143,61 @@ describe("a form shown again before its change is checked", (): void => {
         expect(optionValues(reshown.fields, "livePost")).toStrictEqual([opened]);
     });
 });
+
+describe("a change during form redisplay", (): void => {
+    it("binds merged settings to the version used for the merge", TEST_OPTIONS, async (): Promise<void> => {
+        expect.assertions(1);
+
+        silenceConsole("warn");
+        const { actions } = threadsWorld({ configuration: { storedConfigs: [{ ...THEIRS, postTime: "14:30" }] } });
+        vi.spyOn(actions, "saveOrReview").mockResolvedValue({
+            kind: "conflict",
+            current: THEIRS,
+            lastChange: THEIR_ENTRY,
+        });
+        const form = shown(await onThreadForm(settingsSubmitted({ maxComments: 1000 }), actions));
+
+        expect(optionValues(form.fields, "thread")).toStrictEqual([
+            threadToken(fingerprint(THEIRS), "regular-mt", settingsFieldFingerprints(THEIRS)),
+        ]);
+    });
+
+    it("binds merged texts to the version used for the merge", TEST_OPTIONS, async (): Promise<void> => {
+        expect.assertions(1);
+
+        silenceConsole("warn");
+        const { actions } = threadsWorld({ configuration: { storedConfigs: [{ ...THEIRS, endNote: "Later." }] } });
+        vi.spyOn(actions, "editText").mockResolvedValue({ kind: "conflict", current: THEIRS, lastChange: THEIR_ENTRY });
+        const thread = threadToken(fingerprint(REGULAR_MT), "regular-mt", textFieldFingerprints(REGULAR_MT));
+        const form = shown(
+            await onTextForm(
+                {
+                    thread,
+                    body: "New body",
+                    endNote: REGULAR_MT.endNote ?? undefined,
+                    finalNote: undefined,
+                    ownText: undefined,
+                },
+                actions,
+            ),
+        );
+
+        expect(optionValues(form.fields, "thread")).toStrictEqual([
+            threadToken(fingerprint(THEIRS), "regular-mt", textFieldFingerprints(THEIRS)),
+        ]);
+    });
+
+    it("keeps the original version after a list check refuses the edit", TEST_OPTIONS, async (): Promise<void> => {
+        expect.assertions(1);
+
+        silenceConsole("warn");
+        const { actions } = changedSince();
+        vi.spyOn(actions, "saveOrReview").mockResolvedValue({
+            kind: "refused",
+            problems: [{ kind: "pendingWrite", configName: "regular-mt" }],
+        });
+        const form = shown(await onThreadForm(settingsSubmitted({ title: "Mine" }), actions));
+
+        expect(optionValues(form.fields, "thread")).toStrictEqual([SETTINGS_OPENED]);
+    });
+});

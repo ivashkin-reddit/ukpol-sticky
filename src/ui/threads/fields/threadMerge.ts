@@ -1,6 +1,18 @@
 import { fingerprint } from "../../../configuration/views.js";
 import type { ThreadConfig } from "../../../configuration/views.js";
 import { settingsValuesOf, TEXT_FORM_TEXTS, textValuesOf, THREAD_FORM_SETTINGS } from "./threadFields.js";
+import type { ThreadToken } from "./threadTokens.js";
+
+/** Only advance an edit's version when the moderator is shown a conflict with that version. */
+export function redisplayToken(
+    opened: ThreadToken,
+    compared: ThreadConfig | undefined,
+    fieldsOf: (config: ThreadConfig) => readonly string[],
+): ThreadToken {
+    return compared === undefined
+        ? opened
+        : { configName: compared.name, fingerprint: fingerprint(compared), fields: fieldsOf(compared) };
+}
 
 // A thread form shown again after a conflict is merged: each field the moderator left as opened takes the thread's
 // value now, and each field they changed keeps theirs, so a second save never puts back what another moderator just

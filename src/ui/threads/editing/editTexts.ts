@@ -5,7 +5,7 @@ import type { OwnTextRecord } from "../../../rotation/views.js";
 import type { FieldHelp } from "../../shared/selectFields.js";
 import { OWN_TEXT, TEXT_FORM_PLACES, TEXT_FORM_TEXTS, textValuesOf, THREAD_FIELDS } from "../fields/threadFields.js";
 import type { TextValues } from "../fields/threadFields.js";
-import { mergeOver } from "../fields/threadMerge.js";
+import { mergeOver, redisplayToken, textFieldFingerprints } from "../fields/threadMerge.js";
 import {
     EMPTY_TEXT_HELP,
     keptOwnTextToast,
@@ -42,10 +42,9 @@ type OwnTextDecision = "ask" | "keep" | "none" | "replace";
 /** A save of the texts, as the moderator submitted it. */
 interface TextSave {
     readonly moderator: Moderator;
-    readonly configName: string;
     readonly values: TextValues;
-    /** The fields' fingerprints as the form opened, which a form shown again after a conflict merges by. */
-    readonly opened: readonly string[];
+    /** The version and field values the moderator saw before editing. */
+    readonly opened: ThreadToken;
     readonly running: boolean;
     readonly ownText: OwnTextDecision;
 }
@@ -69,7 +68,7 @@ function decideOwnText(
 function savedTextToast(outcome: Extract<ChangeOutcome, Readonly<{ kind: "saved" }>>, submitted: TextSave): string {
     const { entry } = outcome;
     if (entry.kind !== "thread") {
-        return repeatedToast(submitted.configName);
+        return repeatedToast(submitted.opened.configName);
     }
 
     return submitted.ownText === "keep" ? keptOwnTextToast(entry) : savedToast(entry, submitted.running);
@@ -77,11 +76,13 @@ function savedTextToast(outcome: Extract<ChangeOutcome, Readonly<{ kind: "saved"
 
 /** How the text form is shown again: with the moderator's texts, or after a conflict merged over the thread now. */
 function reshowTexts(submitted: TextSave, context: ThreadFormContext<"text">): Reshow {
-    const { configName } = submitted;
+    const { configName } = submitted.opened;
     const showWith =
         (values: TextValues): Reshow["again"] =>
-        async (help: FieldHelp, notice: string | undefined): Promise<UiResponse> =>
-            await showText(configName, { values, help, notice }, context);
+        async (help: FieldHelp, notice: string | undefined, compared?: ThreadConfig): Promise<UiResponse> => {
+            const opened = redisplayToken(submitted.opened, compared, textFieldFingerprints);
+            return await showText(configName, { values, help, notice, opened }, context);
+        };
     return {
         moderator: submitted.moderator.username,
         configName,
@@ -93,7 +94,7 @@ function reshowTexts(submitted: TextSave, context: ThreadFormContext<"text">): R
             const merged = mergeOver({
                 submitted: submitted.values,
                 current: textValuesOf(current),
-                opened: submitted.opened,
+                opened: submitted.opened.fields,
                 fields: TEXT_FORM_TEXTS,
             });
             return merged === undefined ? undefined : { clashing: merged.clashing, again: showWith(merged.values) };
@@ -106,7 +107,7 @@ async function answer(
     submitted: TextSave,
     context: ThreadFormContext<"text">,
 ): Promise<UiResponse> {
-    const { configName } = submitted;
+    const { configName } = submitted.opened;
     switch (outcome.kind) {
         case "saved":
             return { showToast: savedTextToast(outcome, submitted) };
@@ -123,15 +124,11 @@ async function answer(
     }
 }
 
-async function commitTexts(
-    token: ThreadToken,
-    submitted: TextSave,
-    context: ThreadFormContext<"text">,
-): Promise<UiResponse> {
-    const { configName, fingerprint } = token;
+async function commitTexts(submitted: TextSave, context: ThreadFormContext<"text">): Promise<UiResponse> {
+    const { configName } = submitted.opened;
     const outcome = await context.editText({
         configName,
-        fingerprint,
+        fingerprint: submitted.opened.fingerprint,
         texts: submitted.values,
         moderator: submitted.moderator.username,
         dropOwnText: submitted.ownText === "replace",
@@ -168,13 +165,12 @@ async function saveWithBody(
 
     const submitted: TextSave = {
         moderator,
-        configName: token.configName,
         values,
-        opened: token.fields,
+        opened: token,
         running: current.enabled,
         ownText,
     };
-    return await commitTexts(token, submitted, context);
+    return await commitTexts(submitted, context);
 }
 
 /** Saves the submitted texts; an empty body shows the form again. */

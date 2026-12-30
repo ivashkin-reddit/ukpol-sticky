@@ -51,7 +51,7 @@ export const MANAGING_THREADS: HelpTopic = {
     paragraphs: [
         "Sticky Manager threads lists every thread with its state, schedule and pin. Choose a thread to edit, or start with a template or an unsaved copy. Pause all running threads stops new posts. Check the list for unfinished work before confirming. Resume each thread separately.",
         "A thread's form shows its live post, then its settings. Change any of them, then choose under Then what Continue does:\n- Preview changes without saving shows the title, post, notes, UTC dates and pin effects.\n- Save applies the settings. A start or resume asks for confirmation.\n- Save, then open the text form: saves, then opens the body, end note and final note.\n- Save, then open this live post's text form: saves, then opens the current live post's text alone.\n- Save and pause, or Save and resume; Save and sunset, or Save and cancel the sunset; Save and start again, for an ended thread.\n- Rotate now…, End now… and Delete… (asks first): each opens a form that asks before doing anything.",
-        "If another moderator changed the thread while your form was open, it comes back showing their change with yours kept, and says who changed it and when. Save again to apply it. A problem with a value is shown beside its field.",
+        "If another moderator changed the thread while your form was open, it comes back showing their change with yours kept, and shows who changed it and when if available. Check the fields, then preview again or save. A later edit can bring the form back for another review. Look beside a field for any problem.",
     ],
     guideSection: "Managing threads",
 };

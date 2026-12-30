@@ -79,7 +79,8 @@ async function reviewed(
         request.expected.kind === "thread" &&
         (prior === undefined || fingerprint(prior) !== request.expected.fingerprint)
     ) {
-        return target.inspect ? { kind: "stale" } : await mismatch(request, configs, context);
+        // A preview never saved anything, even when the proposed values happen to match now.
+        return target.inspect ? await context.conflict(target.name, prior) : await mismatch(request, configs, context);
     }
     if (
         !target.inspect &&

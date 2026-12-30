@@ -81,6 +81,21 @@ describe(saveOrReview, (): void => {
         expect(ports.save).not.toHaveBeenCalled();
     });
 
+    it(
+        "returns the conflicting thread for a stale preview even if its proposed values now match",
+        OPTIONS,
+        async (): Promise<void> => {
+            expect.assertions(2);
+
+            const current = { ...ACTIVE, title: "Changed" };
+            const ports = management([current]);
+            const outcome = await saveOrReview(edit(ACTIVE), { inspect: true, review: undefined }, ports);
+
+            expect(outcome).toStrictEqual({ kind: "conflict", current, lastChange: undefined });
+            expect(ports.save).not.toHaveBeenCalled();
+        },
+    );
+
     it("binds a start to the preview, list and caller and never saves inspection", OPTIONS, async (): Promise<void> => {
         expect.assertions(5);
 
