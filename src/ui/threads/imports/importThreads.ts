@@ -94,6 +94,18 @@ async function showDescribed(
             );
         case "unknownRevision":
             return await showImport({ values, help: { [field]: UNKNOWN_REVISION_HELP }, notice: undefined }, context);
+        case "emptyRecovery":
+            return await showImport(
+                {
+                    values,
+                    help: {
+                        [field]:
+                            "Stored settings are unreadable. Choose a backup or paste YAML with at least one thread.",
+                    },
+                    notice: undefined,
+                },
+                context,
+            );
         case "unreadableText":
             return await showImport(
                 { values, help: { [field]: describeTextProblem(described.problem) }, notice: undefined },
@@ -169,6 +181,7 @@ async function answer(
         case "saved":
             return { showToast: outcome.entry.kind === "replace" ? importedToast(outcome.entry) : NOTHING_IMPORTED };
         case "repeated":
+            return { showToast: "These settings are already saved. Nothing changed." };
         case "unchanged":
             return { showToast: NOTHING_IMPORTED };
         case "busy":

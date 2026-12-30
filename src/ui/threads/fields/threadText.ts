@@ -3,7 +3,7 @@ import type { Change, ReplaceEntry, ThreadEntry } from "../../../changes/views.j
 import { describeFields, getPin, isOneOff, lifecycleOf } from "../../../configuration/views.js";
 import type { ThreadConfig, ThreadLifecycle } from "../../../configuration/views.js";
 import type { LivePostView, OwnTextRecord } from "../../../rotation/views.js";
-import { formatUtc } from "../../shared/displayText.js";
+import { formatMonthly, formatUtc } from "../../shared/displayText.js";
 
 // The threads forms' wording, in CONTEXT.md's terms: toasts, notices and the lines that describe a thread.
 
@@ -208,7 +208,7 @@ function describeSchedule(config: ThreadConfig): string {
     }
 
     if (config.frequency === "monthly") {
-        return `monthly ${config.monthly ?? ""} at ${config.postTime ?? ""} UTC`;
+        return formatMonthly(config.monthly ?? "", config.postTime ?? "");
     }
     const day =
         config.frequency === "daily"

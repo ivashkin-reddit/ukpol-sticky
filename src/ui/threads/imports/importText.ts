@@ -7,7 +7,7 @@ import type {
     ThreadConfig,
     ThreadLifecycle,
 } from "../../../configuration/views.js";
-import { cut } from "../../shared/displayText.js";
+import { cut, formatMonthly } from "../../shared/displayText.js";
 
 // The import forms' wording, in CONTEXT.md's terms: what an import would do, and its toasts and notices.
 
@@ -48,21 +48,45 @@ function describeAdded(name: string, lifecycle: ThreadLifecycle | undefined): st
     }
 }
 
+function monthlyText(config: ThreadConfig | undefined): string {
+    return config?.frequency === "monthly" && config.monthly != null && config.postTime != null
+        ? ` ${formatMonthly(config.monthly, config.postTime)}.`
+        : "";
+}
+
+function changedLines(thread: ChangedThread, config: ThreadConfig | undefined): string[] {
+    const fields =
+        thread.restart === true ? thread.fields.filter((field: string): boolean => field !== "ended") : thread.fields;
+    return fields.length === 0
+        ? []
+        : [`Changes ${thread.configName}: ${describeFields(fields)}.${monthlyText(config)}`];
+}
+
 /** What an import would do, one line per thread by name, then what would refuse it. */
 export function describeImportSummary(summary: SummarisedImport): string {
     const { diff } = summary;
-    const lifecycles = new Map(
-        summary.configs.map((config: ThreadConfig): [string, ThreadLifecycle] => [config.name, lifecycleOf(config)]),
+    const configs = new Map(
+        summary.configs.map((config: ThreadConfig): [string, ThreadConfig] => [config.name, config]),
+    );
+    const restarts = new Set(
+        summary.changedFields
+            .filter((thread: ChangedThread): boolean => thread.restart === true)
+            .map((thread: ChangedThread): string => thread.configName),
     );
     const lines = [
         ...(summary.replacesUnreadable ? ["It replaces the stored thread configs, which can't be read."] : []),
-        ...diff.added.map((name: string): string => describeAdded(name, lifecycles.get(name))),
-        ...summary.changedFields.map(
-            (thread: ChangedThread): string => `Changes ${thread.configName}: ${describeFields(thread.fields)}.`,
+        ...diff.added.map((name: string): string => {
+            const config = configs.get(name);
+            return describeAdded(name, config === undefined ? undefined : lifecycleOf(config)) + monthlyText(config);
+        }),
+        ...summary.changedFields.flatMap((thread: ChangedThread): string[] =>
+            changedLines(thread, configs.get(thread.configName)),
         ),
         ...diff.deleted.map((name: string): string => `Deletes ${name}: its live post stays pinned and open.`),
         ...diff.paused.map((name: string): string => `Pauses ${name}: its live post stays pinned and open.`),
-        ...diff.resumed.map((name: string): string => `Resumes ${name}.`),
+        ...diff.resumed.map((name: string): string =>
+            restarts.has(name) ? `Starts ${name} again with a new live post.` : `Resumes ${name}.`,
+        ),
         ...(summary.problems.length === 0
             ? []
             : [

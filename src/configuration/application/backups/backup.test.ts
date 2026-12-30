@@ -141,6 +141,42 @@ describe(writeBackup, (): void => {
         },
     );
 
+    it(
+        "repairs an interrupted wiki write even after settings return to the last recorded list",
+        TEST_OPTIONS,
+        async (): Promise<void> => {
+            expect.assertions(4);
+
+            silenceConsole("log");
+            silenceConsole("error");
+            const fakes = createFakeConfigurationPorts({
+                storedConfigs: [OTHER_CONFIG],
+                backupFingerprint: fingerprint([CONFIG]),
+            });
+            fakes.backupState.recordWritten.mockRejectedValueOnce(new Error("lost acknowledgement"));
+
+            await expect(writeBackup(fakes.ports, NOW)).resolves.toBe("failed");
+            await expect(fakes.backupPage.read()).resolves.toMatchObject({
+                content: writeBackupPage([OTHER_CONFIG], {
+                    savedAt: NOW,
+                    by: "Sticky Manager",
+                    what: "saved the thread configs",
+                }),
+            });
+
+            fakes.setStoredConfigs([CONFIG]);
+
+            await expect(catchUpBackup(fakes.ports, NOW)).resolves.toBe("written");
+            await expect(fakes.backupPage.read()).resolves.toMatchObject({
+                content: writeBackupPage([CONFIG], {
+                    savedAt: NOW,
+                    by: "Sticky Manager",
+                    what: "saved the thread configs",
+                }),
+            });
+        },
+    );
+
     it("leaves the work to the write under way", TEST_OPTIONS, async (): Promise<void> => {
         expect.assertions(3);
 

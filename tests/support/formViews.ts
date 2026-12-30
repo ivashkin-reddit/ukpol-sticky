@@ -72,6 +72,7 @@ const SUMMARY: SummarisedImport = {
     problems: [],
     listFingerprint: FP,
     textFingerprint: "fedcba9876543210",
+    matchesStored: false,
     replacesUnreadable: false,
 };
 const THREAD_CONFIGS: ThreadConfigsStatus = {

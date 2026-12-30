@@ -14,6 +14,18 @@ const path = "/internal/forms/thread";
 const OPTIONS = { timeout: 5000 };
 
 describe("monthly threads through the app", (): void => {
+    devvitIt(
+        "shows the calendar rule in Status even before a paused thread has a job",
+        OPTIONS,
+        async (): Promise<void> => {
+            expect.assertions(1);
+
+            const { world } = await managedWorld([{ ...monthly, enabled: false }]);
+            const status = await world.deliver("/internal/menu/status", {});
+
+            expect(JSON.stringify(status.body)).toContain("Monthly on day 31 at 16:00 UTC");
+        },
+    );
     devvitIt("identifies the account, slot and rendered title before starting", OPTIONS, async (): Promise<void> => {
         expect.assertions(3);
 

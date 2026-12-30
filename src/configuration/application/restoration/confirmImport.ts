@@ -80,14 +80,14 @@ async function ordinary(
     request: Confirmation,
     ports: ConfigurationPorts,
 ): Promise<ImportResult> {
-    if (request.token.step !== "ordinary") {
-        return { kind: "stale" };
-    }
     const { summary } = review;
     if (summary.textFingerprint !== request.token.textFingerprint) {
         return { ...review, changed: "text" };
     }
     if (summary.listFingerprint !== request.token.listFingerprint) {
+        if (request.next === "replace" && summary.matchesStored) {
+            return { kind: "applied", outcome: { kind: "repeated" }, recovery: false };
+        }
         return { ...review, changed: "list" };
     }
     if (request.next !== "replace" || summary.problems.length > 0) {
@@ -106,5 +106,5 @@ export async function confirmImport(request: Confirmation, ports: ConfigurationP
     if (review.kind !== "ordinary") {
         return review;
     }
-    return await ordinary(review, request, ports);
+    return token.step === "ordinary" ? await ordinary(review, request, ports) : { kind: "stale" };
 }

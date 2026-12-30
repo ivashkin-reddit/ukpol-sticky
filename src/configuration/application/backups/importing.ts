@@ -32,8 +32,10 @@ export type ImportSummary =
           textFingerprint: string;
           /** The reason from the same listing that admitted the revision. Absent for a paste. */
           revisionReason?: string;
+          matchesStored: boolean;
           replacesUnreadable: boolean;
       }>
+    | Readonly<{ kind: "emptyRecovery" }>
     | Readonly<{ kind: "tooLong"; length: number }>
     | Readonly<{ kind: "unknownRevision" }>
     | Readonly<{ kind: "unreadableText"; problem: ConfigPageProblem }>;
@@ -67,8 +69,11 @@ async function summarise(
     configs: readonly ThreadConfig[],
     content: ImportContent,
     ports: ImportPorts,
-): Promise<Extract<ImportSummary, Readonly<{ kind: "summary" }>>> {
+): Promise<ImportSummary> {
     const { list, listFingerprint } = await ports.threadConfigStore.read();
+    if (list.kind === "unreadable" && configs.length === 0) {
+        return { kind: "emptyRecovery" };
+    }
     const current = list.kind === "readable" ? list.configs : [];
     const plan = planChange(
         current,
@@ -86,6 +91,7 @@ async function summarise(
         listFingerprint,
         textFingerprint: fingerprint(content.text),
         ...(content.revisionReason === undefined ? {} : { revisionReason: content.revisionReason }),
+        matchesStored: list.kind === "readable" && plan.kind === "unchanged",
         replacesUnreadable: list.kind === "unreadable",
     };
 }

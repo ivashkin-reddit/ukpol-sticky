@@ -85,6 +85,9 @@ async function isOnPage(ports: BackupPorts, configs: readonly ThreadConfig[]): P
 async function writeList(ports: BackupPorts, configs: readonly ThreadConfig[], now: Date): Promise<void> {
     const header = headerOf(await ports.changeHistory.all(), now);
     const page = writeBackupPage(configs, header);
+    // A wiki write can succeed even when its acknowledgement is lost. A subsequent edit can
+    // restore the previous settings, so their old fingerprint cannot remain evidence of the page.
+    await ports.backupState.invalidate();
     await ports.backupPage.write(page, backupReason(header));
     await ports.backupState.recordWritten(fingerprint(configs), now);
     console.log(

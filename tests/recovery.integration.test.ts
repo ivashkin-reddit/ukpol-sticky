@@ -1,10 +1,18 @@
+import { redis } from "@devvit/web/server";
 import type { UiResponse } from "@devvit/web/shared";
-import { describe, expect } from "vitest";
+import { describe, expect, vi } from "vitest";
 import { bindThreads } from "../src/composition/index.js";
+import { configurationPorts } from "../src/composition/ports.js";
+import { writeBackup } from "../src/configuration/index.js";
 import { onImportForm, onImportSummaryForm } from "../src/ui/threads/imports/importThreads.js";
 import { it as devvitIt } from "./support/devvitTest.js";
 import { fieldNamed } from "./support/formFields.js";
-import { readStoredThreadConfigs, readChanges, refreshJobsFor } from "./support/harnessManagement.js";
+import {
+    MANAGED_REGULAR_MT,
+    readStoredThreadConfigs,
+    readChanges,
+    refreshJobsFor,
+} from "./support/harnessManagement.js";
 import { harnessRevisionId } from "./support/harnessWiki.js";
 import { createHarnessWorld } from "./support/harnessWorld.js";
 import type { HarnessWorld } from "./support/harnessWorld.js";
@@ -52,7 +60,48 @@ async function open(
     return await onImportForm({ source, yaml: undefined }, bindThreads(world.context));
 }
 
+describe("backup recovery", (): void => {
+    devvitIt(
+        "drops the old fingerprint before Reddit can accept a new backup",
+        TEST_OPTIONS,
+        async (): Promise<void> => {
+            expect.assertions(3);
+
+            silenceConsole("log");
+            silenceConsole("error");
+            const world = createHarnessWorld(undefined);
+            const ports = configurationPorts(world.context);
+            await seedThreadConfigs([MANAGED_REGULAR_MT]);
+            await writeBackup(ports, new Date());
+            await seedThreadConfigs([{ ...MANAGED_REGULAR_MT, title: "Next" }]);
+            vi.spyOn(ports.backupState, "recordWritten").mockRejectedValueOnce(new Error("interrupted"));
+
+            await expect(writeBackup(ports, new Date())).resolves.toBe("failed");
+            await expect(ports.backupState.read()).resolves.toMatchObject({ fingerprint: undefined });
+
+            await seedThreadConfigs([MANAGED_REGULAR_MT]);
+
+            await expect(writeBackup(configurationPorts(world.context), new Date())).resolves.toBe("written");
+        },
+    );
+});
+
 describe("reinstall recovery", (): void => {
+    devvitIt(
+        "keeps unreadable settings intact and asks for a non-empty recovery source",
+        TEST_OPTIONS,
+        async (): Promise<void> => {
+            expect.assertions(2);
+
+            const world = createHarnessWorld(undefined);
+            await redis.set("Configuration", "{}");
+            const response = await world.deliver("/internal/forms/import", { source: ["paste"], yaml: "# no threads" });
+
+            expect(JSON.stringify(response.body)).toContain("at least one thread");
+            await expect(redis.get("Configuration")).resolves.toBe("{}");
+        },
+    );
+
     devvitIt(
         "restores paused by default and preserves ended threads, sunsets and slots",
         TEST_OPTIONS,

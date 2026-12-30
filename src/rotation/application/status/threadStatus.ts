@@ -39,6 +39,7 @@ export interface ReadableThreadStatus {
     readonly sunset: boolean;
     /** Whether it is a one-off thread, whose live post is never replaced. */
     readonly oneOff: boolean;
+    readonly monthlySchedule?: Readonly<{ rule: string; time: string }>;
     /** Whether its live post is due by time: a schedule, or a one-off thread's age limit. */
     readonly hasDueTime: boolean;
     /** Where its thread config pins its live posts. */
@@ -193,6 +194,9 @@ async function readThread(config: ThreadConfig, snapshot: StatusSnapshot, ports:
         lifecycle: lifecycleOf(config),
         sunset: config.sunset === true,
         oneOff: isOneOff(config),
+        ...(config.frequency === "monthly" && config.monthly != null && config.postTime != null
+            ? { monthlySchedule: { rule: config.monthly, time: config.postTime } }
+            : {}),
         pin: getPin(config),
         ownText,
         ...facts,

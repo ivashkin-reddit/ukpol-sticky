@@ -7,6 +7,15 @@ const MINUTE_ISO_LENGTH = 16;
  */
 export const MAX_FIELD_TEXT = 500;
 
+/** Preserve the configured rule even in a short month or before the first job. */
+export function formatMonthly(rule: string, time: string): string {
+    const [ordinal, weekday] = rule.split("-");
+    const day = rule === "last" ? "the last day" : `day ${rule}`;
+    const when =
+        weekday === undefined ? day : `the ${ordinal ?? ""} ${weekday.slice(0, 1).toUpperCase()}${weekday.slice(1)}`;
+    return `Monthly on ${when} at ${time} UTC`;
+}
+
 /** `at` to the minute in UTC: "2026-04-21 10:00 UTC". */
 export function formatUtc(at: Date): string {
     return `${at.toISOString().slice(0, MINUTE_ISO_LENGTH).replace("T", " ")} UTC`;

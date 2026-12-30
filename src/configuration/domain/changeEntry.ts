@@ -143,6 +143,8 @@ function namesOf(configs: readonly ThreadConfig[]): string[] {
 
 /** A thread a replacement keeps but changes, and the settings and texts it changes. */
 export interface ChangedThread {
+    /** Import needs the previous lifecycle to distinguish starting again from resuming. */
+    readonly restart?: true;
     readonly configName: string;
     readonly fields: readonly string[];
 }
@@ -155,7 +157,13 @@ export function changedThreads(before: readonly ThreadConfig[], after: readonly 
         const fields = previous === undefined ? [] : fieldChanges(previous, config, LISTED_FIELDS);
         return fields.length === 0
             ? []
-            : [{ configName: config.name, fields: fields.map((change: FieldChange): string => change.field) }];
+            : [
+                  {
+                      configName: config.name,
+                      ...(previous?.ended === true && config.enabled ? { restart: true } : {}),
+                      fields: fields.map((change: FieldChange): string => change.field),
+                  },
+              ];
     });
 }
 

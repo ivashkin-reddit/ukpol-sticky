@@ -50,10 +50,40 @@ const SUMMARY: SummarisedImport = {
     problems: [],
     listFingerprint: "0123456789abcdef",
     textFingerprint: "fedcba9876543210",
+    matchesStored: false,
     replacesUnreadable: false,
 };
 
 describe(describeImportSummary, (): void => {
+    it("shows each proposed monthly rule and UTC time for additions and edits", TEST_OPTIONS, (): void => {
+        expect.assertions(2);
+
+        const text = describeImportSummary({
+            ...SUMMARY,
+            configs: [
+                { ...RUNNING, frequency: "monthly", monthly: "22" },
+                { ...PAUSED, frequency: "monthly", monthly: "last-sunday" },
+            ],
+            diff: { ...NO_DIFF, added: ["wc-01"], changed: ["regular-mt"] },
+            changedFields: [{ configName: "regular-mt", fields: ["monthly"] }],
+        });
+
+        expect(text).toContain("Monthly on day 22 at 16:00 UTC");
+        expect(text).toContain("Monthly on the last Sunday at 16:00 UTC");
+    });
+
+    it("distinguishes a restart from a resume when both appear in an import", TEST_OPTIONS, (): void => {
+        expect.assertions(1);
+        expect(
+            describeImportSummary({
+                ...SUMMARY,
+                configs: [RUNNING, { ...PAUSED, enabled: true }],
+                diff: { ...NO_DIFF, changed: ["regular-mt"], resumed: ["regular-mt", "wc-01"] },
+                changedFields: [{ configName: "regular-mt", fields: ["ended", "title"], restart: true }],
+            }),
+        ).toBe("Changes regular-mt: title.\nStarts regular-mt again with a new live post.\nResumes wc-01.");
+    });
+
     it.for<readonly [string, SummarisedImport, string]>([
         [
             "each thread by name, in the order added, changed, deleted, paused, resumed",

@@ -112,6 +112,8 @@ export interface BackupStateView {
 /** The backup page's state, and the lock that keeps two writes of it from landing out of order. */
 export interface BackupState {
     readonly read: () => Promise<BackupStateView>;
+    /** Stop treating the last confirmed page as current before starting a wiki write. */
+    readonly invalidate: () => Promise<void>;
     /** Records a write of the thread configs with `listFingerprint`, which ends any failure. */
     readonly recordWritten: (listFingerprint: string, at: Date) => Promise<void>;
     /** Records a failed write, unless one is already recorded since the last success. */

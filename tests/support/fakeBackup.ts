@@ -21,6 +21,7 @@ export interface FakeBackupPage {
 export interface FakeBackupState {
     readonly state: BackupState;
     readonly read: Mock<BackupState["read"]>;
+    readonly invalidate: Mock<BackupState["invalidate"]>;
     readonly recordWritten: Mock<BackupState["recordWritten"]>;
     readonly recordFailure: Mock<BackupState["recordFailure"]>;
     readonly tryLock: Mock<BackupState["tryLock"]>;
@@ -99,6 +100,11 @@ export function createFakeBackupState(fingerprint: string | undefined): FakeBack
     const read = vi
         .fn<BackupState["read"]>()
         .mockImplementation(async (): Promise<BackupStateView> => await Promise.resolve({ ...view }));
+    const invalidate = vi.fn<BackupState["invalidate"]>().mockImplementation(async (): Promise<void> => {
+        view.fingerprint = undefined;
+        view.savedAt = undefined;
+        await Promise.resolve();
+    });
     const recordWritten = vi
         .fn<BackupState["recordWritten"]>()
         .mockImplementation(async (written: string, at: Date): Promise<void> => {
@@ -121,7 +127,8 @@ export function createFakeBackupState(fingerprint: string | undefined): FakeBack
         await Promise.resolve();
     });
     return {
-        state: { read, recordWritten, recordFailure, tryLock, unlock },
+        state: { read, invalidate, recordWritten, recordFailure, tryLock, unlock },
+        invalidate,
         read,
         recordWritten,
         recordFailure,

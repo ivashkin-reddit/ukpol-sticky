@@ -19,6 +19,7 @@ const SUMMARY: SummarisedImport = {
     problems: [],
     listFingerprint: LIST_FP,
     textFingerprint: TEXT_FP,
+    matchesStored: false,
     replacesUnreadable: false,
 };
 

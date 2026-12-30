@@ -26,9 +26,13 @@ export function redisBackupState(redis: BackupStateRedis): BackupState {
                 failedAt: readDate(stored["failedAt"]),
             };
         },
+        invalidate: async (): Promise<void> => {
+            await redis.hDel(BACKUP_STATE, ["fingerprint", "savedAt"]);
+        },
         recordWritten: async (listFingerprint: string, at: Date): Promise<void> => {
-            await redis.hSet(BACKUP_STATE, { fingerprint: listFingerprint, savedAt: at.toISOString() });
+            // Publish the success marker last. An interruption before it leaves the page due for verification.
             await redis.hDel(BACKUP_STATE, ["failedAt"]);
+            await redis.hSet(BACKUP_STATE, { fingerprint: listFingerprint, savedAt: at.toISOString() });
         },
         recordFailure: async (at: Date): Promise<void> => {
             // The first failure since the last success stays: the alert says how long the page has been behind.

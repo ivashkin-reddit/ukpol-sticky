@@ -193,7 +193,7 @@ describe("own text, import and restore on the harness", (): void => {
     });
 
     devvitIt(
-        "imports a paste once; the same summary confirmed again shows a fresh one",
+        "imports a paste once and recognises the same replacement on redelivery",
         TEST_OPTIONS,
         async (): Promise<void> => {
             expect.assertions(4);
@@ -214,10 +214,7 @@ describe("own text, import and restore on the harness", (): void => {
                 { showForm: { name: "importSummaryForm" } },
                 { showToast: "Imported thread configs: added 1, deleted 1." },
             ]);
-            expect(second.body).toHaveProperty(
-                ["showForm", "form", "description"],
-                "What importing this source would change. The threads changed since this summary: this is what it would do now. Nothing changes until you choose Replace all thread configs.",
-            );
+            expect(second.body).toStrictEqual({ showToast: "These settings are already saved. Nothing changed." });
             await expect(readStoredThreadConfigs(world.context)).resolves.toMatchObject([{ name: "wc-12" }]);
             await expect(readChanges(world.context, "replace")).resolves.toHaveLength(1);
         },

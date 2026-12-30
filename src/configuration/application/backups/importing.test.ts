@@ -17,6 +17,17 @@ const THREAD_B: ThreadConfig = { ...THREAD_A, name: "b" };
 const THREAD_C: ThreadConfig = { ...THREAD_A, name: "c" };
 
 describe(describeImport, (): void => {
+    it("refuses an empty backup when stored settings cannot be read", TEST_OPTIONS, async (): Promise<void> => {
+        expect.assertions(1);
+
+        const fakes = createFakeConfigurationPorts({ unreadableList: "not JSON" });
+        const text = writeBackupPage([], HEADER);
+
+        await expect(describeImport({ kind: "paste", text }, fakes.ports)).resolves.toStrictEqual({
+            kind: "emptyRecovery",
+        });
+    });
+
     it("summarises a paste against the stored list, changing nothing", TEST_OPTIONS, async (): Promise<void> => {
         expect.assertions(2);
 
@@ -32,6 +43,7 @@ describe(describeImport, (): void => {
             problems: [],
             listFingerprint: fakes.listFingerprint(),
             textFingerprint: fingerprint(text),
+            matchesStored: false,
             replacesUnreadable: false,
         });
         expect(writesMade(fakes.writes)).toStrictEqual([]);
@@ -59,6 +71,42 @@ describe(describeImport, (): void => {
             length: 500_001,
         });
         expect(fakes.threadConfigStore.read).not.toHaveBeenCalled();
+    });
+
+    it(
+        "preserves numbered and weekday monthly rules through backup and import",
+        TEST_OPTIONS,
+        async (): Promise<void> => {
+            expect.assertions(1);
+
+            const configs: ThreadConfig[] = [
+                { ...THREAD_A, frequency: "monthly", monthly: "31", postTime: "08:00" },
+                { ...THREAD_B, frequency: "monthly", monthly: "last-sunday", postTime: "18:00" },
+            ];
+            const source = { kind: "paste", text: writeBackupPage(configs, HEADER) } as const;
+
+            await expect(describeImport(source, createFakeConfigurationPorts().ports)).resolves.toMatchObject({
+                configs,
+                problems: [],
+            });
+        },
+    );
+
+    it("identifies which of the resumed entries were previously ended", TEST_OPTIONS, async (): Promise<void> => {
+        expect.assertions(1);
+
+        const fakes = createFakeConfigurationPorts({
+            storedConfigs: [
+                { ...THREAD_A, enabled: false, ended: true },
+                { ...THREAD_B, enabled: false },
+            ],
+        });
+        const text = writeBackupPage([THREAD_A, THREAD_B], HEADER);
+
+        await expect(describeImport({ kind: "paste", text }, fakes.ports)).resolves.toMatchObject({
+            diff: { resumed: ["a", "b"] },
+            changedFields: [{ configName: "a", restart: true }],
+        });
     });
 
     it("reads a revision the backup page lists", TEST_OPTIONS, async (): Promise<void> => {

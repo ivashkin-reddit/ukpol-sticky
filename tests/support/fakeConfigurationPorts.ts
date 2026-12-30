@@ -166,7 +166,7 @@ function createFakeThreadRefreshes(): FakeThreadRefreshes {
 type ConfigurationWriteMethods = Readonly<{
     backupFailureAlert: Readonly<Record<"claim", CalledMock>>;
     backupPage: Readonly<Record<"write", CalledMock>>;
-    backupState: Readonly<Record<"recordFailure" | "recordWritten", CalledMock>>;
+    backupState: Readonly<Record<"invalidate" | "recordFailure" | "recordWritten", CalledMock>>;
     backupWrites: Readonly<Record<"request", CalledMock>>;
     changeHistory: Readonly<Record<"add", CalledMock>>;
     migrationFailureAlert: Readonly<Record<"claim", CalledMock>>;
@@ -187,6 +187,7 @@ function listWrites(fakes: ConfigurationWriteMethods): Writes {
     return {
         "backupFailureAlert.claim": fakes.backupFailureAlert.claim,
         "backupPage.write": fakes.backupPage.write,
+        "backupState.invalidate": fakes.backupState.invalidate,
         "backupState.recordFailure": fakes.backupState.recordFailure,
         "backupState.recordWritten": fakes.backupState.recordWritten,
         "backupWrites.request": fakes.backupWrites.request,

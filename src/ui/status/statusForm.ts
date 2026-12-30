@@ -3,7 +3,7 @@ import type { Change } from "../../changes/views.js";
 import type { ThreadConfigsStatus } from "../../configuration/views.js";
 import { needsAttention } from "../../rotation/views.js";
 import type { ReadableThreadStatus, ThreadStatus, ThreadStatuses } from "../../rotation/views.js";
-import { formatUtc } from "../shared/displayText.js";
+import { formatMonthly, formatUtc } from "../shared/displayText.js";
 import { STATUS_PROMPTS } from "../shared/fieldPrompts.js";
 import { shownText } from "../shared/shownText.js";
 import { describeChanges } from "./changeText.js";
@@ -48,6 +48,15 @@ function readableFields(status: ReadableThreadStatus, prefix: string, now: Date)
         ...(status.ownText === undefined
             ? []
             : [shownText(`${prefix}-own-text`, "Own text", describeOwnTextSet(status.ownText, now))]),
+        ...(status.monthlySchedule === undefined
+            ? []
+            : [
+                  shownText(
+                      `${prefix}-schedule`,
+                      "Schedule",
+                      formatMonthly(status.monthlySchedule.rule, status.monthlySchedule.time),
+                  ),
+              ]),
         shownText(`${prefix}-next-refresh`, "Next refresh", describeNextRefresh(status, now)),
         shownText(`${prefix}-last-refresh`, "Last refresh", describeLastRefresh(refreshStatus.lastRefresh, now)),
         ...(refreshStatus.lastRefresh?.outcome === "failed"
