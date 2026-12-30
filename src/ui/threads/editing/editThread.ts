@@ -7,7 +7,7 @@ import { failureKind } from "../../../diagnostics/index.js";
 import type { FieldHelp } from "../../shared/selectFields.js";
 import { settingsValuesOf, THREAD_FORM_PLACES, THREAD_FORM_SETTINGS } from "../fields/threadFields.js";
 import type { SettingsValues } from "../fields/threadFields.js";
-import { mergeOver } from "../fields/threadMerge.js";
+import { mergeOver, redisplayToken, settingsFieldFingerprints } from "../fields/threadMerge.js";
 import { readSettings, submittedSettings } from "../fields/threadSettings.js";
 import type { SettingsEvent } from "../fields/threadSettings.js";
 import {
@@ -41,22 +41,17 @@ export type ThreadFormEvent = SettingsEvent & Readonly<{ thread: string | undefi
 interface SettingsSave {
     readonly review: string | undefined;
     readonly moderator: Moderator;
-    readonly configName: string;
     readonly then: ThreadIntent;
     readonly values: SettingsValues;
-    /** The fields' fingerprints as the form opened, which a form shown again after a conflict merges by. */
-    readonly opened: readonly string[];
+    /** The version and field values the moderator saw before editing. */
+    readonly opened: ThreadToken;
     /** Whether the thread runs after the save. */
     readonly running: boolean;
     /** The thread's final note, which a save of its settings keeps. */
     readonly finalNote: string | null | undefined;
 }
 
-/**
- * The form a save's Then opens. The save already stands, so when the form cannot be shown (Reddit failing to read the
- * live post, say), the answer is the save's toast saying so, not the route's "could not save that change"; the failure
- * goes to the log.
- */
+/** The save stands even if opening the next form fails. Report the saved change and log the failure. */
 async function openAfterSave(
     submitted: SettingsSave,
     opening: Readonly<{ form: string; toast: string; open: () => Promise<UiResponse> }>,
@@ -65,16 +60,16 @@ async function openAfterSave(
         return await opening.open();
     } catch (error: unknown) {
         console.error(
-            `Saved u/${submitted.moderator.username}'s change to thread config ${submitted.configName}, but could not open ${opening.form}:`,
+            `Saved u/${submitted.moderator.username}'s change to thread config ${submitted.opened.configName}, but could not open ${opening.form}:`,
             failureKind(error),
         );
-        return { showToast: nextFormFailedToast(opening.toast, opening.form, submitted.configName) };
+        return { showToast: nextFormFailedToast(opening.toast, opening.form, submitted.opened.configName) };
     }
 }
 
 /** What follows a save: the text form or the live post text form when the moderator chose one, otherwise `toast`. */
 async function next(submitted: SettingsSave, toast: string, context: ThreadFormContext<"edit">): Promise<UiResponse> {
-    const { configName } = submitted;
+    const { configName } = submitted.opened;
     switch (submitted.then) {
         case THREAD_INTENTS.saveThenText:
             return await openAfterSave(submitted, {
@@ -104,11 +99,13 @@ async function next(submitted: SettingsSave, toast: string, context: ThreadFormC
 
 /** How the thread form is shown again: with the moderator's values, or after a conflict merged over the thread now. */
 function reshowSettings(submitted: SettingsSave, context: ThreadFormContext<"edit">): Reshow {
-    const { configName } = submitted;
+    const { configName } = submitted.opened;
     const showWith =
         (values: SettingsValues): Reshow["again"] =>
-        async (help: FieldHelp, notice: string | undefined): Promise<UiResponse> =>
-            await showThread(configName, { values, help, notice, then: submitted.then }, context);
+        async (help: FieldHelp, notice: string | undefined, compared?: ThreadConfig): Promise<UiResponse> => {
+            const opened = redisplayToken(submitted.opened, compared, settingsFieldFingerprints);
+            return await showThread(configName, { values, help, notice, opened, then: submitted.then }, context);
+        };
     return {
         moderator: submitted.moderator.username,
         configName,
@@ -120,7 +117,7 @@ function reshowSettings(submitted: SettingsSave, context: ThreadFormContext<"edi
             const merged = mergeOver({
                 submitted: submitted.values,
                 current: settingsValuesOf(current),
-                opened: submitted.opened,
+                opened: submitted.opened.fields,
                 fields: THREAD_FORM_SETTINGS,
             });
             return merged === undefined ? undefined : { clashing: merged.clashing, again: showWith(merged.values) };
@@ -133,7 +130,7 @@ async function answer(
     submitted: SettingsSave,
     context: ThreadFormContext<"edit">,
 ): Promise<UiResponse> {
-    const { configName } = submitted;
+    const { configName } = submitted.opened;
     switch (outcome.kind) {
         case "saved":
             return await next(
@@ -157,15 +154,15 @@ async function answer(
 }
 
 async function commitSettings(
-    request: Readonly<{ token: ThreadToken; settings: ThreadSettings }>,
+    settings: ThreadSettings,
     submitted: SettingsSave,
     context: ThreadFormContext<"edit">,
 ): Promise<UiResponse> {
-    const { configName } = request.token;
+    const { configName } = submitted.opened;
     const outcome = await context.saveOrReview(
         {
-            change: { kind: "edit", configName, settings: request.settings },
-            expected: { kind: "thread", configName, fingerprint: request.token.fingerprint },
+            change: { kind: "edit", configName, settings },
+            expected: { kind: "thread", configName, fingerprint: submitted.opened.fingerprint },
             moderator: submitted.moderator.username,
             dropOwnText: false,
         },
@@ -175,7 +172,13 @@ async function commitSettings(
         return showPreview(
             await showThread(
                 configName,
-                { values: submitted.values, then: submitted.then, help: {}, notice: undefined, opened: request.token },
+                {
+                    values: submitted.values,
+                    then: submitted.then,
+                    help: {},
+                    notice: undefined,
+                    opened: submitted.opened,
+                },
                 context,
             ),
             outcome.data,
@@ -217,14 +220,13 @@ async function saveSettings(
     const saved = {
         review: event.review,
         moderator,
-        configName: token.configName,
         values: submittedSettings(event),
-        opened: token.fields,
+        opened: token,
         then,
         running: settings.enabled,
         finalNote: submission.current.finalNote,
     };
-    return await commitSettings({ token, settings }, saved, context);
+    return await commitSettings(settings, saved, context);
 }
 
 /** The thread form's submission, its thread found: what Then chose, opened without saving or saved first. */
@@ -262,10 +264,7 @@ async function openOrSave(
     return await saveSettings(submission, then, context);
 }
 
-/**
- * Opens the form a choice that asks first opens, saying whether the thread form held unsaved changes; saves for any
- * other choice; a choice the form may not submit shows it again.
- */
+/** Resolve the submitted choice against the thread, including choices that need confirmation first. */
 async function actOn(submission: ThreadSubmission, context: ThreadFormContext<"edit">): Promise<UiResponse> {
     const then = chosenIntent(
         submission.current,
@@ -277,10 +276,7 @@ async function actOn(submission: ThreadSubmission, context: ThreadFormContext<"e
         : await openOrSave(submission, then, context);
 }
 
-/**
- * The thread form's submission. Its thread is read from the form as untrusted and found in the stored list; "Delete… (asks first)",
- * End now and Rotate now open their forms, saying whether the form held unsaved changes; anything else saves first.
- */
+/** Identify the caller and reload the named thread before accepting any action. */
 export async function onThreadForm(event: ThreadFormEvent, context: ThreadFormContext<"edit">): Promise<UiResponse> {
     const access = await authorise(context, "a thread change");
     if (access.kind === "refused") {

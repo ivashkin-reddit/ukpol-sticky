@@ -120,7 +120,7 @@ Reject a change that would start an eleventh thread. A migration may reveal more
 
 ### A form acts on what its moderator saw
 
-Bind edits to the thread the form opened. Compare the expected fingerprint with the watched version. On conflict show the latest values for untouched fields, retain the moderator’s own changes and call out overlapping edits. Require another intentional save. A validation error must keep the original version token, or a retry can silently accept a concurrent edit. Import also binds the source text and the **whole** stored list to the preview. A change to either requires review again.
+Bind edits to the thread the form opened. Compare the expected fingerprint with the watched version. On conflict show the latest values for untouched fields, retain the moderator’s own changes and call out overlapping edits. Require another intentional save. A validation error must keep the original version token. Preview checks the same base as Save. Merge settings and text against the version returned with the conflict. Carry that version and its field fingerprints together, even if a newer read supplies the live post or slot choices. A further edit must trigger another comparison. Import also binds the source text and the **whole** stored list to the preview. A change to either requires review again.
 
 End now, plain Delete and End then delete bind the reviewed settings to the post ID or an explicit absence. Reject old forms that lack this evidence. Rotation checks the mapping and outstanding handover while Configuration watches the list, pending writes and post records. A conflict retries the comparison before committing. After a successful ending, deletion requires the ended settings and no live post. Always take the post to act on from stored state.
 
@@ -129,6 +129,8 @@ End now, plain Delete and End then delete bind the reviewed settings to the post
 <details>
 <summary>Evidence and regression tests</summary>
 
+- [formReshow.test.ts](src/ui/threads/forms/formReshow.test.ts) checks settings, texts and refused edits when a new save lands during redisplay.
+- [reviewStart.test.ts](src/moderation/application/reviewStart.test.ts) checks that a stale preview returns the conflicting thread even when the new settings match.
 - [reviewer.integration.test.ts](tests/reviewer.integration.test.ts) confirms that all three actions leave a successor alone after rotation.
 - [lifecycle.confirmations.integration.test.ts](tests/lifecycle.confirmations.integration.test.ts) covers newly published posts, older forms and handovers during a save. The harness injects the Redis conflict only for a watched key.
 - [changeThreadConfigs.test.ts](src/configuration/application/editing/changeThreadConfigs.test.ts): "answers a conflict with the stored thread and who changed it"

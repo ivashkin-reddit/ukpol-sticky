@@ -12,22 +12,12 @@ import { confirmationToken } from "../fields/threadTokens.js";
 import type { ThreadReads } from "./threadAccess.js";
 import { layOutAdd, layOutThread, layOutThreads } from "./threadForms.js";
 
-// Opening each threads form. What a form shows is read fresh, the stored thread configs and the live post, so a form
-// shown again after a refusal or a conflict carries the moderator's values over the thread as it stands now, with the
-// fingerprint to match.
+// Read live post and slot information afresh. A save must still check the version that supplied the displayed values.
 
-/**
- * The fingerprints a form opened with. A form shown again before its change reached the change path (a value it does
- * not take, a question to answer, an empty text) keeps them, so its next submission is still checked against what its
- * moderator saw; stamped with the thread as it stands now, it would silently undo a change made in between.
- */
+/** The thread and field fingerprints used to build the form, including after a conflict merge. */
 export type Opened = Readonly<{ fingerprint: string; fields?: readonly string[] }>;
 
-/**
- * A form shown again: the moderator's values, the help beside its fields, a notice, and, before its change was checked,
- * the fingerprints it opened with. Without them it carries the thread as it stands now: a fresh form, or one shown
- * again after a conflict its moderator has now seen.
- */
+/** Keep the submitted version on a refusal. Only a fresh form takes its version from the latest read. */
 export type Again<Values> = Readonly<{
     values: Values | undefined;
     help: FieldHelp;

@@ -22,12 +22,15 @@ import { showThreads } from "./threadViews.js";
 /** A change that was not saved. */
 export type Unsaved = Exclude<ChangeOutcome, Readonly<{ kind: "repeated" | "saved" | "unchanged" }>>;
 
+/** A conflict supplies the exact version compared. A refusal keeps the original form's version. */
+type ShowAgain = (help: FieldHelp, notice: string | undefined, compared?: ThreadConfig) => Promise<UiResponse>;
+
 /** A form shown again merged over the thread as it stands now. */
 export interface MergedReshow {
     /** The fields both moderators changed, which keep the moderator's value. */
     readonly clashing: readonly string[];
     /** The form again, with the merged values, `help` beside its fields, and `notice`. */
-    readonly again: (help: FieldHelp, notice: string | undefined) => Promise<UiResponse>;
+    readonly again: ShowAgain;
 }
 
 /** How the form a change came from is shown again, and how the logs name the change. */
@@ -41,7 +44,7 @@ export interface Reshow {
     /** The fields the form shows another moderator's change beside. */
     readonly shown: readonly string[];
     /** The form again, with the moderator's values, `help` beside its fields, and `notice`. */
-    readonly again: (help: FieldHelp, notice: string | undefined) => Promise<UiResponse>;
+    readonly again: ShowAgain;
     /**
      * After a conflict, the form merged over `current`, the thread as it stands now; undefined when it cannot be merged
      * (a form with no fields to merge, or one that carried no fields' fingerprints), which shows the moderator's values.
@@ -67,7 +70,11 @@ async function answerConflict(
     const merged = reshow.merge(outcome.current);
     if (merged === undefined) {
         console.warn(`${describeSubject(reshow)} met a change made since its form opened; showed the form again.`);
-        return await reshow.again(conflictHelp(lastChange, reshow.shown), describeConflict(lastChange));
+        return await reshow.again(
+            conflictHelp(lastChange, reshow.shown),
+            describeConflict(lastChange),
+            outcome.current,
+        );
     }
 
     console.warn(
@@ -76,6 +83,7 @@ async function answerConflict(
     return await merged.again(
         conflictHelp(lastChange, reshow.shown, merged.clashing),
         describeMergedConflict(lastChange),
+        outcome.current,
     );
 }
 
