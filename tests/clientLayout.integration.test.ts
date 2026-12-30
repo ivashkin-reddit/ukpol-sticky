@@ -1,7 +1,7 @@
-import type { Form, UiResponse } from "@devvit/web/shared";
 import { describe, expect } from "vitest";
 import { GETTING_STARTED, topicText } from "../src/ui/help/helpTopics.js";
 import { it as devvitIt } from "./support/devvitTest.js";
+import { shownForm } from "./support/formFields.js";
 import type { FormFieldView, FormView } from "./support/formViews.js";
 import { createHarnessWorld, WEB_USER_AGENT } from "./support/harnessWorld.js";
 import { silenceConsole } from "./support/silenceConsole.js";
@@ -15,16 +15,6 @@ const TEST_OPTIONS = { timeout: 5000 };
 const MENU_BODY = { location: "subreddit", targetId: "t5_testsub" };
 const IOS = "Reddit;iOS;2026.46.0.676861";
 const ANDROID = "Reddit;Android;2026.49.0.2649050";
-
-function isUiResponse(body: unknown): body is UiResponse {
-    return typeof body === "object" && body !== null && "showForm" in body;
-}
-
-/** The form a route's answer shows. */
-function shownForm(body: unknown): Form | undefined {
-    const response: UiResponse | undefined = isUiResponse(body) ? body : undefined;
-    return response?.showForm?.form;
-}
 
 /** Each field's name, a group's fields included, in order. */
 function fieldNames(form: FormView | undefined): readonly (string | undefined)[] {

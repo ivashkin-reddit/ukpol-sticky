@@ -23,7 +23,7 @@ Open the subreddit’s mod menu on Reddit’s current website or in the Reddit a
 
 ### Add a weekly megathread
 
-1. Open **Sticky Manager threads**. Under **Open**, choose **Create a draft** on an empty installation or **Add a thread** on an existing one. You can also open **Choose a template** or **Template or duplicate**. The four examples cover daily, weekly, breaking news and one-off events. A copy takes the saved text and schedule, starts paused and unpinned, and needs a new name.
+1. Open **Sticky Manager threads**. Under **Open**, choose **Create a draft** on an empty installation or **Add a thread** on an existing one. For a head start, use a [template or copy](#templates-and-copies).
 2. Give it a permanent **Name**, such as `weekly-chat`. Set **Title** to `Weekly chat — {{date d MMMM yyyy}}` and write the welcome message in **Body**.
 3. Choose **Sundays**, enter `16:00` for **Post time (UTC)** and set **Comment cap** to `1000`. This gives you a Sunday rotation and an earlier replacement if the post fills up.
 4. Choose **Not pinned** for a trial or pick a free slot. For a link to the next discussion, put `Please continue in {{new post}}.` in **End note**. Choose whether to lock the outgoing post.
@@ -31,6 +31,19 @@ Open the subreddit’s mod menu on Reddit’s current website or in the Reddit a
 6. To start a draft, reopen it and choose **Save and resume**. Check the posting account, title, text, notes, UTC dates and pin effects before **Confirm and start**. The first post can appear within seconds. Check **Sticky Manager status** afterwards.
 
 Check **Mod Tools → Scheduled posts** and any other bots before confirming a start. Sticky Manager can show current highlights but can’t warn you about another tool’s future schedule.
+
+### Templates and copies
+
+Open **Choose a template** or **Template or duplicate**. A template gives you editable text and settings. A copy uses an existing thread’s saved text and schedule. Both open **Paused** and **Not pinned**. Give the draft a new name. Closing it before you press **Add** leaves nothing saved.
+
+| Template          | When the post changes                                                    | Comment cap |
+| ----------------- | ------------------------------------------------------------------------ | ----------- |
+| Daily discussion  | At the first 08:00 UTC at least six hours after posting, or when full    | 1,500       |
+| Weekly discussion | Sundays at 16:00 UTC, or when full                                       | 1,000       |
+| Breaking news     | Only when full                                                           | 2,000       |
+| One-off event     | Ends after 12 hours or when full, whichever comes first. No replacement. | 3,000       |
+
+All four templates lock the outgoing post by default. Check the text, limits and pin before confirming a start.
 
 ## How it works
 

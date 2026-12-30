@@ -135,6 +135,8 @@ Bind edits to the thread the form opened. Compare the expected fingerprint with 
 
 ### A preview cannot start a thread
 
+Templates open paused and unpinned. A missing, unknown or ambiguous Start choice returns the Add form with Paused selected. Opening a template or reviewing a start leaves the list, history and backup queue unchanged.
+
 Moderation compares the saved and proposed lifecycle before allowing a save. A start requires a matching review. Inspection never writes. Configuration plans the change. Rotation calculates the effect on the current post, pin, title, dates and any publication hold. The form renders these facts without writing settings or posting. On a start, resume or restart, Moderation checks the review against the proposed settings, current list, moderator, subreddit, app account and fresh preview facts. A changed review requires another look. An unchanged review still goes through the watched list transaction.
 
 Pause all uses the reviewed list version. A changed list invalidates that confirmation. A successful pause leaves existing posts and pins alone. An already submitted write can still need recovery.
@@ -144,6 +146,7 @@ Pause all uses the reviewed list version. A changed list invalidates that confir
 <details>
 <summary>Evidence and regression tests</summary>
 
+- [firstUse.integration.test.ts](tests/firstUse.integration.test.ts) checks all four starter schedules, repeated Add submissions, invalid Start choices and an unconfirmed first start.
 - [reviewStart.test.ts](src/moderation/application/reviewStart.test.ts) checks enabled Add, resume, restart, duplicate submission and changed preview facts.
 - [rotationRehearsal.integration.test.ts](tests/rotationRehearsal.integration.test.ts) exercises the import summary, timed rotations, comment caps and endings.
 - [preview.test.ts](src/rotation/application/status/preview.test.ts): "returns facts to the form and keeps the review token stable for an open monthly preview"

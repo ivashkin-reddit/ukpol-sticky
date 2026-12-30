@@ -1,3 +1,15 @@
+import type { Form, UiResponse } from "@devvit/web/shared";
+
+function isUiResponse(body: unknown): body is UiResponse {
+    return typeof body === "object" && body !== null && "showForm" in body;
+}
+
+/** The form a route's answer shows. */
+export function shownForm(body: unknown): Form | undefined {
+    const response: UiResponse | undefined = isUiResponse(body) ? body : undefined;
+    return response?.showForm?.form;
+}
+
 /** A form field as far as the layout tests read it. Every Devvit form field is one. */
 export type FieldView = Readonly<{
     type: string;
