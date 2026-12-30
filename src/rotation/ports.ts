@@ -113,6 +113,8 @@ export interface LivePosts {
     readonly forgetCommentCap: (postId: string) => Promise<void>;
     /** The post's own text, or undefined when it shows its thread config's body. */
     readonly getOwnText: (postId: string) => Promise<OwnTextRecord | undefined>;
+    /** All readable one-post edits by post ID, including outgoing posts during a handover. */
+    readonly ownTextRecords: () => Promise<Readonly<Record<string, OwnTextRecord>>>;
     readonly setOwnText: (postId: string, record: OwnTextRecord) => Promise<void>;
     /** Forgets a post's own text, as when it is retired. */
     readonly forgetOwnText: (postId: string) => Promise<void>;

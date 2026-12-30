@@ -6,14 +6,14 @@ Sticky Manager has one bounded context, **managed threads**. Use these names con
 
 Suppose `weekly-chat` is set to run on Sundays. A moderator changes this week’s wording, moves the post to slot 2 and then sets a sunset. There is still one **managed thread**, one **thread config** and one **live post**. The wording belongs to this post, the move affects the current highlights, and the sunset changes what the app will do next.
 
-| Term               | Meaning                                                                                                                                                   |
-| ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Managed thread** | A discussion the app manages under one name. It may span many Reddit posts or just one. “Megathread” is a possible title.                                 |
-| **Thread config**  | The saved settings and templates for that name. A different name identifies a different thread, even if the title is identical.                           |
-| **Live post**      | The Reddit post currently serving the thread. A new thread may be waiting for its first post. A retired post can still be visible on Reddit.              |
-| **Body**           | The reusable text for the live post and its successors.                                                                                                   |
-| **Own text**       | Text saved for this live post alone. Reddit holds the text. A record tied to the post ID tells refreshes to preserve it and names the moderator and time. |
-| **Date token**     | The `{{date …}}` expression in the title, formatted at publication. A change to the title takes effect on a later post.                                   |
+| Term               | Meaning                                                                                                                                      |
+| ------------------ | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Managed thread** | A discussion the app manages under one name. It may span many Reddit posts or just one. “Megathread” is a possible title.                    |
+| **Thread config**  | The saved settings and templates for that name. A different name identifies a different thread, even if the title is identical.              |
+| **Live post**      | The Reddit post currently serving the thread. A new thread may be waiting for its first post. A retired post can still be visible on Reddit. |
+| **Body**           | The reusable text for the live post and its successors.                                                                                      |
+| **Own text**       | Text saved for one post. Reddit holds the text. The post ID and edit time still protect it after the editor’s name expires.                  |
+| **Date token**     | The `{{date …}}` expression in the title, formatted at publication. A change to the title takes effect on a later post.                      |
 
 A **live mapping** pairs the thread name with the current Reddit post ID. A **post snapshot** describes what Reddit returned for an ID at the time of a read. A **thread lock** lets one operation at a time change a managed post. A moderator can have an older snapshot open while a rotation changes the mapping.
 

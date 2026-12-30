@@ -104,8 +104,6 @@ async function readRecords<Value>(
     );
 }
 
-/** The stored value as JSON, or undefined when it is not JSON. */
-
 /**
  * A post's own text record as stored, or undefined when it has none. One that cannot be read is logged and read as
  * none, so the post takes its thread config's body again rather than every refresh of it failing.
@@ -131,6 +129,16 @@ function readOwnTextRecord(postId: string, stored: string | undefined): OwnTextR
 
     console.warn(`Ignored the own text record of post ${postId}, which cannot be read.`);
     return undefined;
+}
+
+async function readOwnTextRecords(redis: LivePostsRedis): Promise<Readonly<Record<string, OwnTextRecord>>> {
+    const records = await redis.hGetAll(OWN_TEXT);
+    return Object.fromEntries(
+        Object.entries(records).flatMap(([postId, value]: readonly [string, string]): [string, OwnTextRecord][] => {
+            const record = readOwnTextRecord(postId, value);
+            return record === undefined ? [] : [[postId, record]];
+        }),
+    );
 }
 
 async function readConfigNames(redis: LivePostsRedis): Promise<readonly string[]> {
@@ -197,6 +205,7 @@ export function redisLivePosts(redis: LivePostsRedis): LivePosts {
         forgetCommentCap: async (postId: string): Promise<void> => {
             await redis.del(getCommentCapKey(postId));
         },
+        ownTextRecords: async (): Promise<Readonly<Record<string, OwnTextRecord>>> => await readOwnTextRecords(redis),
         getOwnText: async (postId: string): Promise<OwnTextRecord | undefined> =>
             readOwnTextRecord(postId, await redis.hGet(OWN_TEXT, postId)),
         setOwnText: async (postId: string, record: OwnTextRecord): Promise<void> => {

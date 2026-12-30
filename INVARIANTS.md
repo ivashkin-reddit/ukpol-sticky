@@ -203,11 +203,17 @@ Take the same per-thread lock for refresh, manual rotation, ending, own-text edi
 
 Under the thread lock, verify both the live post ID and the text the moderator opened. Record the own-text marker before asking Reddit to edit. If Reddit refuses, reinstate the previous marker or remove the new one. Add history after acceptance. When a moderator explicitly replaces own text with a new body, drop the marker before requesting the refresh.
 
-**Implementation** · [ownText.ts](src/rotation/application/management/ownText.ts) · [redisLivePosts.ts](src/rotation/adapters/redisLivePosts.ts)
+The hourly check reads the edit markers by post ID. A handover can leave the outgoing marker behind after the replacement becomes live. Once an edit is older than 30 days, re-read it under the thread lock and clear only the editor’s name. Preserve the marker and edit time. If the thread is busy, try again on the next check. A delivered deletion removes that post’s marker even if the live mapping has moved.
+
+**Implementation** · [ownText.ts](src/rotation/application/management/ownText.ts) · [redisLivePosts.ts](src/rotation/adapters/redisLivePosts.ts) · [historyMaintenance.ts](src/rotation/application/cleanup/historyMaintenance.ts)
 
 <details>
 <summary>Evidence and regression tests</summary>
 
+- [ownTextRetention.integration.test.ts](tests/ownTextRetention.integration.test.ts): "expires both editor names during a stalled handover without losing edit protection"
+- [ownTextRetention.integration.test.ts](tests/ownTextRetention.integration.test.ts): "removes a deleted post's detached edit marker without touching its successor"
+- [ownTextRetention.integration.test.ts](tests/ownTextRetention.integration.test.ts): "retries detached attribution on the next idle check after lock contention"
+- [historyMaintenance.test.ts](src/rotation/application/cleanup/historyMaintenance.test.ts): "rechecks the editor under the lock before clearing attribution"
 - [ownText.test.ts](src/rotation/application/management/ownText.test.ts): "records the own text before editing the post, then records the change and releases the lock"
 - [ownText.test.ts](src/rotation/application/management/ownText.test.ts): "keeps the previous own text when Reddit refuses its replacement"
 - [ownText.test.ts](src/rotation/application/management/ownText.test.ts): "reports a rotation since the form opened, with the live post now"

@@ -1,5 +1,42 @@
-import type { RotationPorts } from "../../ports.js";
-import { expireAttribution, forgetDeletedPost } from "./deletions.js";
+import { oldestKept } from "../../../changes/index.js";
+import type { OwnTextRecord, RotationPorts } from "../../ports.js";
+import { forgetDeletedPost } from "./deletions.js";
+
+type Edit = readonly [string, OwnTextRecord];
+type ThreadEdits = readonly [name: string, edits: readonly Edit[]];
+type EditPorts = Pick<RotationPorts, "livePosts" | "threadLocks">;
+
+// A single thread can have edit markers on both sides of a handover. Take its lock once and
+// re-read each marker so a concurrent edit or removal wins over this maintenance pass.
+async function clearEditors(ports: EditPorts, [name, edits]: ThreadEdits, cutoff: Date): Promise<void> {
+    if (!(await ports.threadLocks.tryLock(name))) {
+        return;
+    }
+    try {
+        await edits.reduce<Promise<void>>(async (prior: Readonly<Promise<void>>, [id]: Edit): Promise<void> => {
+            await prior;
+            const current = await ports.livePosts.getOwnText(id);
+            if (current?.configName === name && current.moderator !== "" && current.at < cutoff) {
+                await ports.livePosts.setOwnText(id, { ...current, moderator: "" });
+            }
+        }, Promise.resolve());
+    } finally {
+        await ports.threadLocks.unlock(name);
+    }
+}
+
+async function expireAttribution(ports: EditPorts, now: Date): Promise<void> {
+    const cutoff = oldestKept(now);
+    const expired = Object.entries(await ports.livePosts.ownTextRecords()).filter(
+        ([, record]: Edit): boolean => record.moderator !== "" && record.at < cutoff,
+    );
+    const threads = Map.groupBy(expired, ([, record]: Edit): string => record.configName);
+    await Promise.all(
+        [...threads].map(async (thread: ThreadEdits): Promise<void> => {
+            await clearEditors(ports, thread, cutoff);
+        }),
+    );
+}
 
 async function clean(id: string, ports: RotationPorts): Promise<void> {
     if (id.startsWith("t1_")) {

@@ -21,6 +21,7 @@ export interface FakeLivePosts {
     readonly endings: Mock<LivePosts["endings"]>;
     readonly saveEnding: Mock<LivePosts["saveEnding"]>;
     readonly forgetEnding: Mock<LivePosts["forgetEnding"]>;
+    readonly ownTextRecords: Mock<LivePosts["ownTextRecords"]>;
     readonly getOwnText: Mock<LivePosts["getOwnText"]>;
     readonly setOwnText: Mock<LivePosts["setOwnText"]>;
     readonly forgetOwnText: Mock<LivePosts["forgetOwnText"]>;
@@ -53,6 +54,10 @@ export function createFakeLivePosts(stored: Partial<LivePosts>): FakeLivePosts {
         endings: vi.fn<LivePosts["endings"]>(stored.endings ?? resolving({})),
         saveEnding: vi.fn<LivePosts["saveEnding"]>(stored.saveEnding ?? resolving(undefined)),
         forgetEnding: vi.fn<LivePosts["forgetEnding"]>(stored.forgetEnding ?? resolving(undefined)),
+        ownTextRecords: vi.fn<LivePosts["ownTextRecords"]>(
+            async (): Promise<Readonly<Record<string, OwnTextRecord>>> =>
+                await Promise.resolve(Object.fromEntries(ownText)),
+        ),
         getOwnText: vi.fn<LivePosts["getOwnText"]>(
             async (postId: string): Promise<OwnTextRecord | undefined> => await Promise.resolve(ownText.get(postId)),
         ),

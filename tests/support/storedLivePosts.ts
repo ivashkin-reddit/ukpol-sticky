@@ -14,7 +14,13 @@ export interface LivePostStore {
 
 type StoredLivePosts = Omit<
     LivePosts,
-    "forgetCommentCap" | "forgetOwnText" | "getCommentCap" | "getOwnText" | "setOwnText" | "storeCommentCap"
+    | "forgetCommentCap"
+    | "forgetOwnText"
+    | "getCommentCap"
+    | "getOwnText"
+    | "ownTextRecords"
+    | "setOwnText"
+    | "storeCommentCap"
 >;
 
 const read = async <Value>(value: Value): Promise<Value> => await Promise.resolve(value);
