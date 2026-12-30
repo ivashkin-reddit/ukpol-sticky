@@ -35,7 +35,7 @@ export function rotatingToast(configName: string): string {
 }
 
 export function deletedToast(configName: string): string {
-    return `Deleted ${configName}. Its live post stays pinned and open.`;
+    return `Deleted ${configName} from Sticky Manager.`;
 }
 
 export function keptToast(configName: string): string {
@@ -73,8 +73,8 @@ export function savedToast(entry: ThreadEntry, running: boolean): string {
                 : `Added ${entry.configName}, paused.`;
         case "paused":
             return entry.fields.length === 0
-                ? `Paused ${entry.configName}. Its live post stays pinned and open.`
-                : `Paused ${entry.configName}, and saved its ${changedFields(entry)} for when it resumes. Its live post stays pinned and open.`;
+                ? `Paused ${entry.configName}. Existing posts are unchanged.`
+                : `Paused ${entry.configName}, and saved its ${changedFields(entry)} for when it resumes. Existing posts are unchanged.`;
         case "resumed":
             return entry.fields.length === 0
                 ? `Resumed ${entry.configName}. Its live post updates in a few seconds.`
@@ -259,12 +259,11 @@ const LIFECYCLE_LINES: Readonly<Record<ThreadLifecycle, Readonly<{ withPost: str
         withoutPost: "Running. It has no live post yet: one is published at its next refresh.",
     },
     paused: {
-        withPost: "Paused. Its live post stays pinned and open until it resumes.",
+        withPost: "Paused. The live post keeps its current pin and lock state.",
         withoutPost: "Paused. It has no live post.",
     },
     ended: {
-        withPost:
-            "Ended. Its live post is still being ended: it gets its final note and is unpinned and locked at its next refresh.",
+        withPost: "Ended. The next refresh will retry any remaining steps to close the live post.",
         withoutPost: "Ended. It has no live post; Save and start again publishes a new one.",
     },
 };

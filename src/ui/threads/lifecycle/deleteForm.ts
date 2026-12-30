@@ -1,5 +1,5 @@
 import type { Form } from "@devvit/web/shared";
-import { getPin, offersPlainDelete } from "../../../configuration/views.js";
+import { offersPlainDelete } from "../../../configuration/views.js";
 import type { ThreadConfig } from "../../../configuration/views.js";
 import type { LivePostView } from "../../../rotation/views.js";
 import { THREAD_PROMPTS } from "../../shared/fieldPrompts.js";
@@ -27,12 +27,10 @@ function describeKeptPost(view: DeleteView): string {
     }
 
     if (!offersPlainDelete(view.config, true)) {
-        return `Its ending is not finished: its live post "${view.livePost.title}" still has to get its final note and be unpinned and locked.`;
+        return `Its ending is not finished: its live post "${view.livePost.title}" still needs attention. Finish ending the thread before deleting it.`;
     }
 
-    return getPin(view.config).kind === "none"
-        ? `Its live post "${view.livePost.title}" stays as it is, open.`
-        : `Its live post "${view.livePost.title}" stays as it is, pinned and open, and its slot is free for Pin to slot.`;
+    return `Its live post "${view.livePost.title}" keeps its current pin and lock state unless you end it first.`;
 }
 
 /** End it first, offered while the thread has a live post to end, an ended thread's whose ending is unfinished included. */
@@ -42,7 +40,7 @@ function endFirstOptions(view: DeleteView): Option[] {
         ? []
         : [
               {
-                  label: `End ${name}, then delete it: its live post gets its final note, is unpinned and locked`,
+                  label: `End ${name} first, then delete its settings`,
                   value: CONFIRM.endThenDelete,
               },
           ];
@@ -58,14 +56,22 @@ export function layOutDelete(view: DeleteView): Form {
     const options: Option[] = [
         ...endFirstOptions(view),
         ...(offersPlainDelete(view.config, view.livePost !== undefined)
-            ? [{ label: `Delete ${name}: its live post stays pinned and open`, value: CONFIRM.delete }]
+            ? [
+                  {
+                      label:
+                          view.livePost === undefined
+                              ? `Delete ${name} from Sticky Manager`
+                              : `Delete ${name} and leave the post unchanged`,
+                      value: CONFIRM.delete,
+                  },
+              ]
             : []),
         { label: `Keep ${name}`, value: CONFIRM.keep },
     ];
     return {
         title: `Delete ${name}?`,
         description: describe([
-            `Deleting is final. Sticky Manager forgets ${name}.`,
+            `Sticky Manager will forget ${name}.`,
             describeKeptPost(view),
             "A thread added later under the same name starts with a new post.",
             view.unsavedEdits ? "Your changes in the thread form were not saved." : undefined,
@@ -78,7 +84,7 @@ export function layOutDelete(view: DeleteView): Form {
                     label: "Choice",
                     options,
                     chosen: undefined,
-                    standing: THREAD_PROMPTS.deleteConfirm,
+                    standing: view.livePost === undefined ? THREAD_PROMPTS.confirm : THREAD_PROMPTS.deleteConfirm,
                 },
                 {},
             ),

@@ -35,7 +35,7 @@ describe(layOutEndNow, (): void => {
 
         expect(form.title).toBe("End regular-mt?");
         expect(form.description).toBe(
-            'End regular-mt now: its live post "Weekly megathread 15 November" gets the final note below, is unpinned and locked, and no new post replaces it. regular-mt stays listed as ended until you delete it or start it again. Your changes in the thread form were not saved.',
+            'End regular-mt now: its live post "Weekly megathread 15 November" will be unpinned and locked without a replacement. Leave the final note blank to skip it. regular-mt stays listed as ended until you delete it or start it again. Your changes in the thread form were not saved.',
         );
         expect(fieldNames(form.fields)).toStrictEqual(["thread", "finalNote", "confirm"]);
         expect(fieldNamed(form.fields, "finalNote")).toMatchObject({
@@ -76,9 +76,16 @@ describe(layOutEndNow, (): void => {
         "keeps the final note on offer for a thread without a live post, so ending it erases nothing",
         TEST_OPTIONS,
         (): void => {
-            expect.assertions(2);
+            expect.assertions(4);
 
             const form = layOutEndNow(endNowView({ livePost: undefined }));
+
+            expect(fieldNamed(form.fields, "confirm")?.helpText).toBe(THREAD_PROMPTS.confirm);
+
+            expect(optionLabels(form.fields, "confirm")).toStrictEqual([
+                "Mark regular-mt as ended",
+                "Keep regular-mt as it is",
+            ]);
 
             expect(form.description).toBe(
                 "regular-mt has no live post, so ending it only marks it ended, keeping the final note below. regular-mt stays listed as ended until you delete it or start it again.",
@@ -126,7 +133,7 @@ describe("the End now form's description", (): void => {
         expect.assertions(1);
 
         expect(layOutEndNow(endNowView({ notice: "Shown again." })).description).toMatch(
-            /^End regular-mt now: its live post "Weekly megathread 15 November" gets the final note below, is unpinned and locked, and no new post replaces it\. Shown again\./v,
+            /^End regular-mt now: its live post "Weekly megathread 15 November" will be unpinned and locked without a replacement\. Leave the final note blank to skip it\. Shown again\./v,
         );
     });
 });

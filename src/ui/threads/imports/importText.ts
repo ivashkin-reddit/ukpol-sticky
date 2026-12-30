@@ -82,8 +82,8 @@ export function describeImportSummary(summary: SummarisedImport): string {
         ...summary.changedFields.flatMap((thread: ChangedThread): string[] =>
             changedLines(thread, configs.get(thread.configName)),
         ),
-        ...diff.deleted.map((name: string): string => `Deletes ${name}: its live post stays pinned and open.`),
-        ...diff.paused.map((name: string): string => `Pauses ${name}: its live post stays pinned and open.`),
+        ...diff.deleted.map((name: string): string => `Deletes ${name} and leaves any existing post unchanged.`),
+        ...diff.paused.map((name: string): string => `Pauses ${name} and leaves any existing post unchanged.`),
         ...diff.resumed.map((name: string): string =>
             restarts.has(name) ? `Starts ${name} again with a new live post.` : `Resumes ${name}.`,
         ),

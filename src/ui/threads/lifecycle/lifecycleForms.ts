@@ -35,12 +35,18 @@ export interface EndNowView {
 function describeEnding(config: ThreadConfig, livePost: NamedPost | undefined): string {
     return livePost === undefined
         ? `${config.name} has no live post, so ending it only marks it ended, keeping the final note below.`
-        : `End ${config.name} now: its live post "${livePost.title}" gets the final note below, is unpinned and locked, and no new post replaces it.`;
+        : `End ${config.name} now: its live post "${livePost.title}" will be unpinned and locked without a replacement. Leave the final note blank to skip it.`;
 }
 
-function endChoice(config: ThreadConfig, help: FieldHelp): FormField {
+function endChoice({ config, livePost, help }: EndNowView): FormField {
     const options = [
-        { label: `End ${config.name} now: lock and unpin its live post`, value: END_NOW.end },
+        {
+            label:
+                livePost === undefined
+                    ? `Mark ${config.name} as ended`
+                    : `End ${config.name} now: lock and unpin its live post`,
+            value: END_NOW.end,
+        },
         { label: `Keep ${config.name} as it is`, value: END_NOW.keep },
     ];
     return choiceField(
@@ -49,7 +55,7 @@ function endChoice(config: ThreadConfig, help: FieldHelp): FormField {
             label: "Choice",
             options,
             chosen: undefined,
-            standing: THREAD_PROMPTS.endConfirm,
+            standing: livePost === undefined ? THREAD_PROMPTS.confirm : THREAD_PROMPTS.endConfirm,
         },
         help,
     );
@@ -73,7 +79,7 @@ export function layOutEndNow(view: EndNowView): Form {
         fields: [
             threadField(config.name, view.fingerprint),
             finalNoteField(view.finalNote ?? config.finalNote ?? "", view.help),
-            endChoice(config, view.help),
+            endChoice(view),
         ],
         acceptLabel: "Continue",
         cancelLabel: "Cancel",

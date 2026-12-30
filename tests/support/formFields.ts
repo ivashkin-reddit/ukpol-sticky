@@ -42,3 +42,14 @@ export function optionValues(fields: readonly FieldView[], name: string): readon
 export function optionLabels(fields: readonly FieldView[], name: string): readonly string[] {
     return (fieldNamed(fields, name)?.options ?? []).map(({ label }): string => label);
 }
+
+/** Submit the defaults the form actually offers, including the client's zero for a blank number. */
+export function defaults(fields: readonly FieldView[]): Readonly<Record<string, unknown>> {
+    const values: Record<string, unknown> = {};
+    for (const field of fields) {
+        if (field.name !== undefined) {
+            values[field.name] = field.type === "number" ? (field.defaultValue ?? 0) : field.defaultValue;
+        }
+    }
+    return values;
+}

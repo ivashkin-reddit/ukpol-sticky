@@ -50,6 +50,22 @@ async function deliverOnce(context: DevvitContext, { path, body, userAgent }: Ha
     return { status: response.status, body: responseBody };
 }
 
+// Reddit returns a new moderator listing for each request. Losing Posts does not remove a moderator.
+export function moderatorListing(
+    permissions: readonly string[],
+): Readonly<{ all: () => Promise<readonly ModeratorEntry[]> }> {
+    return {
+        all: async (): Promise<readonly ModeratorEntry[]> =>
+            await Promise.resolve([
+                {
+                    id: "t2_mod_user",
+                    username: "mod_user",
+                    moderatorInfo: { modPermissions: permissions },
+                },
+            ]),
+    };
+}
+
 /** Who makes the requests a harness world serves, and whether they moderate its subreddit. */
 export type HarnessCaller = Readonly<{ username: string | undefined; moderator: boolean }>;
 

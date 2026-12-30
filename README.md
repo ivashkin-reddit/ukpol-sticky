@@ -106,12 +106,16 @@ Use one `{{date …}}` token in a **title**. It uses the publication date and a 
 
 ### Running, paused, ended and deleted
 
-| What you want                           | Action                                 | Effect                                                                                                                                       |
-| --------------------------------------- | -------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
-| Keep a discussion going                 | **Running now** or **Save and resume** | A missing post can be published straight away. An overdue post can rotate on resume.                                                         |
-| Take a break                            | **Save and pause**                     | Keeps the live post and configured slot. Normal refreshes stop. An ending already underway can still finish.                                 |
-| Close the discussion                    | **End now…**                           | Retires the live post and keeps the settings. **Save and start again** starts with a new post.                                               |
-| Stop managing a post but leave it alone | **Delete…** and confirm plain deletion | Drops the settings and releases the configured slot. The post keeps its actual pin and lock state. Adding the same name later starts afresh. |
+| What you want                           | Action                                 | Effect                                                                                                            |
+| --------------------------------------- | -------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| Keep a discussion going                 | **Running now** or **Save and resume** | A missing post can be published straight away. An overdue post can rotate on resume.                              |
+| Take a break                            | **Save and pause**                     | Keeps any slot reservation. Pausing leaves posts alone. An ending already underway can still finish.              |
+| Close the discussion                    | **End now…**                           | Closes any live post and keeps the settings. With no live post, this just marks the thread ended.                 |
+| Stop managing a post but leave it alone | **Delete…** and confirm plain deletion | Drops the settings and releases any slot reservation. Existing Reddit posts keep their actual pin and lock state. |
+
+To close a live post and remove its settings together, choose **Delete…** and select the option to end it first. Sticky Manager keeps the settings if the ending is incomplete or someone else edits the thread.
+
+**Save and start again** starts an ended thread with a new post. Adding a deleted thread under the same name also starts afresh.
 
 **Pause all running threads** lists affected threads and any recorded work in progress. Posts or Everything moderators can confirm the list. A changed list needs a new review. Existing posts and pins stay where they are. Reddit actions already under way can finish. Resume threads individually.
 

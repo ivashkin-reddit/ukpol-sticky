@@ -3,8 +3,7 @@ import type { ThreadConfig } from "../src/configuration/index.js";
 import { listBackupJobs } from "./support/devvitHarness.js";
 import { it as devvitIt } from "./support/devvitTest.js";
 import { freezeDate } from "./support/fakeClock.js";
-import { fieldNamed, optionValues, shownForm } from "./support/formFields.js";
-import type { FieldView } from "./support/formFields.js";
+import { defaults, fieldNamed, optionValues, shownForm } from "./support/formFields.js";
 import { readChanges, readStoredThreadConfigs } from "./support/harnessManagement.js";
 import { createHarnessWorld } from "./support/harnessWorld.js";
 import type { HarnessWorld } from "./support/harnessWorld.js";
@@ -24,17 +23,6 @@ async function install(): Promise<HarnessWorld> {
         throw new Error("Expected a fresh installation");
     }
     return world;
-}
-
-/** Submit the defaults the form actually offers, including the client's zero for a blank number. */
-function defaults(fields: readonly FieldView[]): Readonly<Record<string, unknown>> {
-    const values: Record<string, unknown> = {};
-    for (const field of fields) {
-        if (field.name !== undefined) {
-            values[field.name] = field.type === "number" ? (field.defaultValue ?? 0) : field.defaultValue;
-        }
-    }
-    return values;
 }
 
 type Activity = Readonly<{ configs: readonly ThreadConfig[]; changes: number; backupJobs: number }>;

@@ -68,7 +68,7 @@ describe("the threads forms' toasts", (): void => {
         [savedToast(CHANGED, false), "Saved regular-mt: title, comment cap. It applies when the thread resumes."],
         [
             savedToast({ ...CHANGED, action: "paused", configName: "wc-01", fields: [] }, false),
-            "Paused wc-01. Its live post stays pinned and open.",
+            "Paused wc-01. Existing posts are unchanged.",
         ],
         [
             savedToast({ ...CHANGED, action: "resumed", configName: "wc-01", fields: [] }, true),
@@ -76,7 +76,7 @@ describe("the threads forms' toasts", (): void => {
         ],
         [
             savedToast({ ...CHANGED, action: "paused", configName: "wc-01", fields: [PIN_TO_SLOT_1] }, false),
-            "Paused wc-01, and saved its pin for when it resumes. Its live post stays pinned and open.",
+            "Paused wc-01, and saved its pin for when it resumes. Existing posts are unchanged.",
         ],
         [
             savedToast({ ...CHANGED, action: "resumed", configName: "wc-01", fields: [PIN_TO_SLOT_1] }, true),
@@ -87,11 +87,8 @@ describe("the threads forms' toasts", (): void => {
             "Added regular-mt; its first live post appears in a few seconds.",
         ],
         [savedToast({ ...CHANGED, action: "added", configName: "wc-12" }, false), "Added wc-12, paused."],
-        [
-            savedToast({ ...CHANGED, action: "deleted" }, false),
-            "Deleted regular-mt. Its live post stays pinned and open.",
-        ],
-        [deletedToast("regular-mt"), "Deleted regular-mt. Its live post stays pinned and open."],
+        [savedToast({ ...CHANGED, action: "deleted" }, false), "Deleted regular-mt from Sticky Manager."],
+        [deletedToast("regular-mt"), "Deleted regular-mt from Sticky Manager."],
         [keptToast("regular-mt"), "Kept regular-mt."],
         [rotatingToast("regular-mt"), "regular-mt is rotating. Save again in a moment."],
         [
@@ -198,13 +195,13 @@ describe("the lines that describe threads", (): void => {
         ],
         [
             describeLivePost(LIVE_POST, PAUSED),
-            'Paused. Its live post stays pinned and open until it resumes. Live post: "Weekly megathread 15 November", 312 of 500 comments.',
+            'Paused. The live post keeps its current pin and lock state. Live post: "Weekly megathread 15 November", 312 of 500 comments.',
         ],
         [describeLivePost(undefined, PAUSED), "Paused. It has no live post."],
         [describeLivePost(undefined, ENDED), "Ended. It has no live post; Save and start again publishes a new one."],
         [
             describeLivePost(LIVE_POST, ENDED),
-            'Ended. Its live post is still being ended: it gets its final note and is unpinned and locked at its next refresh. Live post: "Weekly megathread 15 November", 312 of 500 comments.',
+            'Ended. The next refresh will retry any remaining steps to close the live post. Live post: "Weekly megathread 15 November", 312 of 500 comments.',
         ],
     ])("words %j", TEST_OPTIONS, ([actual, expected]: readonly [string, string]): void => {
         expect.assertions(1);

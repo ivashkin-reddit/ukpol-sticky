@@ -37,7 +37,7 @@ describe(onDeleteForm, (): void => {
         await expect(
             onDeleteForm({ thread: OPENED, confirm: "delete" }, bindThreads(world.context)),
         ).resolves.toStrictEqual({
-            showToast: "Deleted regular-mt. Its live post stays pinned and open.",
+            showToast: "Deleted regular-mt from Sticky Manager.",
         });
         expect(storedNames(world.configuration.storedConfigs())).toStrictEqual(["wc-01"]);
         expect(world.configuration.threadRefreshes.forget).toHaveBeenCalledExactlyOnceWith(["regular-mt"]);
@@ -115,7 +115,7 @@ describe(onDeleteForm, (): void => {
         await expect(
             onDeleteForm({ thread: ENDED_OPENED, confirm: "delete" }, bindThreads(world.context)),
         ).resolves.toStrictEqual({
-            showToast: "Deleted regular-mt. Its live post stays pinned and open.",
+            showToast: "Deleted regular-mt from Sticky Manager.",
         });
         expect(storedNames(world.configuration.storedConfigs())).toStrictEqual(["wc-01"]);
     });

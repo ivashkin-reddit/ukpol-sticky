@@ -47,8 +47,8 @@ describe("the delete form's End it first", (): void => {
         const form = layOutDelete(deleteView());
 
         expect(optionLabels(form.fields, "confirm")).toStrictEqual([
-            "End regular-mt, then delete it: its live post gets its final note, is unpinned and locked",
-            "Delete regular-mt: its live post stays pinned and open",
+            "End regular-mt first, then delete its settings",
+            "Delete regular-mt and leave the post unchanged",
             "Keep regular-mt",
         ]);
         expect(optionValues(form.fields, "confirm")).toStrictEqual(["end-then-delete", "delete", "keep"]);
@@ -57,12 +57,16 @@ describe("the delete form's End it first", (): void => {
 
     it.for<readonly [string, Partial<DeleteView>]>([
         ["a thread without a live post", { livePost: undefined }],
+        ["a paused draft", { config: { ...REGULAR_MT, enabled: false }, livePost: undefined }],
         ["an ended thread whose ending is done", { config: ENDED, livePost: undefined }],
     ])("offers no ending first for %s", TEST_OPTIONS, ([, fields]): void => {
-        expect.assertions(1);
+        expect.assertions(2);
 
-        expect(optionLabels(layOutDelete(deleteView(fields)).fields, "confirm")).toStrictEqual([
-            "Delete regular-mt: its live post stays pinned and open",
+        const form = layOutDelete(deleteView(fields));
+
+        expect(fieldNamed(form.fields, "confirm")?.helpText).toBe(THREAD_PROMPTS.confirm);
+        expect(optionLabels(form.fields, "confirm")).toStrictEqual([
+            "Delete regular-mt from Sticky Manager",
             "Keep regular-mt",
         ]);
     });
@@ -74,7 +78,7 @@ describe("the delete form's End it first", (): void => {
 
         expect(optionValues(form.fields, "confirm")).toStrictEqual(["end-then-delete", "keep"]);
         expect(form.description).toContain(
-            'Its ending is not finished: its live post "Weekly megathread 15 November" still has to get its final note and be unpinned and locked.',
+            'Its ending is not finished: its live post "Weekly megathread 15 November" still needs attention. Finish ending the thread before deleting it.',
         );
     });
 
@@ -82,7 +86,7 @@ describe("the delete form's End it first", (): void => {
         expect.assertions(1);
 
         expect(THREAD_PROMPTS.deleteConfirm).toBe(
-            "Ending first gives the live post its final note, unpins and locks it. An unfinished ending or another edit stops deletion. Keep changes nothing.",
+            "Ending first posts the final note if set, then unpins and locks the post. An unfinished ending or another edit stops deletion. Keep changes nothing.",
         );
     });
 });
@@ -97,7 +101,7 @@ describe(layOutDelete, (): void => {
             const form = layOutDelete(deleteView());
 
             expect(form.description).toBe(
-                'Deleting is final. Sticky Manager forgets regular-mt. Its live post "Weekly megathread 15 November" stays as it is, pinned and open, and its slot is free for Pin to slot. A thread added later under the same name starts with a new post.',
+                'Sticky Manager will forget regular-mt. Its live post "Weekly megathread 15 November" keeps its current pin and lock state unless you end it first. A thread added later under the same name starts with a new post.',
             );
             expect(fieldNamed(form.fields, "confirm")).toStrictEqual({
                 type: "select",
@@ -105,10 +109,10 @@ describe(layOutDelete, (): void => {
                 label: "Choice",
                 options: [
                     {
-                        label: "End regular-mt, then delete it: its live post gets its final note, is unpinned and locked",
+                        label: "End regular-mt first, then delete its settings",
                         value: "end-then-delete",
                     },
-                    { label: "Delete regular-mt: its live post stays pinned and open", value: "delete" },
+                    { label: "Delete regular-mt and leave the post unchanged", value: "delete" },
                     { label: "Keep regular-mt", value: "keep" },
                 ],
                 required: true,
@@ -123,7 +127,7 @@ describe(layOutDelete, (): void => {
         [
             "an unpinned thread's live post",
             { config: UNPINNED },
-            'Its live post "Weekly megathread 15 November" stays as it is, open.',
+            'Its live post "Weekly megathread 15 November" keeps its current pin and lock state unless you end it first.',
         ],
         ["unsaved edits", { unsavedEdits: true }, "Your changes in the thread form were not saved."],
     ])("words %s", TEST_OPTIONS, ([, fields, sentence]): void => {

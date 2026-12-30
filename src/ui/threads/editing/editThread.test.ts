@@ -91,7 +91,7 @@ describe(onThreadForm, (): void => {
         const world = threadsWorld();
 
         await expect(onThreadForm(submitted({ then: "save-pause" }), world.actions)).resolves.toStrictEqual({
-            showToast: "Paused regular-mt. Its live post stays pinned and open.",
+            showToast: "Paused regular-mt. Existing posts are unchanged.",
         });
         expect(storedNamed(world.configuration.storedConfigs(), "regular-mt")?.enabled).toBe(false);
     });

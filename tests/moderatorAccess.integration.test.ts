@@ -1,5 +1,4 @@
 import { describe, expect, vi } from "vitest";
-import type { ModeratorEntry } from "../src/access/adapters/redditModerators.js";
 import { configurationPorts, rotationPorts } from "../src/composition/ports.js";
 import { listBackupJobs, listRefreshJobs } from "./support/devvitHarness.js";
 import { it as devvitIt } from "./support/devvitTest.js";
@@ -9,6 +8,7 @@ import {
     readChanges,
     readStoredThreadConfigs,
 } from "./support/harnessManagement.js";
+import { moderatorListing } from "./support/harnessWorld.js";
 import { silenceConsole } from "./support/silenceConsole.js";
 
 const OPTIONS = { timeout: 5000 };
@@ -17,20 +17,6 @@ const FORM = "/internal/forms/threads";
 const REFUSED = {
     showToast: "Managing threads with Sticky Manager needs the Everything or Posts moderator permission.",
 };
-
-// Reddit returns a new moderator listing for each request. Losing Posts does not remove a moderator.
-function listing(permissions: readonly string[]): Readonly<{ all: () => Promise<readonly ModeratorEntry[]> }> {
-    return {
-        all: async (): Promise<readonly ModeratorEntry[]> =>
-            await Promise.resolve([
-                {
-                    id: "t2_mod_user",
-                    username: "mod_user",
-                    moderatorInfo: { modPermissions: permissions },
-                },
-            ]),
-    };
-}
 
 describe("moderator permissions at the request boundary", (): void => {
     devvitIt.for<readonly [string, readonly string[]]>([
@@ -41,7 +27,7 @@ describe("moderator permissions at the request boundary", (): void => {
 
         const { world, postId } = await managedWorld([config]);
         silenceConsole("warn");
-        vi.spyOn(world.context.reddit, "getModerators").mockReturnValue(listing(permissions));
+        vi.spyOn(world.context.reddit, "getModerators").mockReturnValue(moderatorListing(permissions));
         const status = await world.deliver("/internal/menu/status", MENU);
         const help = await world.deliver("/internal/menu/help", MENU);
         const management = await world.deliver("/internal/menu/threads", MENU);
@@ -65,14 +51,16 @@ describe("moderator permissions at the request boundary", (): void => {
 
             const { world, postId } = await managedWorld([config]);
             silenceConsole("warn");
-            const moderators = vi.spyOn(world.context.reddit, "getModerators").mockReturnValue(listing(["posts"]));
+            const moderators = vi
+                .spyOn(world.context.reddit, "getModerators")
+                .mockReturnValue(moderatorListing(["posts"]));
             const { listFingerprint } = await configurationPorts(world.context).threadConfigStore.read();
             const open = [`pause:${listFingerprint}`];
             const preview = await world.deliver(FORM, { open: ["action:pauseAll"] });
 
             expect(preview.body).toHaveProperty(["showForm", "form", "fields", 0, "defaultValue"], open);
 
-            moderators.mockReturnValue(listing([]));
+            moderators.mockReturnValue(moderatorListing([]));
             const answer = { open, decision: ["pause"] };
 
             await expect(world.deliver(FORM, answer)).resolves.toStrictEqual({ status: 200, body: REFUSED });
@@ -85,7 +73,7 @@ describe("moderator permissions at the request boundary", (): void => {
             }).toStrictEqual({ live: postId, changes: [], jobs: [], backups: [] });
 
             // Same user, same list and token. Only the current permissions have changed.
-            moderators.mockReturnValue(listing(["posts"]));
+            moderators.mockReturnValue(moderatorListing(["posts"]));
             await world.deliver(FORM, answer);
 
             await expect(readStoredThreadConfigs(world.context)).resolves.toStrictEqual([

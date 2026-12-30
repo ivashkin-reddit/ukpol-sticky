@@ -35,7 +35,7 @@ export const THREAD_PROMPTS = {
         "End now saves the ending. If the live post is busy, the next refresh finishes it. Keep changes nothing.",
     confirm: "Continue does what you choose. Keep changes nothing.",
     deleteConfirm:
-        "Ending first gives the live post its final note, unpins and locks it. An unfinished ending or another edit stops deletion. Keep changes nothing.",
+        "Ending first posts the final note if set, then unpins and locks the post. An unfinished ending or another edit stops deletion. Keep changes nothing.",
     ownText: "Asked only when the body changes.",
     text: `${upTo(THREAD_LIMITS.body)}, saved as written: {{date …}} is not filled in.`,
     source: `The text pasted below, or one of the backup page's last ${String(LISTED_REVISIONS)} revisions, each named after the change it followed. Choosing a revision undoes every change after it.`,

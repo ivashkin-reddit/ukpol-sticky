@@ -43,8 +43,8 @@ describe(onImportForm, (): void => {
         expect(fieldNamed(form.fields, "changes")?.defaultValue).toBe(
             [
                 "Adds wc-12, paused.",
-                "Deletes regular-mt: its live post stays pinned and open.",
-                "Deletes wc-01: its live post stays pinned and open.",
+                "Deletes regular-mt and leaves any existing post unchanged.",
+                "Deletes wc-01 and leaves any existing post unchanged.",
             ].join("\n"),
         );
         expect(world.configuration.threadConfigStore.begin).not.toHaveBeenCalled();

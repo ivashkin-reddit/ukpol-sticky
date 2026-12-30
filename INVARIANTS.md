@@ -388,6 +388,16 @@ Record each hourly run before repairs. Keep an eight-day window and derive gaps 
 
 ## Moderators
 
+### Form choices describe the action on the post that exists
+
+A configured slot reserves a position. It cannot tell a form whether the current post is pinned or locked. Pausing and plain deletion leave existing posts alone. With no live post, End now marks the thread ended and Delete removes its settings. Neither should offer to act on a post. Check the moderator’s current permissions again on confirmation.
+
+**Implementation** · [deleteForm.ts](src/ui/threads/lifecycle/deleteForm.ts) · [lifecycleForms.ts](src/ui/threads/lifecycle/lifecycleForms.ts) · [importText.ts](src/ui/threads/imports/importText.ts)
+
+- [reviewer.integration.test.ts](tests/reviewer.integration.test.ts): "checks access at confirmation and follows a paused draft through retirement on %s"
+- [deleteForm.test.ts](src/ui/threads/lifecycle/deleteForm.test.ts): "offers no ending first for %s"
+- [lifecycleForms.test.ts](src/ui/threads/lifecycle/lifecycleForms.test.ts): "keeps the final note on offer for a thread without a live post, so ending it erases nothing"
+
 ### Persistent problems alert once until recovery
 
 For persistent failures, claim the alert before sending modmail. Suppress repeats while the problem continues and release the latch when it clears. Keep refresh failure latches separate by thread. A provisional claim expires after ten minutes if the send never completes. A fresh displacement or rejected wiki revision is a distinct event.

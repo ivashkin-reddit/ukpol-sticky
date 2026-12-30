@@ -15,9 +15,8 @@ import { readSubmittedThread, showThread } from "../forms/threadViews.js";
 import { endedAndDeletedToast, endedNotDeletedToast } from "./lifecycleText.js";
 import { showDelete } from "./lifecycleViews.js";
 
-// The delete form's submission: deletes a thread through the change path, or keeps it. Deleting forgets the thread;
-// its live post stays as it is, pinned and open. Or ends it first, through rotation's endThenDelete, deleting it only
-// once the ending is done.
+// Plain deletion forgets the settings and leaves any live post alone. End then delete runs through
+// rotation's endThenDelete and removes the settings only once the ending is done.
 
 /** A delete form submission, each field as submitted, not yet checked. */
 export type DeleteFormEvent = Readonly<{ thread: string | undefined; confirm: string | undefined }>;

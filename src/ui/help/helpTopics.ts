@@ -86,9 +86,9 @@ const PAUSING: HelpTopic = {
     label: "Pausing, resuming and deleting",
     paragraphs: [
         "Running: Sticky Manager refreshes and rotates the thread. At most 10 threads run at once.",
-        "Paused threads keep their slot and stop rotating. The live post stays as it is unless an earlier ending still needs to finish. Saved changes apply when the thread resumes.",
+        "Paused threads stop rotating and keep any slot reservation. Pausing leaves existing posts alone. An earlier ending can still finish. Saved changes apply when the thread resumes.",
         "Resuming refreshes the thread at once, which rotates it if its time has passed.",
-        "Deleting leaves the live post as it is and frees the slot. The delete form asks first. End it first deletes only if the live post finishes ending and nobody changes the thread in the meantime. A thread added later under the same name starts with a new post. To undo a deletion, Import the backup revision from before it.",
+        "Delete removes the settings and releases any slot reservation. It leaves Reddit posts, pins and locks alone. To close a live post too, choose to end it first. Deletion waits for the ending to finish and stops if someone edits the thread. A thread added later under the same name starts with a new post. To undo a deletion, Import the backup revision from before it.",
     ],
     guideSection: "Running, paused, ended and deleted",
 };
