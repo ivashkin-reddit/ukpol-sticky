@@ -43,7 +43,7 @@ server/
   uiRoutes.ts    bindHelp     -> ui/help       caller and community
                  bindStatus   -> ui/status     caller and queries
                  bindPin      -> ui/pins       checks and one pin command
-                 bindThreads  -> ui/threads    thread queries and commands
+                 bindThreads  -> ui/threads    one operation set per form
   triggers.ts    bindEvents   -> rotation      comments and deletions
                  bindJobs     -> maintenance   install, upgrade and scheduled work
 ```
@@ -64,7 +64,7 @@ The eight capabilities below sit alongside four supporting directories. `server/
 | [Highlights](src/highlights/index.ts)       | How to place a post and check displacement                          | Changes                                           |
 | [Configuration](src/configuration/index.ts) | Which settings are valid and how changes, backups and imports apply | Changes, Notifications                            |
 | [Rotation](src/rotation/index.ts)           | When to publish, hand over, end and recover live posts              | Configuration, Changes, Highlights, Notifications |
-| [Moderation](src/moderation/index.ts)       | Start review, Pause all and eligibility for plain deletion          | Configuration, Rotation                           |
+| [Moderation](src/moderation/index.ts)       | Start review, Pause all, text edits and guarded deletion            | Configuration, Rotation                           |
 | [Maintenance](src/maintenance/index.ts)     | Which steps run on install, upgrade and each hourly check           | Configuration types                               |
 
 **Inside a capability**, add only the layers it needs. [Maintenance](src/maintenance/) coordinates operations supplied through a port. It needs no Redis adapter of its own.
@@ -74,7 +74,7 @@ The eight capabilities below sit alongside four supporting directories. `server/
 - `adapters/` implement the capability’s ports. Return data and expose explicit commands, as in [Reddit posts](src/rotation/adapters/redditPosts.ts). Cross-capability imports here are type-only except for the [applied settings reader](src/rotation/adapters/redisAppliedThreadConfigs.ts), which uses the [configuration codec](src/configuration/codecs/index.ts).
 - Only [composition](src/composition/ports.ts) builds outbound adapters. When a call would introduce a cycle, the caller defines the port. Configuration asks for `ThreadRefreshes` and composition supplies Rotation’s implementation. Highlights asks for `ManagedPostLock` so Rotation can recheck ownership under the thread lock.
 
-**At the edge**, [server routes](src/server/uiRoutes.ts) import menu entry points and the public composition interface. Each [menu binding](src/composition/menus.ts) limits what the handler can do. UI code takes operation types from composition, display models and pure helpers from capability `views.ts` files, and Devvit form types from `@devvit/web/shared`. Keep live clients out of the UI.
+**At the edge**, [server routes](src/server/uiRoutes.ts) import menu entry points and the public composition interface. Each [menu binding](src/composition/menus.ts) limits what the handler can do. UI code takes operation types from composition, display models and pure helpers from capability `views.ts` files, and Devvit form types from `@devvit/web/shared`. Keep live clients out of the UI. [Query bindings](src/composition/queries.ts) project nested methods and plain post data. [Thread form bindings](src/composition/threadForms.ts) select the operations for each route. [Read boundaries](eslint/readBoundaries.mjs) check original names and paths even when an import or export is renamed.
 
 [Threads](src/ui/threads/) dispatches to creation, editing, lifecycle, imports and recovery. Workflows reuse forms and fields. Forms can use fields. Two specific links connect workflows. Creation checks [backup recovery](src/ui/threads/imports/recovery.ts) and editing opens [lifecycle confirmations](src/ui/threads/lifecycle/lifecycleViews.ts). [Shared rendering](src/ui/shared/) stays independent of the workflows.
 
@@ -88,12 +88,23 @@ The table lists which other workflows each one can import. They can all use thei
 | [Scheduling and hourly checks](src/rotation/application/scheduling/)         | Publication                                 |
 | [Refresh coordinator](src/rotation/application/rotation.ts)                  | Publication and scheduling                  |
 | [Moderator actions and write recovery](src/rotation/application/management/) | The coordinator, publication and scheduling |
-| [Status and previews](src/rotation/application/status/)                      | Publication                                 |
-| [Deletion and history cleanup](src/rotation/application/cleanup/)            | The coordinator                             |
+| [Status and previews](src/rotation/application/status/)                      | Shared reads and decisions only             |
+| [Deletion and history cleanup](src/rotation/application/cleanup/)            | Shared helpers only                         |
 
-In configuration, [migration](src/configuration/application/migration/) can use [backups](src/configuration/application/backups/). Backups stay independent of migration. Both use the same stored settings and validation rules.
+[Status and hourly checks](src/rotation/application/readPublicationWindow.ts) share a recovery decision. The hourly path can request work. Status reports the actual pending deadline, a missing or expired recheck, or an unfinished write.
 
-Unit tests can reach their own module’s internals. For integration tests use public interfaces, adapters and the harness. Import another module’s `ports.ts` only for types in tests. For a new dependency, check [the module and workflow map](eslint/layers.mjs), [the capability rules](eslint/architecture.mjs) and [inbound rules](eslint/inbound.mjs). Add an allowed and a forbidden example to the matching architecture suite. Run both with `npx vitest --run tests/architecture.test.ts tests/inboundArchitecture.test.ts`.
+| Within Configuration                                      | May use                                                                |
+| --------------------------------------------------------- | ---------------------------------------------------------------------- |
+| [Editing](src/configuration/application/editing/)         | The running count check after committing the list and its change entry |
+| [Health](src/configuration/application/health/)           | Its own checks, including unreadable-settings alerts                   |
+| [Queries](src/configuration/application/queries/)         | Shared evaluation and read operations only                             |
+| [Backups](src/configuration/application/backups/)         | Its own page and revision operations                                   |
+| [Restoration](src/configuration/application/restoration/) | The backup readers and the settings writer                             |
+| [Migration](src/configuration/application/migration/)     | Backups, the settings writer and the running count check               |
+
+[Configuration](src/configuration/application/configProblemWording.ts) describes validation failures. The [form](src/ui/threads/forms/problemField.ts) places each failure beside the appropriate field. [Changes](src/changes/index.ts) owns the history shared across capabilities. [Editing](src/configuration/application/editing/describeConfigSave.ts) describes a settings save and the work it planned.
+
+Unit tests can reach their own module’s internals. For integration tests use public interfaces, adapters and the harness. Import another module’s `ports.ts` only for types in tests. For a new dependency, check [the module and workflow map](eslint/layers.mjs), [the capability rules](eslint/architecture.mjs) and [inbound rules](eslint/inbound.mjs). Add an allowed and a forbidden example to the matching architecture suite. Run `npx vitest --run tests/architecture.test.ts tests/inboundArchitecture.test.ts tests/readBoundaries.test.ts`.
 
 ## Find the right place to change
 
@@ -114,6 +125,23 @@ For a bug, reproduce it with a failing test before fixing it. Unit tests live be
 ## Check a risky change
 
 Use the in-memory Devvit harness for fresh installation, reinstall and failure injection. Exercise a repeated request and a conflicting moderator change. For publication, interrupt before sending, after Reddit accepts and after recording the ID. For dates, include a leap year, a short month and an early cap. For deletion, check retained history and logs as well as the displayed result.
+
+### Rehearse nine thread configurations
+
+Run `npm run test:rehearsal` to exercise the [importable YAML](tests/fixtures/rotation-rehearsal.yaml) in the in-memory Devvit harness. It reads the exact file and submits the review token through the confirmation route. A simulated clock advances from Saturday 27 February 2027 into Sunday 28 February. The daily, Sunday, 31st and last-Sunday rules all fire that day. The test checks the March dates, including the return to the 31st.
+
+**Live use replaces every thread config and can publish seven posts.** Use only an empty disposable test subreddit with clear highlights. Keep production, existing rehearsals and active soaks untouched. Open **Sticky Manager threads → Import thread configs**. Select **The text pasted below**, paste the whole YAML file and press **Show what would change**. Check the summary for nine additions and no deletions before choosing **Replace all thread configs** and pressing **Continue**. A surviving backup means this is a recovery exercise. Stop there if you need to preserve it.
+
+| Exercise                                                 | Expected result                                                                                                                                        |
+| -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Open Status after the first refreshes                    | Seven running, one paused and one ended. Daily, weekly and month-end request slots 1, 2 and 3. The ended entry gets one cleanup check and stays ended. |
+| Add two ordinary comments to `test-cap`                  | One replacement and a locked predecessor with a stickied link to the new post.                                                                         |
+| Add two to `test-month-end` before its calendar deadline | Early replacement with the same upcoming calendar date.                                                                                                |
+| Add two to `test-sunset`                                 | Final note, locked post and no successor.                                                                                                              |
+| Check `test-one-off` after one hour                      | Final note and no successor.                                                                                                                           |
+| Check `test-paused` and `test-ended`                     | Neither publishes unless explicitly resumed or restarted.                                                                                              |
+
+The file uses fixed UTC times. A daily thread gets at least six hours before a scheduled rotation. A weekly post created on Sunday waits until the next Sunday. Use the harness for rapid repeats. Reimporting unchanged definitions leaves existing posts in place. Removing a definition alone can leave a live post pinned, so end the test threads before clearing them.
 
 ## When a test needs Reddit
 

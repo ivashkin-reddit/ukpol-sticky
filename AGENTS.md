@@ -30,9 +30,9 @@ Use a capability’s `index.ts` from other capabilities. Inside it, import concr
 
 Keep Devvit operations in adapters with narrow [platform](src/platform/index.ts) types. Build adapters only in [composition](src/composition/ports.ts). When a dependency would create a cycle, the caller owns the port. Highlights uses `ManagedPostLock`, configuration uses `ThreadRefreshes` and rotation saves endings through `ThreadConfigChanges`.
 
-Treat the [server](src/server/) and [menus](src/ui/) as inbound adapters. HTTP uses menu entry points and composition. Menus use type-only composition imports, bound operations and `views.ts` for pure helpers and read models. Keep shared rendering independent of workflows. Never pass the raw context through to a form. Keep Status and Help [read-only](src/composition/menus.test.ts).
+Treat the [server](src/server/) and [menus](src/ui/) as inbound adapters. HTTP uses menu entry points and composition. Menus use type-only composition imports, bound operations and `views.ts` for pure helpers and read models. Keep shared rendering independent of workflows. Never pass the raw context through to a form. Keep Status and Help [read-only](src/composition/menus.test.ts). Project nested reader methods and post data in [queries.ts](src/composition/queries.ts). Bind each Threads route through [threadForms.ts](src/composition/threadForms.ts). Keep the general settings writer out of handlers. Test the runtime keys alongside their TypeScript contracts.
 
-Change [module and workflow permissions](eslint/layers.mjs), [capability rules](eslint/architecture.mjs) and [inbound rules](eslint/inbound.mjs) with the relevant [architecture](tests/architecture.test.ts) and [edge](tests/inboundArchitecture.test.ts) examples. Prove allowed and forbidden paths, including type-only imports and re-exports.
+Change [module and workflow permissions](eslint/layers.mjs), [capability rules](eslint/architecture.mjs) and [inbound rules](eslint/inbound.mjs) with the relevant [architecture](tests/architecture.test.ts) and [edge](tests/inboundArchitecture.test.ts) examples. Check original names and paths in [readBoundaries.mjs](eslint/readBoundaries.mjs) and test aliases, types and wildcard access in [readBoundaries.test.ts](tests/readBoundaries.test.ts). Prove allowed and forbidden paths, including type-only imports and re-exports.
 
 ## Form wording
 
@@ -51,7 +51,7 @@ For a changed field or action, update the form, [prompts](src/ui/shared/fieldPro
 
 ## Rotations finish after failures
 
-For previews and saves use the same change plan. Compute dates with the rotation rules. Keep month rules calendar-based and title formatting in UTC. Test the live comment cap beyond 28 days.
+For previews and saves use the same change plan. Moderation decides whether an Add or Edit starts a thread. [Restoration](src/configuration/application/restoration/) owns import choices and rechecks the selected source. Leave field placement, wire tokens and navigation with the forms. Keep the [rehearsal YAML](tests/fixtures/rotation-rehearsal.yaml) generic and run `npm run test:rehearsal` after changing its fields. Never import it over a running soak. Compute dates with the rotation rules. Keep month rules calendar-based and title formatting in UTC. Test the live comment cap beyond 28 days.
 
 Use [the thread lock](src/rotation/application/publication/lockedRefresh.ts) when changing a managed live post. A failed lock acquisition must leave the post alone. After publishing, put new steps in `finishHandover` in [threadRefresh.ts](src/rotation/application/publication/threadRefresh.ts). Check the recorded progress or Reddit state first. Follow [ending.ts](src/rotation/application/publication/ending.ts) for retirement without a replacement. Test a retry after each new side effect.
 

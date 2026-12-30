@@ -12,7 +12,7 @@ Use this file when changing how the app saves settings, acts on Reddit or recove
 
 Use the [capability map](CONTRIBUTING.md#import-directions) and [workflow rules](CONTRIBUTING.md#workflows-inside-a-capability). Keep the same domain rules for previews, writes and scheduled work. Supply current time, identity and observations to pure rules. Application code calls ports. Composition supplies the implementations. Keep Redis, scheduler and Reddit clients out of decisions and forms.
 
-The server binds a fresh set of operations for each request. Help gets caller lookup and the subreddit name. Status can query but cannot repair. Pin to slot has one command plus its checks. Threads submits moderator decisions through bound operations. Recheck the caller on each request, including confirmations. Keep rules for imported types and re-exports covered alongside runtime calls.
+The server binds a fresh set of operations for each request. Help gets caller lookup and the subreddit name. Status can query but cannot repair. Pin to slot has one command plus its checks. [Each thread form](src/composition/threadForms.ts) receives its own operations. Status, preview and live-post links receive [projected data](src/composition/queries.ts). The Pin form stops if it cannot establish ownership. Only the scheduled reader should claim the unreadable-settings alert. Recheck the caller on each request, including confirmations. Keep rules for imported types and re-exports covered alongside runtime calls.
 
 **Implementation** · [layers.mjs](eslint/layers.mjs) · [architecture.mjs](eslint/architecture.mjs) · [inbound.mjs](eslint/inbound.mjs) · [menus.ts](src/composition/menus.ts) · [jobs.ts](src/composition/jobs.ts) · [ports.ts](src/composition/ports.ts)
 
@@ -44,7 +44,7 @@ Rotation reaches the same path through `ThreadConfigChanges`. Request backup, al
 
 - [redisThreadConfigStore.test.ts](src/configuration/adapters/redisThreadConfigStore.test.ts): "reads the list under a watch, then queues the list and its entry in one transaction"
 - [changeThreadConfigs.test.ts](src/configuration/application/editing/changeThreadConfigs.test.ts): "starts again after a transaction conflict, and answers busy after three"
-- [architecture.test.ts](tests/architecture.test.ts): "a transaction on the thread configs begun outside the change path"
+- [readBoundaries.test.ts](tests/readBoundaries.test.ts): "a transaction on the thread configs begun outside the change path"
 - [changeThreadConfigs.followUps.test.ts](src/configuration/application/editing/changeThreadConfigs.followUps.test.ts): "ask for the backup page's write, which its job makes, so the answer never waits for the wiki"
 - [changeThreadConfigs.followUps.test.ts](src/configuration/application/editing/changeThreadConfigs.followUps.test.ts): "leave the change saved when they fail, each failure logged"
 
@@ -133,7 +133,7 @@ Bind edits to the thread the form opened. Compare the expected fingerprint with 
 
 ### A preview cannot start a thread
 
-Configuration plans the change. Rotation calculates the effect on the current post, pin, title, dates and any publication hold. The form renders these facts without writing settings or posting. On a start, resume or restart, Moderation checks the review against the proposed settings, current list, moderator, subreddit, app account and fresh preview facts. A changed review requires another look. An unchanged review still goes through the watched list transaction.
+Moderation compares the saved and proposed lifecycle before allowing a save. A start requires a matching review. Inspection never writes. Configuration plans the change. Rotation calculates the effect on the current post, pin, title, dates and any publication hold. The form renders these facts without writing settings or posting. On a start, resume or restart, Moderation checks the review against the proposed settings, current list, moderator, subreddit, app account and fresh preview facts. A changed review requires another look. An unchanged review still goes through the watched list transaction.
 
 Pause all uses the reviewed list version. A changed list invalidates that confirmation. A successful pause leaves existing posts and pins alone. An already submitted write can still need recovery.
 
@@ -142,6 +142,8 @@ Pause all uses the reviewed list version. A changed list invalidates that confir
 <details>
 <summary>Evidence and regression tests</summary>
 
+- [reviewStart.test.ts](src/moderation/application/reviewStart.test.ts) checks enabled Add, resume, restart, duplicate submission and changed preview facts.
+- [rotationRehearsal.integration.test.ts](tests/rotationRehearsal.integration.test.ts) exercises the import summary, timed rotations, comment caps and endings.
 - [preview.test.ts](src/rotation/application/status/preview.test.ts): "returns facts to the form and keeps the review token stable for an open monthly preview"
 - [monthly.integration.test.ts](tests/monthly.integration.test.ts): "identifies the account, slot and rendered title before starting"
 - [monthly.integration.test.ts](tests/monthly.integration.test.ts): "shows three dates and leaves previewed changes unsaved"
@@ -153,7 +155,7 @@ Pause all uses the reviewed list version. A changed list invalidates that confir
 
 A save requests `WriteBackupPage`. The job reads current storage, serialises writes under a lock and checks again for changes during the write. Several saves can share one wiki revision. Keep the page mod-only before writing settings. An absent or unreadable list must never overwrite the backup.
 
-A failed write leaves the saved settings intact. Record the failure and let the hourly check catch up. Never apply a backup on installation. Import requires a preview of the entire replacement list.
+A failed write leaves the saved settings intact. Record the failure and let the hourly check catch up. Never apply a backup on installation. Import requires a preview of the entire replacement list. [Configuration](src/configuration/application/restoration/confirmImport.ts) checks the source, step and list again. A surviving backup defaults to a paused restore. Recheck its latest revision before committing. Only a separate restart confirmation can enable previously running threads. A saved empty list cancels recovery.
 
 **Implementation** · [backup.ts](src/configuration/application/backups/backup.ts) · [wikiBackupPage.ts](src/configuration/adapters/wikiBackupPage.ts) · [restore.ts](src/configuration/application/backups/restore.ts)
 
@@ -316,7 +318,7 @@ Compute daily, weekly and monthly times in UTC from the live post’s creation t
 
 A running thread must have a way to reach its next trigger. A scheduled rotation or age limit needs timed work. A current cap-only thread can wait for a comment without a timed job. Missing posts, unapplied settings and unfinished handovers need prompt attention. A pending ending can still require work after a pause.
 
-The hourly check and Status use the same rules. Replace stuck jobs at least ten minutes overdue. Leave a near-term retry in place when it already covers the work. Replace only the named thread’s job and schedule the replacement before cancelling older jobs for that thread.
+The hourly check and Status share [the recovery decision](src/rotation/application/readPublicationWindow.ts). A hold is healthy only when a job for that thread is queued at the actual deadline. A missing or expired recheck needs repair. Recorded results and handovers can need completion even after pausing. An uncertain submission requires a moderator to verify what Reddit accepted. Status reports these facts without scheduling work. Replace stuck jobs at least ten minutes overdue. Leave a near-term retry in place when it already covers the work. Replace only the named thread’s job and schedule the replacement before cancelling older jobs for that thread.
 
 **Implementation** · [refreshCheck.ts](src/rotation/application/scheduling/refreshCheck.ts) · [refreshSchedule.ts](src/rotation/application/scheduling/refreshSchedule.ts) · [refreshRules.ts](src/rotation/domain/refreshRules.ts) · [schedulerRefreshJobs.ts](src/rotation/adapters/schedulerRefreshJobs.ts)
 
@@ -407,7 +409,7 @@ Tests check the returned form structure. Check actual desktop and phone renderin
 - [shownText.apps.test.ts](src/ui/shared/shownText.apps.test.ts): "keeps no read-only text field, and every other field, on the %s form"
 - [clientLayout.test.ts](src/server/clientLayout.test.ts): "moves read-only text into the description for %s"
 - [clientLayout.integration.test.ts](tests/clientLayout.integration.test.ts): "gives the help topic in the description to %s"
-- [architecture.test.ts](tests/architecture.test.ts): "a disabled paragraph built outside src/ui/shared/shownText.ts"
+- [readBoundaries.test.ts](tests/readBoundaries.test.ts): "a disabled paragraph built outside src/ui/shared/shownText.ts"
 - [statusForm.lists.test.ts](src/ui/status/statusForm.lists.test.ts): "shows every line of a long list"
 
 </details>

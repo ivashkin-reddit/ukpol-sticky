@@ -216,7 +216,7 @@ Open **Sticky Manager status** to see what needs attention first. Select **Open 
 
 Status shows when the hourly check last started and when all its steps last succeeded. A recent start with an older completion can mean the check is still running or a step failed. If the last success was more than 90 minutes ago, verify the schedule and live posts.
 
-Status shows running, paused and ended threads, backup progress and the five latest changes. Each entry shows the post ID and actual slot, comments against the cap, who set recent own text, the last refresh result and what’s due next. After a failure, compare the last success with the last attempt. An unfinished handover means the replacement may already exist.
+Status shows running, paused and ended threads, backup progress and the five latest changes. Each entry shows the post ID and actual slot, comments against the cap, who set recent own text, the last refresh result and what’s due next. After a failure, compare the last success with the last attempt. An unfinished handover means the replacement may already exist. If Status says the app recorded the post or note, the hourly check can resume the work. If it says **Check Reddit**, verify the result in Threads before allowing a retry.
 
 When Reddit reports a post deletion, **Latest changes** keeps the action, moderator and time. The title becomes `regular-mt (t3_123)` for a post Sticky Manager can match to a thread it published, or `[deleted post t3_456]` for anyone else’s post or an unknown author. This also applies to a post displaced by a pin.
 
@@ -252,7 +252,7 @@ Check modmail alongside Status. The app suppresses repeat alerts for ongoing fai
 | Could not finish upgrading or a config page edit was missed | The hourly check retries unfinished upgrade steps. Compare the old wiki revision with the forms and reapply missing edits there. |
 | A post lost its pin                                         | Check all six highlights and agree which post should give way before repinning.                                                  |
 
-**Automatic posting on hold** means the thread has already published three times in 15 minutes. The fourth automatic post waits until the oldest leaves that window. Check the cap and removals. The app rechecks what’s due at the time shown in Status. It doesn’t replay missed posts. A confirmed **Rotate now** bypasses this limit once.
+**Automatic posting on hold** means the thread has already published three times in 15 minutes. The fourth automatic post waits until the oldest leaves that window. Check the cap and removals. Status shows when a recheck is queued. A missing or overdue recheck appears under **Needs attention**. The hourly check restores the job or asks for a fresh check when the hold has expired. It doesn’t replay missed posts. A confirmed **Rotate now** bypasses this limit once.
 
 **Check Reddit before retrying** means Reddit might have accepted a post or note without returning a usable ID. Automatic submission stops for this thread.
 
@@ -266,5 +266,7 @@ Check modmail alongside Status. The app suppresses repeat alerts for ongoing fai
 For public bug reports use [GitHub Issues](https://github.com/ivashkin-reddit/ukpol-sticky/issues). Include the action, approximate UTC time, expected result and what happened. Leave out private subreddit links, usernames, wiki contents and unredacted screenshots.
 
 [Privacy policy](PRIVACY.md) · [Terms of use](TERMS.md) · [BSD 3-Clause licence](LICENSE)
+
+For an empty test subreddit, see the [nine-thread rehearsal](CONTRIBUTING.md#rehearse-nine-thread-configurations). Its YAML replaces all settings and starts seven posts. You can also run it locally without touching Reddit.
 
 For contributors, see the [glossary](CONTEXT.md), [architecture and request paths](CONTRIBUTING.md#architecture), [behaviour and regression tests](INVARIANTS.md) and [local checks](CONTRIBUTING.md#run-locally).
