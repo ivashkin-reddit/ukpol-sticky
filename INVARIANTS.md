@@ -155,13 +155,14 @@ Pause all uses the reviewed list version. A changed list invalidates that confir
 
 A save requests `WriteBackupPage`. The job reads current storage, serialises writes under a lock and checks again for changes during the write. Several saves can share one wiki revision. Keep the page mod-only before writing settings. An absent or unreadable list must never overwrite the backup.
 
-A failed write leaves the saved settings intact. Record the failure and let the hourly check catch up. Never apply a backup on installation. Import requires a preview of the entire replacement list. [Configuration](src/configuration/application/restoration/confirmImport.ts) checks the source, step and list again. A surviving backup defaults to a paused restore. Recheck its latest revision before committing. Only a separate restart confirmation can enable previously running threads. A saved empty list cancels recovery.
+Invalidate the recorded backup fingerprint before submitting a wiki write. Only a confirmed write can set the new fingerprint. If Reddit writes B but the acknowledgement is lost and the list returns to A, the next check must still write A. A failed write leaves the saved settings intact. Record the failure and let the hourly check catch up. Never apply a backup on installation. Import requires a preview of the entire replacement list. [Configuration](src/configuration/application/restoration/confirmImport.ts) checks the source, step and list again. A surviving backup defaults to a paused restore. Recheck its latest revision before committing. Only a separate restart confirmation can enable previously running threads. A saved empty list cancels recovery. An empty source cannot repair unreadable storage. A repeated Replace all with the same source and already matching list makes no write.
 
 **Implementation** · [backup.ts](src/configuration/application/backups/backup.ts) · [wikiBackupPage.ts](src/configuration/adapters/wikiBackupPage.ts) · [restore.ts](src/configuration/application/backups/restore.ts)
 
 <details>
 <summary>Evidence and regression tests</summary>
 
+- [backup.test.ts](src/configuration/application/backups/backup.test.ts): "repairs an interrupted wiki write even after settings return to the last recorded list"
 - [backup.test.ts](src/configuration/application/backups/backup.test.ts): "writes nothing for an absent list, so a fresh install keeps an old backup page"
 - [backup.test.ts](src/configuration/application/backups/backup.test.ts): "writes nothing from an unreadable list, and says so"
 - [backup.test.ts](src/configuration/application/backups/backup.test.ts): "writes again when the list changed during its write, then releases the lock"
@@ -481,13 +482,14 @@ Narrow request data from `unknown`. Treat even disabled fields as input. Check t
 
 ### No detail in responses
 
-Log an unexpected failure through `observed`, with the handler and elapsed time. Return a fixed failure response. Keep stack traces and raw exceptions out of HTTP responses. Validation feedback and the authorised moderator’s refresh status have their own wording.
+Log an unexpected failure through `observed`, with the handler and elapsed time. Return a fixed failure response. Keep stack traces, raw exceptions, YAML excerpts and nested causes out of unexpected failure reports, HTTP responses, logs, modmail and new refresh records. Use [diagnostics](src/diagnostics/index.ts) for the category and a numeric service code when available. Preserve fixed recovery advice about titles, full highlights and uncertain Reddit writes. Validation feedback and the authorised moderator’s refresh status have their own wording.
 
 **Implementation** · [observed.ts](src/server/observed.ts) · [app.ts](src/server/app.ts)
 
 <details>
 <summary>Evidence and regression tests</summary>
 
+- [observed.test.ts](src/server/observed.test.ts): "logs an operation and numeric service code without copying an exception or cause"
 - [app.test.ts](src/server/app.test.ts): "answers a handler's failure with a bare HTTP 500, after logging it"
 - [app.uiRoutes.test.ts](src/server/app.uiRoutes.test.ts): "answers a failure of $path with a fixed message and no detail, after logging it"
 

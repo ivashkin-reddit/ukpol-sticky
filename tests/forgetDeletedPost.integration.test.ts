@@ -2,7 +2,7 @@ import { redis } from "@devvit/web/server";
 import { describe, expect } from "vitest";
 import { changesPorts, rotationPorts } from "../src/composition/ports.js";
 import { forgetDeletedPost } from "../src/rotation/index.js";
-import { onPostDelete } from "../src/server/triggers.js";
+import { onCommentDelete, onPostDelete } from "../src/server/triggers.js";
 import { describeChanges } from "../src/ui/status/changeText.js";
 import { OWN_TEXT_ENTRY } from "./support/changeFixtures.js";
 import { HARNESS_CONTEXT } from "./support/devvitHarness.js";
@@ -11,6 +11,53 @@ import { silenceConsole } from "./support/silenceConsole.js";
 
 // Each test gets a fresh in-memory Devvit world; five seconds covers that setup on a slow machine.
 const TEST_OPTIONS = { timeout: 5000 };
+
+describe("stored cleanup", (): void => {
+    devvitIt(
+        "retires deleted notes on both paths through repeated comment events",
+        TEST_OPTIONS,
+        async (): Promise<void> => {
+            expect.assertions(2);
+
+            const { livePosts } = rotationPorts(HARNESS_CONTEXT);
+            await livePosts.saveHandover("a", { oldPostId: "t3_old", newPostId: "t3_new", endNoteId: "t1_end" });
+            await livePosts.saveEnding("b", { postId: "t3_other", finalNote: "Farewell", finalNoteId: "t1_last" });
+            await onCommentDelete("t1_end", HARNESS_CONTEXT);
+            await onCommentDelete("t1_last", HARNESS_CONTEXT);
+            await onCommentDelete("t1_last", HARNESS_CONTEXT);
+
+            await expect(livePosts.handovers()).resolves.toStrictEqual({
+                a: { oldPostId: "t3_old", newPostId: "t3_new", noteDeleted: true },
+            });
+            await expect(livePosts.endings()).resolves.toStrictEqual({ b: { postId: "t3_other", finalNote: "" } });
+        },
+    );
+
+    devvitIt(
+        "keeps the cutoff entry and prunes the preceding millisecond on an idle installation",
+        TEST_OPTIONS,
+        async (): Promise<void> => {
+            expect.assertions(2);
+
+            const history = changesPorts(HARNESS_CONTEXT);
+            const boundary = Date.parse("2026-12-01T04:30:00Z");
+            await redis.zAdd(
+                "ChangeHistory",
+                { member: "older", score: boundary - 1 },
+                { member: "cutoff", score: boundary },
+            );
+            await history.prune(new Date("2026-12-31T04:30:00Z"));
+
+            await expect(redis.zRange("ChangeHistory", 0, -1, { by: "rank" })).resolves.toStrictEqual([
+                { member: "cutoff", score: boundary },
+            ]);
+
+            await history.prune(new Date("2026-12-31T04:30:00.001Z"));
+
+            await expect(redis.zRange("ChangeHistory", 0, -1, { by: "rank" })).resolves.toStrictEqual([]);
+        },
+    );
+});
 
 describe(onPostDelete, (): void => {
     devvitIt(

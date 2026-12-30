@@ -81,7 +81,7 @@ A rename or incompatible schema needs a migration. Append a stable ID to `migrat
 
 ## Logs and live verification
 
-Use `console.log` for activity, `console.warn` for handled bad input and `console.error` for a failure needing investigation. Include the reason and relevant thread name, post, revision or job ID. Avoid raw user content. Moderators rely on Status and modmail. A missing log line cannot prove a failure. Compare stored runs, scheduled jobs and actual posts.
+Use `console.log` for activity, `console.warn` for handled bad input and `console.error` for a failure needing investigation. Include the reason and relevant thread name, post, revision or job ID. Use [failureKind](src/diagnostics/index.ts) at reporting boundaries. Keep raw thrown values, causes, YAML excerpts and stacks out of logs, modmail and stored refresh errors. Add a regression with distinctive private input when changing a reporting path. Moderators rely on Status and modmail. A missing log line cannot prove a failure. Compare stored runs, scheduled jobs and actual posts.
 
 Before playtesting, uploading or publishing, check the project name, target, any `DEVVIT_SUBREDDIT` override and whether a timed soak is running. The shared target is r/ukpol_megabot_dev. A new build can replace the candidate. Follow the maintainer’s access limits. For visual checks, request screenshots when browser access is unavailable.
 
@@ -89,7 +89,7 @@ Before a release, rehearse the in-place upgrade with uploaded builds on a test s
 
 ## Private project records
 
-Keep plans, research, release notes for internal use and diagnostic captures in the main checkout's ignored `docs/` repository. All worktrees share it. Find the main checkout in the first entry of `git worktree list --porcelain`. Use that checkout's `docs/` even when a linked worktree has no local shortcut. Read its README before saving records.
+Keep plans, research, release notes for internal use and diagnostic captures in the main checkout's ignored `docs/` repository. All worktrees share it. Find the main checkout in the first entry of `git worktree list --porcelain`. Use that checkout's `docs/` even when a linked worktree has no local shortcut. Read its README and current work register before planning a release. Update the register and the affected moderator, contributor and agent documentation alongside behaviour changes.
 
 Check for `docs/.git` before running Git there. Stage and commit records separately with `git -C <main-checkout>/docs`. Never add those files, the directory link or a submodule to the application repository. Keep public documentation such as the moderator guide with the application.
 

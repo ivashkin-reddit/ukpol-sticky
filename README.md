@@ -30,6 +30,8 @@ Open the subreddit’s mod menu on Reddit’s current website or in the Reddit a
 5. Press **Add** to save a paused draft. To publish straight away, choose **Running now** instead and review the example.
 6. To start a draft, reopen it and choose **Save and resume**. Check the posting account, title, text, notes, UTC dates and pin effects before **Confirm and start**. The first post can appear within seconds. Check **Sticky Manager status** afterwards.
 
+Check **Mod Tools → Scheduled posts** and any other bots before confirming a start. Sticky Manager can show current highlights but can’t warn you about another tool’s future schedule.
+
 ## How it works
 
 A **managed thread** is the ongoing discussion. Its **thread config** holds the settings. Its **live post** is the Reddit post people are using now.
@@ -123,15 +125,21 @@ A backup covers settings and templates. It can’t undo a post, restore a commen
 
 1. In **Sticky Manager threads**, choose **Import thread configs**.
 2. Under **Source**, pick one of the last 25 backup revisions or paste a complete YAML list. For a single mistake, consider editing that thread directly so you keep unrelated changes.
-3. Press **Show what would change**. Read the additions, changed fields, pauses, resumes and deletions. Nothing has been saved yet.
+3. Press **Show what would change**. Check the additions, changed fields, monthly rules, pauses, resumes, restarts and deletions. Starting an ended thread again creates a new post. Nothing has been saved yet.
 4. **Check every deletion.** A missing name removes that thread from management. An old revision also rolls back other mods’ later edits. Keep a copy of the current backup if you might need it.
-5. Choose **Replace all thread configs** and press **Continue** only when the whole list is right. If the source or stored list changed, review the new preview. Check **Status** afterwards.
+5. Choose **Replace all thread configs** and press **Continue** only when the whole list is right. If the source or stored list changed, review the new preview. If the settings already match on a repeat submission, the app leaves them alone. Check **Status** afterwards.
 
-If stored settings are unreadable, use a known-good, non-empty backup. Installation alone never restores or publishes threads. If settings are missing and a Sticky Manager backup exists, open **Sticky Manager threads** and choose a revision or paste corrected YAML.
+If stored settings are unreadable, choose a known-good backup with at least one thread. Blank or comment-only YAML can’t repair them. Installation alone never restores or publishes threads. If settings are missing and a Sticky Manager backup exists, open **Sticky Manager threads** and choose a revision or paste corrected YAML.
 
 - **Restore paused** brings settings back without creating posts. Ended threads stay ended. Resume individual threads when ready.
 - **Review restarting all previously running threads** lists the new posts and slots. Check for existing discussions before you choose **Confirm restart and publish**. Up to ten threads can run.
 - **Start fresh** asks before replacing the current backup with an empty list. Earlier revisions remain in wiki history. If the page is unavailable, retry. Move an unrelated page out of the way before saving.
+
+### Stop using Sticky Manager
+
+1. Choose **Pause all running threads** and review the list. Check **Status** for any pending handover, ending or post that needs review. Let it finish or resolve it before another bot takes over.
+2. Keep a private copy of the latest `stickymgr/backup` revision if you want the settings. Check that the backup is current first.
+3. Decide which posts to unpin or unlock on Reddit. Uninstall the app through Mod Tools. Existing posts, comments, modmail and wiki revisions remain.
 
 ## Moving from the config page (2.0.0)
 
@@ -216,7 +224,7 @@ Open **Sticky Manager status** to see what needs attention first. Select **Open 
 
 Status shows when the hourly check last started and when all its steps last succeeded. A recent start with an older completion can mean the check is still running or a step failed. If the last success was more than 90 minutes ago, verify the schedule and live posts.
 
-Status shows running, paused and ended threads, backup progress and the five latest changes. Each entry shows the post ID and actual slot, comments against the cap, who set recent own text, the last refresh result and what’s due next. After a failure, compare the last success with the last attempt. An unfinished handover means the replacement may already exist. If Status says the app recorded the post or note, the hourly check can resume the work. If it says **Check Reddit**, verify the result in Threads before allowing a retry.
+Status shows running, paused and ended threads, backup progress and the five latest changes. For monthly threads, check the rule and UTC time alongside the next job. A rule for day 31 still reads 31 in February. Each entry shows the post ID and actual slot, comments against the cap, who set recent own text, the last refresh result and what’s due next. After a failure, compare the last success with the last attempt. An unfinished handover means the replacement may already exist. If Status says the app recorded the post or note, the hourly check can resume the work. If it says **Check Reddit**, verify the result in Threads before allowing a retry.
 
 When Reddit reports a post deletion, **Latest changes** keeps the action, moderator and time. The title becomes `regular-mt (t3_123)` for a post Sticky Manager can match to a thread it published, or `[deleted post t3_456]` for anyone else’s post or an unknown author. This also applies to a post displaced by a pin.
 

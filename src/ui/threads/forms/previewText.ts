@@ -34,6 +34,7 @@ export function previewText(data: StartReview): string {
         effectText(data.effect),
         data.held === undefined ? "" : `Automatic posting held until ${data.held.toISOString()}.`,
         pinText(data.pin),
+        "Check Mod Tools for scheduled posts and other bots that could post or pin at the same time.",
         `Title if published now (${String(THREAD_LIMITS.title - data.title.length)} characters left) — ${data.title}`,
         ...data.dates.map(dueText),
         data.cap === undefined ? "" : `A cap of ${String(data.cap)} comments can trigger this earlier.`,

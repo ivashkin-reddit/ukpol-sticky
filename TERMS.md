@@ -1,6 +1,6 @@
 # Sticky Manager terms of use
 
-Updated 22 December 2026 · Version with the **Sticky Manager threads** menu
+Updated 30 December 2026 · Version with the **Sticky Manager threads** menu
 
 I maintain Sticky Manager (`ukpol-megabot`) in my spare time. The app posts and moderates through its own Reddit account.
 
@@ -8,7 +8,7 @@ I maintain Sticky Manager (`ukpol-megabot`) in my spare time. The app posts and 
 
 Any subreddit moderator can use Status and Help. You need Posts or Everything to manage threads, change pins or resolve an uncertain post or note. Follow the [Reddit Rules](https://redditinc.com/policies/reddit-rules), [User Agreement](https://redditinc.com/policies/user-agreement) and your community’s rules. Your team is responsible for the text, schedules and actions it chooses.
 
-Starting, resuming or restarting a thread can publish immediately. If **Check Reddit** appears, look for the post or note before allowing another attempt. The app can edit posts, displace highlights, pin comments and lock discussions. Import can replace every thread setting. Check the preview before confirming.
+Starting, resuming or restarting a thread can publish immediately. If **Check Reddit** appears, look for the post or note before allowing another attempt. The app can edit posts, displace highlights, pin comments and lock discussions. Import can replace every thread setting. Check the preview and any other scheduled posts before confirming.
 
 ## What to expect
 

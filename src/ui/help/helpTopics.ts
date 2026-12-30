@@ -26,7 +26,7 @@ export const GETTING_STARTED: HelpTopic = {
     paragraphs: [
         "Sticky Manager publishes, pins and rotates the subreddit's recurring threads, such as the weekly megathread. Each managed thread has one live post at a time; when it rotates, a new live post replaces it.",
         "In the subreddit's mod menu:\n- Sticky Manager threads: add, change, pause, delete and import threads. It needs the Everything or Posts moderator permission.\n- Sticky Manager status: what each thread is doing, and anything that needs attention.\n- Sticky Manager help: these topics.\nOn each post's mod menu, Pin to slot pins that post into one of the six highlight slots.",
-        "Open Sticky Manager threads. Create a draft or choose a template. A draft starts paused and unpinned. Review the settings, then confirm a start when ready. Import can restore saved settings from the mod-only stickymgr/backup page.",
+        "Open Sticky Manager threads. Create a draft or choose a template. A draft starts paused and unpinned. Check Mod Tools for competing posts before confirming a start. Import can restore saved settings from the mod-only stickymgr/backup page.",
         "Old.reddit shows no app menus: use new Reddit or the Reddit apps.",
     ],
     guideSection: "Getting started",
@@ -111,8 +111,8 @@ const IMPORTING: HelpTopic = {
     label: "Import and the backup page",
     paragraphs: [
         "Sticky Manager updates the mod-only wiki page stickymgr/backup in the background. Quick saves can share a revision. Its reason names the latest change. Status shows whether the backup is up to date.",
-        "Import thread configs, under Open on Sticky Manager threads, replaces every thread at once:\n1. Source: one of the backup page's last 25 revisions, or YAML pasted below. Choosing a revision undoes every change after it.\n2. Show what would change lists what it would add, change, delete, pause and resume. Nothing changes yet.\n3. Replace all thread configs makes the change.",
-        "If Sticky Manager can't read its stored threads, Import the latest backup revision to restore them. After reinstalling, Restore paused creates no posts. Review restarting to confirm new posts separately. Start fresh replaces the backup after confirmation.",
+        "Import thread configs, under Open on Sticky Manager threads, replaces every thread at once:\n1. Source: one of the backup page's last 25 revisions, or YAML pasted below. Choosing a revision undoes every change after it.\n2. Show what would change shows additions, monthly rules, edits, deletions, pauses, resumes and restarts.\n3. Replace all thread configs makes the change.",
+        "If Sticky Manager can't read its stored threads, choose a known-good backup with at least one thread. After reinstalling, Restore paused creates no posts. Review restarting to confirm new posts separately. Start fresh replaces the backup after confirmation.",
     ],
     guideSection: "The backup page and Import",
 };
@@ -121,7 +121,7 @@ const STATUS: HelpTopic = {
     id: "status",
     label: "The status",
     paragraphs: [
-        "Sticky Manager status shows any moderator, without changing anything:\n- a summary, and how many threads run, are paused and have ended;\n- whether the backup page is up to date;\n- the five latest changes, with who and when;\n- each thread: its live post, comments against its cap, its next and last refresh, and anything that needs attention.",
+        "Sticky Manager status shows any moderator, without changing anything:\n- a summary, and how many threads run, are paused and have ended;\n- whether the backup page is up to date;\n- the five latest changes, with who and when;\n- each thread: its live post, comments against its cap, monthly rule if set, next and last refresh, and anything that needs attention.",
         "Safe retries usually run within 15 minutes. If Status says Check Reddit, open Threads and select the affected review. Check the app account, time and parent post. Attach only a verified full post or comment ID. Allow one retry only if nothing appeared. Cancel if unsure.",
         "To go to a thread's live post, choose it under Open a live post and press Open. Leave it empty to reload the status.",
     ],
@@ -145,7 +145,7 @@ const ALERTS: HelpTopic = {
     id: "alerts",
     label: "Moderator alerts",
     paragraphs: [
-        "Sticky Manager tells moderators about problems by modmail, once per problem. The common ones:\n- Could not refresh a thread. Read Status for a retry time or a request to check Reddit.\n- Could not update its backup page: the threads are saved; it retries every hour.\n- Cannot read its stored thread configs: open Sticky Manager threads and Import the latest backup revision.\n- Running more than 10 managed threads: pause or delete threads until 10 run.\n- Unpinned a post to pin a thread: pin it again with Pin to slot if it should stay.\n- An edit to stickymgr/config was not applied: that page is no longer read; make the change in Sticky Manager threads.",
+        "Sticky Manager tells moderators about problems by modmail, once per problem. The common ones:\n- Could not refresh a thread. Read Status for a retry time or a request to check Reddit.\n- Could not update its backup page: the threads are saved; it retries every hour.\n- Cannot read its stored thread configs: open Sticky Manager threads and Import a non-empty backup.\n- Running more than 10 managed threads: pause or delete threads until 10 run.\n- Unpinned a post to pin a thread: pin it again with Pin to slot if it should stay.\n- An edit to stickymgr/config was not applied: that page is no longer read; make the change in Sticky Manager threads.",
         "Each alert says what happened and what to do.",
     ],
     guideSection: "Moderator alerts",

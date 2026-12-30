@@ -54,7 +54,7 @@ An **hourly check** takes a different path. [Maintenance](src/maintenance/applic
 
 ### Import directions
 
-The eight capabilities below sit alongside four supporting directories. `server/` and `ui/` handle input and presentation. `composition/` connects use cases to adapters. [platform/](src/platform/index.ts) defines the narrow Devvit types those adapters need. Keep the root of `src/` free of loose files.
+The eight capabilities below sit alongside five supporting directories. `server/` and `ui/` handle input and presentation. `composition/` connects use cases to adapters. [platform/](src/platform/index.ts) defines the narrow Devvit types those adapters need. [diagnostics/](src/diagnostics/index.ts) classifies failures for logs and alerts. It takes no dependencies and stays outside domain rules. Keep the root of `src/` free of loose files.
 
 | Capability                                  | Decision it owns                                                    | Allowed dependencies                              |
 | ------------------------------------------- | ------------------------------------------------------------------- | ------------------------------------------------- |
@@ -140,6 +140,8 @@ Run `npm run test:rehearsal` to exercise the [importable YAML](tests/fixtures/ro
 | Add two to `test-sunset`                                 | Final note, locked post and no successor.                                                                                                              |
 | Check `test-one-off` after one hour                      | Final note and no successor.                                                                                                                           |
 | Check `test-paused` and `test-ended`                     | Neither publishes unless explicitly resumed or restarted.                                                                                              |
+
+The harness also checks a conflicting monthly edit and the fourth automatic publication in 15 minutes. It advances the clock and verifies that the held post rotates once when the window clears.
 
 The file uses fixed UTC times. A daily thread gets at least six hours before a scheduled rotation. A weekly post created on Sunday waits until the next Sunday. Use the harness for rapid repeats. Reimporting unchanged definitions leaves existing posts in place. Removing a definition alone can leave a live post pinned, so end the test threads before clearing them.
 

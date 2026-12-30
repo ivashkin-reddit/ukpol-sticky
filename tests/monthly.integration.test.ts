@@ -27,12 +27,13 @@ describe("monthly threads through the app", (): void => {
         },
     );
     devvitIt("identifies the account, slot and rendered title before starting", OPTIONS, async (): Promise<void> => {
-        expect.assertions(3);
+        expect.assertions(4);
 
         const { world } = await managedWorld([monthly]);
         const result = await world.deliver(path, threadFormBody(monthly, { title: "Next", then: ["preview"] }));
 
         expect(JSON.stringify(result.body)).toContain(`Posting as u/${world.context.appSlug}`);
+        expect(JSON.stringify(result.body)).toContain("Check Mod Tools");
         expect(JSON.stringify(result.body)).toContain("Requested slot 1.");
         expect(JSON.stringify(result.body)).toContain("Title if published now");
     });

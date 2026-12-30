@@ -13,6 +13,7 @@ import { addHarnessComment, readHarnessComments, readHarnessPostState } from "./
 import { createHarnessWorld } from "./support/harnessWorld.js";
 import type { HarnessWorld } from "./support/harnessWorld.js";
 import { silenceConsole } from "./support/silenceConsole.js";
+import { seedThreadConfigs } from "./support/storedThreadConfigs.js";
 
 const YAML = readFileSync(new URL("./fixtures/rotation-rehearsal.yaml", import.meta.url), "utf8");
 const OPTIONS = { timeout: 10000 };
@@ -114,6 +115,33 @@ describe("the importable rotation rehearsal", (): void => {
         },
     );
 
+    devvitIt("requires fresh review after a competing monthly edit", OPTIONS, async (): Promise<void> => {
+        expect.assertions(3);
+
+        const { world, token } = await reviewed();
+        silenceConsole("warn");
+        const saved = {
+            name: "test-month-end",
+            title: "Keep",
+            body: "Keep",
+            enabled: false,
+            frequency: "monthly",
+            monthly: "22",
+            postTime: "14:00",
+            maxComments: 20,
+        } as const;
+        await seedThreadConfigs([saved]);
+        const reply = await world.deliver("/internal/forms/import-summary", {
+            summaryOf: [token],
+            yaml: YAML,
+            next: ["replace"],
+        });
+
+        expect(JSON.stringify(reply.body)).toContain("Monthly on day 31 at 09:00 UTC");
+        await expect(readStoredThreadConfigs(world.context)).resolves.toStrictEqual([saved]);
+        await expect(listRefreshJobs()).resolves.toHaveLength(0);
+    });
+
     devvitIt("publishes only running threads and pins three posts in order", OPTIONS, async (): Promise<void> => {
         expect.assertions(4);
 
@@ -148,6 +176,39 @@ describe("the importable rotation rehearsal", (): void => {
             expect(comments[2]?.sticky).toBe(true);
             expect(comments[2]?.text).toContain(replacement.slice(3));
             await expect(readHarnessPostState(old)).resolves.toMatchObject({ locked: true });
+        },
+    );
+
+    devvitIt(
+        "holds a fourth cap publication and rechecks the same post once the window clears",
+        OPTIONS,
+        async (): Promise<void> => {
+            expect.assertions(5);
+
+            const world = await running();
+            const name = "test-cap";
+            vi.setSystemTime(new Date("2027-02-27T23:34:00Z"));
+            await cap(world, name);
+            vi.setSystemTime(new Date("2027-02-27T23:38:00Z"));
+            await cap(world, name);
+            vi.setSystemTime(new Date("2027-02-27T23:40:00Z"));
+            const held = await cap(world, name);
+
+            await expect(current(world, name)).resolves.toBe(held);
+            await expect(due(name)).resolves.toStrictEqual([new Date("2027-02-27T23:45:00Z")]);
+            expect(
+                world.createModInboxConversation.mock.calls.map(
+                    ([message]: readonly [Readonly<{ subject: string }>]): string => message.subject,
+                ),
+            ).toStrictEqual(["Sticky Manager held posts for test-cap"]);
+
+            vi.setSystemTime(new Date("2027-02-27T23:45:01Z"));
+            await refresh(world, name);
+            const successor = await current(world, name);
+            await refresh(world, name);
+
+            expect(successor).not.toBe(held);
+            await expect(current(world, name)).resolves.toBe(successor);
         },
     );
 

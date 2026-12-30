@@ -29,7 +29,7 @@ A **live mapping** pairs the thread name with the current Reddit post ID. A **po
 
 Say **running**, **paused** and **ended** to moderators. Keep `enabled` for the actual field. An ended thread can still have an unfinished ending. A [lifecycle choice](src/configuration/domain/lifecycle.ts) is the action requested on a form. The current state determines which choices are available.
 
-- A **schedule** pairs a daily, weekly or monthly frequency with a UTC post time. It determines replacement times. A running thread can publish its first post immediately.
+- A **monthly rule** identifies the calendar day or ordinal weekday. It survives short months and early replacements. A **schedule** pairs a daily, weekly or monthly frequency with a UTC post time. It determines replacement times. A running thread can publish its first post immediately.
 - A **comment cap** is the threshold for replacing or ending the live post. A recurring thread always has a cap and may have no schedule.
 - A **sunset** turns the next automatic rotation trigger into an ending. It can be cancelled. A manual **Rotate now** carries the sunset forward.
 - A **one-off thread** ends when its **age limit** (1–720 whole hours since publication) or comment cap is reached. At least one limit is required. It has no recurring schedule.
@@ -74,7 +74,7 @@ A **start review** asks for confirmation before starting, resuming or restarting
 - A **fingerprint** identifies the contents a form or job saw. A **conflict** means the thread changed while a form was open. A **stale preview** means the reviewed settings, source or circumstances have changed. A **repeated** submission already had its intended effect.
 - The **applied thread config** records what the last refresh used. Comparing it with the stored settings tells the app when it needs to act on a save.
 - The **change history** records actions through Sticky Manager, including who acted, when and why. Automatic endings name the app and the trigger. Reddit’s mod log and wiki histories are separate records.
-- The **backup page**, `stickymgr/backup`, is a mod-only YAML copy of the whole saved list. A background write can cover several saves. **Import** is a moderator’s reviewed replacement of the list. **Restore** is a manager reviewing a surviving backup after reinstall. Installation itself never applies that page. A **paused restore** disables only previously running threads. A **restart review** lists those threads and requires separate confirmation before publication. A deliberately saved empty list counts as stored settings.
+- The **backup page**, `stickymgr/backup`, is a mod-only YAML copy of the whole saved list. A background write can cover several saves. **Import** is a moderator’s reviewed replacement of the list. **Restore** is a manager reviewing a surviving backup after reinstall. Installation itself never applies that page. A **paused restore** disables only previously running threads. A **restart review** lists those threads and requires separate confirmation before publication. A deliberately saved empty list counts as stored settings. An **unreadable list** needs a non-empty replacement. In an import preview, **resume** continues a paused thread and **start again** starts a new live post for an ended thread.
 - The **config page**, `stickymgr/config`, belongs to the older wiki version. A **migration** is an upgrade step with a stable ID. One such step checks the final config page revision and retires the page.
 
 ## What moderators and developers can observe
