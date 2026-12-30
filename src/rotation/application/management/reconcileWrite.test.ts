@@ -4,6 +4,20 @@ import { silenceConsole } from "../../../../tests/support/silenceConsole.js";
 import { refreshThreadConfig } from "../rotation.js";
 import { reconcileWrite } from "./reconcileWrite.js";
 
+function withReservedPost(edge: string, id: string): ReturnType<typeof threadDueForRotation> {
+    const rotation = threadDueForRotation();
+    const { store } = rotation;
+    if (edge === "ending") {
+        store.endings.set("other", { postId: id, finalNote: "" });
+    } else {
+        store.handovers.set(
+            "other",
+            edge === "outgoing" ? { oldPostId: id, newPostId: "t3_other" } : { newPostId: id },
+        );
+    }
+    return rotation;
+}
+
 describe(reconcileWrite, (): void => {
     const OPTIONS = { timeout: 1000 };
     const owner = { appSlug: "ukpol-sticky", subredditId: "t5_testsub", moderator: "bob" };
@@ -36,6 +50,29 @@ describe(reconcileWrite, (): void => {
         await expect(reconcileWrite(request, fakes.ports)).resolves.toBe("refused");
         expect([published.length, await fakes.journal.read(name)]).toStrictEqual([1, undefined]);
     });
+
+    it.for(["outgoing", "incoming", "ending"])(
+        "refuses another thread's %s post before it can become live here",
+        OPTIONS,
+        async (edge: string): Promise<void> => {
+            expect.assertions(5);
+
+            silenceConsole("log");
+            const id = "t3_new1";
+            const { fakes, store, oldPost } = withReservedPost(edge, id);
+            vi.spyOn(fakes.journal, "store").mockRejectedValueOnce(STEP_FAILURE);
+
+            await expect(refreshThreadConfig(name, fakes.ports)).rejects.toBe(STEP_FAILURE);
+
+            const pending = await fakes.journal.read(name);
+            const answer = await reconcileWrite({ ...owner, token: pending?.attempt ?? "", id }, fakes.ports);
+
+            expect(answer).toBe("refused");
+            await expect(fakes.journal.read(name)).resolves.toStrictEqual(pending);
+            expect(store.livePostIds.get(name)).toBe("t3_old");
+            expect(oldPost.addComment).not.toHaveBeenCalled();
+        },
+    );
 
     it("requires another decision after a second timeout", OPTIONS, async (): Promise<void> => {
         expect.assertions(4);

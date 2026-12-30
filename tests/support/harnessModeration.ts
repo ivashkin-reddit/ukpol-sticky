@@ -1,6 +1,7 @@
 import { redis } from "@devvit/web/server";
 import type { T1 } from "@devvit/web/shared";
 import type { ManagedComment, ManagedPost } from "../../src/rotation/ports.js";
+import { TEST_APP_SLUG, TEST_SUBREDDIT_ID } from "./harnessIdentity.js";
 
 // Stand-ins for the moderation calls Devvit's test harness does not implement: locking a post, distinguishing a post
 // or a comment, and adding a comment (each throws "not implemented", as probed on 2026-12-09). What they do is kept in
@@ -23,10 +24,20 @@ export interface HarnessComment {
     readonly sticky: boolean;
 }
 
-function isHarnessComment(value: unknown): value is HarnessComment {
+// Store creation metadata with the note. Re-reading it hours later must not change its verification window.
+interface StoredComment extends HarnessComment {
+    readonly authorName: string;
+    readonly createdAt: number;
+}
+
+function isHarnessComment(value: unknown): value is StoredComment {
     return (
         typeof value === "object" &&
         value !== null &&
+        "authorName" in value &&
+        typeof value.authorName === "string" &&
+        "createdAt" in value &&
+        typeof value.createdAt === "number" &&
         "id" in value &&
         typeof value.id === "string" &&
         "postId" in value &&
@@ -40,7 +51,7 @@ function isHarnessComment(value: unknown): value is HarnessComment {
     );
 }
 
-async function readComments(): Promise<readonly HarnessComment[]> {
+async function readComments(): Promise<readonly StoredComment[]> {
     const stored = await redis.hGetAll(COMMENTS_KEY);
     return Object.values(stored)
         .map((value: string): unknown => JSON.parse(value))
@@ -48,25 +59,33 @@ async function readComments(): Promise<readonly HarnessComment[]> {
         .toSorted((first: HarnessComment, second: HarnessComment): number => first.id.localeCompare(second.id));
 }
 
-async function saveComment(comment: HarnessComment): Promise<void> {
+async function saveComment(comment: StoredComment): Promise<void> {
     await redis.hSet(COMMENTS_KEY, { [comment.id]: JSON.stringify(comment) });
 }
 
 /** The harness comments on `postId`, in the order they were added. */
 export async function readHarnessComments(postId: string): Promise<readonly HarnessComment[]> {
-    return (await readComments()).filter((comment: HarnessComment): boolean => comment.postId === postId);
+    return (await readComments())
+        .filter((comment: HarnessComment): boolean => comment.postId === postId)
+        .map(({ id, text, sticky, distinguished }: StoredComment): HarnessComment => ({
+            id,
+            postId,
+            text,
+            sticky,
+            distinguished,
+        }));
 }
 
-function managedComment(comment: HarnessComment): ManagedComment {
+function managedComment(comment: StoredComment): ManagedComment {
     return {
         id: comment.id,
         body: comment.text,
         parentId: comment.postId,
         postId: comment.postId,
-        createdAt: new Date(),
+        createdAt: new Date(comment.createdAt),
         removed: false,
-        authorName: "ukpol-sticky",
-        subredditId: "t5_testsub",
+        authorName: comment.authorName,
+        subredditId: TEST_SUBREDDIT_ID,
         distinguish: async (makeSticky?: boolean): Promise<void> => {
             await saveComment({ ...comment, distinguished: true, sticky: makeSticky === true });
         },
@@ -84,9 +103,11 @@ export async function harnessComment(id: T1): Promise<ManagedComment> {
 }
 
 /** Adds a comment to `postId`, as a user's would be: it counts in the post's number of comments. */
-export async function addHarnessComment(postId: string, text: string): Promise<ManagedComment> {
+export async function addHarnessComment(postId: string, text: string, authorName = "reader"): Promise<ManagedComment> {
     const count = (await readComments()).length + 1;
-    const comment: HarnessComment = {
+    const comment: StoredComment = {
+        authorName,
+        createdAt: Date.now(),
         id: `${COMMENT_ID_PREFIX}${String(count).padStart(COMMENT_ID_DIGITS, "0")}`,
         postId,
         text,
@@ -146,6 +167,6 @@ export async function withModeration<Post extends ManagedPost>(post: Post): Prom
             await redis.hSet(key, { distinguishedBy: "moderator" });
         },
         addComment: async (options: Readonly<{ text: string }>): Promise<ManagedComment> =>
-            await addHarnessComment(post.id, options.text),
+            await addHarnessComment(post.id, options.text, TEST_APP_SLUG),
     });
 }

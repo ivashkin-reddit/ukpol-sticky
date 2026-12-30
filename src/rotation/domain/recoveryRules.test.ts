@@ -27,13 +27,14 @@ describe(matches, (): void => {
 
 describe(conflicts, (): void => {
     it("rejects a known result or an overlapping submission for identical content", OPTIONS, (): void => {
-        expect.assertions(4);
+        expect.assertions(5);
 
         const other = { ...WRITE, attempt: "b", started: 122000 };
 
         expect(conflicts(WRITE, TARGET.id, [WRITE])).toBe(false);
         expect(conflicts(WRITE, TARGET.id, [other])).toBe(true);
-        expect(conflicts(WRITE, TARGET.id, [{ ...other, started: 122001 }])).toBe(false);
+        expect(conflicts(WRITE, TARGET.id, [{ ...other, started: 123000 }])).toBe(true);
+        expect(conflicts(WRITE, TARGET.id, [{ ...other, started: 123001 }])).toBe(false);
         expect(conflicts(WRITE, TARGET.id, [{ ...other, content: "other", result: TARGET.id }])).toBe(true);
     });
 });

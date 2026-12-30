@@ -8,6 +8,7 @@ const STICKY_POST_STORE = "StickyPostStore";
 const PENDING_HANDOVERS = "PendingHandovers";
 const PENDING_ENDINGS = "PendingEndings";
 const OWN_TEXT = "OwnText";
+export const POST_CLAIM_KEYS = [STICKY_POST_STORE, PENDING_HANDOVERS, PENDING_ENDINGS] as const;
 
 export type LivePostsRedis = RedisPort<"del" | "get" | "hDel" | "hGet" | "hGetAll" | "hKeys" | "hSet" | "set">;
 

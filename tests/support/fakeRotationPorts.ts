@@ -196,6 +196,17 @@ function fakeJournal(): RotationPorts["journal"] {
             writes.set(name, value);
             return await Promise.resolve(true);
         },
+        attachPost: async (
+            name: string,
+            value: PendingWrite & { readonly result: string },
+            available: () => Promise<boolean>,
+        ): Promise<boolean> => {
+            if (!(await available())) {
+                return false;
+            }
+            writes.set(name, value);
+            return true;
+        },
         store: async (name: string, value: PendingWrite): Promise<void> => {
             writes.set(name, value);
             await Promise.resolve();

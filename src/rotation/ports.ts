@@ -261,6 +261,12 @@ export interface WriteJournal {
     readonly all: () => Promise<Readonly<Record<string, PendingWrite>>>;
     readonly claim: (name: string, value: PendingWrite) => Promise<boolean>;
     readonly store: (name: string, value: PendingWrite) => Promise<void>;
+    /** Record a reviewed post only if its claims stay unchanged from the availability check to the write. */
+    readonly attachPost: (
+        name: string,
+        value: PendingWrite & { readonly result: string },
+        available: () => Promise<boolean>,
+    ) => Promise<boolean>;
     readonly clear: (name: string) => Promise<void>;
 }
 

@@ -230,7 +230,7 @@ For an ending, `endLivePost` records the target before retirement starts and rec
 
 **Recovering an uncertain write**
 
-Persist the intent before submitting a post or note and the ID immediately afterwards. Reuse a known ID on restart. Without one, stop automatic submission until an authorised moderator verifies an exact result or explicitly permits a retry. A new timeout requires another review. Verify the account, subreddit, creation time, removal state and content. For a note, verify the exact parent post and top-level reply. For a post, reject IDs already in use and overlapping attempts with identical content. If Reddit cannot return the item, keep the write on hold.
+Persist the intent before submitting a post or note and the ID immediately afterwards. Reuse a known ID on restart. Without one, stop automatic submission until an authorised moderator verifies an exact result or explicitly permits a retry. A new timeout requires another review. Verify the account, subreddit, creation time, removal state and content. For a note, verify the exact parent post and top-level reply. For a post, reject overlapping attempts with identical content, including the one-second clock tolerance. Check pending writes, live posts, both sides of each handover and unfinished endings under one Redis watch. If a claim changes before the ID is saved, leave the original attempt on hold. If Reddit cannot return the item, keep the write on hold.
 
 An automatic publication spends one allowance per attempt with a confirmed result. Defer a fourth within 15 minutes and re-evaluate when the oldest expires. A manual rotation is separate. Recheck the config after claiming the write.
 
@@ -241,6 +241,9 @@ An automatic publication spends one allowance per attempt with a confirmed resul
 
 - [handovers.integration.test.ts](tests/handovers.integration.test.ts): "preserves a recorded successor when the old post disappears before the mapping changes"
 - [reconcileWrite.test.ts](src/rotation/application/management/reconcileWrite.test.ts): "attaches a verified result after losing its acknowledgement, once"
+- [postRecovery.integration.test.ts](tests/postRecovery.integration.test.ts): "refuses to take a second thread's saved replacement during its handover"
+- [noteRecovery.integration.test.ts](tests/noteRecovery.integration.test.ts): "lets a second moderator verify an uncertain %s only once"
+- [redisWriteJournal.test.ts](src/rotation/adapters/redisWriteJournal.test.ts): "refuses a concurrent change to any post claim without writing again"
 - [reconcileWrite.test.ts](src/rotation/application/management/reconcileWrite.test.ts): "attaches only the verified top-level end note and finishes without resubmitting it"
 - [reconcileWrite.test.ts](src/rotation/application/management/reconcileWrite.test.ts): "requires another decision after a second timeout"
 - [publicationWindow.test.ts](src/rotation/application/publication/publicationWindow.test.ts): "holds the fourth automatic post until the first leaves the window and alerts once"

@@ -284,7 +284,7 @@ Check modmail alongside Status. The app suppresses repeat alerts for ongoing fai
 **Check Reddit before retrying** means Reddit might have accepted a post or note without returning a usable ID. Automatic submission stops for this thread.
 
 1. Open **Sticky Manager threads** and select **Check Reddit for** the named thread. Look at the app account’s posts or comments around the UTC time shown. For notes, check the parent post too.
-2. If exactly one item matches, choose the verified result and enter the full ID, such as `t3_abc123` for a post or `t1_def456` for a note. Confirm. Sticky Manager checks the account, community, time and content before attaching it.
+2. If exactly one item matches, choose the verified result and enter the full ID, such as `t3_abc123` for a post or `t1_def456` for a note. Confirm. Sticky Manager checks the account, community, time and content. It refuses a post already in use, including either side of an unfinished handover or a post being ended. If a rotation changes those records during your check, reopen Threads and verify the ID again.
 3. Only if you have checked that nothing appeared, leave the ID empty and explicitly allow one retry. If several items could match, cancel and investigate. A matching title alone is insufficient. Don’t delete a suspected duplicate as a test.
 4. Reopen Status. Check the replacement, outgoing pin and note. Another uncertain attempt requires a fresh decision.
 

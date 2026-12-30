@@ -7,7 +7,7 @@ import type { RotationPorts } from "../../ports.js";
 // holds too.
 
 /** Resolve ownership again after locking, including posts involved in handovers. */
-async function managedPostNames(ports: Pick<RotationPorts, "livePosts">): Promise<ThreadNameOf> {
+export async function managedPostNames(ports: Pick<RotationPorts, "livePosts">): Promise<ThreadNameOf> {
     const [livePosts, handovers] = await Promise.all([ports.livePosts.all(), ports.livePosts.handovers()]);
     const names = new Map<string, string>();
     for (const [name, handover] of Object.entries(handovers)) {

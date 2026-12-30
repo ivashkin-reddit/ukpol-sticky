@@ -1,7 +1,9 @@
 import { Ajv } from "ajv";
-import type { RedisPort } from "../../platform/index.js";
+import { execOrConflict } from "../../platform/index.js";
+import type { RedisPort, RedisTransactionPort } from "../../platform/index.js";
 import { PUBLICATION_PERIOD_MS, MAX_POSTS } from "../domain/publicationRules.js";
 import type { PublicationWindow, PendingWrite, WriteJournal } from "../ports.js";
+import { POST_CLAIM_KEYS } from "./redisLivePosts.js";
 
 export const PENDING_WRITES = "PendingRedditWrites";
 const schema = {
@@ -49,9 +51,43 @@ const validWindow = new Ajv().compile<PublicationWindow>({
 });
 // Keep a held check through two hourly repair opportunities if the scheduler loses the job.
 const HELD_TTL = 7_200_000;
-export function redisWriteJournal(
-    redis: RedisPort<"get" | "del" | "set" | "hGet" | "hGetAll" | "hSetNX" | "hSet" | "hDel">,
-): WriteJournal {
+export type AttachmentTransaction = RedisTransactionPort<"exec" | "multi" | "unwatch" | "hSet">;
+export type JournalRedis = RedisPort<"get" | "del" | "set" | "hGet" | "hGetAll" | "hSetNX" | "hSet" | "hDel"> &
+    Readonly<{ watch: (key: string, ...others: readonly string[]) => Promise<AttachmentTransaction> }>;
+
+async function watchAvailablePost(
+    redis: JournalRedis,
+    available: () => Promise<boolean>,
+): Promise<AttachmentTransaction | undefined> {
+    const transaction = await redis.watch(PENDING_WRITES, ...POST_CLAIM_KEYS);
+    let accepted = false;
+    try {
+        accepted = await available();
+        return accepted ? transaction : undefined;
+    } finally {
+        if (!accepted) {
+            await transaction.unwatch();
+        }
+    }
+}
+
+function postAttachment(redis: JournalRedis): WriteJournal["attachPost"] {
+    return async (
+        name: string,
+        value: PendingWrite & { readonly result: string },
+        available: () => Promise<boolean>,
+    ): Promise<boolean> => {
+        const transaction = await watchAvailablePost(redis, available);
+        if (transaction === undefined) {
+            return false;
+        }
+        await transaction.multi();
+        await transaction.hSet(PENDING_WRITES, { [name]: JSON.stringify(value) });
+        return (await execOrConflict(transaction)) === "committed";
+    };
+}
+
+export function redisWriteJournal(redis: JournalRedis): WriteJournal {
     return {
         window: async (name: string): Promise<PublicationWindow> => {
             const raw = await redis.get(`PublicationWindow:${name}`);
@@ -89,6 +125,7 @@ export function redisWriteJournal(
         store: async (name: string, value: PendingWrite): Promise<void> => {
             await redis.hSet(PENDING_WRITES, { [name]: JSON.stringify(value) });
         },
+        attachPost: postAttachment(redis),
         clear: async (name: string): Promise<void> => {
             await redis.hDel(PENDING_WRITES, [name]);
         },

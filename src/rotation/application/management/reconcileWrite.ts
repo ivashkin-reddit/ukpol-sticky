@@ -6,6 +6,7 @@ import { refreshUnlocked, rotateLivePost } from "../publication/threadRefresh.js
 import type { ThreadOutcome } from "../publication/threadRefresh.js";
 import { recordedRefresh } from "../rotation.js";
 import { findThreadConfig } from "../scheduling/refreshSchedule.js";
+import { managedPostNames } from "./managedPosts.js";
 
 interface Decision {
     readonly moderator: string;
@@ -26,16 +27,7 @@ async function readResult<T>(id: string, read: (thingId: string) => Promise<T>):
 
 async function verifyPost(op: PendingWrite, request: Decision, ports: RotationPorts): Promise<boolean> {
     const { id } = request;
-    if (
-        id === undefined ||
-        id === op.parent ||
-        !/^t3_[0-9a-z]+$/v.test(id) ||
-        Object.values(await ports.livePosts.all()).includes(id)
-    ) {
-        return false;
-    }
-    const claims = Object.values(await ports.journal.all());
-    if (conflicts(op, id, claims)) {
+    if (id === undefined || id === op.parent || !/^t3_[0-9a-z]+$/v.test(id)) {
         return false;
     }
     const post = await readResult(id, ports.posts.get);
@@ -91,6 +83,44 @@ async function applyDecision(config: ThreadConfig, op: PendingWrite, ports: Rota
     }
     return await refreshUnlocked(config, ports);
 }
+async function availablePost(
+    name: string,
+    op: PendingWrite & { readonly result: string },
+    ports: RotationPorts,
+): Promise<boolean> {
+    const { result: id } = op;
+    const [claims, parent, owner, endings] = await Promise.all([
+        ports.journal.all(),
+        ports.livePosts.get(name),
+        managedPostNames(ports),
+        ports.livePosts.endings(),
+    ]);
+    return (
+        claims[name]?.attempt === op.attempt &&
+        claims[name].result === undefined &&
+        parent === op.parent &&
+        !conflicts(op, id, Object.values(claims)) &&
+        owner(id) === undefined &&
+        !Object.values(endings).some(({ postId }): boolean => postId === id)
+    );
+}
+
+async function recordDecision(name: string, op: PendingWrite, ports: RotationPorts): Promise<boolean> {
+    if (op.result === undefined) {
+        await ports.journal.clear(name);
+    } else if (op.kind === "post") {
+        const post = { ...op, result: op.result };
+        return await ports.journal.attachPost(
+            name,
+            post,
+            async (): Promise<boolean> => await availablePost(name, post, ports),
+        );
+    } else {
+        await ports.journal.store(name, op);
+    }
+    return true;
+}
+
 async function resolve(name: string, request: Decision, ports: RotationPorts): Promise<ThreadOutcome> {
     const op = await ports.journal.read(name);
     const config = findThreadConfig(await ports.threadConfigs(), name);
@@ -104,15 +134,14 @@ async function resolve(name: string, request: Decision, ports: RotationPorts): P
     ) {
         return "skipped";
     }
-    if (request.id === undefined) {
-        await ports.journal.clear(name);
-    } else {
-        await ports.journal.store(name, { ...op, result: request.id });
+    const decision = request.id === undefined ? op : { ...op, result: request.id };
+    if (!(await recordDecision(name, decision, ports))) {
+        return "skipped";
     }
     console.log(
         `u/${request.moderator} resolved ${op.kind} for thread config ${name} with ${request.id ?? "one retry after checking Reddit"}.`,
     );
-    return await applyDecision(config, request.id === undefined ? op : { ...op, result: request.id }, ports);
+    return await applyDecision(config, decision, ports);
 }
 export async function reconcileWrite(request: Decision, ports: RotationPorts): Promise<Result> {
     const found = Object.entries(await ports.journal.all()).find(

@@ -13,10 +13,14 @@ import type {
 } from "../../src/composition/ports.js";
 import type { ConfigTransaction } from "../../src/configuration/adapters/redisConfigStore.js";
 import type { LockReleaseTransaction } from "../../src/rotation/adapters/redisThreadLocks.js";
+import type { AttachmentTransaction } from "../../src/rotation/adapters/redisWriteJournal.js";
 import type { FakeRedditPost } from "./fakePosts.js";
 
-/** The transaction commands used by configuration, history and thread locks. */
-export type TransactionClient = ConfigTransaction & HistoryEditTransaction & LockReleaseTransaction;
+/** The transaction commands used by configuration, history, post recovery and thread locks. */
+export type TransactionClient = ConfigTransaction &
+    HistoryEditTransaction &
+    LockReleaseTransaction &
+    AttachmentTransaction;
 
 export interface FakeTransaction {
     readonly transaction: TransactionClient;
@@ -24,6 +28,7 @@ export interface FakeTransaction {
     readonly del: Mock<ConfigTransaction["del"]>;
     readonly exec: Mock<ConfigTransaction["exec"]>;
     readonly unwatch: Mock<ConfigTransaction["unwatch"]>;
+    readonly hSet: Mock<AttachmentTransaction["hSet"]>;
     readonly set: Mock<ConfigTransaction["set"]>;
     readonly zAdd: Mock<ConfigTransaction["zAdd"]>;
     readonly zRem: Mock<HistoryEditTransaction["zRem"]>;
@@ -141,6 +146,7 @@ function createFakeTransaction(): FakeTransaction {
         del: vi.fn<ConfigTransaction["del"]>(),
         exec: vi.fn<ConfigTransaction["exec"]>().mockResolvedValue([]),
         unwatch: vi.fn<ConfigTransaction["unwatch"]>(),
+        hSet: vi.fn<AttachmentTransaction["hSet"]>(),
         set: vi.fn<ConfigTransaction["set"]>(),
         zAdd: vi.fn<ConfigTransaction["zAdd"]>(),
         zRem: vi.fn<HistoryEditTransaction["zRem"]>(),

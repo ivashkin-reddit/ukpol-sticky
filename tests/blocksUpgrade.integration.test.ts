@@ -4,7 +4,7 @@ import { describe, expect, vi } from "vitest";
 import { configurationPorts, rotationPorts } from "../src/composition/ports.js";
 import { readThreadConfigsText } from "../src/configuration/index.js";
 import { CONFIG, fromBlocks, NEXT, PAGE, UPGRADE } from "./support/blocksUpgrade.js";
-import { listRefreshCheckCrons, listRefreshJobs, submitPostAt } from "./support/devvitHarness.js";
+import { listRefreshCheckCrons, listRefreshJobs, submitPostAt, TEST_APP_SLUG } from "./support/devvitHarness.js";
 import { it as devvitIt } from "./support/devvitTest.js";
 import { readHarnessHighlights, writeHarnessHighlights } from "./support/harnessHighlights.js";
 import { readChanges } from "./support/harnessManagement.js";
@@ -233,7 +233,7 @@ describe("upgrades from Blocks 1.0.4 and 1.0.5 to Web", (): void => {
             const { world, postId } = await fromBlocks();
             const oldPostId = await submitPostAt("2026-12-27T02:00:05Z", CONFIG.title, CONFIG.body);
             vi.setSystemTime(new Date(UPGRADE));
-            const note = await addHarnessComment(oldPostId, "The prior end note");
+            const note = await addHarnessComment(oldPostId, "The prior end note", TEST_APP_SLUG);
             await redis.hSet("PendingHandovers", {
                 weekly: JSON.stringify({ newPostId: postId, oldPostId, endNoteId: note.id }),
             });

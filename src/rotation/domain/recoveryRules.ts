@@ -43,7 +43,7 @@ export function conflicts(op: PendingWrite, id: string, claims: readonly Pending
             (other.kind === "post" &&
                 other.attempt !== op.attempt &&
                 other.result === undefined &&
-                Math.abs(other.started - op.started) <= ACCEPTANCE_WINDOW &&
+                Math.abs(other.started - op.started) <= ACCEPTANCE_WINDOW + CLOCK_ROUNDING &&
                 other.content === op.content),
     );
 }

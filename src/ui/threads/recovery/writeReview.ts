@@ -8,7 +8,7 @@ import type { WriteReviewContext } from "../forms/threadAccess.js";
 
 const REFUSED = {
     showToast:
-        "No result attached. Reopen Threads and check the pending write, subreddit, app author, time, parent and ID.",
+        "No result attached. Reopen Threads. Check the ID, community, app author, time and parent. A post may already belong to another thread.",
 };
 function review(name: string, op: WriteReview): UiResponse {
     const what = { post: "a new post", endNote: "an end note", finalNote: "a final note" }[op.kind];

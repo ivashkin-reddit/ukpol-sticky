@@ -6,14 +6,11 @@ import { BACKUP_JOB_NAME } from "../../src/configuration/adapters/schedulerBacku
 import { REFRESH_CHECK_JOB_NAME, REFRESH_JOB_NAME } from "../../src/rotation/adapters/schedulerRefreshJobs.js";
 import type { ManagedPost } from "../../src/rotation/ports.js";
 import { harnessPost, harnessSubreddit } from "./harnessHighlights.js";
+import { TEST_APP_SLUG, TEST_SUBREDDIT_ID, TEST_SUBREDDIT_NAME, TEST_USER_ID } from "./harnessIdentity.js";
 import { harnessComment } from "./harnessModeration.js";
 import { createWiki } from "./harnessWiki.js";
 
-/** createDevvitTest()'s default subreddit, app and user, as its request context names them. */
-export const TEST_SUBREDDIT_ID = "t5_testsub";
-export const TEST_SUBREDDIT_NAME = "testsub";
-export const TEST_APP_SLUG = "test-app";
-export const TEST_USER_ID = "t2_testuser";
+export { TEST_APP_SLUG, TEST_SUBREDDIT_ID, TEST_SUBREDDIT_NAME, TEST_USER_ID };
 
 /**
  * Devvit's in-memory test harness, as the composition root builds rotation ports from it, with stand-ins for the
