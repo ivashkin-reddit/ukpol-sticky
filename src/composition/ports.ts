@@ -25,6 +25,8 @@ import type {
 import { redditHighlights } from "../highlights/adapters/redditHighlights.js";
 import { redisHighlightLock } from "../highlights/adapters/redisHighlightLock.js";
 import type { HighlightsPorts, ThreadNameOf } from "../highlights/index.js";
+import { redisUpgradeLock } from "../maintenance/adapters/redisUpgradeLock.js";
+import type { Maintenance } from "../maintenance/index.js";
 import { modmailNotifier } from "../notifications/adapters/modmail.js";
 import { redisAlertLatch } from "../notifications/adapters/redisAlertLatch.js";
 import type { AlertLatch } from "../notifications/index.js";
@@ -81,6 +83,10 @@ const RESTORE_FAILURE_ALERT_KEY = "RestoreFailureAlertSent";
 const MIGRATION_FAILURE_ALERT_KEY = "MigrationFailureAlertSent";
 // One per thread config: the latch of the alert about its failed refreshes.
 const THREAD_FAILURE_ALERT_KEY_PREFIX = "RefreshFailureAlertSent:";
+
+export function upgradeLock(context: RotationContext): Maintenance["claimUpgrade"] {
+    return redisUpgradeLock(context.redis);
+}
 
 export function accessPorts(context: ModeratorsContext): AccessPorts {
     return redditModerators(context);

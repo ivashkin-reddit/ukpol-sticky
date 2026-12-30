@@ -366,7 +366,7 @@ Compute daily, weekly and monthly times in UTC from the live post’s creation t
 
 A running thread must have a way to reach its next trigger. A scheduled rotation or age limit needs timed work. A current cap-only thread can wait for a comment without a timed job. Missing posts, unapplied settings and unfinished handovers need prompt attention. After a pause, keep recovery for recorded work separate from ordinary rotation. Use the actual pending jobs for recovery in Status and in the hourly check.
 
-The hourly check and Status share [the recovery decision](src/rotation/application/readPublicationWindow.ts). A hold is healthy only when a job for that thread is queued at the actual deadline. A missing or expired recheck needs repair. Recorded results and handovers can need completion even after pausing. An uncertain submission requires a moderator to verify what Reddit accepted. Status reports these facts without scheduling work. Replace stuck jobs at least ten minutes overdue. Leave a near-term retry in place when it already covers the work. Replace only the named thread’s job and schedule the replacement before cancelling older jobs for that thread.
+The hourly check and Status share [the recovery decision](src/rotation/application/readPublicationWindow.ts). A hold is healthy only when a job for that thread is queued at the actual deadline. A missing or expired recheck needs repair. Recorded results and handovers can need completion even after pausing. An uncertain submission requires a moderator to verify what Reddit accepted. Status reports these facts without scheduling work. Replace stuck jobs at least ten minutes overdue. Leave a near-term retry in place when it already covers the work. For a named thread, capture its existing job IDs before registering a replacement. Cancel only captured IDs and only after acceptance. A listing taken after registration could include another request’s replacement. Independent writers can leave more than one delivery. Each delivery must recheck the current thread before publishing.
 
 **Implementation** · [refreshCheck.ts](src/rotation/application/scheduling/refreshCheck.ts) · [refreshSchedule.ts](src/rotation/application/scheduling/refreshSchedule.ts) · [refreshRules.ts](src/rotation/domain/refreshRules.ts) · [schedulerRefreshJobs.ts](src/rotation/adapters/schedulerRefreshJobs.ts)
 
@@ -379,6 +379,8 @@ The hourly check and Status share [the recovery decision](src/rotation/applicati
 - [refreshCheck.lifecycle.test.ts](src/rotation/application/scheduling/refreshCheck.lifecycle.test.ts): "requests a refresh of a thread %s with an unfinished ending"
 - [refreshRules.test.ts](src/rotation/domain/refreshRules.test.ts): "needs no refresh for a thread config with a live post and no schedule"
 - [refreshRules.test.ts](src/rotation/domain/refreshRules.test.ts): "leaves a need now to a refresh of it due within the retry delay"
+- [schedulerRefreshJobs.test.ts](src/rotation/adapters/schedulerRefreshJobs.test.ts) checks that a concurrent delivery survives cleanup.
+- [refreshSchedule.everyThread.test.ts](src/rotation/application/scheduling/refreshSchedule.everyThread.test.ts) checks that a rejection leaves other registrations time to finish.
 - [schedulerRefreshJobs.test.ts](src/rotation/adapters/schedulerRefreshJobs.test.ts): "replaces one thread config's refreshes by scheduling the new one first, leaving others' alone"
 
 </details>
@@ -406,6 +408,8 @@ Record the failed attempt and keep the last success visible. For safe failures r
 ### The hourly refresh check leaves a record
 
 Record each hourly run before repairs. Keep an eight-day window and derive gaps **between** runs. An old most-recent timestamp can signal a stall before a later run exposes a gap. Maintenance attempts each step in order even after a failure. After recording the start, prune history and retry deletion cleanup, run migrations, check thread refreshes, catch up the backup and check the running count. A recorded start proves entry. Only advance `RefreshCheckLastCompleted` after all steps succeed. Preserve the previous completion on failure.
+
+[Maintenance](src/maintenance/application/jobs.ts) claims [AppUpgradeLock](src/maintenance/adapters/redisUpgradeLock.ts) before replacing the hourly registration. A duplicate delivery leaves migration and scheduling to the holder. Await every started registration and cancellation even if one fails. Retain the old unnamed job until all named schedules succeed. Release the claim on success or failure. It expires after two minutes if the handler stops. A later delivery can run the upgrade again. [Overlapping upgrade tests](tests/overlappingUpgrade.integration.test.ts) exercise both the duplicate and retry paths.
 
 **Delivery boundary.** Snapshot prior hourly IDs, register the replacement and only then cancel superseded IDs. Rejection leaves the old registration intact. A subsequent refresh can restart it, provided a refresh runs. Verify the next real minute-43 run after an upgrade. A successful scheduling call alone is insufficient.
 

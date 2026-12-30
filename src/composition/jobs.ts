@@ -23,7 +23,7 @@ import {
 } from "../rotation/index.js";
 import type { RotationPorts, NewComment } from "../rotation/index.js";
 import type { RotationContext } from "./contexts.js";
-import { rotationPorts, configurationPorts } from "./ports.js";
+import { rotationPorts, configurationPorts, upgradeLock } from "./ports.js";
 
 function hourlyOperations(rotation: RotationPorts, configuration: ConfigurationPorts): Maintenance["checks"] {
     return {
@@ -50,6 +50,7 @@ function operations(context: RotationContext): Maintenance {
     const rotation = rotationPorts(context);
     const configuration = configurationPorts(context, rotation);
     return {
+        claimUpgrade: upgradeLock(context),
         installCheck: async (): Promise<void> => {
             await startRefreshCheck(rotation.refreshJobs);
         },

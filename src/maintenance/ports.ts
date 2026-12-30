@@ -11,6 +11,8 @@ export interface HourlyChecks {
 }
 
 export interface Maintenance {
+    /** One upgrade per installation. A successful claim returns its release. */
+    readonly claimUpgrade: () => Promise<(() => Promise<void>) | undefined>;
     readonly installCheck: () => Promise<void>;
     readonly recordMigrations: (steps: readonly Migration[]) => Promise<void>;
     readonly runMigrations: (steps: readonly Migration[]) => Promise<"failed" | "finished">;

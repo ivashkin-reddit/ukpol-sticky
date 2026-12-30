@@ -1,6 +1,7 @@
 import { failureKind } from "../../../diagnostics/index.js";
 import type { RotationPorts } from "../../ports.js";
 import { inRefreshOrder } from "../threadConfigOrder.js";
+import { finishScheduling } from "./finishScheduling.js";
 
 export type MigrationPorts = Pick<RotationPorts, "appliedThreadConfigs" | "retiredRefreshRecords" | "threadConfigs">;
 
@@ -31,7 +32,7 @@ export async function migrateRefreshRecords(ports: MigrationPorts): Promise<void
         const appliedJson = parseAppliedJson(record);
         const configs = inRefreshOrder(await ports.threadConfigs());
         const migrated = configs.filter((config): boolean => appliedJson.has(JSON.stringify(config)));
-        await Promise.all(
+        await finishScheduling(
             migrated.map(async (config): Promise<void> => {
                 await ports.appliedThreadConfigs.record(config);
             }),

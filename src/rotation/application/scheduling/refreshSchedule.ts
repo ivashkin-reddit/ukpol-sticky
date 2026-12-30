@@ -17,6 +17,7 @@ import type { ForgetPorts } from "../publication/forgetThreadConfigs.js";
 import { heldUntil } from "../readPublicationWindow.js";
 import { inRefreshOrder } from "../threadConfigOrder.js";
 import { hasDueTime, triggersOf } from "../triggers.js";
+import { finishScheduling } from "./finishScheduling.js";
 import { alertingOnRefreshFailure } from "./refreshFailures.js";
 import type { RefreshFailureAlertPorts } from "./refreshFailures.js";
 import { requestSoon } from "./threadRefreshes.js";
@@ -238,7 +239,7 @@ export async function requestEveryThreadRefresh(ports: RequestPorts, why: string
     await alertingOnRefreshFailure(ports, async (): Promise<void> => {
         const configNames = inRefreshOrder(await ports.threadConfigs()).map((config): string => config.name);
         const pending = await ports.refreshJobs.pending();
-        await Promise.all(
+        await finishScheduling(
             configNames.map(async (configName: string): Promise<void> => {
                 await requestSoon(configName, pending, ports);
             }),
@@ -255,7 +256,7 @@ export async function requestEveryThreadRefresh(ports: RequestPorts, why: string
 /** Schedules every thread config's next refresh, then cancels refreshes from before the upgrade, as at the upgrade. */
 export async function scheduleEveryThreadRefresh(ports: SchedulePorts): Promise<void> {
     const configs = inRefreshOrder(await ports.threadConfigs());
-    await Promise.all(
+    await finishScheduling(
         configs.map(async (config): Promise<void> => {
             const id = await ports.livePosts.get(config.name);
             if (id !== undefined && config.maxComments != null) {

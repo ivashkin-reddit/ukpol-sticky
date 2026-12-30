@@ -31,14 +31,24 @@ function isRefreshOf(configName: string | undefined): (job: ListedJob) => boolea
     return (job: ListedJob): boolean => job.name === REFRESH_JOB_NAME && configNameOf(job) === configName;
 }
 
-/** Cancels the jobs `cancels` picks. */
-async function cancelJobs(scheduler: RefreshScheduler, cancels: (job: ListedJob) => boolean): Promise<void> {
-    const jobs = await scheduler.listJobs();
-    await Promise.all(
-        jobs.filter(cancels).map(async (job: Readonly<{ id: string }>): Promise<void> => {
+/** Only cancel IDs from before the registration. Another writer can register while ours is in flight. */
+async function cancelPrevious(
+    scheduler: RefreshScheduler,
+    previous: readonly ListedJob[],
+    accepted?: string,
+): Promise<void> {
+    const cancellations = previous.filter((job: ListedJob): boolean => job.id !== accepted);
+    const results = await Promise.allSettled(
+        cancellations.map(async (job: ListedJob): Promise<void> => {
             await scheduler.cancelJob(job.id);
         }),
     );
+    for (const result of results) {
+        if (result.status === "rejected") {
+            const reason: unknown = result.reason;
+            throw reason instanceof Error ? reason : new Error("Could not cancel an old refresh.");
+        }
+    }
 }
 
 function isPendingRefresh<Job extends Readonly<{ name: string }>>(job: Job): job is Job & Readonly<{ runAt: Date }> {
@@ -76,6 +86,7 @@ export function schedulerRefreshJobs(scheduler: RefreshScheduler, current?: Refr
     return {
         pending: async (): Promise<readonly PendingRefresh[]> => await listPending(scheduler, current),
         replaceFor: async (configName: string, runAt: Date): Promise<void> => {
+            const previous = (await scheduler.listJobs()).filter(isRefreshOf(configName));
             const jobId = await scheduler.runJob({
                 name: REFRESH_JOB_NAME,
                 runAt,
@@ -84,33 +95,25 @@ export function schedulerRefreshJobs(scheduler: RefreshScheduler, current?: Refr
             console.log(
                 `Scheduler accepted refresh ${jobId} for thread config ${configName} due at ${runAt.toISOString()}.`,
             );
-            const isOwn = isRefreshOf(configName);
-            await cancelJobs(scheduler, (job: ListedJob): boolean => isOwn(job) && job.id !== jobId);
+            await cancelPrevious(scheduler, previous, jobId);
         },
         cancelFor: async (configName: string): Promise<void> => {
-            await cancelJobs(scheduler, isRefreshOf(configName));
+            await cancelPrevious(scheduler, (await scheduler.listJobs()).filter(isRefreshOf(configName)));
         },
         cancelUnassigned: async (): Promise<void> => {
-            await cancelJobs(scheduler, isRefreshOf(undefined));
+            await cancelPrevious(scheduler, (await scheduler.listJobs()).filter(isRefreshOf(undefined)));
         },
         hasHourlyCheck: async (): Promise<boolean> =>
             (await scheduler.listJobs()).some(
                 (job: Readonly<{ name: string }>): boolean => job.name === REFRESH_CHECK_JOB_NAME,
             ),
         startHourlyCheck: async (): Promise<void> => {
-            // Snapshot before registering. A later listing could include another upgrade's job.
-            const previous = (await scheduler.listJobs())
-                .filter((job: ListedJob): boolean => job.name === REFRESH_CHECK_JOB_NAME)
-                .map((job: ListedJob): string => job.id);
+            const previous = (await scheduler.listJobs()).filter(
+                (job: ListedJob): boolean => job.name === REFRESH_CHECK_JOB_NAME,
+            );
             const accepted = await scheduler.runJob({ name: REFRESH_CHECK_JOB_NAME, cron: REFRESH_CHECK_CRON });
             console.log(`Scheduler accepted hourly refresh check ${accepted} at minute 43 UTC.`);
-            await Promise.all(
-                previous
-                    .filter((id: string): boolean => id !== accepted)
-                    .map(async (id: string): Promise<void> => {
-                        await scheduler.cancelJob(id);
-                    }),
-            );
+            await cancelPrevious(scheduler, previous, accepted);
         },
     };
 }

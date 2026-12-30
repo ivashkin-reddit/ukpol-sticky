@@ -52,6 +52,7 @@ const LIVE_NAMES: readonly LiveName[] = [
     ...REASON_CODES.map((code: string): LiveName => [REFRESH_STATUS, `case "${code}":`]),
     [RETIRED_RECORDS, '"AppliedThreadConfigs"'],
     [RETIRED_RECORDS, '"RefreshStatus"'],
+    ["src/maintenance/adapters/redisUpgradeLock.ts", '"AppUpgradeLock"'],
     ["src/highlights/adapters/redisHighlightLock.ts", '"HighlightLock"'],
     ["src/rotation/adapters/redisThreadLocks.ts", "`ThreadLock:"],
     ["src/changes/adapters/redisChangeHistory.ts", '"ChangeHistory"'],
