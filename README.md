@@ -138,11 +138,15 @@ To **replace** a running recurring post early, choose **Rotate now…** and conf
 
 ## The backup page and Import
 
-The app saves changes in its own storage, then updates the mod-only wiki page `stickymgr/backup` in the background. The page holds **every thread config**, including paused and ended threads. Quick saves can share a revision. New revision reasons describe the change without naming the moderator. Older wiki revisions can include usernames. Check **Status** for backup lag before relying on a revision.
+The app saves changes in its own storage, then updates the mod-only wiki page `stickymgr/backup` in the background. The page holds **every thread config**, including paused and ended threads. Quick saves can share a revision. New revision reasons describe the change without naming the moderator. Older wiki revisions can include usernames. In **Status**, “up to date” means the app last backed up the settings it has now. Status doesn’t check for later edits to the wiki page.
 
 The first revision creates the page. It contains only the setup line. Import rejects it, even if an older version gave it the same label as the first real backup. Pick a revision with the saved settings and check the preview. If setup is the only revision, check **Status** and the mod-only wiki permissions before trying again.
 
 A backup covers settings and templates. It can’t undo a post, restore a comment, recover a one-post edit or reconnect an old live post after a reinstall. Editing the backup page directly won’t update the running app.
+
+### Check a backup without restoring it
+
+In **Sticky Manager threads**, choose **Import thread configs**. Pick the revision under **Source**, press **Show what would change**, then **Cancel** after reading the preview. “It changes nothing” means the settings match by thread name. Check the order separately if it matters. If two revisions have the same label, compare their contents in wiki history.
 
 ### Review or restore a previous version
 
@@ -171,7 +175,7 @@ On an in-place upgrade from the wiki version, the app checks for a final unappli
 
 If a rotation was partway through, check the replacement’s position in **Status**. For **Same slot as the last live post**, the app keeps a replacement that’s already pinned in place. Otherwise it uses the outgoing post’s position if still visible, or pins last if neither post is pinned. Only the first two slots appear on Old Reddit.
 
-After the move, use **Sticky Manager threads**. Check **Status** against your existing posts, read any modmail and reapply edits missed during the changeover. The old page’s history is still useful for comparison. If more than ten threads carried over, they can keep running while you bring the number down.
+After the move, use **Sticky Manager threads**. Check **Status** against your existing posts, read any modmail and reapply edits missed during the changeover. To compare the last accepted wiki settings with the new list, [use the preview](#check-a-backup-without-restoring-it) with the YAML from that revision of `stickymgr/config`. Cancel after reviewing any differences. If more than ten threads carried over, they can keep running while you bring the number down.
 
 ## Configuration reference
 
