@@ -1,9 +1,10 @@
+import { randomUUID } from "node:crypto";
 import type { SchedulerPort } from "../../platform/index.js";
 import type { PendingRefresh, RefreshJobs } from "../ports.js";
 
 // Devvit's scheduler stores these job names, and each refresh job's data, with every scheduled job in installed
 // subreddits; keep them stable. devvit.json declares a task under each name. A refresh job's data names its thread
-// config as `configName`; jobs scheduled before refreshes were per thread config have none.
+// config as `configName`. Older tasks can lack the delivery ID or even the thread name.
 export const REFRESH_JOB_NAME = "RefreshStickyPosts";
 export const REFRESH_CHECK_JOB_NAME = "RefreshCheck";
 
@@ -12,6 +13,9 @@ export const REFRESH_CHECK_JOB_NAME = "RefreshCheck";
 const REFRESH_CHECK_CRON = "43 * * * *";
 
 export type RefreshScheduler = SchedulerPort<"cancelJob" | "listJobs" | "runJob">;
+
+/** Devvit delivers the task data without the ID returned by runJob. */
+export type RefreshDelivery = Readonly<{ configName?: string | undefined; deliveryId?: string | undefined }>;
 
 /** A job as listed, with the fields this adapter reads. */
 type ListedJob = Readonly<{ id: string; name: string; data?: Readonly<Record<string, unknown>> | undefined }>;
@@ -41,9 +45,23 @@ function isPendingRefresh<Job extends Readonly<{ name: string }>>(job: Job): job
     return job.name === REFRESH_JOB_NAME && "runAt" in job;
 }
 
-async function listPending(scheduler: RefreshScheduler): Promise<readonly PendingRefresh[]> {
+// A task can start before its runAt and remain listed during execution. An untagged delivery from an
+// older build can only rule out untagged jobs for that same thread. Always retain a distinct retry.
+function isCurrent(job: ListedJob, current: RefreshDelivery | undefined): boolean {
+    return (
+        current?.configName !== undefined &&
+        configNameOf(job) === current.configName &&
+        job.data?.["deliveryId"] === current.deliveryId
+    );
+}
+
+async function listPending(
+    scheduler: RefreshScheduler,
+    current: RefreshDelivery | undefined,
+): Promise<readonly PendingRefresh[]> {
     const pending = (await scheduler.listJobs())
         .filter(isPendingRefresh)
+        .filter((job: ListedJob): boolean => !isCurrent(job, current))
         .map((job: ListedJob & Readonly<{ runAt: Date }>): PendingRefresh => ({
             configName: configNameOf(job),
             runAt: job.runAt,
@@ -54,11 +72,15 @@ async function listPending(scheduler: RefreshScheduler): Promise<readonly Pendin
 }
 
 /** Refreshes as jobs in Devvit's scheduler, one per thread config, leaving any other jobs alone. */
-export function schedulerRefreshJobs(scheduler: RefreshScheduler): RefreshJobs {
+export function schedulerRefreshJobs(scheduler: RefreshScheduler, current?: RefreshDelivery): RefreshJobs {
     return {
-        pending: async (): Promise<readonly PendingRefresh[]> => await listPending(scheduler),
+        pending: async (): Promise<readonly PendingRefresh[]> => await listPending(scheduler, current),
         replaceFor: async (configName: string, runAt: Date): Promise<void> => {
-            const jobId = await scheduler.runJob({ name: REFRESH_JOB_NAME, runAt, data: { configName } });
+            const jobId = await scheduler.runJob({
+                name: REFRESH_JOB_NAME,
+                runAt,
+                data: { configName, deliveryId: randomUUID() },
+            });
             console.log(
                 `Scheduler accepted refresh ${jobId} for thread config ${configName} due at ${runAt.toISOString()}.`,
             );

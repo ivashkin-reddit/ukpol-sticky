@@ -139,7 +139,7 @@ export interface PendingRefresh {
 
 /** Pending refreshes, each of one thread config, and the hourly refresh check. */
 export interface RefreshJobs {
-    /** Every pending refresh, earliest first. */
+    /** Every pending refresh, earliest first, excluding the delivery being handled. */
     readonly pending: () => Promise<readonly PendingRefresh[]>;
     /**
      * Schedules a refresh of the thread config at `runAt`, then cancels its other pending refreshes: the new one is in

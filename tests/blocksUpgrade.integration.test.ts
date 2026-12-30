@@ -24,7 +24,7 @@ async function jobs(): Promise<readonly PendingJob[]> {
             data,
             runAt,
         }: Readonly<{ data?: Readonly<Record<string, unknown>> | undefined; runAt: Date }>): PendingJob => ({
-            data,
+            data: { ...data, deliveryId: typeof data?.["deliveryId"] },
             runAt: runAt.toISOString(),
         }),
     );
@@ -68,7 +68,7 @@ describe("upgrades from Blocks 1.0.4 and 1.0.5 to Web", (): void => {
                 ]),
             }).toStrictEqual({
                 crons: ["43 * * * *"],
-                pending: [{ data: JOB.data, runAt: NEXT }],
+                pending: [{ data: { ...JOB.data, deliveryId: "string" }, runAt: NEXT }],
                 completed: new Date("2027-01-05T12:43:00Z"),
                 retired: [undefined, 0, undefined],
             });
@@ -129,7 +129,7 @@ describe("upgrades from Blocks 1.0.4 and 1.0.5 to Web", (): void => {
                 activePage: PAGE,
                 backup: ["# Sticky Manager's backup of its thread configs."],
                 alerts: ["Sticky Manager could not finish upgrading"],
-                pending: [{ data: JOB.data, runAt: NEXT }],
+                pending: [{ data: { ...JOB.data, deliveryId: "string" }, runAt: NEXT }],
             });
 
             world.wiki.write("stickymgr/config", PAGE.replace("Welcome", "Edit during outage"), {
@@ -169,7 +169,7 @@ describe("upgrades from Blocks 1.0.4 and 1.0.5 to Web", (): void => {
             }).toStrictEqual({
                 live: { weekly: postId },
                 completed: hour,
-                pending: [{ data: JOB.data, runAt: NEXT }],
+                pending: [{ data: { ...JOB.data, deliveryId: "string" }, runAt: NEXT }],
                 published: 0,
             });
         },
@@ -218,7 +218,7 @@ describe("upgrades from Blocks 1.0.4 and 1.0.5 to Web", (): void => {
                 locked: true,
                 notes: 1,
                 sticky: true,
-                next: [{ data: JOB.data, runAt: "2027-01-17T02:00:05.000Z" }],
+                next: [{ data: { ...JOB.data, deliveryId: "string" }, runAt: "2027-01-17T02:00:05.000Z" }],
             });
             expect(notes[0]?.text).toBe(`Continue in [Weekly discussion](${replacement.permalink})`);
         },
@@ -246,7 +246,9 @@ describe("upgrades from Blocks 1.0.4 and 1.0.5 to Web", (): void => {
             ]);
             await world.deliver("/internal/triggers/app-upgrade", { type: "AppUpgrade" });
 
-            await expect(jobs()).resolves.toStrictEqual([{ data: JOB.data, runAt: "2027-01-05T12:00:05.000Z" }]);
+            await expect(jobs()).resolves.toStrictEqual([
+                { data: { ...JOB.data, deliveryId: "string" }, runAt: "2027-01-05T12:00:05.000Z" },
+            ]);
 
             vi.setSystemTime(new Date("2027-01-05T12:00:05Z"));
 
@@ -273,7 +275,7 @@ describe("upgrades from Blocks 1.0.4 and 1.0.5 to Web", (): void => {
                 ],
                 handover: {},
                 published: 0,
-                pending: [{ data: JOB.data, runAt: NEXT }],
+                pending: [{ data: { ...JOB.data, deliveryId: "string" }, runAt: NEXT }],
             });
         },
     );

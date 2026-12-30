@@ -89,6 +89,11 @@ describe(readRefreshJobEvent, (): void => {
     it.for<readonly [JsonObject, RefreshJobEvent]>([
         [{ name: "RefreshStickyPosts", data: { configName: "daily-thread" } }, { configName: "daily-thread" }],
         [{ name: "RefreshStickyPosts", data: { configName: "" } }, { configName: "" }],
+        [
+            { name: "RefreshStickyPosts", data: { configName: "morning", deliveryId: "one" } },
+            { configName: "morning", deliveryId: "one" },
+        ],
+        [{ name: "RefreshStickyPosts", data: { configName: "morning", deliveryId: 7 } }, { configName: "morning" }],
         [{ name: "RefreshStickyPosts", data: { configName: 42 } }, { configName: undefined }],
         [{ name: "RefreshStickyPosts", data: ["daily-thread"] }, { configName: undefined }],
         [{ name: "RefreshStickyPosts" }, { configName: undefined }],

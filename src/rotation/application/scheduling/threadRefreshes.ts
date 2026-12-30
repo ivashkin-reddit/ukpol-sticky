@@ -12,12 +12,13 @@ const REQUESTED_REFRESH_DELAY_SECONDS = 1;
 // Even ten waiting threads can retry within the scheduler's 60 new jobs per minute.
 const HIGHLIGHT_RETRY_SECONDS = 15;
 
-async function requestAt(configName: string, refreshAt: Date, ports: RefreshRequestPorts): Promise<void> {
+async function requestAt(configName: string, refreshAt: Date, ports: RefreshRequestPorts): Promise<boolean> {
     if (uncertain(await ports.journal.read(configName))) {
-        return;
+        return false;
     }
     await ports.refreshJobs.replaceFor(configName, refreshAt);
     await ports.refreshStatus.recordNextRefresh(configName, { at: refreshAt, reason: "requested" });
+    return true;
 }
 
 /** Requests a refresh one second from now, replacing its pending ones. */
@@ -30,15 +31,17 @@ export async function deferForHighlights(configName: string, ports: RefreshReque
     const now = new Date(ports.now());
     const retry = addSeconds(now, HIGHLIGHT_RETRY_SECONDS);
     const pending = await ports.refreshJobs.pending();
-    const queued = pending.some(
+    const queued = pending.find(
         (job: PendingRefresh): boolean => job.configName === configName && job.runAt > now && job.runAt <= retry,
     );
-    if (!queued) {
-        await requestAt(configName, retry, ports);
+    const prefix = `Deferred thread config ${configName}: another action is changing the highlights.`;
+    if (queued !== undefined) {
+        console.log(`${prefix} Kept the pending refresh at ${queued.runAt.toISOString()}.`);
+    } else if (await requestAt(configName, retry, ports)) {
+        console.log(`${prefix} Scheduled a refresh for ${retry.toISOString()}.`);
+    } else {
+        console.log(`${prefix} No retry scheduled while a moderator needs to check a Reddit submission.`);
     }
-    console.log(
-        `Deferred thread config ${configName}: another action is changing the highlights. A fresh check was requested by ${retry.toISOString()}.`,
-    );
 }
 
 /** Requests a refresh of the thread config soon, unless one of it already pending is due at once. */

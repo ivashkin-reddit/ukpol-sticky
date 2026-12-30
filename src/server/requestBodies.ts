@@ -86,7 +86,9 @@ export function readPostDeleteEvent(body: JsonObject): PostDeleteEvent {
  */
 export function readRefreshJobEvent(body: JsonObject): RefreshJobEvent {
     const data = objectField(body, "data");
-    return { configName: data === undefined ? undefined : stringField(data, "configName") };
+    const configName = data === undefined ? undefined : stringField(data, "configName");
+    const deliveryId = data === undefined ? undefined : stringField(data, "deliveryId");
+    return deliveryId === undefined ? { configName } : { configName, deliveryId };
 }
 
 /** Whether `value` is a list, of values not yet narrowed. */
