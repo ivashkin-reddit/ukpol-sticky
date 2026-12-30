@@ -7,7 +7,7 @@ import { CHECK_RUNS_KEPT_DAYS, findMissedChecks, findSubjectCheckFinding } from 
 import type { CheckFinding, CheckSubject } from "../../domain/refreshRules.js";
 import type { Ending, Handover, PendingRefresh, RotationPorts } from "../../ports.js";
 import { forgetRemovedThreadConfigs } from "../publication/forgetThreadConfigs.js";
-import { readRecovery } from "../readPublicationWindow.js";
+import { pendingRunTimesOf, readRecovery } from "../readPublicationWindow.js";
 import { inRefreshOrder } from "../threadConfigOrder.js";
 import { hasDueTime } from "../triggers.js";
 import { alertingOnRefreshFailure, CheckFailures, reportInterruptedWrite } from "./refreshFailures.js";
@@ -62,18 +62,11 @@ function describeFinding(configName: string, finding: CheckFinding): Readonly<{ 
     }
 }
 
-/** When each of the thread config's pending refreshes is due. */
-function pendingRunTimesOf(configName: string, snapshot: CheckSnapshot): Date[] {
-    return snapshot.pending
-        .filter((refresh: PendingRefresh): boolean => refresh.configName === configName)
-        .map((refresh: PendingRefresh): Date => refresh.runAt);
-}
-
 /** What the check reads of the thread config, by its lifecycle: its applied version only while it runs. */
 async function readSubject(config: ThreadConfig, snapshot: CheckSnapshot, ports: CheckPorts): Promise<CheckSubject> {
     const hasLivePost = Object.hasOwn(snapshot.livePostIds, config.name);
     const hasUnfinishedEnding = Object.hasOwn(snapshot.endings, config.name);
-    const pendingRunTimes = pendingRunTimesOf(config.name, snapshot);
+    const pendingRunTimes = pendingRunTimesOf(config.name, snapshot.pending);
     const lifecycle = lifecycleOf(config);
     if (lifecycle !== "running") {
         return { lifecycle, state: { hasLivePost, hasUnfinishedEnding, pendingRunTimes } };
@@ -146,7 +139,7 @@ async function checkThread(config: ThreadConfig, snapshot: CheckSnapshot, ports:
         config,
         {
             handover: Object.hasOwn(snapshot.handovers, config.name),
-            pending: pendingRunTimesOf(config.name, snapshot),
+            pending: pendingRunTimesOf(config.name, snapshot.pending),
             now: snapshot.now,
         },
         ports.journal,

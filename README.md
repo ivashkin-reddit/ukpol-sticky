@@ -279,7 +279,7 @@ Check modmail alongside Status. The app suppresses repeat alerts for ongoing fai
 | Could not finish upgrading or a config page edit was missed | The hourly check retries unfinished upgrade steps. Compare the old wiki revision with the forms and reapply missing edits there. |
 | A post lost its pin                                         | Check all six highlights and agree which post should give way before repinning.                                                  |
 
-**Automatic posting on hold** means the thread has already published three times in 15 minutes. The fourth automatic post waits until the oldest leaves that window. Check the cap and removals. Status shows when a recheck is queued. A missing or overdue recheck appears under **Needs attention**. The hourly check restores the job or asks for a fresh check when the hold has expired. It doesn’t replay missed posts. A confirmed **Rotate now** bypasses this limit once.
+**Automatic posting on hold** means the thread has already published three times in 15 minutes. The fourth automatic post waits until the oldest leaves that window. Check the cap and removals. Saving changes triggers a fresh check. If the hold still applies, the original deadline stands. Status shows when a recheck is queued. A missing or overdue recheck appears under **Needs attention**. The hourly check restores the job or asks for a fresh check when the hold has expired. It doesn’t replay missed posts. A confirmed **Rotate now** bypasses this limit once.
 
 **Check Reddit before retrying** means Reddit might have accepted a post or note without returning a usable ID. Automatic submission stops for this thread.
 

@@ -10,25 +10,24 @@ import { triggersOf } from "../triggers.js";
 import { endLivePost, endOnItsOwn, finishRecordedEnding } from "./ending.js";
 import { applyPinChange, placeLivePost } from "./livePostPins.js";
 import { finishRecheck, guardPublication } from "./publicationWindow.js";
+import type { GuardPorts } from "./publicationWindow.js";
 import { CancelledPublication, noteOnce, keepPost, postWrite, resumePost, submitOnce } from "./redditWrite.js";
 
 /** What a refresh did for one thread config. */
 export type ThreadOutcome =
     "held" | "ended" | "published" | "resumed" | "rotated" | "skipped" | "unchanged" | "updated";
 
-export type PublishPorts = Pick<
-    RotationPorts,
-    | "threadConfigs"
-    | "journal"
-    | "now"
-    | "nextAttempt"
-    | "appliedThreadConfigs"
-    | "highlights"
-    | "livePosts"
-    | "notifyModerators"
-    | "posts"
-    | "threadConfigChanges"
->;
+export type PublishPorts = GuardPorts &
+    Pick<
+        RotationPorts,
+        | "threadConfigs"
+        | "nextAttempt"
+        | "appliedThreadConfigs"
+        | "highlights"
+        | "livePosts"
+        | "posts"
+        | "threadConfigChanges"
+    >;
 
 /** Keeps a live post's comment cap for the comment trigger; a thread without one has none kept. */
 async function keepCommentCap(postId: string, config: ThreadConfig, ports: PublishPorts): Promise<void> {

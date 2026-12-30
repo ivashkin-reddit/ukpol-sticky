@@ -4,8 +4,8 @@ import { failureKind } from "../../../diagnostics/index.js";
 import { slotOf } from "../../../highlights/index.js";
 import { findAttentionReasons, putFirst, recoveryReasons } from "../../domain/statusRules.js";
 import type { AttentionReason } from "../../domain/statusRules.js";
-import type { Handover, OwnTextRecord, PendingRefresh, RefreshStatus } from "../../ports.js";
-import { readRecovery } from "../readPublicationWindow.js";
+import type { Handover, OwnTextRecord, RefreshStatus } from "../../ports.js";
+import { pendingRunTimesOf, readRecovery } from "../readPublicationWindow.js";
 import { inRefreshOrder } from "../threadConfigOrder.js";
 import { hasDueTime } from "../triggers.js";
 import type { HourlyCheckStatus, StatusPorts, StatusSnapshot } from "./statusSnapshot.js";
@@ -159,9 +159,7 @@ async function attentionOf(
     context: Readonly<{ snapshot: StatusSnapshot; ports: StatusPorts }>,
 ): Promise<Pick<ReadableThreadStatus, "heldUntil" | "attention">> {
     const { snapshot, ports } = context;
-    const pending = snapshot.pending
-        .filter((item: PendingRefresh): boolean => item.configName === config.name)
-        .map((item: PendingRefresh): Date => item.runAt);
+    const pending = pendingRunTimesOf(config.name, snapshot.pending);
     const recovery = await readRecovery(
         config,
         { handover: facts.handover !== undefined, pending, now: snapshot.now },

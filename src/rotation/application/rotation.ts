@@ -69,7 +69,10 @@ async function recordSucceededRefresh(
     ports: RotationPorts,
 ): Promise<void> {
     await ports.appliedThreadConfigs.record(config);
-    await ports.appliedThreadConfigs.recordPinPlaced(config.name, getPin(config));
+    // A held rotation has not placed a new pin. Keep the last actual placement for the next update.
+    if (result.outcome !== "held") {
+        await ports.appliedThreadConfigs.recordPinPlaced(config.name, getPin(config));
+    }
     await scheduleNextRefresh(config.name, ports);
     await ports.refreshStatus.recordSuccess(config.name, result.startedAt);
     await ports.threadFailureAlert(config.name).release();

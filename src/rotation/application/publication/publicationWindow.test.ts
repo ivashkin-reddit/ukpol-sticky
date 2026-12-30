@@ -64,6 +64,7 @@ describe("automatic publications", (): void => {
             await tick("12:04:00");
             await tick("12:08:00");
             await tick("12:09:00");
+            fakes.refreshJobs.pending.mockResolvedValue([{ configName: config.name, runAt: at("12:15:00") }]);
             await tick("12:14:59");
 
             expect(count).toBe(3);

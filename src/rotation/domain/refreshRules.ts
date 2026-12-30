@@ -242,6 +242,10 @@ export function recoveryBeforeWindow(
     return enabled && !handover ? undefined : { kind: "ordinary" };
 }
 
+export function hasRecheck(pending: readonly Date[], until: Date): boolean {
+    return pending.some((at: Date): boolean => at.getTime() === until.getTime());
+}
+
 export function checkWindow(window: PublicationWindow, pending: readonly Date[], now: Date): Recovery {
     if (!window.held) {
         return { kind: "ordinary" };
@@ -250,9 +254,7 @@ export function checkWindow(window: PublicationWindow, pending: readonly Date[],
     if (until === undefined) {
         return { kind: "expiredHold" };
     }
-    return pending.some((at: Date): boolean => at.getTime() === until.getTime())
-        ? { kind: "held", until }
-        : { kind: "missingHold", until };
+    return hasRecheck(pending, until) ? { kind: "held", until } : { kind: "missingHold", until };
 }
 
 /** How long the refresh check keeps its record of its runs: a 7-day soak, and a day besides. */

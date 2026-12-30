@@ -2,7 +2,14 @@ import type { ThreadConfig } from "../../configuration/index.js";
 import { publicationDeadline } from "../domain/publicationRules.js";
 import { checkWindow, recoveryBeforeWindow } from "../domain/refreshRules.js";
 import type { Recovery } from "../domain/refreshRules.js";
-import type { WriteJournal } from "../ports.js";
+import type { PendingRefresh, WriteJournal } from "../ports.js";
+
+/** Job times for this thread only. A different thread can have the same hold deadline. */
+export function pendingRunTimesOf(name: string, pending: readonly PendingRefresh[]): Date[] {
+    return pending
+        .filter((job: PendingRefresh): boolean => job.configName === name)
+        .map((job: PendingRefresh): Date => job.runAt);
+}
 
 type WindowReader = Pick<WriteJournal, "window">;
 export async function heldUntil(

@@ -1,5 +1,7 @@
 import { publicationDeadline, recentPublications, recordPublication } from "../../domain/publicationRules.js";
+import { hasRecheck } from "../../domain/refreshRules.js";
 import type { PendingWrite, RotationPorts } from "../../ports.js";
+import { pendingRunTimesOf } from "../readPublicationWindow.js";
 
 type WindowPorts = Pick<RotationPorts, "journal" | "now">;
 export async function finishRecheck(name: string, ports: WindowPorts): Promise<void> {
@@ -19,17 +21,17 @@ export async function rememberPublication(name: string, write: PendingWrite, por
     await ports.journal.saveWindow(name, recordPublication(state, post, ports.now()));
 }
 
-export async function guardPublication(
-    name: string,
-    ports: Pick<RotationPorts, "journal" | "notifyModerators" | "now">,
-): Promise<"publish" | "held" | "skipped"> {
+export type GuardPorts = WindowPorts & Pick<RotationPorts, "notifyModerators" | "refreshJobs">;
+export async function guardPublication(name: string, ports: GuardPorts): Promise<"publish" | "held" | "skipped"> {
     const state = await ports.journal.window(name);
     const until = publicationDeadline(state, ports.now());
     if (until === undefined) {
         return "publish";
     }
     if (state.held) {
-        return "skipped";
+        // A save can replace the recheck with an immediate job. Only skip if the deadline is still queued.
+        const pending = pendingRunTimesOf(name, await ports.refreshJobs.pending());
+        return hasRecheck(pending, until) ? "skipped" : "held";
     }
     await ports.journal.saveWindow(name, { ...state, held: true });
     await ports.notifyModerators({

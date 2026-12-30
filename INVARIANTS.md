@@ -232,7 +232,7 @@ For an ending, `endLivePost` records the target before retirement starts and rec
 
 Persist the intent before submitting a post or note and the ID immediately afterwards. Reuse a known ID on restart. Without one, stop automatic submission until an authorised moderator verifies an exact result or explicitly permits a retry. A new timeout requires another review. Verify the account, subreddit, creation time, removal state and content. For a note, verify the exact parent post and top-level reply. For a post, reject overlapping attempts with identical content, including the one-second clock tolerance. Check pending writes, live posts, both sides of each handover and unfinished endings under one Redis watch. If a claim changes before the ID is saved, leave the original attempt on hold. If Reddit cannot return the item, keep the write on hold.
 
-An automatic publication spends one allowance per attempt with a confirmed result. Defer a fourth within 15 minutes and re-evaluate when the oldest expires. A manual rotation is separate. Recheck the config after claiming the write.
+An automatic publication spends one allowance per attempt with a confirmed result. Defer a fourth within 15 minutes and re-evaluate when the oldest expires. A settings change can bring the next job forward. If publication remains on hold, restore the original deadline unless the thread already has that recheck. Keep the last actual pin placement until the change is applied. A manual rotation is separate. Recheck the config after claiming the write.
 
 **Implementation** · [threadRefresh.ts](src/rotation/application/publication/threadRefresh.ts) · [redditWrite.ts](src/rotation/application/publication/redditWrite.ts) · [publicationWindow.ts](src/rotation/application/publication/publicationWindow.ts) · [reconcileWrite.ts](src/rotation/application/management/reconcileWrite.ts) · [recoveryRules.ts](src/rotation/domain/recoveryRules.ts) · [ending.ts](src/rotation/application/publication/ending.ts) · [lifecycle.ts](src/rotation/application/management/lifecycle.ts) · [forgetThreadConfigs.ts](src/rotation/application/publication/forgetThreadConfigs.ts)
 
@@ -247,6 +247,8 @@ An automatic publication spends one allowance per attempt with a confirmed resul
 - [reconcileWrite.test.ts](src/rotation/application/management/reconcileWrite.test.ts): "attaches only the verified top-level end note and finishes without resubmitting it"
 - [reconcileWrite.test.ts](src/rotation/application/management/reconcileWrite.test.ts): "requires another decision after a second timeout"
 - [publicationWindow.test.ts](src/rotation/application/publication/publicationWindow.test.ts): "holds the fourth automatic post until the first leaves the window and alerts once"
+- [automaticHold.integration.test.ts](tests/automaticHold.integration.test.ts): "preserves the original recheck when a save requests an early refresh"
+- [automaticHold.integration.test.ts](tests/automaticHold.integration.test.ts): "applies a deferred pin when the cap rises during the hold"
 - [recoveryRules.test.ts](src/rotation/domain/recoveryRules.test.ts): "rejects a known result or an overlapping submission for identical content"
 - [rotateLivePost.faults.test.ts](src/rotation/application/publication/rotateLivePost.faults.test.ts): "is finished by the retry when $failing fails"
 - [ending.faults.test.ts](src/rotation/application/publication/ending.faults.test.ts): "distinguishes the recorded final note again, adding no second one, after a failure"
