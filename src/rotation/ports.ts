@@ -33,6 +33,10 @@ export interface ManagedPost extends RedditIdentity {
     readonly lock: () => Promise<void>;
 }
 
+export interface PostReader<Fields extends keyof ManagedPost> {
+    readonly get: (postId: string) => Promise<Pick<ManagedPost, Fields>>;
+}
+
 /** The subreddit's posts, as rotation reads and publishes them. */
 export interface Posts {
     readonly get: (postId: string) => Promise<ManagedPost>;

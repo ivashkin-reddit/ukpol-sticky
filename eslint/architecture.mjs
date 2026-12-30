@@ -3,6 +3,7 @@ import { defineConfig } from "eslint/config";
 import { createConfig } from "eslint-plugin-boundaries/config";
 import { inboundElements, inboundPolicies, UI } from "./inbound.mjs";
 import { CAPABILITY, DEPENDENCIES, WORKFLOWS, layerLayout } from "./layers.mjs";
+import { readBoundaries } from "./readBoundaries.mjs";
 
 // Architecture, as AGENTS.md ("Architecture") describes it, enforced by eslint-plugin-boundaries: every file under
 // src and tests belongs to an element, and an import between elements is an error unless a policy below allows it.
@@ -204,6 +205,7 @@ const UI_STORAGE_RESTRICTION = {
     message: "Use the owning capability's public read or command. Storage and Reddit clients stay behind its ports.",
 };
 
+const readerRules = [CHANGE_PATH_RESTRICTION, SHOWN_TEXT_RESTRICTION];
 export const architecture = defineConfig(
     {
         rules: {
@@ -247,8 +249,19 @@ export const architecture = defineConfig(
         },
     },
     {
-        ...layerLayout,
+        files: ["src/*/views.ts"],
+        rules: {
+            "no-restricted-syntax": ["error", ...readerRules, ...readBoundaries.views],
+        },
     },
+    {
+        files: ["src/rotation/application/status/*.ts"],
+        ignores: ["**/*.test.ts"],
+        rules: {
+            "no-restricted-syntax": ["error", ...readerRules, ...readBoundaries.status],
+        },
+    },
+    layerLayout,
     {
         files: ARCHITECTURE_FILES,
         // eslint-plugin-boundaries resolves imports through eslint-module-utils, which reads this legacy setting.

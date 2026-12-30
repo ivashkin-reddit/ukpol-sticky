@@ -1,4 +1,5 @@
 import type { ListProblem, ThreadField } from "../../../configuration/views.js";
+
 type ConfigProblem = Extract<ListProblem, { kind: "config" }>["problem"];
 /** The form field a config problem belongs beside; undefined for one that belongs at the top of the form. */
 function configProblemField(problem: ConfigProblem): ThreadField | undefined {

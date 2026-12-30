@@ -1,19 +1,21 @@
 import type { Highlight } from "../../../highlights/index.js";
 import { findMissedChecks } from "../../domain/refreshRules.js";
-import type { Ending, Handover, PendingRefresh, RefreshStatus, RotationPorts } from "../../ports.js";
+import type { Ending, Handover, PendingRefresh, PostReader, RefreshStatus, RotationPorts } from "../../ports.js";
 
-export type StatusPorts = Pick<
-    RotationPorts,
-    | "journal"
-    | "now"
-    | "appliedThreadConfigs"
-    | "highlights"
-    | "livePosts"
-    | "posts"
-    | "refreshCheckRuns"
-    | "refreshJobs"
-    | "refreshStatus"
->;
+export interface StatusPorts {
+    readonly now: RotationPorts["now"];
+    readonly refreshJobs: Pick<RotationPorts["refreshJobs"], "pending" | "hasHourlyCheck">;
+    readonly livePosts: Pick<
+        RotationPorts["livePosts"],
+        "all" | "handovers" | "endings" | "getCommentCap" | "getOwnText"
+    >;
+    readonly refreshStatus: Pick<RotationPorts["refreshStatus"], "read">;
+    readonly refreshCheckRuns: Pick<RotationPorts["refreshCheckRuns"], "list" | "lastCompleted">;
+    readonly appliedThreadConfigs: Pick<RotationPorts["appliedThreadConfigs"], "matches">;
+    readonly highlights: Pick<RotationPorts["highlights"], "list">;
+    readonly journal: Pick<RotationPorts["journal"], "read" | "window">;
+    readonly posts: PostReader<"id" | "title" | "numberOfComments" | "createdAt">;
+}
 
 /** What the hourly refresh check's record of its runs holds. */
 export interface CheckRunsRecord {

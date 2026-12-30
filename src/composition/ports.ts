@@ -119,6 +119,7 @@ function threadRefreshesOver(rotation: RotationPorts): ThreadRefreshes {
 function configurationPortsOver(context: ManagementContext, threadRefreshes: ThreadRefreshes): ConfigurationPorts {
     return {
         ...configReadPorts(context),
+        now: (): Date => new Date(),
         backupFailureAlert: redisAlertLatch(context.redis, BACKUP_FAILURE_ALERT_KEY),
         backupPage: wikiBackupPage(context),
         backupState: redisBackupState(context.redis),
@@ -170,11 +171,15 @@ export function configurationPorts(
     return configurationPortsOver(context, threadRefreshesOver(rotation));
 }
 
-export function managedLookup(context: HighlightsContext): Pick<RotationPorts, "livePosts" | "threadConfigs"> {
+export function managedLookup(context: HighlightsContext): Readonly<{
+    livePosts: Pick<RotationPorts["livePosts"], "all">;
+    threadConfigs: RotationPorts["threadConfigs"];
+}> {
+    const live = redisLivePosts(context.redis);
+    const store = redisConfigStore(context.redis);
     return {
-        livePosts: redisLivePosts(context.redis),
-        threadConfigs: async (): ReturnType<typeof getThreadConfigs> =>
-            await getThreadConfigs(configReadPorts(context)),
+        livePosts: { all: live.all },
+        threadConfigs: async (): Promise<readonly ThreadConfig[]> => (await store.readConfigs()) ?? [],
     };
 }
 

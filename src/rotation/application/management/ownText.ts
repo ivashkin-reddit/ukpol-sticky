@@ -36,15 +36,20 @@ export type OwnTextOutcome =
     | Readonly<{ kind: "unchanged" }>;
 
 /** Keep the Reddit post beside the view so a save edits the very post it checked under the lock. */
-interface EditablePost {
-    readonly post: ManagedPost;
+type PostText = Pick<ManagedPost, "id" | "title" | "body" | "numberOfComments">;
+interface TextReader<Post extends PostText> {
+    readonly livePosts: Pick<RotationPorts["livePosts"], "get" | "getOwnText">;
+    readonly posts: Readonly<{ get: (postId: string) => Promise<Post> }>;
+}
+interface EditablePost<Post extends PostText = ManagedPost> {
+    readonly post: Post;
     readonly view: LivePostView;
 }
 
-async function readEditablePost(
+async function readEditablePost<Post extends PostText>(
     configName: string,
-    ports: Pick<RotationPorts, "livePosts" | "posts">,
-): Promise<EditablePost | undefined> {
+    ports: TextReader<Post>,
+): Promise<EditablePost<Post> | undefined> {
     const postId = await ports.livePosts.get(configName);
     if (postId === undefined) {
         return undefined;
@@ -62,10 +67,7 @@ async function readEditablePost(
 }
 
 /** The thread config's live post, read from Reddit, with its own text; undefined when it has none. */
-export async function readLivePost(
-    configName: string,
-    ports: Pick<RotationPorts, "livePosts" | "posts">,
-): Promise<LivePostView | undefined> {
+export async function readLivePost(configName: string, ports: TextReader<PostText>): Promise<LivePostView | undefined> {
     return (await readEditablePost(configName, ports))?.view;
 }
 

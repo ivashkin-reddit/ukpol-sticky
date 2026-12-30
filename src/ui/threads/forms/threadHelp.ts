@@ -1,12 +1,12 @@
 import { uniq } from "lodash";
 import type { Change, FieldChange } from "../../../changes/views.js";
-import { problemField } from "./problemField.js";
 import { describeListProblem } from "../../../configuration/views.js";
 import type { ListProblem } from "../../../configuration/views.js";
 import { formatUtc } from "../../shared/displayText.js";
 import type { FieldHelp } from "../../shared/selectFields.js";
 import { THREAD_FIELDS } from "../fields/threadFields.js";
 import type { ProblemPlaces } from "../fields/threadFields.js";
+import { problemField } from "./problemField.js";
 
 // What a threads form shown again says beside its fields: each problem that refused the change, and each field another
 // moderator changed since the form was opened. What belongs beside no field the form shows joins its notice.

@@ -2,6 +2,7 @@ import { redis } from "@devvit/web/server";
 import { T3 as asPostId } from "@devvit/web/shared";
 import { describe, expect, vi } from "vitest";
 import { rotationPorts } from "../src/composition/ports.js";
+import { statusReads, previewReads, textReads, linkReads } from "../src/composition/queries.js";
 import type { ThreadConfig } from "../src/configuration/index.js";
 import { refreshThreadConfig } from "../src/rotation/index.js";
 import { submitPostAt } from "./support/devvitHarness.js";
@@ -48,6 +49,53 @@ async function highlightIds(): Promise<readonly string[]> {
 }
 
 describe("highlights on the harness", (): void => {
+    devvitIt(
+        "refuses Pin without sending an alert when ownership is unreadable",
+        TEST_OPTIONS,
+        async (): Promise<void> => {
+            expect.assertions(4);
+
+            const { world, postId } = await worldWithPost("Post");
+            await redis.set("Configuration", "{}");
+            silenceConsole("error");
+            const menu = await world.deliver("/internal/menu/pin", { location: "post", targetId: postId });
+
+            expect(menu.body).toStrictEqual({
+                showToast:
+                    "Could not check which thread manages this post. Check Sticky Manager status before pinning.",
+            });
+            expect(world.createModInboxConversation).not.toHaveBeenCalled();
+            await expect(redis.get("UnreadableConfigAlertSent")).resolves.toBeUndefined();
+            await expect(highlightIds()).resolves.toStrictEqual([]);
+        },
+    );
+    devvitIt("returns only post facts to each reader", TEST_OPTIONS, async (): Promise<void> => {
+        expect.assertions(5);
+
+        const { world, postId } = await worldWithPost("Post");
+        const ports = rotationPorts(world.context);
+        const snapshot = statusReads(ports);
+
+        expect(Object.keys(snapshot.refreshJobs)).toStrictEqual(["pending", "hasHourlyCheck"]);
+        expect(Object.keys(await snapshot.posts.get(postId))).toStrictEqual([
+            "id",
+            "title",
+            "numberOfComments",
+            "createdAt",
+        ]);
+        expect(Object.keys(await previewReads(ports).posts.get(postId))).toStrictEqual([
+            "id",
+            "createdAt",
+            "numberOfComments",
+        ]);
+        expect(Object.keys(await textReads(ports).posts.get(postId))).toStrictEqual([
+            "id",
+            "title",
+            "body",
+            "numberOfComments",
+        ]);
+        expect(Object.keys(await linkReads(ports).posts.get(postId))).toStrictEqual(["id", "permalink"]);
+    });
     devvitIt(
         "status identifies a managed pin after rotation and treats a lookalike post as unknown",
         TEST_OPTIONS,

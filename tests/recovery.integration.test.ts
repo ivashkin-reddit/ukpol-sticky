@@ -9,6 +9,7 @@ import { harnessRevisionId } from "./support/harnessWiki.js";
 import { createHarnessWorld } from "./support/harnessWorld.js";
 import type { HarnessWorld } from "./support/harnessWorld.js";
 import { silenceConsole } from "./support/silenceConsole.js";
+import { seedThreadConfigs } from "./support/storedThreadConfigs.js";
 
 const TEST_OPTIONS = { timeout: 5000 };
 const BACKUP = "stickymgr/backup";
@@ -105,13 +106,17 @@ describe("reinstall recovery", (): void => {
         "never accepts restart directly from the first preview or after a change of revision",
         TEST_OPTIONS,
         async (): Promise<void> => {
-            expect.assertions(2);
+            expect.assertions(5);
 
             const world = createHarnessWorld(undefined);
             const preview = await open(world);
             await onImportSummaryForm(decision(preview, "confirmRestart"), bindThreads(world.context));
 
             await expect(readStoredThreadConfigs(world.context)).resolves.toStrictEqual([]);
+
+            await expect(readChanges(world.context, "replace")).resolves.toHaveLength(0);
+            await expect(refreshJobsFor("weekly")).resolves.toHaveLength(0);
+            expect(world.submitPost).not.toHaveBeenCalled();
 
             const review = await onImportSummaryForm(decision(preview, "reviewRestart"), bindThreads(world.context));
             world.wiki.write(BACKUP, `${YAML}\n# changed`, AUTHOR);
@@ -120,6 +125,19 @@ describe("reinstall recovery", (): void => {
             await expect(readStoredThreadConfigs(world.context)).resolves.toStrictEqual([]);
         },
     );
+    devvitIt("respects an empty list saved after recovery began", TEST_OPTIONS, async (): Promise<void> => {
+        expect.assertions(4);
+
+        const world = createHarnessWorld(undefined);
+        const preview = await open(world);
+        await seedThreadConfigs([]);
+        await onImportSummaryForm(decision(preview, "restorePaused"), bindThreads(world.context));
+
+        await expect(readStoredThreadConfigs(world.context)).resolves.toStrictEqual([]);
+        await expect(readChanges(world.context, "replace")).resolves.toHaveLength(0);
+        await expect(refreshJobsFor("weekly")).resolves.toHaveLength(0);
+        expect(world.submitPost).not.toHaveBeenCalled();
+    });
     devvitIt(
         "only starts fresh after acknowledging the existing revision and keeps wiki history",
         TEST_OPTIONS,

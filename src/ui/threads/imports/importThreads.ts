@@ -1,9 +1,15 @@
 import type { UiResponse } from "@devvit/web/shared";
-import type { Moderator } from "../../../access/views.js";
 import { describeTextProblem, MAX_PASTE_LENGTH } from "../../../configuration/views.js";
-import type { ChangeOutcome, ImportSource, ImportSummary } from "../../../configuration/views.js";
+import type { ImportResult, ReviewSource, ImportSummary } from "../../../configuration/views.js";
 import { FORM_UNREADABLE_NOTICE } from "../../shared/displayText.js";
-import { NEXT, REVISION_PREFIX, SOURCE_PASTE, THREAD_FIELDS, THREAD_FORM_NAMES } from "../fields/threadFields.js";
+import {
+    NEXT,
+    START_FRESH,
+    REVISION_PREFIX,
+    SOURCE_PASTE,
+    THREAD_FIELDS,
+    THREAD_FORM_NAMES,
+} from "../fields/threadFields.js";
 import { BUSY_TOAST, NOT_OFFERED_NOTICE, tooLongHelp } from "../fields/threadText.js";
 import { readSummaryToken } from "../fields/threadTokens.js";
 import type { SummaryToken } from "../fields/threadTokens.js";
@@ -22,7 +28,7 @@ import {
 } from "./importText.js";
 import { showImport } from "./importView.js";
 import type { ImportValues } from "./importView.js";
-import { recover } from "./recovery.js";
+import { blocked, chooseSource, presentRecovery, reviewStep, STALE } from "./recovery.js";
 
 // The import forms' submissions: the import form answers with a summary of what replacing every thread config would
 // do; the summary's "Replace all thread configs" replaces them through the change path, as one change, but only when
@@ -41,12 +47,15 @@ export type ImportSummaryFormEvent = Readonly<{
 /** An import as submitted: the form's values, the source they name, and a notice to show with its summary. */
 interface ImportSubmission {
     readonly values: ImportValues;
-    readonly source: ImportSource;
+    readonly source: ReviewSource;
     readonly notice: string | undefined;
 }
 
 /** The source a form chose: the pasted text, or a backup revision by its ID; undefined for a choice no form offers. */
-function readSource(values: ImportValues): ImportSource | undefined {
+function readSource(values: ImportValues): ReviewSource | undefined {
+    if (values.source === START_FRESH) {
+        return { kind: "fresh" };
+    }
     if (values.source === SOURCE_PASTE) {
         return { kind: "paste", text: values.text };
     }
@@ -93,55 +102,69 @@ async function showDescribed(
     }
 }
 
-/** Summarises the submitted source; a source no form offers, or no text pasted, shows the import form again. */
-async function summariseSubmitted(values: ImportValues, context: ThreadsContext): Promise<UiResponse> {
-    const source = readSource(values);
-    if (source === undefined) {
-        return await showImport({ values, help: {}, notice: NOT_OFFERED_NOTICE }, context);
+interface Submission {
+    readonly moderator: string;
+    readonly values: ImportValues;
+    readonly next?: string | undefined;
+    readonly token?: SummaryToken;
+}
+
+function changeNotice(review: Extract<ImportResult, { kind: "ordinary" }>, submission: Submission): string | undefined {
+    if (review.changed === undefined) {
+        return undefined;
     }
-
-    if (source.kind === "paste" && values.text === "") {
-        return await showImport(
-            { values, help: { [THREAD_FIELDS.yaml]: PASTE_REQUIRED_HELP }, notice: undefined },
-            context,
-        );
+    const text = review.changed === "text";
+    if (submission.next === NEXT.replace) {
+        const warning = text
+            ? "import summary no longer matches its pasted text"
+            : "import met a change to the thread configs since its summary";
+        console.warn(`u/${submission.moderator}'s ${warning}; showed a fresh one.`);
     }
-
-    const described = await context.describeImport(source);
-    return await showDescribed(described, { values, source, notice: undefined }, context);
+    return text ? TEXT_CHANGED_NOTICE : LIST_CHANGED_NOTICE;
 }
 
-/** The import form's submission: a summary of what importing would do, before anything does. */
-export async function onImportForm(event: ImportFormEvent, context: ThreadsContext): Promise<UiResponse> {
-    const access = await authorise(context, "an import summary");
-    return access.kind === "refused"
-        ? access.response
-        : ((await recover(
-              { source: event.source ?? SOURCE_PASTE, yaml: event.yaml, moderator: access.moderator.username },
-              context,
-          )) ?? (await summariseSubmitted({ source: event.source ?? SOURCE_PASTE, text: event.yaml ?? "" }, context)));
-}
-
-/** An import confirmed: the summary as the form carried it, and the summary of the same source now. */
-interface Confirmed {
-    readonly moderator: Moderator;
-    readonly token: SummaryToken;
-    readonly submission: ImportSubmission;
-    readonly summary: SummarisedImport;
-}
-
-/** The summary again, after a replacement that was not made; the change path logged why. */
-async function describeAgain(
-    confirmed: Confirmed,
-    notice: string | undefined,
+async function present(
+    result: Exclude<ImportResult, { kind: "applied" }>,
+    submission: ImportSubmission & Submission,
     context: ThreadsContext,
 ): Promise<UiResponse> {
-    const submission = { ...confirmed.submission, notice };
-    const described = await context.describeImport(submission.source);
-    return await showDescribed(described, submission, context);
+    const { values } = submission;
+    switch (result.kind) {
+        case "blocked":
+            return blocked(result.state) ?? { showToast: STALE };
+        case "stale":
+            return { showToast: STALE };
+        case "invalid": {
+            if (result.head === undefined) {
+                return await showDescribed(result.summary, submission, context);
+            }
+            const notice =
+                result.summary.kind === "unreadableText"
+                    ? describeTextProblem(result.summary.problem)
+                    : "Choose an available backup or paste valid YAML.";
+            return await chooseSource(result.head, context, notice);
+        }
+        case "recovery":
+            return presentRecovery(result, values.source, values.text);
+        case "ordinary":
+            return showSummary(result.summary, {
+                ...submission,
+                notice: changeNotice(result, submission) ?? submission.notice,
+            });
+    }
 }
 
-async function answer(outcome: ChangeOutcome, confirmed: Confirmed, context: ThreadsContext): Promise<UiResponse> {
+async function answer(
+    result: Extract<ImportResult, { kind: "applied" }>,
+    submission: ImportSubmission & Submission,
+    context: ThreadsContext,
+): Promise<UiResponse> {
+    const { outcome } = result;
+    if (result.recovery) {
+        return {
+            showToast: outcome.kind === "saved" ? "Saved the reviewed settings. Check Sticky Manager status." : STALE,
+        };
+    }
     switch (outcome.kind) {
         case "saved":
             return { showToast: outcome.entry.kind === "replace" ? importedToast(outcome.entry) : NOTHING_IMPORTED };
@@ -151,113 +174,76 @@ async function answer(outcome: ChangeOutcome, confirmed: Confirmed, context: Thr
         case "busy":
             return { showToast: BUSY_TOAST };
         case "stale":
-            console.warn(
-                `u/${confirmed.moderator.username}'s import met a change to the thread configs since its summary; showed a fresh one.`,
-            );
-            return await describeAgain(confirmed, LIST_CHANGED_NOTICE, context);
         case "conflict":
         case "refused":
-        case "unreadable":
+        case "unreadable": {
             console.warn(
-                `u/${confirmed.moderator.username}'s import was not made (${outcome.kind}); showed the summary again.`,
+                `u/${submission.moderator}'s import was not made (${outcome.kind}); showed the summary again.`,
             );
-            return await describeAgain(confirmed, undefined, context);
+            const notice = outcome.kind === "stale" ? LIST_CHANGED_NOTICE : undefined;
+            return await present(await context.reviewImport(submission.source), { ...submission, notice }, context);
+        }
     }
 }
 
-async function replaceAll(confirmed: Confirmed, context: ThreadsContext): Promise<UiResponse> {
-    const { source } = confirmed.submission;
-    const outcome = await context.changeThreadConfigs({
-        change: {
-            kind: "replace",
-            configs: confirmed.summary.configs,
-            source: "import",
-            revisionId: source.kind === "revision" ? source.revisionId : undefined,
-        },
-        expected: { kind: "list", fingerprint: confirmed.token.listFingerprint },
-        moderator: confirmed.moderator.username,
-        dropOwnText: false,
-    });
-    return await answer(outcome, confirmed, context);
-}
-
-/** What stopped a summary holding: the notice the fresh summary shows, and the warning a refused Replace all logs. */
-interface SummaryChanged {
-    readonly next: string | undefined;
-    readonly notice: string;
-    readonly warning: string;
-}
-
-/** The summary as it stands now, after the one the moderator saw stopped holding; a refused Replace all is warned. */
-function showChanged(confirmed: Confirmed, changed: SummaryChanged): UiResponse {
-    if (changed.next === NEXT.replace) {
-        console.warn(`u/${confirmed.moderator.username}'s ${changed.warning}; showed a fresh one.`);
-    }
-
-    return showSummary(confirmed.summary, { ...confirmed.submission, notice: changed.notice });
-}
-
-/**
- * Replaces every thread config when the moderator chose to and the summary still holds: the text and the stored list
- * as summarised, and nothing that would refuse it. Otherwise the summary as it stands now.
- */
-async function confirm(confirmed: Confirmed, next: string | undefined, context: ThreadsContext): Promise<UiResponse> {
-    const { token, summary, submission } = confirmed;
-    if (submission.source.kind === "paste" && summary.textFingerprint !== token.textFingerprint) {
-        const warning = "import summary no longer matches its pasted text";
-        return showChanged(confirmed, { next, notice: TEXT_CHANGED_NOTICE, warning });
-    }
-
-    if (summary.listFingerprint !== token.listFingerprint) {
-        const warning = "import met a change to the thread configs since its summary";
-        return showChanged(confirmed, { next, notice: LIST_CHANGED_NOTICE, warning });
-    }
-
-    return next === NEXT.replace && summary.problems.length === 0
-        ? await replaceAll(confirmed, context)
-        : showSummary(summary, submission);
-}
-
-async function confirmSubmitted(
-    request: Readonly<{ moderator: Moderator; token: SummaryToken; event: ImportSummaryFormEvent }>,
-    context: ThreadsContext,
-): Promise<UiResponse> {
-    const values = { source: request.token.source, text: request.event.yaml ?? "" };
+async function submit(input: Submission, context: ThreadsContext): Promise<UiResponse> {
+    const { values, token, moderator, next } = input;
     const source = readSource(values);
     if (source === undefined) {
-        return await showImport(noticed(NOT_OFFERED_NOTICE), context);
+        return await showImport({ values, help: {}, notice: NOT_OFFERED_NOTICE }, context);
     }
-
-    const submission = { values, source, notice: undefined };
-    const summary = await context.describeImport(source);
-    return summary.kind === "summary"
-        ? await confirm({ ...request, submission, summary }, request.event.next, context)
-        : await showDescribed(summary, submission, context);
+    if (source.kind === "paste" && values.text === "" && token === undefined) {
+        return await showImport(
+            { values, help: { [THREAD_FIELDS.yaml]: PASTE_REQUIRED_HELP }, notice: undefined },
+            context,
+        );
+    }
+    const result =
+        token === undefined
+            ? await context.reviewImport(source)
+            : await context.confirmImport({
+                  source,
+                  moderator,
+                  next,
+                  token: { ...token, step: reviewStep(token.source).step },
+              });
+    const submission = { ...input, source, notice: undefined };
+    return result.kind === "applied"
+        ? await answer(result, submission, context)
+        : await present(result, submission, context);
 }
 
-/** The import summary form's submission. The summary it carries is read from the form as untrusted and checked again. */
+export async function onImportForm(event: ImportFormEvent, context: ThreadsContext): Promise<UiResponse> {
+    const access = await authorise(context, "an import summary");
+    if (access.kind === "refused") {
+        return access.response;
+    }
+    return await submit(
+        {
+            moderator: access.moderator.username,
+            values: { source: event.source ?? SOURCE_PASTE, text: event.yaml ?? "" },
+        },
+        context,
+    );
+}
+
 export async function onImportSummaryForm(event: ImportSummaryFormEvent, context: ThreadsContext): Promise<UiResponse> {
     const access = await authorise(context, "an import");
     if (access.kind === "refused") {
         return access.response;
     }
-
     const token = readSummaryToken(event.summaryOf);
     if (token === undefined) {
         console.warn(`u/${access.moderator.username} submitted an import summary that names no summary.`);
         return await showImport(noticed(FORM_UNREADABLE_NOTICE), context);
     }
-
-    return (
-        (await recover(
-            {
-                source: token.source,
-                yaml: event.yaml,
-                moderator: access.moderator.username,
-                submitted: event.summaryOf ?? "",
-                next: event.next,
-            },
-            context,
-        )) ?? (await confirmSubmitted({ moderator: access.moderator, token, event }, context))
+    return await submit(
+        {
+            moderator: access.moderator.username,
+            values: { source: reviewStep(token.source).source, text: event.yaml ?? "" },
+            token,
+            next: event.next,
+        },
+        context,
     );
 }

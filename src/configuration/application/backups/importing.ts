@@ -38,7 +38,7 @@ export type ImportSummary =
     | Readonly<{ kind: "unknownRevision" }>
     | Readonly<{ kind: "unreadableText"; problem: ConfigPageProblem }>;
 
-export type ImportPorts = Pick<ConfigurationPorts, "backupPage" | "threadConfigStore">;
+export type ImportPorts = Pick<ConfigurationPorts, "backupPage" | "threadConfigStore" | "now">;
 
 type ImportContent = Readonly<{ text: string; revisionReason?: string }>;
 
@@ -69,7 +69,7 @@ async function summarise(
     const plan = planChange(
         current,
         { kind: "replace", configs, source: "import", revisionId: undefined },
-        { at: new Date(), moderator: undefined },
+        { at: ports.now(), moderator: undefined },
     );
     // Compared as the change would store them, so a thread written another way that means the same is no change.
     const [before, after] = [current.map(withoutUnset), configs.map(withoutUnset)];

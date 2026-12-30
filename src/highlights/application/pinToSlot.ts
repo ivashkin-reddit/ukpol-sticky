@@ -41,7 +41,7 @@ function postIds(highlights: readonly Highlight[]): string[] {
 }
 
 /** A post's ID and kept title; its ID stands in for a title Reddit cannot give, as for a deleted post. */
-async function readRef(postId: string, highlights: Highlights): Promise<PostRef> {
+async function readRef(postId: string, highlights: Pick<Highlights, "readPost">): Promise<PostRef> {
     const post = await highlights.readPost(postId);
     return { id: postId, title: keptTitle(post?.title ?? postId) };
 }
@@ -135,13 +135,16 @@ export async function pinToSlot(request: PinRequest, ports: HighlightsPorts): Pr
 /** A menu opened without a post or outside this subreddit has no valid pin target. */
 export async function readPinTarget(
     postId: string | undefined,
-    { highlights }: Pick<HighlightsPorts, "highlights">,
+    { highlights }: Readonly<{ highlights: Pick<Highlights, "readPost"> }>,
 ): Promise<PostRef | undefined> {
     return postId === undefined ? undefined : await highlights.readPost(postId);
 }
 
 /** The highlights with titles and labels, and the post pinning `postId` would unpin, for the pin form. */
-export async function describeHighlights(postId: string, highlights: Highlights): Promise<HighlightsView> {
+export async function describeHighlights(
+    postId: string,
+    highlights: Pick<Highlights, "readPost" | "list">,
+): Promise<HighlightsView> {
     const list = await highlights.list();
     const entries = await Promise.all(
         list.map(async (entry: Highlight): Promise<HighlightEntry> => ({

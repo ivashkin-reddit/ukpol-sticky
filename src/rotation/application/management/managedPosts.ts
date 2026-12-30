@@ -77,7 +77,10 @@ export interface ManagingThread {
 /** The thread config, running or paused, whose live post `postId` is; undefined for any other post. */
 export async function findManagingThread(
     postId: string,
-    ports: Pick<RotationPorts, "livePosts" | "threadConfigs">,
+    ports: Readonly<{
+        livePosts: Pick<RotationPorts["livePosts"], "all">;
+        threadConfigs: RotationPorts["threadConfigs"];
+    }>,
 ): Promise<ManagingThread | undefined> {
     const [livePosts, configs] = await Promise.all([ports.livePosts.all(), ports.threadConfigs()]);
     const config = configs.find(

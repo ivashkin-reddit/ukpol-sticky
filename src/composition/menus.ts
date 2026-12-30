@@ -7,7 +7,8 @@ import {
     getThreadConfigsStatus,
     inspectRecovery,
     listBackupRevisions,
-    describeImport,
+    reviewImport,
+    confirmImport,
 } from "../configuration/index.js";
 import { describeHighlights, pinToSlot, readPinTarget } from "../highlights/index.js";
 import { takesPlainDelete, pauseRunning, saveOrReview } from "../moderation/index.js";
@@ -36,7 +37,15 @@ import {
     managedLookup,
     changesPorts,
 } from "./ports.js";
-
+import {
+    managementReads,
+    configReads,
+    previewReads,
+    linkReads,
+    statusReads,
+    textReads,
+    recoveryReads,
+} from "./queries.js";
 // Bind the last argument once per request. Only the remaining inputs are visible to the menu.
 type Operation<F> = F extends (...args: infer A) => infer R
     ? A extends [...infer Inputs, unknown]
@@ -82,10 +91,10 @@ export function bindStatus(context: DevvitContext): StatusContext {
         subredditName: context.subredditName,
 
         identifyCaller: access.identifyCaller,
-        readLatestChanges: bind(readLatestChanges, changesPorts(context)),
-        getThreadConfigsStatus: bind(getThreadConfigsStatus, configuration),
-        getThreadStatuses: bind(getThreadStatuses, rotation),
-        findLivePostLink: bind(findLivePostLink, rotation),
+        readLatestChanges: bind(readLatestChanges, { all: changesPorts(context).all }),
+        getThreadConfigsStatus: bind(getThreadConfigsStatus, configReads(configuration)),
+        getThreadStatuses: bind(getThreadStatuses, statusReads(rotation)),
+        findLivePostLink: bind(findLivePostLink, linkReads(rotation)),
     };
 }
 export interface PinContext {
@@ -106,9 +115,12 @@ export function bindPin(context: HighlightsContext & ModeratorsContext): PinCont
         subredditName: context.subredditName,
 
         authoriseManager: bind(authoriseManager, access),
-        describeHighlights: bind(describeHighlights, highlights.highlights),
+        describeHighlights: bind(describeHighlights, {
+            readPost: highlights.highlights.readPost,
+            list: highlights.highlights.list,
+        }),
         pinToSlot: bind(pinToSlot, highlights),
-        readPinTarget: bind(readPinTarget, highlights),
+        readPinTarget: bind(readPinTarget, { highlights: { readPost: highlights.highlights.readPost } }),
         findManagingThread: bind(findManagingThread, managed),
     };
 }
@@ -121,7 +133,8 @@ export interface ThreadsContext {
     readonly changeThreadConfigs: Operation<typeof changeThreadConfigs>;
     readonly inspectRecovery: Operation<typeof inspectRecovery>;
     readonly listBackupRevisions: Operation<typeof listBackupRevisions>;
-    readonly describeImport: Operation<typeof describeImport>;
+    readonly reviewImport: Operation<typeof reviewImport>;
+    readonly confirmImport: Operation<typeof confirmImport>;
     readonly readLivePost: Operation<typeof readLivePost>;
     readonly heldUntil: Operation<typeof heldUntil>;
     readonly setOwnText: Operation<typeof setOwnText>;
@@ -143,29 +156,30 @@ export function bindThreads(context: DevvitContext): ThreadsContext {
         appSlug: context.appSlug,
         subredditId: context.subredditId,
         now: (): Date => new Date(),
-        read: bind(readForManagement, configuration),
+        read: bind(readForManagement, managementReads(configuration)),
         save: bind(changeThreadConfigs, configuration),
-        preview: bind(preview, rotation),
-        live: bind(readLivePost, rotation),
-        active: bind(threadsInProgress, rotation),
+        preview: bind(preview, previewReads(rotation)),
+        live: bind(readLivePost, textReads(rotation)),
+        active: bind(threadsInProgress, recoveryReads(rotation)),
     };
     return {
         subredditName: context.subredditName,
         appSlug: context.appSlug,
         subredditId: context.subredditId,
         authoriseManager: bind(authoriseManager, access),
-        readForManagement: bind(readForManagement, configuration),
+        readForManagement: bind(readForManagement, managementReads(configuration)),
         changeThreadConfigs: bind(changeThreadConfigs, configuration),
         inspectRecovery: bind(inspectRecovery, configuration),
         listBackupRevisions: bind(listBackupRevisions, configuration),
-        describeImport: bind(describeImport, configuration),
-        readLivePost: bind(readLivePost, rotation),
-        heldUntil: bind(heldUntil, rotation),
+        reviewImport: bind(reviewImport, configuration),
+        confirmImport: bind(confirmImport, configuration),
+        readLivePost: bind(readLivePost, textReads(rotation)),
+        heldUntil: bind(heldUntil, { journal: { window: rotation.journal.window }, now: rotation.now }),
         setOwnText: bind(setOwnText, rotation),
         rotateThreadNow: bind(rotateThreadNow, rotation),
         endThreadNow: bind(endThreadNow, rotation),
         endThenDelete: bind(endThenDelete, rotation),
-        pendingReviews: bind(pendingReviews, rotation),
+        pendingReviews: bind(pendingReviews, { journal: { all: rotation.journal.all } }),
         reconcileWrite: bind(reconcileWrite, rotation),
         takesPlainDelete: bind(takesPlainDelete, moderation),
         pauseRunning: bind(pauseRunning, moderation),

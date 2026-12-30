@@ -6,16 +6,16 @@ import type { ListProblem } from "../../domain/listProblems.js";
 import type { ChangePlan, ThreadChange } from "../../domain/threadChange.js";
 import type { ThreadConfig } from "../../domain/threadConfig.js";
 import type { ConfigurationPorts, ListTransaction, StoredList } from "../../ports.js";
-import { describeSaved } from "./describeConfigSave.js";
 import { planChange } from "../evaluate.js";
 import { afterCommit } from "./afterCommit.js";
 import type { FollowUpPorts } from "./afterCommit.js";
+import { describeSaved } from "./describeConfigSave.js";
 
 // Every change to the stored thread configs goes through here: a form's save, an import, a restore and the config
 // page's last revision. One transaction writes the list and its change history entry; what follows (refreshes, the
 // backup page's write, the over-ten alert) is logged if it fails and caught up by the hourly check.
 
-export type ChangePathPorts = FollowUpPorts & Pick<ConfigurationPorts, "changeHistory" | "threadConfigStore">;
+export type ChangePathPorts = FollowUpPorts & Pick<ConfigurationPorts, "now" | "changeHistory" | "threadConfigStore">;
 
 const MAX_ATTEMPTS = 3;
 /** Who the logs name for a change no moderator made. */
@@ -54,9 +54,9 @@ function configsOf(list: StoredList): readonly ThreadConfig[] {
     return list.kind === "readable" ? list.configs : [];
 }
 
-function planFor(request: ChangeRequest, configs: readonly ThreadConfig[]): ChangePlan {
+function planFor(request: ChangeRequest, configs: readonly ThreadConfig[], at: Date): ChangePlan {
     return planChange(configs, request.change, {
-        at: new Date(),
+        at,
         moderator: request.moderator,
         initialiseEmpty:
             request.expected.kind === "absent" &&
@@ -86,7 +86,8 @@ async function checkThreadExpectation(
     }
 
     const repeated =
-        (current === undefined && request.change.kind === "delete") || planFor(request, configs).kind === "unchanged";
+        (current === undefined && request.change.kind === "delete") ||
+        planFor(request, configs, ports.now()).kind === "unchanged";
     if (repeated) {
         return { kind: "repeated" };
     }
@@ -140,7 +141,7 @@ async function decide(request: ChangeRequest, transaction: ListTransaction, port
         return mismatch;
     }
 
-    const plan = planFor(request, configsOf(transaction.list));
+    const plan = planFor(request, configsOf(transaction.list), ports.now());
     if (plan.kind === "planned") {
         return await protectedPlan(plan, configsOf(transaction.list), ports);
     }

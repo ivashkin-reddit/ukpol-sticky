@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import type { ListProblem } from "../../../configuration/views.js";
 import { problemField } from "./problemField.js";
+
 const TEST_OPTIONS = { timeout: 1000 };
+
 describe(problemField, (): void => {
     it.for<readonly [ListProblem, ReturnType<typeof problemField>]>([
         [{ kind: "config", problem: { kind: "incompleteSchedule", configName: "a" } }, "postTime"],

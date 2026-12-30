@@ -1,13 +1,7 @@
 import type { UiResponse } from "@devvit/web/shared";
-import {
-    describeListProblem,
-    describeTextProblem,
-    fingerprint,
-    lifecycleOf,
-    planChange,
-} from "../../../configuration/views.js";
-import type { ImportSource, RecoveryState, ThreadConfig } from "../../../configuration/views.js";
-import { REVISION_PREFIX, SOURCE_PASTE, START_FRESH, THREAD_FORM_NAMES } from "../fields/threadFields.js";
+import { describeListProblem } from "../../../configuration/views.js";
+import type { RecoveryState, RecoveryReview } from "../../../configuration/views.js";
+import { REVISION_PREFIX, THREAD_FORM_NAMES } from "../fields/threadFields.js";
 import { summaryToken } from "../fields/threadTokens.js";
 import type { ThreadsContext } from "../forms/threadAccess.js";
 import { layOutImport } from "./importForms.js";
@@ -17,9 +11,9 @@ type Review = Extract<RecoveryState, Readonly<{ kind: "review" }>>;
 
 const REVIEW = "review/";
 const RESTART = "restart/";
-const STALE = "The backup or thread settings changed. Reopen Sticky Manager threads for a fresh review.";
+export const STALE = "The backup or thread settings changed. Reopen Sticky Manager threads for a fresh review.";
 
-function blocked(state: RecoveryState): UiResponse | undefined {
+export function blocked(state: RecoveryState): UiResponse | undefined {
     switch (state.kind) {
         case "unavailable":
             return { showToast: "Could not check stickymgr/backup. Nothing changed. Reopen Threads to retry." };
@@ -35,7 +29,7 @@ function blocked(state: RecoveryState): UiResponse | undefined {
     }
 }
 
-async function chooseSource(state: Review, context: ThreadsContext, notice?: string): Promise<UiResponse> {
+export async function chooseSource(state: Review, context: ThreadsContext, notice?: string): Promise<UiResponse> {
     const revisions = await context.listBackupRevisions();
     const form = layOutImport({
         revisions,
@@ -54,158 +48,27 @@ export async function offerRecovery(context: ThreadsContext): Promise<UiResponse
     return state.kind === "review" ? await chooseSource(state, context) : blocked(state);
 }
 
-export interface RecoveryRequest {
-    readonly source: string;
-    readonly yaml: string | undefined;
-    readonly moderator: string;
-    readonly submitted?: string;
-    readonly next?: string | undefined;
-}
-
-function importSource(request: RecoveryRequest): ImportSource | undefined {
-    if (request.source === START_FRESH) {
-        return { kind: "paste", text: "# Start fresh" };
+export function reviewStep(source: string): Readonly<{ step: "review" | "restart" | "ordinary"; source: string }> {
+    if (source.startsWith(REVIEW)) {
+        return { step: "review", source: source.slice(REVIEW.length) };
     }
-    if (request.source === SOURCE_PASTE) {
-        return { kind: "paste", text: request.yaml ?? "" };
+    if (source.startsWith(RESTART)) {
+        return { step: "restart", source: source.slice(RESTART.length) };
     }
-    return request.source.startsWith(REVISION_PREFIX)
-        ? { kind: "revision", revisionId: request.source.slice(REVISION_PREFIX.length) }
-        : undefined;
+    return { step: "ordinary", source };
 }
 
-function problemsFor(configs: readonly ThreadConfig[]): readonly string[] {
-    const plan = planChange(
-        [],
-        { kind: "replace", configs, source: "import", revisionId: undefined },
-        { at: new Date(), moderator: undefined },
-    );
-    return plan.kind === "refused" ? plan.problems.map(describeListProblem) : [];
-}
-
-interface Preview {
-    readonly state: Review;
-    readonly request: RecoveryRequest;
-    readonly configs: readonly ThreadConfig[];
-    readonly textFingerprint: string;
-}
-
-function tokenFor(preview: Preview, step: string): string {
-    const { state, request, textFingerprint } = preview;
-    const source = step + request.source;
-    return summaryToken(state.listFingerprint, fingerprint([source, state.revisionId, textFingerprint]), source);
-}
-
-async function save(preview: Preview, configs: readonly ThreadConfig[], context: ThreadsContext): Promise<UiResponse> {
-    const { request, state } = preview;
-    const current = await context.inspectRecovery();
-    if (current.kind !== "review" || current.revisionId !== state.revisionId) {
-        return { showToast: STALE };
-    }
-    const source = importSource(request);
-    const outcome = await context.changeThreadConfigs({
-        expected: { kind: "absent" },
-        change: {
-            kind: "replace",
-            source: "import",
-            configs,
-            revisionId: source?.kind === "revision" ? source.revisionId : undefined,
-        },
-        dropOwnText: false,
-        moderator: request.moderator,
-    });
-    return {
-        showToast: outcome.kind === "saved" ? "Saved the reviewed settings. Check Sticky Manager status." : STALE,
-    };
-}
-
-interface Options {
-    readonly paused: readonly ThreadConfig[];
-    readonly problems: readonly string[];
-    readonly restartProblems: readonly string[];
-    readonly canRestart: boolean;
-}
-
-function present(preview: Preview, step: string, options: Options): UiResponse {
-    const { problems, restartProblems } = options;
-    const { request, configs, state } = preview;
+export function presentRecovery(review: RecoveryReview, source: string, yaml: string | undefined): UiResponse {
+    const { token, problems, restartProblems } = review;
+    const confirming = token.step === "restart";
     const form = layOutRecovery({
-        configs,
-        token: tokenFor(preview, step),
-        problems,
-        restartProblems,
-        confirming: step === RESTART,
-        revision: state.revisionId,
-        source: request.source,
-        yaml: request.yaml,
+        ...review,
+        confirming,
+        source,
+        yaml,
+        token: summaryToken(token.listFingerprint, token.textFingerprint, (confirming ? RESTART : REVIEW) + source),
+        problems: problems.map(describeListProblem),
+        restartProblems: restartProblems.map(describeListProblem),
     });
     return { showForm: { name: THREAD_FORM_NAMES.importSummary, form } };
-}
-
-function recoveryOptions(configs: readonly ThreadConfig[]): Options {
-    const paused = configs.map((config: ThreadConfig): ThreadConfig =>
-        lifecycleOf(config) === "running" ? { ...config, enabled: false } : config,
-    );
-    const problems = problemsFor(paused);
-    const restartProblems = problemsFor(configs);
-    const canRestart = restartProblems.length === 0 && configs.some((config: ThreadConfig): boolean => config.enabled);
-    return { paused, problems, restartProblems, canRestart };
-}
-
-async function decide(preview: Preview, context: ThreadsContext): Promise<UiResponse> {
-    const options = recoveryOptions(preview.configs);
-    if (preview.request.submitted === tokenFor(preview, RESTART) && options.canRestart) {
-        return preview.request.next === "confirmRestart"
-            ? await save(preview, preview.configs, context)
-            : present(preview, REVIEW, options);
-    }
-    if (preview.request.submitted !== undefined && preview.request.submitted !== tokenFor(preview, REVIEW)) {
-        return { showToast: STALE };
-    }
-    if (
-        preview.request.next === "confirmFresh" &&
-        preview.request.source === START_FRESH &&
-        preview.request.submitted !== undefined
-    ) {
-        return await save(preview, [], context);
-    }
-    if (preview.request.next === "restorePaused" && options.problems.length === 0 && options.paused.length > 0) {
-        return await save(preview, options.paused, context);
-    }
-    return present(preview, preview.request.next === "reviewRestart" && options.canRestart ? RESTART : REVIEW, options);
-}
-
-async function review(request: RecoveryRequest, state: Review, context: ThreadsContext): Promise<UiResponse> {
-    const source = importSource(request);
-    if (source === undefined) {
-        return { showToast: STALE };
-    }
-    const summary = await context.describeImport(source);
-    if (summary.kind !== "summary") {
-        const notice =
-            summary.kind === "unreadableText"
-                ? describeTextProblem(summary.problem)
-                : "Choose an available backup or paste valid YAML.";
-        return await chooseSource(state, context, notice);
-    }
-    if (summary.listFingerprint !== state.listFingerprint) {
-        return { showToast: STALE };
-    }
-    return await decide(
-        { state, request, configs: summary.configs, textFingerprint: summary.textFingerprint },
-        context,
-    );
-}
-
-/** Run only after the same moderator permission check as ordinary Import. */
-export async function recover(request: RecoveryRequest, context: ThreadsContext): Promise<UiResponse | undefined> {
-    const state = await context.inspectRecovery();
-    const step = [REVIEW, RESTART].find((prefix: string): boolean => request.source.startsWith(prefix));
-    if (state.kind !== "review") {
-        return blocked(state) ?? (step === undefined ? undefined : { showToast: STALE });
-    }
-    if (request.submitted !== undefined && step === undefined) {
-        return { showToast: STALE };
-    }
-    return await review({ ...request, source: request.source.slice(step?.length ?? 0) }, state, context);
 }

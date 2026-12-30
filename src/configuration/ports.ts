@@ -177,6 +177,7 @@ export interface ThreadRefreshes {
 
 /** Every port the configuration use cases take; each use case declares the subset it uses. */
 export interface ConfigurationPorts {
+    readonly now: () => Date;
     /** Keeps the alert that the backup page is behind to one until a write succeeds. */
     readonly backupFailureAlert: AlertLatch;
     readonly backupPage: BackupPage;

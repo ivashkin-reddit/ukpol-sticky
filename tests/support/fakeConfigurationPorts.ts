@@ -269,6 +269,7 @@ export function createFakeConfigurationPorts(options: FakeConfigurationOptions =
     const fakes = createFakes(options);
     return {
         ports: {
+            now: (): Date => new Date(),
             backupFailureAlert: fakes.backupFailureAlert.latch,
             backupPage: fakes.backupPage.page,
             backupState: fakes.backupState.state,

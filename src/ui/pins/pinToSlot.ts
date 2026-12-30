@@ -66,8 +66,16 @@ async function showForm(
 ): Promise<UiResponse> {
     const [highlights, managedBy] = await Promise.all([
         handling.describeHighlights(post.id),
-        handling.findManagingThread(post.id),
+        handling.findManagingThread(post.id).catch((error: unknown): null => {
+            console.error("Could not check which thread manages this post.", error);
+            return null;
+        }),
     ]);
+    if (managedBy === null) {
+        return {
+            showToast: "Could not check which thread manages this post. Check Sticky Manager status before pinning.",
+        };
+    }
     const form = layOutPinForm({ post, highlights, managedBy, notice: shown.notice, chosen: shown.chosen });
     return { showForm: { name: PIN_FORM_NAME, form } };
 }

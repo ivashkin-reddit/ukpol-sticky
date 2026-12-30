@@ -15,6 +15,11 @@ export const CAPABILITY = `src/@(${Object.keys(DEPENDENCIES).join("|")})`;
 export const WORKFLOWS = {
     configuration: {
         "application/backups/**": [],
+        "application/restoration/**": [
+            "application/backups/restore.ts",
+            "application/backups/importing.ts",
+            "application/editing/changeThreadConfigs.ts",
+        ],
         "application/migration/**": [
             "application/backups/**",
             "application/editing/changeThreadConfigs.ts",

@@ -5,7 +5,10 @@ export { describeListProblem, describeTextProblem } from "./application/configPr
 export { MAX_PASTE_LENGTH } from "./codecs/backupFormat.js";
 export type { ChangedThread } from "./domain/changeEntry.js";
 export { fingerprint } from "./domain/fingerprint.js";
-export { listProblems, planChange } from "./application/evaluate.js";
+export type { Source as ReviewSource, RecoveryReview, ReviewToken } from "./application/restoration/reviewImport.js";
+export type { ImportResult } from "./application/restoration/confirmImport.js";
+export type { RestoreAction } from "./domain/restoreReview.js";
+export { listProblems } from "./application/evaluate.js";
 export { MAX_RUNNING } from "./domain/listProblems.js";
 export type { ListProblem } from "./domain/listProblems.js";
 export type { ThreadSettings } from "./domain/threadChange.js";

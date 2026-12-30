@@ -5,7 +5,7 @@ import type { Highlight } from "../../../highlights/index.js";
 import { rotationSlot } from "../../domain/pinRules.js";
 import { findDueAction, findDueTime } from "../../domain/rotationRules.js";
 import type { DueTime, DueAction } from "../../domain/rotationRules.js";
-import type { ManagedPost, RotationPorts } from "../../ports.js";
+import type { ManagedPost, PostReader, RotationPorts } from "../../ports.js";
 import { heldUntil } from "../readPublicationWindow.js";
 import { triggersOf } from "../triggers.js";
 
@@ -66,7 +66,7 @@ export interface Preview {
     readonly finalNote: string | undefined;
 }
 interface Facts {
-    readonly post: ManagedPost | undefined;
+    readonly post: Pick<ManagedPost, PreviewFields> | undefined;
     readonly pins: readonly string[];
     readonly held: Date | undefined;
     readonly custom: boolean;
@@ -102,7 +102,15 @@ function describe(config: ThreadConfig, facts: Facts): Preview {
         ]),
     };
 }
-export async function preview(config: ThreadConfig, ports: RotationPorts): Promise<Preview> {
+type PreviewFields = "id" | "createdAt" | "numberOfComments";
+interface PreviewPorts {
+    readonly now: RotationPorts["now"];
+    readonly journal: Pick<RotationPorts["journal"], "window">;
+    readonly livePosts: Pick<RotationPorts["livePosts"], "get" | "getOwnText">;
+    readonly posts: PostReader<PreviewFields>;
+    readonly highlights: Pick<RotationPorts["highlights"], "list">;
+}
+export async function preview(config: ThreadConfig, ports: PreviewPorts): Promise<Preview> {
     const id = await ports.livePosts.get(config.name);
     const pins = (await ports.highlights.list()).map((item: Highlight): string => item.postId);
     const post = id === undefined ? undefined : await ports.posts.get(id);

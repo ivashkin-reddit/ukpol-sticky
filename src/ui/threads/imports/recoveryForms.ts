@@ -1,6 +1,6 @@
 import type { Form } from "@devvit/web/shared";
 import { getPin, lifecycleOf } from "../../../configuration/views.js";
-import type { ThreadConfig } from "../../../configuration/views.js";
+import type { ThreadConfig, RestoreAction } from "../../../configuration/views.js";
 import { THREAD_PROMPTS } from "../../shared/fieldPrompts.js";
 import { choiceField, identityField } from "../../shared/selectFields.js";
 import { shownText } from "../../shared/shownText.js";
@@ -8,6 +8,8 @@ import { yamlField } from "../fields/threadFieldLayouts.js";
 import { SOURCE_PASTE, START_FRESH, THREAD_FIELDS } from "../fields/threadFields.js";
 
 interface ReviewView {
+    readonly names: readonly string[];
+    readonly actions: readonly RestoreAction[];
     readonly restartProblems: readonly string[];
     readonly confirming: boolean;
     readonly configs: readonly ThreadConfig[];
@@ -26,35 +28,25 @@ function describeThread(config: ThreadConfig): string {
 }
 
 function choices(view: ReviewView): readonly Readonly<{ label: string; value: string }>[] {
-    if (view.source === START_FRESH) {
-        return [
-            { label: "Keep the backup and review again", value: "again" },
-            { label: "Confirm start fresh", value: "confirmFresh" },
-        ];
-    }
-    if (view.confirming) {
-        return [
-            { label: "Go back without starting", value: "again" },
-            { label: "Confirm restart and publish", value: "confirmRestart" },
-        ];
-    }
-    const options = [{ label: "Review again", value: "again" }];
-    if (view.problems.length === 0 && view.configs.length > 0) {
-        options.unshift({ label: "Restore paused", value: "restorePaused" });
-    }
-    if (view.restartProblems.length === 0 && view.configs.some((config: ThreadConfig): boolean => config.enabled)) {
-        options.push({ label: "Review restarting all previously running threads", value: "reviewRestart" });
-    }
-    return options;
+    const again = view.confirming ? "Go back without starting" : "Review again";
+    const labels: Readonly<Record<RestoreAction, string>> = {
+        again: view.source === START_FRESH ? "Keep the backup and review again" : again,
+        confirmFresh: "Confirm start fresh",
+        confirmRestart: "Confirm restart and publish",
+        restorePaused: "Restore paused",
+        reviewRestart: "Review restarting all previously running threads",
+    };
+    return view.actions.map((value: RestoreAction): Readonly<{ value: string; label: string }> => ({
+        label: labels[value],
+        value,
+    }));
 }
 
 function instructions(view: ReviewView): string {
     if (view.source === START_FRESH) {
         return "Starting fresh will supersede the current backup with empty settings. Earlier revisions stay in the wiki history. Cancel to keep your backup.";
     }
-    const names = view.configs
-        .filter((config: ThreadConfig): boolean => config.enabled)
-        .map((config: ThreadConfig): string => config.name);
+    const { names } = view;
     const restarting = `${String(names.length)} would publish new posts immediately on restart: ${names.join(", ")}.`;
     if (view.confirming) {
         return `${restarting} Check for existing posts and pins first. Confirm only to restart all listed threads.`;
