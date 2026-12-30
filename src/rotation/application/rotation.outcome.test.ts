@@ -40,7 +40,7 @@ describe("refreshThreadConfig, reporting how it went", (): void => {
 
             await expect(refreshThreadConfig("sticky-thread", fakes.ports)).rejects.toBe(PUBLISH_ERROR);
             expect(fakes.notifyModerators).toHaveBeenCalledExactlyOnceWith(
-                threadFailureAlert("sticky-thread", "Reddit is down"),
+                threadFailureAlert("sticky-thread", "unexpected failure"),
             );
             expect(fakes.threadFailureAlert("sticky-thread").release).not.toHaveBeenCalled();
         },
@@ -121,7 +121,7 @@ describe("refreshThreadConfig, reporting how it went", (): void => {
         expect(fakes.refreshStatus.recordFailure).toHaveBeenCalledExactlyOnceWith(
             "sticky-thread",
             new Date("2026-04-21T12:30:05Z"),
-            "Reddit is down",
+            "unexpected failure",
         );
     });
 
@@ -141,7 +141,7 @@ describe("refreshThreadConfig, reporting how it went", (): void => {
             await expect(refreshThreadConfig("sticky-thread", fakes.ports)).rejects.toBe(PUBLISH_ERROR);
             expect(errorSpy).toHaveBeenCalledExactlyOnceWith(
                 "Could not record the failed refresh of thread config sticky-thread in its refresh status:",
-                statusError,
+                "unexpected failure",
             );
         },
     );

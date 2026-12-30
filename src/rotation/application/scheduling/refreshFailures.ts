@@ -1,7 +1,10 @@
-import { UnreadableConfigError } from "../../../configuration/index.js";
+import { INVALID_PUBLICATION_TITLE, UnreadableConfigError } from "../../../configuration/index.js";
+import { failureKind } from "../../../diagnostics/index.js";
+import { HIGHLIGHTS_OCCUPIED } from "../../../highlights/index.js";
 import { alertOnce } from "../../../notifications/index.js";
 import type { AlertLatch } from "../../../notifications/index.js";
 import type { RotationPorts } from "../../ports.js";
+import { CHECK_REDDIT } from "../publication/redditWrite.js";
 
 export type ThreadFailureAlertPorts = Pick<RotationPorts, "notifyModerators" | "threadFailureAlert">;
 
@@ -15,9 +18,26 @@ interface FailureAlert {
     readonly explanation: readonly string[];
 }
 
+// Only fixed app instructions or a locally built check summary may enter Status and modmail.
+const INSTRUCTIONS = [CHECK_REDDIT, HIGHLIGHTS_OCCUPIED, INVALID_PUBLICATION_TITLE];
+
+function singleFailure(error: unknown): string {
+    const instruction =
+        error instanceof Error ? INSTRUCTIONS.find((text: string): boolean => text === error.message) : undefined;
+    return instruction ?? failureKind(error);
+}
+
+export class CheckFailures extends Error {
+    public constructor(failures: readonly Readonly<{ configName: string; error: unknown }>[]) {
+        const details = failures.map((failure): string => `${failure.configName}: ${singleFailure(failure.error)}`);
+        const subject = failures.length === 1 ? "thread config" : "thread configs";
+        super(`Could not check ${subject} ${details.join("; ")}`, { cause: failures[0]?.error });
+    }
+}
+
 /** A failure in one line, for alerts and the refresh status. */
 export function describeFailure(error: unknown): string {
-    return error instanceof Error ? error.message : String(error);
+    return error instanceof CheckFailures ? error.message : singleFailure(error);
 }
 
 /** Sends `alert` about `error`, once until its latch is released. */
@@ -79,15 +99,8 @@ export async function alertingOnThreadFailure<Result>(
     );
 }
 
-/**
- * Runs `step`, which checks or schedules refreshes; if it fails, moderators are alerted (once until a refresh check
- * succeeds) and the failure is passed on.
- */
-export async function reportInterruptedWrite(
-    ports: ThreadFailureAlertPorts,
-    name: string,
-    reason: string,
-): Promise<void> {
+/** Report an interrupted write using only the app’s own recovery instructions. */
+export async function reportInterruptedWrite(ports: ThreadFailureAlertPorts, name: string): Promise<void> {
     await alertModerators(
         ports.notifyModerators,
         {
@@ -95,7 +108,7 @@ export async function reportInterruptedWrite(
             subject: `Sticky Manager needs review for ${name}`,
             explanation: ["An interrupted post or note has no recorded result. Automatic publication is on hold."],
         },
-        reason,
+        new Error(CHECK_REDDIT),
     );
 }
 

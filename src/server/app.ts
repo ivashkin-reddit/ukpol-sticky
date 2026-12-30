@@ -23,7 +23,7 @@ import type { UiRoute } from "./uiRoutes.js";
 // The app's whole HTTP surface. Devvit Web delivers each trigger and scheduled task that devvit.json declares as a JSON
 // POST to its /internal/ endpoint; these routes are exactly those endpoints, and anything else is not found. Each route
 // narrows its body to the handler's event, runs the handler through `observed` with the request's own context, and
-// answers in JSON without error detail, which goes only to the developer log. Each menu item and form that devvit.json
+// logs a failure category and answers in JSON without error detail. Each menu item and form that devvit.json
 // declares is a UI route: it answers with what Reddit's UI shows next, and a failure with a fixed message, again
 // without detail.
 

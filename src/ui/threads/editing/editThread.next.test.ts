@@ -66,7 +66,10 @@ describe("a thread form whose next form cannot open", (): void => {
             });
             expect(storedNamed(world.configuration.storedConfigs(), "regular-mt")?.title).toBe("New title");
             expect(errorSpy.mock.calls).toStrictEqual([
-                [`Saved u/mod_user's change to thread config regular-mt, but could not open ${form}:`, REDDIT_FAILURE],
+                [
+                    `Saved u/mod_user's change to thread config regular-mt, but could not open ${form}:`,
+                    "unexpected failure",
+                ],
             ]);
         },
     );

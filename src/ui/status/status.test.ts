@@ -202,7 +202,7 @@ describe(onStatusMenu, (): void => {
             );
             expect(errorSpy).toHaveBeenCalledExactlyOnceWith(
                 "The status could not read the change history:",
-                readError,
+                "unexpected failure",
             );
         },
     );
@@ -292,7 +292,7 @@ describe(onStatusForm, (): void => {
         });
         expect(errorSpy).toHaveBeenCalledExactlyOnceWith(
             "Could not open the live post of thread config daily-thread for u/mod_user:",
-            failure,
+            "unexpected failure",
         );
     });
 });

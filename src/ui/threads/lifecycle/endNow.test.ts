@@ -83,7 +83,7 @@ describe(onEndNowForm, (): void => {
         });
         expect(errorSpy).toHaveBeenCalledExactlyOnceWith(
             "u/mod_user ended thread config regular-mt, but ending its live post failed; the next refresh finishes it:",
-            failure,
+            "unexpected failure",
         );
     });
 

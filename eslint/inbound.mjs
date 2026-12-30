@@ -22,6 +22,16 @@ const wiring = { element: { type: "composition", fileInternalPath: "index.ts" } 
 
 /** @type {import("eslint-plugin-boundaries").DependenciesPolicy[]} */
 export const inboundPolicies = [
+    // Reporting at the application and I/O boundaries can classify failures. The classifier has no dependencies.
+    {
+        from: { element: { type: ["module", "adapters", "server", ...UI] } },
+        allow: { to: { element: { type: "diagnostics", fileInternalPath: "index.ts" } } },
+    },
+    {
+        from: { element: { type: "diagnostics" } },
+        disallow: { to: { module: { origin: ["local", "external", "core"] } } },
+    },
+
     // Only the composition root wires outbound adapters. It has no dependency on a handler.
     {
         from: { element: { type: "composition" } },

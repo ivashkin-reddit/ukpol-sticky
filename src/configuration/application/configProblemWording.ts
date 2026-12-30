@@ -16,13 +16,13 @@ function trimmed(errors: readonly string[]): string[] {
 export function summarizeProblem(problem: ConfigPageProblem): string {
     switch (problem.kind) {
         case "invalidYaml":
-            return `invalid YAML: ${trimmed(problem.errors).join(" | ")}`;
+            return "invalid YAML";
         case "invalidSchema":
             return `invalid config: ${problem.errors}`;
         case "incompleteSchedule":
             return `thread config ${problem.configName} sets only one of frequency and postTime`;
         case "invalidDateFormat":
-            return `thread config ${problem.configName} has an invalid date format (${problem.dateFormat}): ${problem.cause.message}`;
+            return `thread config ${problem.configName} has an invalid date format`;
         case "duplicateNames":
             return "two thread configs share a name";
         case "invalidValue":

@@ -1,5 +1,6 @@
 import { getPin, isOneOff, lifecycleOf } from "../../../configuration/index.js";
 import type { Pin, ThreadConfig, ThreadLifecycle } from "../../../configuration/index.js";
+import { failureKind } from "../../../diagnostics/index.js";
 import { slotOf } from "../../../highlights/index.js";
 import { findAttentionReasons, putFirst, recoveryReasons } from "../../domain/statusRules.js";
 import type { AttentionReason } from "../../domain/statusRules.js";
@@ -108,7 +109,10 @@ async function readLivePost(
             commentCap,
         };
     } catch (error: unknown) {
-        console.error(`The status could not read live post ${postId} of thread config ${configName}:`, error);
+        console.error(
+            `The status could not read live post ${postId} of thread config ${configName}:`,
+            failureKind(error),
+        );
         return { kind: "unreadable", postId };
     }
 }
@@ -213,7 +217,7 @@ async function readThreadIsolated(
     try {
         return await readThread(config, snapshot, ports);
     } catch (error: unknown) {
-        console.error(`The status could not read thread config ${config.name}:`, error);
+        console.error(`The status could not read thread config ${config.name}:`, failureKind(error));
         return { kind: "unreadable", configName: config.name };
     }
 }

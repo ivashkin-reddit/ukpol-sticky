@@ -146,10 +146,7 @@ describe(getThreadStatuses, (): void => {
                 { kind: "postUnreadable" },
             ]);
             expect(errorSpy.mock.calls).toStrictEqual([
-                [
-                    "The status could not read live post t3_gone of thread config daily-thread:",
-                    new Error("no post t3_gone"),
-                ],
+                ["The status could not read live post t3_gone of thread config daily-thread:", "unexpected failure"],
             ]);
         },
     );
@@ -231,7 +228,7 @@ describe(getThreadStatuses, (): void => {
                 "sticky-thread:readable",
             ]);
             expect(errorSpy.mock.calls).toStrictEqual([
-                ["The status could not read thread config daily-thread:", failure],
+                ["The status could not read thread config daily-thread:", "unexpected failure"],
             ]);
         },
     );

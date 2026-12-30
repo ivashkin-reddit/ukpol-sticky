@@ -3,6 +3,7 @@ import { isEqual } from "lodash";
 import type { Moderator } from "../../../access/views.js";
 import { fingerprint, THREAD_INTENTS, lifecycleAfter, chosenIntent } from "../../../configuration/views.js";
 import type { ChangeOutcome, ThreadConfig, ThreadSettings, ThreadIntent } from "../../../configuration/views.js";
+import { failureKind } from "../../../diagnostics/index.js";
 import type { FieldHelp } from "../../shared/selectFields.js";
 import { settingsValuesOf, THREAD_FORM_PLACES, THREAD_FORM_SETTINGS } from "../fields/threadFields.js";
 import type { SettingsValues } from "../fields/threadFields.js";
@@ -64,7 +65,7 @@ async function openAfterSave(
     } catch (error: unknown) {
         console.error(
             `Saved u/${submitted.moderator.username}'s change to thread config ${submitted.configName}, but could not open ${opening.form}:`,
-            error,
+            failureKind(error),
         );
         return { showToast: nextFormFailedToast(opening.toast, opening.form, submitted.configName) };
     }

@@ -1,16 +1,16 @@
 import { subDays } from "date-fns";
 import { lifecycleOf } from "../../../configuration/index.js";
 import type { ThreadConfig } from "../../../configuration/index.js";
+import { failureKind } from "../../../diagnostics/index.js";
 import { uncertain } from "../../domain/recoveryRules.js";
 import { CHECK_RUNS_KEPT_DAYS, findMissedChecks, findSubjectCheckFinding } from "../../domain/refreshRules.js";
 import type { CheckFinding, CheckSubject } from "../../domain/refreshRules.js";
 import type { Ending, Handover, PendingRefresh, RotationPorts } from "../../ports.js";
 import { forgetRemovedThreadConfigs } from "../publication/forgetThreadConfigs.js";
-import { CHECK_REDDIT } from "../publication/redditWrite.js";
 import { readRecovery } from "../readPublicationWindow.js";
 import { inRefreshOrder } from "../threadConfigOrder.js";
 import { hasDueTime } from "../triggers.js";
-import { alertingOnRefreshFailure, describeFailure, reportInterruptedWrite } from "./refreshFailures.js";
+import { alertingOnRefreshFailure, CheckFailures, reportInterruptedWrite } from "./refreshFailures.js";
 import { describeThreadConfigs, requestThreadRefresh, scheduleNextRefresh } from "./refreshSchedule.js";
 import type { RequestPorts } from "./refreshSchedule.js";
 
@@ -134,7 +134,7 @@ async function reviewInterrupted(name: string, ports: CheckPorts): Promise<void>
     }
     try {
         if (uncertain(await ports.journal.read(name))) {
-            await reportInterruptedWrite(ports, name, CHECK_REDDIT);
+            await reportInterruptedWrite(ports, name);
         }
     } finally {
         await ports.threadLocks.unlock(name);
@@ -180,15 +180,9 @@ async function checkIsolated(
         await checkThread(config, snapshot, ports);
         return undefined;
     } catch (error: unknown) {
-        console.error(`The refresh check could not check thread config ${config.name}:`, error);
+        console.error(`The refresh check could not check thread config ${config.name}:`, failureKind(error));
         return { configName: config.name, error };
     }
-}
-
-function describeCheckFailures(failures: readonly ThreadCheckFailure[]): Error {
-    const details = failures.map((failure): string => `${failure.configName}: ${describeFailure(failure.error)}`);
-    const subject = failures.length === 1 ? "thread config" : "thread configs";
-    return new Error(`Could not check ${subject} ${details.join("; ")}`, { cause: failures[0]?.error });
 }
 
 /** What refreshes due at one time are for: named thread configs, and every one for a job from before the upgrade. */
@@ -239,7 +233,7 @@ export async function checkRefreshes(ports: CheckPorts): Promise<void> {
         await forgetRemovedThreadConfigs(ports);
         console.log(describePendingRefreshes(await ports.refreshJobs.pending()));
         if (failures.length > 0) {
-            throw describeCheckFailures(failures);
+            throw new CheckFailures(failures);
         }
     });
     await ports.refreshFailureAlert.release();

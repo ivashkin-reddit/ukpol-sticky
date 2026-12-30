@@ -80,7 +80,7 @@ describe(rotateIfCapReached, (): void => {
 
         await expect(rotateIfCapReached(commentOn("t3_full"), fakes.ports)).rejects.toBe(PUBLISH_ERROR);
         expect(fakes.notifyModerators).toHaveBeenCalledExactlyOnceWith(
-            threadFailureAlert("sticky-thread", "Reddit is down"),
+            threadFailureAlert("sticky-thread", "unexpected failure"),
         );
     });
 });
@@ -222,7 +222,7 @@ describe("rotateIfCapReached, beyond the comment cap itself", (): void => {
             await expect(rotateIfCapReached(commentOn("t3_full"), fakes.ports)).rejects.toBe(PUBLISH_ERROR);
             expect(errorSpy).toHaveBeenLastCalledWith(
                 "Could not schedule a retry of thread config sticky-thread; the hourly refresh check requests a refresh if none is pending:",
-                schedulerError,
+                "unexpected failure",
             );
         },
     );

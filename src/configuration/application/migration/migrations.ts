@@ -1,3 +1,4 @@
+import { failureKind } from "../../../diagnostics/index.js";
 import { alertOnce } from "../../../notifications/index.js";
 import type { ConfigurationPorts } from "../../ports.js";
 
@@ -32,7 +33,7 @@ async function runOne(migration: Migration, ports: MigrationPorts): Promise<bool
     try {
         await migration.run();
     } catch (error: unknown) {
-        console.error(`Migration ${migration.id} failed; it runs again at the next hourly check:`, error);
+        console.error(`Migration ${migration.id} failed; it runs again at the next hourly check:`, failureKind(error));
         await alertUnfinished(ports);
         return false;
     }

@@ -87,7 +87,7 @@ describe(runMigrations, (): void => {
             });
             expect(errorSpy).toHaveBeenCalledWith(
                 "Migration broken failed; it runs again at the next hourly check:",
-                unavailable,
+                "unexpected failure",
             );
         },
     );

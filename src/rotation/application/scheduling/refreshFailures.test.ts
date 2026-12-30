@@ -18,11 +18,21 @@ function failingStep(error: unknown): () => Promise<void> {
 }
 
 describe(alertingOnThreadFailure, (): void => {
+    it("keeps raw exception text out of moderator alerts", TEST_OPTIONS, async (): Promise<void> => {
+        expect.assertions(2);
+
+        const fakes = createFakeRotationPorts();
+        const failure = new Error("body: private sample");
+
+        await expect(alertingOnThreadFailure(fakes.ports, "discussion", failingStep(failure))).rejects.toBe(failure);
+        expect(fakes.notifyModerators.mock.lastCall?.[0].bodyMarkdown).not.toContain("private sample");
+    });
+
     it("fits a review subject", TEST_OPTIONS, async (): Promise<void> => {
         expect.assertions(2);
 
         const fakes = createFakeRotationPorts();
-        await reportInterruptedWrite(fakes.ports, LONG_NAME, "unverified");
+        await reportInterruptedWrite(fakes.ports, LONG_NAME);
 
         expect(
             fakes.notifyModerators.mock.calls.map(
@@ -41,7 +51,7 @@ describe(alertingOnThreadFailure, (): void => {
             PUBLISH_ERROR,
         );
         expect(fakes.notifyModerators).toHaveBeenCalledExactlyOnceWith(
-            threadFailureAlert(LONG_NAME, PUBLISH_ERROR.message),
+            threadFailureAlert(LONG_NAME, "unexpected failure"),
         );
         expect(fakes.notifyModerators.mock.lastCall?.[0].subject.length).toBeLessThanOrEqual(SUBJECT_LIMIT);
     });
@@ -72,7 +82,7 @@ describe(alertingOnThreadFailure, (): void => {
                 alertingOnThreadFailure(fakes.ports, "sticky-thread", failingStep(PUBLISH_ERROR)),
             ).rejects.toBe(PUBLISH_ERROR);
             expect(fakes.notifyModerators).toHaveBeenCalledExactlyOnceWith(
-                threadFailureAlert("sticky-thread", "Reddit is down"),
+                threadFailureAlert("sticky-thread", "unexpected failure"),
             );
             expect(fakes.threadFailureAlert("sticky-thread").confirm).toHaveBeenCalledAfter(fakes.notifyModerators);
             expect(fakes.refreshFailureAlert.claim).not.toHaveBeenCalled();
@@ -92,7 +102,7 @@ describe(alertingOnThreadFailure, (): void => {
 
             await expect(running).rejects.toThrow(
                 new Error(
-                    "Moderators were alerted that a refresh failed (Reddit is down), but the alert could not be recorded as sent",
+                    "Moderators were alerted that a refresh failed (unexpected failure), but the alert could not be recorded as sent",
                 ),
             );
             await expect(running).rejects.toHaveProperty("cause", confirmError);
@@ -136,7 +146,7 @@ describe(alertingOnThreadFailure, (): void => {
             const running = alertingOnThreadFailure(fakes.ports, "sticky-thread", failingStep(PUBLISH_ERROR));
 
             await expect(running).rejects.toThrow(
-                new Error("Could not alert moderators that a refresh failed (Reddit is down)"),
+                new Error("Could not alert moderators that a refresh failed (unexpected failure)"),
             );
             await expect(running).rejects.toHaveProperty("cause", sendError);
             expect(fakes.threadFailureAlert("sticky-thread").release).toHaveBeenCalledExactlyOnceWith();
@@ -144,7 +154,7 @@ describe(alertingOnThreadFailure, (): void => {
         },
     );
 
-    it("describes a failure that is not an Error by its text", TEST_OPTIONS, async (): Promise<void> => {
+    it("keeps non-Error values out of the alert", TEST_OPTIONS, async (): Promise<void> => {
         expect.assertions(2);
 
         const fakes = createFakeRotationPorts();
@@ -152,7 +162,9 @@ describe(alertingOnThreadFailure, (): void => {
         await expect(alertingOnThreadFailure(fakes.ports, "sticky-thread", failingStep("timeout"))).rejects.toBe(
             "timeout",
         );
-        expect(fakes.notifyModerators.mock.lastCall?.[0].bodyMarkdown.endsWith("Details: timeout")).toBe(true);
+        expect(fakes.notifyModerators.mock.lastCall?.[0].bodyMarkdown.endsWith("Details: unexpected failure")).toBe(
+            true,
+        );
     });
 });
 
@@ -164,7 +176,7 @@ describe(alertingOnRefreshFailure, (): void => {
         const schedulerError = new Error("scheduler unavailable");
 
         await expect(alertingOnRefreshFailure(fakes.ports, failingStep(schedulerError))).rejects.toBe(schedulerError);
-        expect(fakes.notifyModerators).toHaveBeenCalledExactlyOnceWith(refreshFailureAlert("scheduler unavailable"));
+        expect(fakes.notifyModerators).toHaveBeenCalledExactlyOnceWith(refreshFailureAlert("unexpected failure"));
         expect(fakes.refreshFailureAlert.confirm).toHaveBeenCalledAfter(fakes.notifyModerators);
     });
 });

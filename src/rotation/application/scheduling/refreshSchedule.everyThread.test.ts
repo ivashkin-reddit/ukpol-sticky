@@ -104,9 +104,7 @@ describe(requestEveryThreadRefresh, (): void => {
             fakes.refreshJobs.pending.mockRejectedValue(schedulerError);
 
             await expect(requestEveryThreadRefresh(fakes.ports, STORED_CONFIGS)).rejects.toBe(schedulerError);
-            expect(fakes.notifyModerators).toHaveBeenCalledExactlyOnceWith(
-                refreshFailureAlert("scheduler unavailable"),
-            );
+            expect(fakes.notifyModerators).toHaveBeenCalledExactlyOnceWith(refreshFailureAlert("unexpected failure"));
         },
     );
 });

@@ -81,7 +81,7 @@ describe(onRotateNowForm, (): void => {
         });
         expect(errorSpy).toHaveBeenCalledExactlyOnceWith(
             "u/mod_user's Rotate now of thread config regular-mt failed; the next refresh finishes it:",
-            failure,
+            "unexpected failure",
         );
     });
 

@@ -10,6 +10,7 @@ import { readBoundaries } from "./readBoundaries.mjs";
 
 /** @type {import("eslint-plugin-boundaries").ElementDescriptors} */
 const ELEMENTS = [
+    { type: "diagnostics", pattern: "src/diagnostics", partialMatch: false, exclusive: true },
     // Devvit's context types, for adapters and the edge only.
     { type: "platform", pattern: "src/platform", partialMatch: false, exclusive: true },
     // Each module's pure rules, its adapters, and the rest of it: application code, ports and its index.ts.

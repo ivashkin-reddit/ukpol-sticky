@@ -220,7 +220,7 @@ describe("refresh jobs and the refresh check", (): void => {
             expect(rotation.refreshCheckRuns.complete).not.toHaveBeenCalled();
             expect(errorSpy).toHaveBeenCalledExactlyOnceWith(
                 "The refresh check could not check the refreshes:",
-                unavailable,
+                "unexpected failure",
             );
         },
     );

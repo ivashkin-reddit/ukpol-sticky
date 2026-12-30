@@ -15,7 +15,7 @@ export { getPin, getSchedule, isOneOff, lifecycleOf } from "./domain/threadConfi
 export type { Pin, Schedule, ThreadConfig, ThreadLifecycle } from "./domain/threadConfig.js";
 export { THREAD_LIMITS } from "./domain/threadConfigChecks.js";
 export { readThreadConfigsText } from "./codecs/threadConfigsText.js";
-export { publicationTitle, renderTitle } from "./domain/titleTemplate.js";
+export { INVALID_PUBLICATION_TITLE, publicationTitle, renderTitle } from "./domain/titleTemplate.js";
 export { reviewImport } from "./application/restoration/reviewImport.js";
 export { confirmImport } from "./application/restoration/confirmImport.js";
 export { describeImport } from "./application/backups/importing.js";

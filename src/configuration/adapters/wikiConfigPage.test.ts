@@ -50,7 +50,7 @@ describe("wikiConfigPage().read", (): void => {
         await expect(wikiConfigPage(fakes.context).read()).resolves.toBeUndefined();
         expect(errorSpy).toHaveBeenCalledExactlyOnceWith(
             "Could not read the config page stickymgr/config in r/testsub, so its revision is not applied:",
-            pageError,
+            "unexpected failure",
         );
     });
 });

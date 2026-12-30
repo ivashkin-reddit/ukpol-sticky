@@ -1,5 +1,6 @@
+import { failureKind } from "../diagnostics/index.js";
 // Every Devvit handler runs through `observed`: a failure is logged with the handler's name and how long it ran, then
-// passed on for Devvit to record, or for a mod UI route to answer with a fixed message. A handler's result, such as what
+// passed on to the route for a fixed error response. A handler’s result, such as what
 // a mod UI route shows next, passes through. Handlers that run rarely also log each success; the ones that fire on
 // every comment, post deletion or mod action in the subreddit stay quiet, and the use cases log what they change.
 
@@ -23,7 +24,7 @@ export function observed<HandlerEvent, HandlerContext, Result>(
 
             return result;
         } catch (error: unknown) {
-            console.error(`${name} failed after ${String(Date.now() - startedAt)} ms:`, error);
+            console.error(`${name} failed after ${String(Date.now() - startedAt)} ms:`, failureKind(error));
             throw error;
         }
     };

@@ -3,6 +3,9 @@ import { placeInSlot, sameOrder, slotOf } from "../domain/slotRules.js";
 import { MAX_HIGHLIGHTS } from "../limits.js";
 import type { Highlight, Highlights } from "../ports.js";
 
+export const HIGHLIGHTS_OCCUPIED =
+    "All six highlights are occupied. Free a slot for the new post. Sticky Manager will retry without publishing another.";
+
 /** Where to place a post: its slot, and the label it carries there (undefined for none). */
 export type PlaceTarget = Readonly<{
     postId: string;
@@ -38,9 +41,7 @@ async function pinIfNeeded(
     }
 
     if (target.preserveOthers === true && current === undefined && before.length >= MAX_HIGHLIGHTS) {
-        throw new Error(
-            "All six highlights are occupied. Free a slot for the new post. Sticky Manager will retry without publishing another.",
-        );
+        throw new Error(HIGHLIGHTS_OCCUPIED);
     }
 
     await highlights.pin(target.postId, target.label);

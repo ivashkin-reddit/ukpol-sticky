@@ -1,5 +1,6 @@
 import { getPin, lifecycleOf } from "../../configuration/index.js";
 import type { ThreadConfig } from "../../configuration/index.js";
+import { failureKind } from "../../diagnostics/index.js";
 import { isClearlyBelowCommentCap } from "../domain/rotationRules.js";
 import type { RotationPorts } from "../ports.js";
 import { forgetThreadConfigs } from "./publication/forgetThreadConfigs.js";
@@ -29,7 +30,7 @@ async function tryStep(what: string, step: () => Promise<void>): Promise<void> {
     try {
         await step();
     } catch (error: unknown) {
-        console.error(`${what}:`, error);
+        console.error(`${what}:`, failureKind(error));
     }
 }
 

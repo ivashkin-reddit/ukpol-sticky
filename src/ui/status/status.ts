@@ -3,6 +3,7 @@ import type { Moderator, NotAModerator } from "../../access/views.js";
 import type { Change } from "../../changes/views.js";
 import type { StatusContext } from "../../composition/index.js";
 import type { ThreadConfigsStatus } from "../../configuration/views.js";
+import { failureKind } from "../../diagnostics/index.js";
 import type { LivePostLink, ThreadStatuses } from "../../rotation/views.js";
 import { layOutStatus, STATUS_FORM_NAME } from "./statusForm.js";
 import { describeShownStatus } from "./statusText.js";
@@ -31,7 +32,7 @@ async function readChanges(now: Date, context: StatusContext): Promise<readonly 
     try {
         return await context.readLatestChanges(LATEST_CHANGES, now);
     } catch (error: unknown) {
-        console.error("The status could not read the change history:", error);
+        console.error("The status could not read the change history:", failureKind(error));
         return "unreadable";
     }
 }
@@ -71,7 +72,7 @@ async function openLivePost(configName: string, moderator: Moderator, context: S
     const link = await context.findLivePostLink(configName).catch((error: unknown): "unreadable" => {
         console.error(
             `Could not open the live post of thread config ${configName} for u/${moderator.username}:`,
-            error,
+            failureKind(error),
         );
         return "unreadable";
     });

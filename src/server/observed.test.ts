@@ -20,6 +20,26 @@ function handlerTaking25Ms(failure?: Readonly<Error>): ReturnType<typeof vi.fn<T
 }
 
 describe(observed, (): void => {
+    it(
+        "logs an operation and numeric service code without copying an exception or cause",
+        TEST_OPTIONS,
+        async (): Promise<void> => {
+            expect.assertions(3);
+
+            freezeTime("2026-04-21T10:00:00Z");
+            const logged = silenceConsole("error");
+            const failure = Object.assign(new Error("private body", { cause: new Error("private YAML") }), {
+                code: 13,
+            });
+
+            await expect(observed("Refresh", "failures only", handlerTaking25Ms(failure))(EVENT, CONTEXT)).rejects.toBe(
+                failure,
+            );
+            expect(logged.mock.lastCall?.join(" ")).toContain("service error 13");
+            expect(logged.mock.lastCall?.join(" ")).not.toContain("private");
+        },
+    );
+
     it("passes the event and context through to the handler", TEST_OPTIONS, async (): Promise<void> => {
         expect.assertions(1);
 
@@ -72,7 +92,10 @@ describe(observed, (): void => {
             await expect(
                 observed("CommentCreate trigger", "failures only", handlerTaking25Ms(failure))(EVENT, CONTEXT),
             ).rejects.toBe(failure);
-            expect(errorSpy).toHaveBeenCalledExactlyOnceWith("CommentCreate trigger failed after 25 ms:", failure);
+            expect(errorSpy).toHaveBeenCalledExactlyOnceWith(
+                "CommentCreate trigger failed after 25 ms:",
+                "unexpected failure",
+            );
         },
     );
 });

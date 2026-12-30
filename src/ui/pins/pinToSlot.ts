@@ -2,6 +2,7 @@ import type { UiResponse } from "@devvit/web/shared";
 import type { Moderator } from "../../access/views.js";
 import type { PostRef } from "../../changes/views.js";
 import type { PinContext } from "../../composition/index.js";
+import { failureKind } from "../../diagnostics/index.js";
 import { isHighlightLabel, MAX_HIGHLIGHTS } from "../../highlights/views.js";
 import type { HighlightLabel, PinOutcome } from "../../highlights/views.js";
 import type { ManagingThread } from "../../rotation/views.js";
@@ -148,7 +149,7 @@ async function authorisePost(postId: string | undefined, handling: PinContext): 
             managedBy: await handling.findManagingThread(post.id),
         };
     } catch (error: unknown) {
-        console.error(`Could not check which thread manages post ${post.id}.`, error);
+        console.error(`Could not check which thread manages post ${post.id}.`, failureKind(error));
         return {
             kind: "refused",
             response: {

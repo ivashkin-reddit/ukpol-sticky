@@ -81,7 +81,7 @@ describe("a saved change's follow-ups", (): void => {
         expect(outcome.kind).toBe("saved");
         expect(errors).toHaveBeenCalledExactlyOnceWith(
             "Stopping the refreshes of paused thread config a failed after a saved change; the hourly refresh check recovers:",
-            new Error("Cannot stop"),
+            "unexpected failure",
         );
         expect(log.mock.calls.flat().join(" ")).not.toContain("stopped its refreshes");
     });
@@ -103,11 +103,11 @@ describe("a saved change's follow-ups", (): void => {
         expect(log.mock.calls.flat().join(" ")).not.toContain("requested its refresh");
         expect(errorSpy).toHaveBeenCalledWith(
             "Requesting a refresh of thread config a failed after a saved change; the hourly refresh check recovers:",
-            unavailable,
+            "unexpected failure",
         );
         expect(errorSpy).toHaveBeenCalledWith(
             "Requesting the backup page's write failed after a saved change; the hourly refresh check recovers:",
-            noJob,
+            "unexpected failure",
         );
     });
 

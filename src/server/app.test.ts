@@ -156,7 +156,7 @@ describe(createApp, (): void => {
             status: 500,
             body: { status: "error" },
         });
-        expect(errorSpy).toHaveBeenCalledExactlyOnceWith("Refresh job failed after 0 ms:", failure);
+        expect(errorSpy).toHaveBeenCalledExactlyOnceWith("Refresh job failed after 0 ms:", "unexpected failure");
     });
 
     it(
@@ -175,8 +175,8 @@ describe(createApp, (): void => {
             await send("POST", "/internal/jobs/refresh", "{}");
 
             expect(errorSpy.mock.calls).toStrictEqual([
-                ["Refresh job for thread config daily-thread failed after 0 ms:", failure],
-                ["Refresh job failed after 0 ms:", failure],
+                ["Refresh job for thread config daily-thread failed after 0 ms:", "unexpected failure"],
+                ["Refresh job failed after 0 ms:", "unexpected failure"],
             ]);
         },
     );
@@ -198,7 +198,10 @@ describe(createApp, (): void => {
                 status: 500,
                 body: { status: "error" },
             });
-            expect(errorSpy).toHaveBeenCalledExactlyOnceWith("CommentCreate trigger failed after 0 ms:", failure);
+            expect(errorSpy).toHaveBeenCalledExactlyOnceWith(
+                "CommentCreate trigger failed after 0 ms:",
+                "unexpected failure",
+            );
             expect(vi.mocked(onCommentCreate)).not.toHaveBeenCalled();
         },
     );

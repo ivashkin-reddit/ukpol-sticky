@@ -1,5 +1,6 @@
 import type { UiResponse } from "@devvit/web/shared";
 import type { Moderator } from "../../../access/views.js";
+import { failureKind } from "../../../diagnostics/index.js";
 import type { RotateNowOutcome } from "../../../rotation/views.js";
 import { FORM_UNREADABLE_NOTICE } from "../../shared/displayText.js";
 import { ROTATE_NOW } from "../fields/threadFields.js";
@@ -42,7 +43,7 @@ function answer(outcome: RotateNowOutcome, token: LivePostToken, moderator: Mode
         case "failed":
             console.error(
                 `u/${moderator.username}'s Rotate now of thread config ${configName} failed; the next refresh finishes it:`,
-                outcome.error,
+                failureKind(outcome.error),
             );
             return { showToast: rotateFailedToast(configName) };
     }

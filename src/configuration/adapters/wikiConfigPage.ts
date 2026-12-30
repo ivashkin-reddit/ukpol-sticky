@@ -1,4 +1,5 @@
 import type { WikiPagePermissionLevel } from "@devvit/web/server";
+import { failureKind } from "../../diagnostics/index.js";
 import type { SubredditNamePort } from "../../platform/index.js";
 import { CONFIG_PAGE } from "../domain/threadConfig.js";
 import type { ConfigPage, ConfigPageRevision } from "../ports.js";
@@ -41,7 +42,7 @@ async function readRevision(context: WikiConfigPageContext): Promise<ConfigPageR
     } catch (error: unknown) {
         console.error(
             `Could not read the config page ${CONFIG_PAGE} in r/${subredditName}, so its revision is not applied:`,
-            error,
+            failureKind(error),
         );
         return undefined;
     }

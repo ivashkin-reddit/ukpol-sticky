@@ -1,6 +1,9 @@
 import { utc } from "@date-fns/utc";
 import { format } from "date-fns";
 
+export const INVALID_PUBLICATION_TITLE =
+    "Title is empty or longer than 300 characters after date formatting. Edit the title before retrying.";
+
 export const MAX_TITLE_LENGTH = 300;
 
 // A title may contain one token such as `{{date yyyy-MM-dd}}`; the text after "date " is a date-fns format string.
@@ -61,9 +64,7 @@ export function titleLengthBound(title: string): number {
 export function publicationTitle(title: string, now: Date): string {
     const rendered = renderTitle(title, now);
     if (rendered.trim() === "" || rendered.length > MAX_TITLE_LENGTH) {
-        throw new Error(
-            "Title is empty or longer than 300 characters after date formatting. Edit the title before retrying.",
-        );
+        throw new Error(INVALID_PUBLICATION_TITLE);
     }
     return rendered;
 }

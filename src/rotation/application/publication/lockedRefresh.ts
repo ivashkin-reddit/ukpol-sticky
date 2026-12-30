@@ -1,4 +1,5 @@
 import type { ThreadConfig } from "../../../configuration/index.js";
+import { failureKind } from "../../../diagnostics/index.js";
 import type { RotationPorts } from "../../ports.js";
 import { refreshUnlocked } from "./threadRefresh.js";
 import type { PublishPorts, ThreadOutcome } from "./threadRefresh.js";
@@ -27,7 +28,7 @@ async function runHoldingLock(
         await ports.threadLocks.unlock(config.name).catch((unlockError: unknown): void => {
             console.error(
                 `Could not release the lock on thread config ${config.name} after its refresh failed; the lock expires on its own:`,
-                unlockError,
+                failureKind(unlockError),
             );
         });
         throw error;

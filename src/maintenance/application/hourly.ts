@@ -1,4 +1,5 @@
 import type { BackupOutcome } from "../../configuration/index.js";
+import { failureKind } from "../../diagnostics/index.js";
 import type { HourlyChecks } from "../ports.js";
 
 type Step = readonly [string, () => Promise<void> | Promise<BackupOutcome> | Promise<"finished" | "failed">];
@@ -11,7 +12,7 @@ async function attempt([name, run]: Step): Promise<readonly unknown[]> {
         }
         return [];
     } catch (error: unknown) {
-        console.error(`The refresh check could not ${name}:`, error);
+        console.error(`The refresh check could not ${name}:`, failureKind(error));
         return [error];
     }
 }

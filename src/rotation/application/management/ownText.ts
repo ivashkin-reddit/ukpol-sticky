@@ -1,6 +1,7 @@
 import { keptTitle, lastChangeOf } from "../../../changes/index.js";
 import type { Change, OwnTextEntry } from "../../../changes/index.js";
 import { fingerprint } from "../../../configuration/index.js";
+import { failureKind } from "../../../diagnostics/index.js";
 import type { ManagedPost, OwnTextRecord, RotationPorts } from "../../ports.js";
 
 // A live post's own text: a moderator's text for one live post, set holding the thread config's lock so it never
@@ -80,7 +81,7 @@ async function editPost(request: OwnTextRequest, editable: EditablePost, ports: 
     } catch (error: unknown) {
         console.error(
             `Reddit refused u/${request.moderator}'s text for live post ${post.id} of thread config ${request.configName}:`,
-            error,
+            failureKind(error),
         );
         if (view.ownText === undefined) {
             await ports.livePosts.forgetOwnText(post.id);

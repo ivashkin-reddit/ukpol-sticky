@@ -285,7 +285,10 @@ describe("the threads routes", (): void => {
                 status: 200,
                 body: { showToast: routeCase.failureToast },
             });
-            expect(errorSpy).toHaveBeenCalledExactlyOnceWith(`${routeCase.name} failed after 0 ms:`, failure);
+            expect(errorSpy).toHaveBeenCalledExactlyOnceWith(
+                `${routeCase.name} failed after 0 ms:`,
+                "unexpected failure",
+            );
         },
     );
 });

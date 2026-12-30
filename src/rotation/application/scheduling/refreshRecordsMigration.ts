@@ -1,3 +1,4 @@
+import { failureKind } from "../../../diagnostics/index.js";
 import type { RotationPorts } from "../../ports.js";
 import { inRefreshOrder } from "../threadConfigOrder.js";
 
@@ -13,7 +14,7 @@ function parseAppliedJson(record: string): ReadonlySet<string> {
             throw error;
         }
 
-        console.warn("The record of applied thread configs is not JSON, so none is migrated:", error);
+        console.warn("The record of applied thread configs is not JSON, so none is migrated:", failureKind(error));
         return new Set();
     }
 }

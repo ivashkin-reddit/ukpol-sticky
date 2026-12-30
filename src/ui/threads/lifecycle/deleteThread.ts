@@ -1,6 +1,7 @@
 import type { UiResponse } from "@devvit/web/shared";
 import type { Moderator } from "../../../access/views.js";
 import type { ThreadConfig } from "../../../configuration/views.js";
+import { failureKind } from "../../../diagnostics/index.js";
 import type { EndThenDeleteOutcome } from "../../../rotation/views.js";
 import type { FieldHelp } from "../../shared/selectFields.js";
 import { CONFIRM, THREAD_FORM_PLACES, THREAD_FORM_SETTINGS } from "../fields/threadFields.js";
@@ -84,7 +85,7 @@ async function answerEndFirst(
             if (outcome.ending.kind === "endingFailed") {
                 console.error(
                     `u/${moderator.username} ended thread config ${configName} to delete it, but ending its live post failed; it was not deleted:`,
-                    outcome.ending.error,
+                    failureKind(outcome.ending.error),
                 );
             }
 

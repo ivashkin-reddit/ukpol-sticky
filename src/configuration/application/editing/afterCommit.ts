@@ -1,3 +1,4 @@
+import { failureKind } from "../../../diagnostics/index.js";
 import type { ChangeEffects } from "../../domain/changeEntry.js";
 import type { ChangePlan, ThreadChange } from "../../domain/threadChange.js";
 import type { ConfigurationPorts } from "../../ports.js";
@@ -29,7 +30,7 @@ async function followUp(what: string, step: () => Promise<void>): Promise<void> 
     try {
         await step();
     } catch (error: unknown) {
-        console.error(`${what} failed after a saved change; the hourly refresh check recovers:`, error);
+        console.error(`${what} failed after a saved change; the hourly refresh check recovers:`, failureKind(error));
     }
 }
 

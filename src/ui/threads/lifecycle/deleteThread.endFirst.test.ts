@@ -72,7 +72,7 @@ describe("onDeleteForm's End it first", (): void => {
         });
         expect(errorSpy).toHaveBeenCalledExactlyOnceWith(
             "u/mod_user ended thread config regular-mt to delete it, but ending its live post failed; it was not deleted:",
-            failure,
+            "unexpected failure",
         );
     });
 

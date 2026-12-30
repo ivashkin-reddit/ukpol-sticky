@@ -114,7 +114,7 @@ describe(setOwnText, (): void => {
             expect(fakes.changeHistory.add).not.toHaveBeenCalled();
             expect(errorSpy).toHaveBeenCalledExactlyOnceWith(
                 "Reddit refused u/mod_user's text for live post t3_live of thread config daily-thread:",
-                refused,
+                "unexpected failure",
             );
         },
     );

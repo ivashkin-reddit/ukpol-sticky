@@ -1,5 +1,6 @@
 import { describeThreadAction } from "../../../changes/index.js";
 import type { Change, ReplaceEntry, ThreadEntry } from "../../../changes/index.js";
+import { failureKind } from "../../../diagnostics/index.js";
 import { alertOnce } from "../../../notifications/index.js";
 import { BACKUP_PAGE, backupReason, formatSavedAt, writeBackupPage } from "../../codecs/backupFormat.js";
 import type { BackupHeader } from "../../codecs/backupFormat.js";
@@ -137,7 +138,7 @@ export async function writeBackup(ports: BackupPorts, now: Date): Promise<Backup
     try {
         return await writeUntilCurrent(ports, now, MAX_WRITES);
     } catch (error: unknown) {
-        console.error("Could not write the backup page; the hourly check retries it:", error);
+        console.error("Could not write the backup page; the hourly check retries it:", failureKind(error));
         await ports.backupState.recordFailure(now);
         return "failed";
     } finally {

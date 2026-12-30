@@ -7,6 +7,13 @@ function edge(rule: string, file: string, target: string): ImportCase {
 }
 
 const FORBIDDEN_IMPORTS: readonly ImportCase[] = [
+    edge("diagnostics cannot read settings", "diagnostics/index", "../configuration/index"),
+    edge("domain decisions stay independent of diagnostics", "rotation/domain/statusRules", "../../diagnostics/index"),
+    {
+        rule: "diagnostics cannot depend on the SDK",
+        file: "src/diagnostics/index.ts",
+        source: 'import { reddit } from "@devvit/web/server";',
+    },
     edge(
         "backups cannot confirm imports",
         "configuration/application/backups/importing",
@@ -179,6 +186,7 @@ const FORBIDDEN_IMPORTS: readonly ImportCase[] = [
 ];
 
 const ALLOWED_IMPORTS: readonly ImportCase[] = [
+    edge("application logs can classify failures", "rotation/application/rotation", "../../diagnostics/index"),
     edge(
         "confirmation applies the reviewed list",
         "configuration/application/restoration/confirmImport",

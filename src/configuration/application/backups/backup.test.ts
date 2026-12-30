@@ -204,7 +204,7 @@ describe(writeBackup, (): void => {
             await expect(fakes.backupState.state.read()).resolves.toMatchObject({ failedAt: NOW });
             expect(errorSpy).toHaveBeenCalledExactlyOnceWith(
                 "Could not write the backup page; the hourly check retries it:",
-                unavailable,
+                "unexpected failure",
             );
         },
     );

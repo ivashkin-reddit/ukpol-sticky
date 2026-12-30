@@ -253,12 +253,12 @@ describe(checkRefreshes, (): void => {
             );
 
             await expect(checkRefreshes(fakes.ports)).rejects.toThrow(
-                new Error("Could not check thread config daily-thread: redis unavailable"),
+                "Could not check thread config daily-thread: unexpected failure",
             );
             expect(fakes.refreshJobs.replaceFor).toHaveBeenCalledExactlyOnceWith("loose-thread", REQUESTED_AT);
             expect(errorSpy).toHaveBeenCalledWith(
                 "The refresh check could not check thread config daily-thread:",
-                redisError,
+                "unexpected failure",
             );
         },
     );
@@ -271,7 +271,7 @@ describe(checkRefreshes, (): void => {
         fakes.refreshJobs.pending.mockRejectedValue(schedulerError);
 
         await expect(checkRefreshes(fakes.ports)).rejects.toBe(schedulerError);
-        expect(fakes.notifyModerators).toHaveBeenCalledExactlyOnceWith(refreshFailureAlert("scheduler unavailable"));
+        expect(fakes.notifyModerators).toHaveBeenCalledExactlyOnceWith(refreshFailureAlert("unexpected failure"));
     });
 
     it("re-arms the general alert once a check succeeds", TEST_OPTIONS, async (): Promise<void> => {

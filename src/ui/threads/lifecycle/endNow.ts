@@ -1,5 +1,6 @@
 import type { UiResponse } from "@devvit/web/shared";
 import type { Moderator } from "../../../access/views.js";
+import { failureKind } from "../../../diagnostics/index.js";
 import type { EndNowOutcome } from "../../../rotation/views.js";
 import type { FieldHelp } from "../../shared/selectFields.js";
 import { END_NOW, THREAD_FIELDS } from "../fields/threadFields.js";
@@ -72,7 +73,7 @@ async function answer(
         case "endingFailed":
             console.error(
                 `u/${submission.moderator.username} ended thread config ${configName}, but ending its live post failed; the next refresh finishes it:`,
-                outcome.error,
+                failureKind(outcome.error),
             );
             return { showToast: endingPendingToast(configName) };
         case "unsaved":

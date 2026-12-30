@@ -60,7 +60,7 @@ describe(refreshThread, (): void => {
             await expect(refreshThread(STICKY_CONFIG, fakes.ports)).rejects.toBe(publishError);
             expect(errorSpy).toHaveBeenCalledExactlyOnceWith(
                 "Could not release the lock on thread config sticky-thread after its refresh failed; the lock expires on its own:",
-                unlockError,
+                "unexpected failure",
             );
         },
     );
