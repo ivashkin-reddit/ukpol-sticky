@@ -123,7 +123,24 @@ describe(onStatusMenu, (): void => {
             await expect(onStatusMenu({}, bindStatus(context))).resolves.toStrictEqual(
                 statusShown({ changes: [], threadConfigs: CONFIG, threads: THREADS, notice: undefined }),
             );
-            expect(vi.mocked(getThreadStatuses)).toHaveBeenCalledExactlyOnceWith([DAILY_CONFIG], rotation.ports);
+            expect(
+                vi
+                    .mocked(getThreadStatuses)
+                    .mock.calls.map(
+                        ([configs, reads]: Readonly<Parameters<typeof getThreadStatuses>>): readonly unknown[] => [
+                            configs,
+                            reads.refreshJobs,
+                        ],
+                    ),
+            ).toStrictEqual([
+                [
+                    [DAILY_CONFIG],
+                    {
+                        pending: rotation.ports.refreshJobs.pending,
+                        hasHourlyCheck: rotation.ports.refreshJobs.hasHourlyCheck,
+                    },
+                ],
+            ]);
             expect(logSpy).toHaveBeenCalledExactlyOnceWith(
                 "Showed the status to u/mod_user: 0 thread configs, 0 need attention.",
             );
@@ -226,7 +243,14 @@ describe(onStatusForm, (): void => {
         await expect(onStatusForm({ configName: "daily-thread" }, bindStatus(context))).resolves.toStrictEqual({
             navigateTo: "https://www.reddit.com/r/testsub/comments/daily/",
         });
-        expect(vi.mocked(findLivePostLink)).toHaveBeenCalledExactlyOnceWith("daily-thread", rotation.ports);
+        expect(
+            vi
+                .mocked(findLivePostLink)
+                .mock.calls.map(([name, reads]: Readonly<Parameters<typeof findLivePostLink>>): readonly unknown[] => [
+                    name,
+                    reads.livePosts,
+                ]),
+        ).toStrictEqual([["daily-thread", { get: rotation.ports.livePosts.get }]]);
         expect(logSpy).toHaveBeenCalledExactlyOnceWith(
             "Opened live post t3_daily of thread config daily-thread for u/mod_user.",
         );

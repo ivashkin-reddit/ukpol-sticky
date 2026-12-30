@@ -1,6 +1,6 @@
 import type { UiResponse } from "@devvit/web/shared";
-import { bindStatus, bindHelp, bindPin, bindThreads } from "../composition/index.js";
-import type { DevvitContext } from "../composition/index.js";
+import { threadForms, bindStatus, bindHelp, bindPin, bindThreads } from "../composition/index.js";
+import type { DevvitContext, ThreadsContext } from "../composition/index.js";
 import { onHelpForm, onHelpMenu } from "../ui/help/index.js";
 import { onPinForm, onPinMenu } from "../ui/pins/index.js";
 import { onStatusForm, onStatusMenu } from "../ui/status/index.js";
@@ -78,6 +78,12 @@ function withMenu<Event, Menu>(
 ): (event: Event, context: DevvitContext) => Promise<UiResponse> {
     return async (event: Event, context: DevvitContext): Promise<UiResponse> => await handle(event, bind(context));
 }
+function withThreadForm<Event, Menu>(
+    select: (operations: ThreadsContext) => Menu,
+    handle: (event: Event, menu: Menu) => Promise<UiResponse>,
+): (event: Event, context: DevvitContext) => Promise<UiResponse> {
+    return withMenu((context: DevvitContext): Menu => select(bindThreads(context)), handle);
+}
 const STATUS_ROUTES: readonly UiRoute[] = [
     {
         path: "/internal/menu/status",
@@ -124,57 +130,57 @@ const THREADS_ROUTES: readonly UiRoute[] = [
         path: "/internal/menu/threads",
         name: "Threads menu",
         failureToast: THREADS_FAILURE,
-        handle: withMenu(bindThreads, onThreadsMenu),
+        handle: withThreadForm(threadForms.menu, onThreadsMenu),
     },
     formRoute(
         { path: "/internal/forms/threads", name: "Threads form", failureToast: THREADS_FAILURE },
         readThreadsFormEvent,
-        withMenu(bindThreads, onThreadsForm),
+        withThreadForm(threadForms.manage, onThreadsForm),
     ),
     formRoute(
         { path: "/internal/forms/thread", name: "Thread form", failureToast: SAVE_FAILURE },
         readThreadFormEvent,
-        withMenu(bindThreads, onThreadForm),
+        withThreadForm(threadForms.edit, onThreadForm),
     ),
     formRoute(
         { path: "/internal/forms/thread-text", name: "Text form", failureToast: SAVE_FAILURE },
         readTextFormEvent,
-        withMenu(bindThreads, onTextForm),
+        withThreadForm(threadForms.text, onTextForm),
     ),
     formRoute(
         { path: "/internal/forms/live-post-text", name: "Live post text form", failureToast: SAVE_FAILURE },
         readLivePostTextFormEvent,
-        withMenu(bindThreads, onLivePostTextForm),
+        withThreadForm(threadForms.ownText, onLivePostTextForm),
     ),
     formRoute(
         { path: "/internal/forms/delete-thread", name: "Delete form", failureToast: SAVE_FAILURE },
         readDeleteFormEvent,
-        withMenu(bindThreads, onDeleteForm),
+        withThreadForm(threadForms.deletion, onDeleteForm),
     ),
     formRoute(
         { path: "/internal/forms/end-now", name: "End now form", failureToast: SAVE_FAILURE },
         readEndNowFormEvent,
-        withMenu(bindThreads, onEndNowForm),
+        withThreadForm(threadForms.end, onEndNowForm),
     ),
     formRoute(
         { path: "/internal/forms/rotate-now", name: "Rotate now form", failureToast: SAVE_FAILURE },
         readRotateNowFormEvent,
-        withMenu(bindThreads, onRotateNowForm),
+        withThreadForm(threadForms.rotate, onRotateNowForm),
     ),
     formRoute(
         { path: "/internal/forms/add-thread", name: "Add form", failureToast: SAVE_FAILURE },
         readAddFormEvent,
-        withMenu(bindThreads, onAddForm),
+        withThreadForm(threadForms.add, onAddForm),
     ),
     formRoute(
         { path: "/internal/forms/import", name: "Import form", failureToast: IMPORT_FAILURE },
         readImportFormEvent,
-        withMenu(bindThreads, onImportForm),
+        withThreadForm(threadForms.imports, onImportForm),
     ),
     formRoute(
         { path: "/internal/forms/import-summary", name: "Import summary form", failureToast: IMPORT_FAILURE },
         readImportSummaryFormEvent,
-        withMenu(bindThreads, onImportSummaryForm),
+        withThreadForm(threadForms.imports, onImportSummaryForm),
     ),
 ];
 

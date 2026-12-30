@@ -94,13 +94,6 @@ export function lifecycleAfter(then: ThreadIntent, current: ThreadConfig): Lifec
     }
 }
 
-export function reviewMode(then: ThreadIntent): "save" | "start" | "inspect" {
-    if (then === THREAD_INTENTS.preview) {
-        return "inspect";
-    }
-    return then === THREAD_INTENTS.saveAndResume || then === THREAD_INTENTS.saveAndStartAgain ? "start" : "save";
-}
-
 /** Whether the thread has ended but its live post is still to end: its ending was interrupted, or left to a refresh. */
 function endingUnfinished(config: ThreadConfig, hasLivePost: boolean): boolean {
     return lifecycleOf(config) === "ended" && hasLivePost;

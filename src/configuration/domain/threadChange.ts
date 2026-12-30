@@ -63,7 +63,10 @@ function named(configs: readonly ThreadConfig[], configName: string): ThreadConf
     return configs.find((config: ThreadConfig): boolean => config.name === configName);
 }
 
-function startsRunning(before: ThreadConfig | undefined, after: ThreadConfig): boolean {
+export function startsRunning(
+    before: ThreadConfig | undefined,
+    after: Pick<ThreadConfig, "enabled" | "ended">,
+): boolean {
     return lifecycleOf(after) === "running" && (before === undefined || lifecycleOf(before) !== "running");
 }
 

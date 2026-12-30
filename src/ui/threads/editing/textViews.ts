@@ -4,7 +4,7 @@ import type { LivePostView } from "../../../rotation/views.js";
 import { THREAD_FORM_NAMES } from "../fields/threadFields.js";
 import type { TextValues } from "../fields/threadFields.js";
 import { noLivePostNotice } from "../fields/threadText.js";
-import type { ThreadsContext } from "../forms/threadAccess.js";
+import type { ThreadReads } from "../forms/threadAccess.js";
 import { readThreads, findThread, livePostOf, showMissing, showThread, noticed } from "../forms/threadViews.js";
 import type { Again } from "../forms/threadViews.js";
 import { layOutLivePostText, layOutText } from "./textForms.js";
@@ -12,7 +12,7 @@ import { layOutLivePostText, layOutText } from "./textForms.js";
 export async function showText(
     configName: string,
     again: Again<TextValues>,
-    context: ThreadsContext,
+    context: ThreadReads,
 ): Promise<UiResponse> {
     const threads = await readThreads(context);
     const config = findThread(threads, configName);
@@ -49,7 +49,7 @@ export function showLivePostTextOf(configName: string, livePost: LivePostView, a
 export async function showLivePostText(
     configName: string,
     again: Again<string>,
-    context: ThreadsContext,
+    context: ThreadReads,
 ): Promise<UiResponse> {
     const livePost = await livePostOf(configName, context);
     return livePost === undefined

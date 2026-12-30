@@ -10,7 +10,7 @@ export type { ChangeOutcome, ChangeRequest } from "./application/editing/changeT
 export { markdownLink, renderEndNote } from "./domain/endNoteTemplate.js";
 export { fingerprint } from "./domain/fingerprint.js";
 export { planChange } from "./application/evaluate.js";
-export { versionAfterEnd } from "./domain/threadChange.js";
+export { versionAfterEnd, startsRunning } from "./domain/threadChange.js";
 export { getPin, getSchedule, isOneOff, lifecycleOf } from "./domain/threadConfig.js";
 export type { Pin, Schedule, ThreadConfig, ThreadLifecycle } from "./domain/threadConfig.js";
 export { THREAD_LIMITS } from "./domain/threadConfigChecks.js";

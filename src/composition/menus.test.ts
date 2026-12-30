@@ -2,11 +2,45 @@ import { describe, expectTypeOf, it, expect } from "vitest";
 import { createFakeDevvitContext } from "../../tests/support/fakeDevvitContext.js";
 import type { getThreadConfigsStatus } from "../configuration/index.js";
 import type { getThreadStatuses } from "../rotation/index.js";
-import { bindStatus, bindHelp, bindPin } from "./menus.js";
+import { bindThreads, bindStatus, bindHelp, bindPin } from "./menus.js";
+import { threadForms } from "./threadForms.js";
 
 const OPTIONS = { timeout: 1000 };
 
+const ACCESS = ["subredditName", "authoriseManager"];
+const READS = [...ACCESS, "readForManagement", "pendingReviews", "readLivePost"];
+
 describe("request authority", (): void => {
+    it.for([
+        ["menu", [...READS, "inspectRecovery", "listBackupRevisions"]],
+        [
+            "manage",
+            [
+                ...READS,
+                "listBackupRevisions",
+                "inspectRecovery",
+                "pauseRunning",
+                "reconcileWrite",
+                "appSlug",
+                "subredditId",
+            ],
+        ],
+        ["edit", [...READS, "saveOrReview", "heldUntil"]],
+        ["text", [...READS, "editText"]],
+        ["ownText", [...READS, "setOwnText"]],
+        ["deletion", [...READS, "deleteThread", "endThenDelete"]],
+        ["end", [...READS, "endThreadNow"]],
+        ["rotate", [...READS, "rotateThreadNow", "heldUntil"]],
+        ["add", [...READS, "saveOrReview", "inspectRecovery", "listBackupRevisions"]],
+        ["imports", [...ACCESS, "listBackupRevisions", "reviewImport", "confirmImport"]],
+    ] as const)("limits %s to its own operations", OPTIONS, ([name, keys]): void => {
+        expect.assertions(1);
+
+        const actions = bindThreads(createFakeDevvitContext().context);
+
+        expect(Object.keys(threadForms[name](actions))).toStrictEqual(keys);
+    });
+
     it("exposes only the necessary status reads", OPTIONS, (): void => {
         type Status = Parameters<typeof getThreadStatuses>[1];
         type Settings = Parameters<typeof getThreadConfigsStatus>[0];

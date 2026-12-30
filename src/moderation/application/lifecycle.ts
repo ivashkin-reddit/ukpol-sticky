@@ -1,20 +1,53 @@
 import { offersPlainDelete, fingerprint, lifecycleOf } from "../../configuration/index.js";
-import type { ThreadConfig } from "../../configuration/index.js";
+import type { ThreadConfig, ChangeOutcome, ChangeRequest } from "../../configuration/index.js";
 import type { Management } from "../ports.js";
-/**
- * Whether the delete form's handler takes a plain delete: from a form opened on the thread as it stands, only where the
- * form offers one now; a stale form's is left to the change path, which answers it as a conflict naming who changed it.
- */
-export async function takesPlainDelete(
-    token: Readonly<{ fingerprint: string }>,
-    current: ThreadConfig,
-    context: Management,
-): Promise<boolean> {
-    if (token.fingerprint !== fingerprint(current)) {
-        return true;
-    }
 
-    return offersPlainDelete(current, (await context.live(current.name)) !== undefined);
+type ThreadTarget = Readonly<{ configName: string; fingerprint: string; moderator: string }>;
+type TextRequest = ThreadTarget &
+    Readonly<{ texts: Extract<ChangeRequest["change"], { kind: "editText" }>["texts"]; dropOwnText: boolean }>;
+export async function editText(request: TextRequest, context: Pick<Management, "save">): Promise<ChangeOutcome> {
+    const { configName, moderator, texts, dropOwnText } = request;
+    return await context.save({
+        change: { kind: "editText", configName, texts },
+        expected: { kind: "thread", configName, fingerprint: request.fingerprint },
+        moderator,
+        dropOwnText,
+    });
+}
+
+async function deleteCurrent(
+    request: ThreadTarget,
+    configs: readonly ThreadConfig[],
+    context: Management,
+): Promise<ChangeOutcome | Readonly<{ kind: "notOffered"; current: ThreadConfig }>> {
+    const { configName, moderator } = request;
+    const current = configs.find((config): boolean => config.name === configName);
+    if (current === undefined) {
+        return { kind: "repeated" };
+    }
+    if (fingerprint(current) !== request.fingerprint) {
+        return await context.conflict(configName, current);
+    }
+    if (!offersPlainDelete(current, (await context.live(configName)) !== undefined)) {
+        return { kind: "notOffered", current };
+    }
+    return await context.save({
+        change: { kind: "delete", configName },
+        expected: { kind: "thread", configName, fingerprint: request.fingerprint },
+        moderator,
+        dropOwnText: false,
+    });
+}
+
+export async function deleteThread(
+    request: ThreadTarget,
+    context: Management,
+): Promise<ChangeOutcome | Readonly<{ kind: "notOffered"; current: ThreadConfig }>> {
+    const list = await context.read();
+    if (list.kind === "unreadable") {
+        return { kind: "unreadable" };
+    }
+    return await deleteCurrent(request, list.configs, context);
 }
 
 export type PauseRequest = Readonly<{ moderator: string; confirmation: string | undefined }>;

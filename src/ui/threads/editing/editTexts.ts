@@ -16,7 +16,7 @@ import {
 } from "../fields/threadText.js";
 import type { ThreadToken } from "../fields/threadTokens.js";
 import { authorise } from "../forms/threadAccess.js";
-import type { ThreadsContext } from "../forms/threadAccess.js";
+import type { ThreadFormContext } from "../forms/threadAccess.js";
 import { answerUnsaved } from "../forms/threadAnswers.js";
 import type { MergedReshow, Reshow } from "../forms/threadAnswers.js";
 import { readSubmittedThread } from "../forms/threadViews.js";
@@ -75,7 +75,7 @@ function savedTextToast(outcome: Extract<ChangeOutcome, Readonly<{ kind: "saved"
 }
 
 /** How the text form is shown again: with the moderator's texts, or after a conflict merged over the thread now. */
-function reshowTexts(submitted: TextSave, context: ThreadsContext): Reshow {
+function reshowTexts(submitted: TextSave, context: ThreadFormContext<"text">): Reshow {
     const { configName } = submitted;
     const showWith =
         (values: TextValues): Reshow["again"] =>
@@ -100,7 +100,11 @@ function reshowTexts(submitted: TextSave, context: ThreadsContext): Reshow {
     };
 }
 
-async function answer(outcome: ChangeOutcome, submitted: TextSave, context: ThreadsContext): Promise<UiResponse> {
+async function answer(
+    outcome: ChangeOutcome,
+    submitted: TextSave,
+    context: ThreadFormContext<"text">,
+): Promise<UiResponse> {
     const { configName } = submitted;
     switch (outcome.kind) {
         case "saved":
@@ -118,11 +122,16 @@ async function answer(outcome: ChangeOutcome, submitted: TextSave, context: Thre
     }
 }
 
-async function commitTexts(token: ThreadToken, submitted: TextSave, context: ThreadsContext): Promise<UiResponse> {
+async function commitTexts(
+    token: ThreadToken,
+    submitted: TextSave,
+    context: ThreadFormContext<"text">,
+): Promise<UiResponse> {
     const { configName, fingerprint } = token;
-    const outcome = await context.changeThreadConfigs({
-        change: { kind: "editText", configName, texts: submitted.values },
-        expected: { kind: "thread", configName, fingerprint },
+    const outcome = await context.editText({
+        configName,
+        fingerprint,
+        texts: submitted.values,
         moderator: submitted.moderator.username,
         dropOwnText: submitted.ownText === "replace",
     });
@@ -140,7 +149,7 @@ type TextSubmission = Readonly<{
 async function saveWithBody(
     submission: TextSubmission,
     values: TextValues,
-    context: ThreadsContext,
+    context: ThreadFormContext<"text">,
 ): Promise<UiResponse> {
     const { event, token, current, moderator } = submission;
     const livePost = await context.readLivePost(token.configName);
@@ -168,7 +177,7 @@ async function saveWithBody(
 }
 
 /** Saves the submitted texts; an empty body shows the form again. */
-async function saveTexts(submission: TextSubmission, context: ThreadsContext): Promise<UiResponse> {
+async function saveTexts(submission: TextSubmission, context: ThreadFormContext<"text">): Promise<UiResponse> {
     const { event, token } = submission;
     const values: TextValues = {
         body: event.body ?? "",
@@ -185,7 +194,7 @@ async function saveTexts(submission: TextSubmission, context: ThreadsContext): P
 }
 
 /** The text form's submission. Its thread is read from the form as untrusted and found in the stored list. */
-export async function onTextForm(event: TextFormEvent, context: ThreadsContext): Promise<UiResponse> {
+export async function onTextForm(event: TextFormEvent, context: ThreadFormContext<"text">): Promise<UiResponse> {
     const access = await authorise(context, "a text change");
     if (access.kind === "refused") {
         return access.response;

@@ -6,7 +6,7 @@ import type { ThreadsFormEvent } from "./fields/threadFields.js";
 import { CHOOSE_NOTICE } from "./fields/threadText.js";
 import { confirmationValue } from "./fields/threadTokens.js";
 import { authorise } from "./forms/threadAccess.js";
-import type { ThreadsContext } from "./forms/threadAccess.js";
+import type { ThreadFormContext } from "./forms/threadAccess.js";
 import { FRESH, showAdd, showThread, showThreads } from "./forms/threadViews.js";
 import { showImport } from "./imports/importView.js";
 import { offerRecovery } from "./imports/recovery.js";
@@ -19,7 +19,7 @@ import { reviewWrite } from "./recovery/writeReview.js";
 // importThreads.ts.
 
 /** The subreddit menu item: the threads form. */
-export async function onThreadsMenu(_event: unknown, context: ThreadsContext): Promise<UiResponse> {
+export async function onThreadsMenu(_event: unknown, context: ThreadFormContext<"menu">): Promise<UiResponse> {
     const access = await authorise(context, "the threads menu");
     return access.kind === "refused"
         ? access.response
@@ -27,7 +27,10 @@ export async function onThreadsMenu(_event: unknown, context: ThreadsContext): P
 }
 
 /** What one of Open's actions opens: the add form, the import form or help; undefined for any other choice. */
-async function openAction(open: string | undefined, context: ThreadsContext): Promise<UiResponse | undefined> {
+async function openAction(
+    open: string | undefined,
+    context: ThreadFormContext<"manage">,
+): Promise<UiResponse | undefined> {
     if (
         open !== undefined &&
         (open === "action:drafts" || open.startsWith("duplicate:") || open.startsWith("template:"))
@@ -49,20 +52,32 @@ async function openAction(open: string | undefined, context: ThreadsContext): Pr
 
 async function management(
     event: ThreadsFormEvent,
-    context: ThreadsContext,
+    context: ThreadFormContext<"manage">,
     moderator: string,
 ): Promise<UiResponse | undefined> {
     const { open } = event;
     if (open === "action:pauseAll" || confirmationValue(open, "pause") !== undefined) {
-        return await pauseAll(event, context, moderator);
+        return await pauseAll(event, { pauseRunning: context.pauseRunning }, moderator);
     }
     if (confirmationValue(open, "review") !== undefined || confirmationValue(open, "resolve") !== undefined) {
-        return await reviewWrite(event, context, moderator);
+        return await reviewWrite(
+            event,
+            {
+                pendingReviews: context.pendingReviews,
+                appSlug: context.appSlug,
+                subredditId: context.subredditId,
+                reconcileWrite: context.reconcileWrite,
+            },
+            moderator,
+        );
     }
     return await openAction(open, context);
 }
 /** The threads form's submission: the chosen thread's form, the add form, the import form or help. */
-export async function onThreadsForm(event: ThreadsFormEvent, context: ThreadsContext): Promise<UiResponse> {
+export async function onThreadsForm(
+    event: ThreadsFormEvent,
+    context: ThreadFormContext<"manage">,
+): Promise<UiResponse> {
     const access = await authorise(context, "the threads form");
     if (access.kind === "refused") {
         return access.response;

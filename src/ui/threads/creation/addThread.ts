@@ -8,7 +8,7 @@ import { readSettings, submittedSettings } from "../fields/threadSettings.js";
 import type { SettingsEvent } from "../fields/threadSettings.js";
 import { EMPTY_TEXT_HELP, NOT_OFFERED_NOTICE, repeatedToast, savedToast } from "../fields/threadText.js";
 import { showPreview } from "../forms/reviewStart.js";
-import type { ThreadsContext } from "../forms/threadAccess.js";
+import type { ThreadFormContext } from "../forms/threadAccess.js";
 import { authorise } from "../forms/threadAccess.js";
 import { answerUnsaved } from "../forms/threadAnswers.js";
 import type { Again } from "../forms/threadViews.js";
@@ -72,7 +72,7 @@ function readAdd(event: AddFormEvent, values: AddValues): AddRead {
 async function answer(
     outcome: ChangeOutcome,
     submitted: Readonly<{ moderator: Moderator; config: ThreadConfig; values: AddValues; review: string | undefined }>,
-    context: ThreadsContext,
+    context: ThreadFormContext<"add">,
 ): Promise<UiResponse> {
     const configName = submitted.config.name;
     switch (outcome.kind) {
@@ -107,7 +107,7 @@ async function answer(
 
 async function commitAdd(
     submitted: Readonly<{ moderator: Moderator; config: ThreadConfig; values: AddValues; review: string | undefined }>,
-    context: ThreadsContext,
+    context: ThreadFormContext<"add">,
 ): Promise<UiResponse> {
     const recovery = await offerRecovery(context);
     if (recovery !== undefined) {
@@ -120,7 +120,7 @@ async function commitAdd(
             moderator: submitted.moderator.username,
             dropOwnText: false,
         },
-        { review: submitted.review, mode: submitted.config.enabled ? "start" : "save" },
+        { review: submitted.review, inspect: false },
     );
     if (outcome.kind === "preview") {
         return showPreview(
@@ -132,7 +132,7 @@ async function commitAdd(
 }
 
 /** The add form's submission: the new thread, checked by the change path, which refuses a name already taken. */
-export async function onAddForm(event: AddFormEvent, context: ThreadsContext): Promise<UiResponse> {
+export async function onAddForm(event: AddFormEvent, context: ThreadFormContext<"add">): Promise<UiResponse> {
     const access = await authorise(context, "a new thread");
     if (access.kind === "refused") {
         return access.response;

@@ -6,7 +6,7 @@ import type { FieldHelp } from "../../shared/selectFields.js";
 import { CONFIRM, THREAD_FORM_PLACES, THREAD_FORM_SETTINGS } from "../fields/threadFields.js";
 import { deletedToast, keptToast } from "../fields/threadText.js";
 import type { ThreadToken } from "../fields/threadTokens.js";
-import type { ThreadsContext } from "../forms/threadAccess.js";
+import type { ThreadFormContext } from "../forms/threadAccess.js";
 import { authorise } from "../forms/threadAccess.js";
 import type { Unsaved } from "../forms/threadAnswers.js";
 import { answerUnsaved } from "../forms/threadAnswers.js";
@@ -25,7 +25,7 @@ export type DeleteFormEvent = Readonly<{ thread: string | undefined; confirm: st
 async function answerDeleteUnsaved(
     outcome: Unsaved,
     unsaved: Readonly<{ what: string; configName: string; moderator: Moderator }>,
-    context: ThreadsContext,
+    context: ThreadFormContext<"deletion">,
 ): Promise<UiResponse> {
     const { configName } = unsaved;
     const again = async (help: FieldHelp, notice: string | undefined): Promise<UiResponse> =>
@@ -40,15 +40,23 @@ async function answerDeleteUnsaved(
     );
 }
 
-async function commitDelete(token: ThreadToken, moderator: Moderator, context: ThreadsContext): Promise<UiResponse> {
+async function commitDelete(
+    token: ThreadToken,
+    moderator: Moderator,
+    context: ThreadFormContext<"deletion">,
+): Promise<UiResponse> {
     const { configName } = token;
-    const outcome = await context.changeThreadConfigs({
-        change: { kind: "delete", configName },
-        expected: { kind: "thread", configName, fingerprint: token.fingerprint },
+    const outcome = await context.deleteThread({
+        configName,
+        fingerprint: token.fingerprint,
         moderator: moderator.username,
-        dropOwnText: false,
     });
     switch (outcome.kind) {
+        case "notOffered":
+            console.warn(
+                `u/${moderator.username}'s delete form for thread config ${configName} held no choice it offers.`,
+            );
+            return await showDelete(outcome.current, false, context);
         case "saved":
         case "repeated":
         case "unchanged":
@@ -66,7 +74,7 @@ async function commitDelete(token: ThreadToken, moderator: Moderator, context: T
 async function answerEndFirst(
     outcome: EndThenDeleteOutcome,
     unsaved: Readonly<{ configName: string; moderator: Moderator }>,
-    context: ThreadsContext,
+    context: ThreadFormContext<"deletion">,
 ): Promise<UiResponse> {
     const { configName, moderator } = unsaved;
     switch (outcome.kind) {
@@ -87,7 +95,11 @@ async function answerEndFirst(
 }
 
 /** Ends the thread, then deletes it once the ending is done. */
-async function endFirst(token: ThreadToken, moderator: Moderator, context: ThreadsContext): Promise<UiResponse> {
+async function endFirst(
+    token: ThreadToken,
+    moderator: Moderator,
+    context: ThreadFormContext<"deletion">,
+): Promise<UiResponse> {
     const { configName } = token;
     const request = { configName, fingerprint: token.fingerprint, moderator: moderator.username };
     return await answerEndFirst(await context.endThenDelete(request), { configName, moderator }, context);
@@ -101,14 +113,14 @@ async function decide(
         current: ThreadConfig;
         moderator: Moderator;
     }>,
-    context: ThreadsContext,
+    context: ThreadFormContext<"deletion">,
 ): Promise<UiResponse> {
     const { confirm, token, current, moderator } = submission;
     if (confirm === CONFIRM.endThenDelete) {
         return await endFirst(token, moderator, context);
     }
 
-    if (confirm === CONFIRM.delete && (await context.takesPlainDelete(token, current))) {
+    if (confirm === CONFIRM.delete) {
         return await commitDelete(token, moderator, context);
     }
 
@@ -124,7 +136,10 @@ async function decide(
 }
 
 /** The delete form's submission. Its thread is read from the form as untrusted and found in the stored list. */
-export async function onDeleteForm(event: DeleteFormEvent, context: ThreadsContext): Promise<UiResponse> {
+export async function onDeleteForm(
+    event: DeleteFormEvent,
+    context: ThreadFormContext<"deletion">,
+): Promise<UiResponse> {
     const access = await authorise(context, "a thread deletion");
     if (access.kind === "refused") {
         return access.response;

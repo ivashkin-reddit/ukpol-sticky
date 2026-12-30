@@ -16,7 +16,7 @@ const VALUES = new Map([
     ["configuration/application/fieldNames.js", ["describeFields"]],
     [
         "configuration/domain/lifecycle.js",
-        ["lifecycleAfter", "offersPlainDelete", "reviewMode", "THREAD_INTENTS", "offeredIntents", "chosenIntent"],
+        ["lifecycleAfter", "offersPlainDelete", "THREAD_INTENTS", "offeredIntents", "chosenIntent"],
     ],
     ["highlights/domain/labels.js", ["HIGHLIGHT_LABELS", "isHighlightLabel", "labelName"]],
     ["highlights/limits.js", ["MAX_HIGHLIGHTS"]],
@@ -29,10 +29,14 @@ const STATUS = new Map([
 ]);
 
 // Test the imported name, never the alias. Resolve only the declared paths. Alternate paths cannot broaden access.
-const views = [];
+/** @type {Map<string,string[]>} */
+const views = new Map();
 for (const [target, names] of VALUES) {
     const source = target.slice(target.indexOf("/") + 1);
-    views.push(
+    const capability = target.slice(0, target.indexOf("/"));
+    const rules = views.get(capability) ?? [];
+    views.set(capability, rules);
+    rules.push(
         `ExportNamedDeclaration[source.value='./${source}'] > ExportSpecifier[local.name=/^(${names.join("|")})$/]`,
     );
 }
@@ -48,19 +52,20 @@ for (const [target, names] of STATUS) {
 const message = "Use direct, approved names or types only. Bind commands in composition.";
 const outside =
     ":matches(ImportDeclaration,ExportNamedDeclaration,ExportAllDeclaration,ImportExpression)[source.value=/(configuration|highlights)/][importKind!='type'][exportKind!='type']";
-export const readBoundaries = {
-    views: [
-        {
-            selector:
-                "ExportAllDeclaration[exportKind!='type'], ExportDefaultDeclaration, ImportExpression, ImportDeclaration[importKind!='type'], ExportNamedDeclaration[exportKind!='type'][declaration.type]",
-            message,
-        },
-        {
-            selector: `ExportNamedDeclaration[exportKind!='type'] > ExportSpecifier[exportKind!='type']:not(:matches(${views.join(",")}))`,
-            message,
-        },
-    ],
-    status: [
+const viewSyntax = {
+    selector:
+        "ExportAllDeclaration[exportKind!='type'], ExportDefaultDeclaration, ImportExpression, ImportDeclaration[importKind!='type'], ExportNamedDeclaration[exportKind!='type'][declaration.type]",
+    message,
+};
+const namedValue = "ExportNamedDeclaration[exportKind!='type'] > ExportSpecifier[exportKind!='type']";
+export const readBoundaries = [{ files: ["src/*/views.ts"], checks: [viewSyntax, { selector: namedValue, message }] }];
+for (const [capability, selectors] of views) {
+    const selector = `${namedValue}:not(:matches(${selectors.join(",")}))`;
+    readBoundaries.push({ files: [`src/${capability}/views.ts`], checks: [viewSyntax, { selector, message }] });
+}
+readBoundaries.push({
+    files: ["src/rotation/application/status/*.ts"],
+    checks: [
         {
             selector: `${outside}:matches(ExportAllDeclaration,ImportExpression), ${outside} > :matches(ImportNamespaceSpecifier,ImportDefaultSpecifier)`,
             message,
@@ -70,4 +75,4 @@ export const readBoundaries = {
             message,
         },
     ],
-};
+});

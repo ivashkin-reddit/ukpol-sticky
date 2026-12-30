@@ -7,6 +7,10 @@ export interface Management {
     readonly now: () => Date;
     readonly read: () => ReturnType<typeof readForManagement>;
     readonly preview: (config: ThreadConfig) => Promise<Preview>;
+    readonly conflict: (
+        name: string,
+        current: ThreadConfig | undefined,
+    ) => Promise<Extract<ChangeOutcome, { kind: "conflict" }>>;
     readonly save: (request: ChangeRequest) => Promise<ChangeOutcome>;
     readonly live: (name: string) => Promise<LivePostView | undefined>;
     readonly active: () => Promise<readonly string[]>;

@@ -3,7 +3,7 @@ import { describeListProblem } from "../../../configuration/views.js";
 import type { RecoveryState, RecoveryReview } from "../../../configuration/views.js";
 import { REVISION_PREFIX, THREAD_FORM_NAMES } from "../fields/threadFields.js";
 import { summaryToken } from "../fields/threadTokens.js";
-import type { ThreadsContext } from "../forms/threadAccess.js";
+import type { RecoveryReads } from "../forms/threadAccess.js";
 import { layOutImport } from "./importForms.js";
 import { layOutRecovery } from "./recoveryForms.js";
 
@@ -29,7 +29,11 @@ export function blocked(state: RecoveryState): UiResponse | undefined {
     }
 }
 
-export async function chooseSource(state: Review, context: ThreadsContext, notice?: string): Promise<UiResponse> {
+export async function chooseSource(
+    state: Review,
+    context: Pick<RecoveryReads, "listBackupRevisions">,
+    notice?: string,
+): Promise<UiResponse> {
     const revisions = await context.listBackupRevisions();
     const form = layOutImport({
         revisions,
@@ -43,7 +47,7 @@ export async function chooseSource(state: Review, context: ThreadsContext, notic
 }
 
 /** The menu and a stale Add submission must both respect a surviving backup. */
-export async function offerRecovery(context: ThreadsContext): Promise<UiResponse | undefined> {
+export async function offerRecovery(context: RecoveryReads): Promise<UiResponse | undefined> {
     const state = await context.inspectRecovery();
     return state.kind === "review" ? await chooseSource(state, context) : blocked(state);
 }

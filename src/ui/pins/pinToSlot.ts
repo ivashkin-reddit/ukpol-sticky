@@ -4,6 +4,7 @@ import type { PostRef } from "../../changes/views.js";
 import type { PinContext } from "../../composition/index.js";
 import { isHighlightLabel, MAX_HIGHLIGHTS } from "../../highlights/views.js";
 import type { HighlightLabel, PinOutcome } from "../../highlights/views.js";
+import type { ManagingThread } from "../../rotation/views.js";
 import { KEEP_PINNED, layOutPinForm, NO_LABEL, NOT_PINNED, PIN_FORM_NAME } from "./pinForm.js";
 import type { PinChoices } from "./pinForm.js";
 import {
@@ -60,22 +61,11 @@ async function authorise(context: PinContext): Promise<Authorisation> {
 /** The post, read from Reddit and checked to be this subreddit's; undefined otherwise. */
 /** The pin form for the post; shown again to confirm, with the slot and label the moderator `chosen`. */
 async function showForm(
-    post: PostRef,
+    { post, managedBy }: AllowedPin,
     shown: Readonly<{ notice: string | undefined; chosen?: PinChoices }>,
     handling: PinContext,
 ): Promise<UiResponse> {
-    const [highlights, managedBy] = await Promise.all([
-        handling.describeHighlights(post.id),
-        handling.findManagingThread(post.id).catch((error: unknown): null => {
-            console.error("Could not check which thread manages this post.", error);
-            return null;
-        }),
-    ]);
-    if (managedBy === null) {
-        return {
-            showToast: "Could not check which thread manages this post. Check Sticky Manager status before pinning.",
-        };
-    }
+    const highlights = await handling.describeHighlights(post.id);
     const form = layOutPinForm({ post, highlights, managedBy, notice: shown.notice, chosen: shown.chosen });
     return { showForm: { name: PIN_FORM_NAME, form } };
 }
@@ -99,7 +89,12 @@ function parseLabel(value: string | undefined): HighlightLabel | "invalid" | und
     return value !== undefined && isHighlightLabel(value) ? value : "invalid";
 }
 
-type AllowedPin = Readonly<{ kind: "allowed"; moderator: Moderator; post: PostRef }>;
+type AllowedPin = Readonly<{
+    kind: "allowed";
+    moderator: Moderator;
+    post: PostRef;
+    managedBy: ManagingThread | undefined;
+}>;
 type PinAccess = AllowedPin | Readonly<{ kind: "refused"; response: UiResponse }>;
 
 /** The toast for what "Pin to slot" did, after its log line. The form answers a confirmation itself. */
@@ -128,7 +123,7 @@ async function showAgain(
         `Showed the pin form for post ${access.post.id} to u/${access.moderator.username} again: ${reason.why}.`,
     );
     return await showForm(
-        access.post,
+        access,
         { notice: reason.notice, ...(reason.chosen === undefined ? {} : { chosen: reason.chosen }) },
         handling,
     );
@@ -142,9 +137,26 @@ async function authorisePost(postId: string | undefined, handling: PinContext): 
     }
 
     const post = await handling.readPinTarget(postId);
-    return post === undefined
-        ? { kind: "refused", response: { showToast: notThisSubredditToast(handling.subredditName) } }
-        : { kind: "allowed", moderator: authorisation.moderator, post };
+    if (post === undefined) {
+        return { kind: "refused", response: { showToast: notThisSubredditToast(handling.subredditName) } };
+    }
+    try {
+        return {
+            kind: "allowed",
+            moderator: authorisation.moderator,
+            post,
+            managedBy: await handling.findManagingThread(post.id),
+        };
+    } catch (error: unknown) {
+        console.error(`Could not check which thread manages post ${post.id}.`, error);
+        return {
+            kind: "refused",
+            response: {
+                showToast:
+                    "Could not check which thread manages this post. Check Sticky Manager status before pinning.",
+            },
+        };
+    }
 }
 
 /** Shows the pin form again, asking the moderator to confirm the post Reddit would unpin. */
@@ -184,7 +196,7 @@ function readChoices(
 export async function onPinMenu(event: PinMenuEvent, context: PinContext): Promise<UiResponse> {
     const handling = context;
     const access = await authorisePost(event.postId, handling);
-    return access.kind === "refused" ? access.response : await showForm(access.post, { notice: undefined }, handling);
+    return access.kind === "refused" ? access.response : await showForm(access, { notice: undefined }, handling);
 }
 
 /** What the allowed moderator chose, carried out; the form again when a choice is one it never offers or unconfirmed. */

@@ -4,7 +4,7 @@ import type { ThreadConfig } from "../../../configuration/views.js";
 import type { FieldHelp } from "../../shared/selectFields.js";
 import { THREAD_FORM_NAMES } from "../fields/threadFields.js";
 import { noLivePostNotice } from "../fields/threadText.js";
-import type { ThreadsContext } from "../forms/threadAccess.js";
+import type { RotationReads, ThreadReads } from "../forms/threadAccess.js";
 import { livePostOf, showThread, noticed } from "../forms/threadViews.js";
 import type { Opened } from "../forms/threadViews.js";
 import { layOutDelete } from "./deleteForm.js";
@@ -14,7 +14,7 @@ import { alreadyEndedToast } from "./lifecycleText.js";
 export async function showDelete(
     config: ThreadConfig,
     unsavedEdits: boolean,
-    context: ThreadsContext,
+    context: ThreadReads,
 ): Promise<UiResponse> {
     const livePost = await livePostOf(config.name, context);
     const form = layOutDelete({ config, fingerprint: fingerprint(config), livePost, unsavedEdits });
@@ -31,11 +31,7 @@ export type EndNowAgain = Readonly<{
 }>;
 
 /** The End now form for `config`, naming its live post, if it has one; a thread already ended is told so instead. */
-export async function showEndNow(
-    config: ThreadConfig,
-    again: EndNowAgain,
-    context: ThreadsContext,
-): Promise<UiResponse> {
+export async function showEndNow(config: ThreadConfig, again: EndNowAgain, context: ThreadReads): Promise<UiResponse> {
     if (lifecycleOf(config) === "ended") {
         return { showToast: alreadyEndedToast(config.name) };
     }
@@ -55,7 +51,7 @@ export async function showEndNow(
 export async function showRotateNow(
     config: ThreadConfig,
     unsavedEdits: boolean,
-    context: ThreadsContext,
+    context: RotationReads,
 ): Promise<UiResponse> {
     const livePost = await livePostOf(config.name, context);
     if (livePost === undefined) {

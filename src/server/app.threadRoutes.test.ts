@@ -5,7 +5,7 @@ import { freezeDate } from "../../tests/support/fakeClock.js";
 import { createFakeDevvitContext } from "../../tests/support/fakeDevvitContext.js";
 import { silenceConsole } from "../../tests/support/silenceConsole.js";
 import type { ThreadsContext } from "../composition/index.js";
-import { bindThreads } from "../composition/index.js";
+import { bindThreads, threadForms } from "../composition/index.js";
 import type { DevvitContext } from "../composition/ports.js";
 import type * as AddThread from "../ui/threads/creation/addThread.js";
 import { onAddForm } from "../ui/threads/creation/addThread.js";
@@ -85,6 +85,7 @@ async function post(context: DevvitContext, path: string, body: string): Promise
 type UiHandler = Mock<(event: never, context: ThreadsContext) => Promise<UiResponse>>;
 
 interface ThreadRouteCase {
+    readonly scope: keyof typeof threadForms;
     readonly path: string;
     readonly name: string;
     readonly body: Readonly<Record<string, unknown>>;
@@ -95,12 +96,20 @@ interface ThreadRouteCase {
     readonly failureToast: string;
 }
 
+function boundThreads(): ThreadsContext {
+    const [result] = vi.mocked(bindThreads).mock.results;
+    if (result?.type !== "return") {
+        throw new Error("Missing request scope");
+    }
+    return result.value;
+}
 const THREAD_ROUTE_CASES: readonly ThreadRouteCase[] = [
     {
         path: "/internal/menu/threads",
         name: "Threads menu",
         body: { location: "subreddit", targetId: "t5_testsub" },
         event: { location: "subreddit", targetId: "t5_testsub" },
+        scope: "menu",
         handler: (): UiHandler => vi.mocked(onThreadsMenu),
         failureToast: THREADS_FAILURE,
     },
@@ -109,6 +118,7 @@ const THREAD_ROUTE_CASES: readonly ThreadRouteCase[] = [
         name: "Threads form",
         body: { threads: "anything a client sends", open: ["thread:regular-mt"] },
         event: { open: "thread:regular-mt" },
+        scope: "manage",
         handler: (): UiHandler => vi.mocked(onThreadsForm),
         failureToast: THREADS_FAILURE,
     },
@@ -136,6 +146,7 @@ const THREAD_ROUTE_CASES: readonly ThreadRouteCase[] = [
             lockOnRefresh: true,
             then: "save",
         },
+        scope: "edit",
         handler: (): UiHandler => vi.mocked(onThreadForm),
         failureToast: SAVE_FAILURE,
     },
@@ -144,6 +155,7 @@ const THREAD_ROUTE_CASES: readonly ThreadRouteCase[] = [
         name: "Text form",
         body: { thread: [TOKEN], body: "Body", ownText: ["keep"] },
         event: { thread: TOKEN, body: "Body", endNote: undefined, finalNote: undefined, ownText: "keep" },
+        scope: "text",
         handler: (): UiHandler => vi.mocked(onTextForm),
         failureToast: SAVE_FAILURE,
     },
@@ -152,6 +164,7 @@ const THREAD_ROUTE_CASES: readonly ThreadRouteCase[] = [
         name: "Live post text form",
         body: { livePost: ["0123456789abcdef:t3_live:regular-mt"], text: "Own text" },
         event: { livePost: "0123456789abcdef:t3_live:regular-mt", text: "Own text" },
+        scope: "ownText",
         handler: (): UiHandler => vi.mocked(onLivePostTextForm),
         failureToast: SAVE_FAILURE,
     },
@@ -160,6 +173,7 @@ const THREAD_ROUTE_CASES: readonly ThreadRouteCase[] = [
         name: "Delete form",
         body: { thread: [TOKEN], confirm: ["delete"] },
         event: { thread: TOKEN, confirm: "delete" },
+        scope: "deletion",
         handler: (): UiHandler => vi.mocked(onDeleteForm),
         failureToast: SAVE_FAILURE,
     },
@@ -168,6 +182,7 @@ const THREAD_ROUTE_CASES: readonly ThreadRouteCase[] = [
         name: "End now form",
         body: { thread: [TOKEN], finalNote: "Thanks.", confirm: ["end"] },
         event: { thread: TOKEN, finalNote: "Thanks.", confirm: "end" },
+        scope: "end",
         handler: (): UiHandler => vi.mocked(onEndNowForm),
         failureToast: SAVE_FAILURE,
     },
@@ -176,6 +191,7 @@ const THREAD_ROUTE_CASES: readonly ThreadRouteCase[] = [
         name: "Rotate now form",
         body: { livePost: ["0123456789abcdef:t3_live:regular-mt"], confirm: ["rotate"] },
         event: { livePost: "0123456789abcdef:t3_live:regular-mt", confirm: "rotate" },
+        scope: "rotate",
         handler: (): UiHandler => vi.mocked(onRotateNowForm),
         failureToast: SAVE_FAILURE,
     },
@@ -206,6 +222,7 @@ const THREAD_ROUTE_CASES: readonly ThreadRouteCase[] = [
             finalNote: undefined,
             start: "paused",
         },
+        scope: "add",
         handler: (): UiHandler => vi.mocked(onAddForm),
         failureToast: SAVE_FAILURE,
     },
@@ -214,6 +231,7 @@ const THREAD_ROUTE_CASES: readonly ThreadRouteCase[] = [
         name: "Import form",
         body: { source: ["paste"], yaml: "- name: a" },
         event: { source: "paste", yaml: "- name: a" },
+        scope: "imports",
         handler: (): UiHandler => vi.mocked(onImportForm),
         failureToast: IMPORT_FAILURE,
     },
@@ -222,6 +240,7 @@ const THREAD_ROUTE_CASES: readonly ThreadRouteCase[] = [
         name: "Import summary form",
         body: { summaryOf: ["token"], changes: "anything a client sends", next: ["replace"] },
         event: { summaryOf: "token", yaml: undefined, next: "replace" },
+        scope: "imports",
         handler: (): UiHandler => vi.mocked(onImportSummaryForm),
         failureToast: IMPORT_FAILURE,
     },
@@ -244,7 +263,7 @@ describe("the threads routes", (): void => {
             expect(reply).toStrictEqual({ status: 200, body: { showToast: "shown" } });
             expect(bindThreads).toHaveBeenCalledExactlyOnceWith(context);
             expect(routeCase.handler().mock.calls).toStrictEqual([
-                [routeCase.event, vi.mocked(bindThreads).mock.results[0]?.value],
+                [routeCase.event, threadForms[routeCase.scope](boundThreads())],
             ]);
             expect(logSpy.mock.calls).toStrictEqual([[`${routeCase.name} finished in 0 ms.`]]);
         },

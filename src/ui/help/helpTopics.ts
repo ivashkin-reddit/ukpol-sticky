@@ -40,7 +40,7 @@ const ROTATION: HelpTopic = {
         "Sticky Manager publishes, records and distinguishes the new post before releasing the old pin. If six other posts are pinned, free a slot so the app can finish the handover. It then adds any end note and locks the old post if requested.",
         "The six-hour rule: a daily post less than six hours old at its scheduled time stays up until the next day's time. This happens after a comment-cap rotation shortly before a scheduled one.",
         "Times are UTC. A saved body or pin reaches the live post within seconds; a new title shows from the next rotation, as Reddit can't change titles.",
-        "After three automatic posts in 15 minutes the thread waits. Status shows when it will check again. A confirmed Rotate now bypasses this hold once. An uncertain post or note needs a moderator to check Reddit first.",
+        "After three automatic posts in 15 minutes the thread waits. Status shows the scheduled recheck or flags a missing or overdue one. The hourly check repairs it. A confirmed Rotate now bypasses this hold once. An uncertain post or note needs a moderator to check Reddit first.",
     ],
     guideSection: "How it works",
 };

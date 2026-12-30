@@ -5,7 +5,7 @@ import type { FieldHelp } from "../../shared/selectFields.js";
 import { END_NOW, THREAD_FIELDS } from "../fields/threadFields.js";
 import { keptToast, NOT_OFFERED_NOTICE } from "../fields/threadText.js";
 import type { ThreadToken } from "../fields/threadTokens.js";
-import type { ThreadsContext } from "../forms/threadAccess.js";
+import type { ThreadFormContext } from "../forms/threadAccess.js";
 import { authorise } from "../forms/threadAccess.js";
 import type { Reshow } from "../forms/threadAnswers.js";
 import { answerUnsaved } from "../forms/threadAnswers.js";
@@ -35,7 +35,7 @@ interface EndNowSubmission {
 async function showAgain(
     submission: EndNowSubmission,
     again: Readonly<{ help: FieldHelp; notice: string | undefined; opened?: Opened }>,
-    context: ThreadsContext,
+    context: ThreadFormContext<"end">,
 ): Promise<UiResponse> {
     const threads = await readThreads(context);
     const config = findThread(threads, submission.token.configName);
@@ -45,7 +45,7 @@ async function showAgain(
 }
 
 /** How the End now form is shown again after an ending that was not saved. It has no fields to merge. */
-function reshowEnding(submission: EndNowSubmission, context: ThreadsContext): Reshow {
+function reshowEnding(submission: EndNowSubmission, context: ThreadFormContext<"end">): Reshow {
     return {
         moderator: submission.moderator.username,
         configName: submission.token.configName,
@@ -61,7 +61,7 @@ function reshowEnding(submission: EndNowSubmission, context: ThreadsContext): Re
 async function answer(
     outcome: EndNowOutcome,
     submission: EndNowSubmission,
-    context: ThreadsContext,
+    context: ThreadFormContext<"end">,
 ): Promise<UiResponse> {
     const { configName } = submission.token;
     switch (outcome.kind) {
@@ -84,7 +84,7 @@ async function answer(
 async function decide(
     submission: EndNowSubmission,
     confirm: string | undefined,
-    context: ThreadsContext,
+    context: ThreadFormContext<"end">,
 ): Promise<UiResponse> {
     const { token, moderator } = submission;
     if (confirm === END_NOW.end) {
@@ -109,7 +109,7 @@ async function decide(
 }
 
 /** The End now form's submission. Its thread is read from the form as untrusted and found in the stored list. */
-export async function onEndNowForm(event: EndNowFormEvent, context: ThreadsContext): Promise<UiResponse> {
+export async function onEndNowForm(event: EndNowFormEvent, context: ThreadFormContext<"end">): Promise<UiResponse> {
     const access = await authorise(context, "an ending");
     if (access.kind === "refused") {
         return access.response;

@@ -38,7 +38,11 @@ export type ImportSummary =
     | Readonly<{ kind: "unknownRevision" }>
     | Readonly<{ kind: "unreadableText"; problem: ConfigPageProblem }>;
 
-export type ImportPorts = Pick<ConfigurationPorts, "backupPage" | "threadConfigStore" | "now">;
+export interface ImportPorts {
+    readonly now: ConfigurationPorts["now"];
+    readonly backupPage: Pick<ConfigurationPorts["backupPage"], "read" | "revisions">;
+    readonly threadConfigStore: Pick<ConfigurationPorts["threadConfigStore"], "read">;
+}
 
 type ImportContent = Readonly<{ text: string; revisionReason?: string }>;
 

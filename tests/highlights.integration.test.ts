@@ -53,13 +53,20 @@ describe("highlights on the harness", (): void => {
         "refuses Pin without sending an alert when ownership is unreadable",
         TEST_OPTIONS,
         async (): Promise<void> => {
-            expect.assertions(4);
+            expect.assertions(5);
 
             const { world, postId } = await worldWithPost("Post");
             await redis.set("Configuration", "{}");
             silenceConsole("error");
             const menu = await world.deliver("/internal/menu/pin", { location: "post", targetId: postId });
 
+            const submitted = await world.deliver("/internal/forms/pin", {
+                post: [postId],
+                slot: ["1"],
+                label: ["none"],
+            });
+
+            expect(submitted.body).toStrictEqual(menu.body);
             expect(menu.body).toStrictEqual({
                 showToast:
                     "Could not check which thread manages this post. Check Sticky Manager status before pinning.",

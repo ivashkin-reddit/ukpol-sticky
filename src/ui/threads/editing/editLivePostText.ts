@@ -17,7 +17,7 @@ import {
 } from "../fields/threadText.js";
 import { readLivePostToken } from "../fields/threadTokens.js";
 import type { LivePostToken } from "../fields/threadTokens.js";
-import type { ThreadsContext } from "../forms/threadAccess.js";
+import type { ThreadFormContext } from "../forms/threadAccess.js";
 import { authorise } from "../forms/threadAccess.js";
 import { noticed, showThread, showThreads } from "../forms/threadViews.js";
 import { showLivePostText, showLivePostTextOf } from "./textViews.js";
@@ -46,7 +46,11 @@ function textProblem(text: string): string | undefined {
 }
 
 /** The form again for the thread's live post as it is now, with the moderator's text and `notice`. */
-async function showAgain(submitted: OwnTextSubmission, notice: string, context: ThreadsContext): Promise<UiResponse> {
+async function showAgain(
+    submitted: OwnTextSubmission,
+    notice: string,
+    context: ThreadFormContext<"ownText">,
+): Promise<UiResponse> {
     return await showLivePostText(
         submitted.token.configName,
         { values: submitted.text, help: {}, notice, opened: submitted.token },
@@ -57,7 +61,7 @@ async function showAgain(submitted: OwnTextSubmission, notice: string, context: 
 async function answerRotated(
     outcome: Extract<OwnTextOutcome, Readonly<{ kind: "rotated" }>>,
     submitted: OwnTextSubmission,
-    context: ThreadsContext,
+    context: ThreadFormContext<"ownText">,
 ): Promise<UiResponse> {
     const { configName } = submitted.token;
     console.log(
@@ -75,7 +79,7 @@ async function answerRotated(
 async function answer(
     outcome: OwnTextOutcome,
     submitted: OwnTextSubmission,
-    context: ThreadsContext,
+    context: ThreadFormContext<"ownText">,
 ): Promise<UiResponse> {
     const { configName } = submitted.token;
     switch (outcome.kind) {
@@ -105,7 +109,7 @@ async function answer(
 }
 
 /** Sets the submitted text as the live post's own text; text that cannot be saved shows the form again. */
-async function saveOwnText(submitted: OwnTextSubmission, context: ThreadsContext): Promise<UiResponse> {
+async function saveOwnText(submitted: OwnTextSubmission, context: ThreadFormContext<"ownText">): Promise<UiResponse> {
     const { token, text } = submitted;
     const problem = textProblem(text);
     if (problem !== undefined) {
@@ -127,7 +131,10 @@ async function saveOwnText(submitted: OwnTextSubmission, context: ThreadsContext
  * The live post text form's submission. The live post it names is read from the form as untrusted; rotation checks it
  * is still the thread's live post, showing the text the form was opened with, before setting anything.
  */
-export async function onLivePostTextForm(event: LivePostTextFormEvent, context: ThreadsContext): Promise<UiResponse> {
+export async function onLivePostTextForm(
+    event: LivePostTextFormEvent,
+    context: ThreadFormContext<"ownText">,
+): Promise<UiResponse> {
     const access = await authorise(context, "a live post text change");
     if (access.kind === "refused") {
         return access.response;

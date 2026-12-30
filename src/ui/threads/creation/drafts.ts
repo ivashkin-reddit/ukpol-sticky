@@ -2,7 +2,7 @@ import type { UiResponse } from "@devvit/web/shared";
 import type { ThreadConfig } from "../../../configuration/views.js";
 import { choiceField } from "../../shared/selectFields.js";
 import { THREAD_FORM_NAMES, START, PIN, settingsValuesOf, textValuesOf } from "../fields/threadFields.js";
-import type { ThreadsContext } from "../forms/threadAccess.js";
+import type { ThreadFormContext } from "../forms/threadAccess.js";
 import { readThreads, showAdd, showThreads } from "../forms/threadViews.js";
 import { offerRecovery } from "../imports/recovery.js";
 
@@ -65,7 +65,7 @@ function choose(configs: readonly ThreadConfig[]): UiResponse {
 async function fromSource(
     open: string,
     configs: readonly ThreadConfig[],
-    context: ThreadsContext,
+    context: ThreadFormContext<"menu">,
 ): Promise<UiResponse> {
     if (open === "action:drafts") {
         return choose(configs);
@@ -88,7 +88,7 @@ async function fromSource(
     );
 }
 
-export async function draft(open: string, context: ThreadsContext): Promise<UiResponse> {
+export async function draft(open: string, context: ThreadFormContext<"menu">): Promise<UiResponse> {
     const recovery = await offerRecovery(context);
     if (recovery !== undefined) {
         return recovery;

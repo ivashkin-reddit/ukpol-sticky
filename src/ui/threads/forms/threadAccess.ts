@@ -1,20 +1,31 @@
 import type { UiResponse } from "@devvit/web/shared";
 import type { Moderator } from "../../../access/views.js";
-import type { ThreadsContext } from "../../../composition/index.js";
+import type {
+    ThreadsContext,
+    ThreadFormContext,
+    ThreadReads,
+    RecoveryReads,
+    RotationReads,
+    WriteReviewContext,
+    PauseContext,
+} from "../../../composition/index.js";
 import { notModeratorToast, PERMISSION_TOAST } from "../fields/threadText.js";
 
 // Who may manage threads. Every threads route asks first, before it reads anything else: a moderator of the
 // subreddit with the Everything or Posts permission.
 
-/** What the threads menu and forms use: the change path's and rotation's adapters, and who is asking. */
+/** Only the reads and commands bound for the selected route. */
 
-export type { ThreadsContext };
+export type { ThreadFormContext, ThreadReads, RecoveryReads, RotationReads, WriteReviewContext, PauseContext };
 
 export type ThreadsAccess =
     Readonly<{ kind: "allowed"; moderator: Moderator }> | Readonly<{ kind: "refused"; response: UiResponse }>;
 
 /** Whether the caller may manage threads; otherwise the refusal, logged as refusing `what`. */
-export async function authorise(context: ThreadsContext, what: string): Promise<ThreadsAccess> {
+export async function authorise(
+    context: Pick<ThreadsContext, "subredditName" | "authoriseManager">,
+    what: string,
+): Promise<ThreadsAccess> {
     const check = await context.authoriseManager();
     switch (check.kind) {
         case "allowed":

@@ -10,7 +10,7 @@ import {
     describeMergedConflict,
     UNREADABLE_NOTICE,
 } from "../fields/threadText.js";
-import type { ThreadsContext } from "./threadAccess.js";
+import type { ThreadReads } from "./threadAccess.js";
 import { conflictHelp, placeProblems } from "./threadHelp.js";
 import { showThreads } from "./threadViews.js";
 
@@ -56,7 +56,7 @@ function describeSubject(reshow: Reshow): string {
 async function answerConflict(
     outcome: Extract<Unsaved, Readonly<{ kind: "conflict" }>>,
     reshow: Reshow,
-    context: ThreadsContext,
+    context: ThreadReads,
 ): Promise<UiResponse> {
     if (outcome.current === undefined) {
         console.warn(`${describeSubject(reshow)} was not saved: the thread config was deleted since its form opened.`);
@@ -89,7 +89,7 @@ async function answerRefused(
 }
 
 /** The answer to a change that was not saved, after its log line. */
-export async function answerUnsaved(outcome: Unsaved, reshow: Reshow, context: ThreadsContext): Promise<UiResponse> {
+export async function answerUnsaved(outcome: Unsaved, reshow: Reshow, context: ThreadReads): Promise<UiResponse> {
     switch (outcome.kind) {
         case "conflict":
             return await answerConflict(outcome, reshow, context);

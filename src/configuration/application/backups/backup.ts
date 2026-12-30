@@ -174,7 +174,7 @@ export async function catchUpBackup(ports: CatchUpPorts, now: Date): Promise<Bac
 
 /** The backup page's last 25 revisions, newest first, for Import's list of earlier backups. */
 export async function listBackupRevisions(
-    ports: Pick<ConfigurationPorts, "backupPage">,
+    ports: Readonly<{ backupPage: Pick<ConfigurationPorts["backupPage"], "revisions"> }>,
 ): Promise<readonly BackupRevision[]> {
     return await ports.backupPage.revisions(LISTED_REVISIONS);
 }

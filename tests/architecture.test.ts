@@ -7,6 +7,22 @@ function edge(rule: string, file: string, target: string): ImportCase {
 }
 
 const FORBIDDEN_IMPORTS: readonly ImportCase[] = [
+    edge(
+        "backups cannot confirm imports",
+        "configuration/application/backups/importing",
+        "../restoration/confirmImport",
+    ),
+    edge(
+        "editing cannot initiate recovery",
+        "configuration/application/editing/changeThreadConfigs",
+        "../restoration/reviewImport",
+    ),
+    {
+        rule: "queries cannot save by alias",
+        file: "src/configuration/application/queries/threadConfigsStatus.ts",
+        source: 'import {changeThreadConfigs as load} from "../editing/changeThreadConfigs.js";',
+    },
+
     edge("queries cannot alert", "configuration/application/queries/readForManagement", "../health/loadStoredConfigs"),
     edge(
         "editing cannot load for refresh",
@@ -163,6 +179,13 @@ const FORBIDDEN_IMPORTS: readonly ImportCase[] = [
 ];
 
 const ALLOWED_IMPORTS: readonly ImportCase[] = [
+    edge(
+        "confirmation applies the reviewed list",
+        "configuration/application/restoration/confirmImport",
+        "../editing/changeThreadConfigs",
+    ),
+    edge("review reads backups", "configuration/application/restoration/reviewImport", "../backups/importing"),
+
     edge("jobs can use publication", "rotation/application/scheduling/refreshCheck", "../publication/threadRefresh"),
     edge("refresh uses scheduling", "rotation/application/rotation", "./scheduling/refreshSchedule"),
     edge("management can refresh", "rotation/application/management/lifecycle", "../rotation"),

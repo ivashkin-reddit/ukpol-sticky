@@ -5,10 +5,11 @@ export type RecoveryState =
     | Readonly<{ kind: "stored" | "new" | "unavailable" | "unrecognised" }>
     | Readonly<{ kind: "review"; revisionId: string; listFingerprint: string }>;
 
-async function inspectPage(
-    ports: Pick<ConfigurationPorts, "backupPage">,
-    listFingerprint: string,
-): Promise<RecoveryState> {
+type RecoveryReads = Readonly<{
+    backupPage: Pick<ConfigurationPorts["backupPage"], "read">;
+    threadConfigStore: Pick<ConfigurationPorts["threadConfigStore"], "read">;
+}>;
+async function inspectPage(ports: Pick<RecoveryReads, "backupPage">, listFingerprint: string): Promise<RecoveryState> {
     try {
         const page = await ports.backupPage.read();
         if (page === undefined) {
@@ -25,9 +26,7 @@ async function inspectPage(
 }
 
 /** An empty saved list is intentional. Only an absent list needs a decision about a surviving wiki page. */
-export async function inspectRecovery(
-    ports: Pick<ConfigurationPorts, "threadConfigStore" | "backupPage">,
-): Promise<RecoveryState> {
+export async function inspectRecovery(ports: RecoveryReads): Promise<RecoveryState> {
     const { list, listFingerprint } = await ports.threadConfigStore.read();
     if (list.kind !== "absent") {
         return { kind: "stored" };

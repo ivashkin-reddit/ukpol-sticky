@@ -205,7 +205,15 @@ const UI_STORAGE_RESTRICTION = {
     message: "Use the owning capability's public read or command. Storage and Reddit clients stay behind its ports.",
 };
 
-const readerRules = [CHANGE_PATH_RESTRICTION, SHOWN_TEXT_RESTRICTION];
+/** @type {import("eslint").Linter.Config[]} */
+const readerRules = [];
+for (const { files, checks } of readBoundaries) {
+    readerRules.push({
+        files,
+        ignores: ["**/*.test.ts"],
+        rules: { "no-restricted-syntax": ["error", CHANGE_PATH_RESTRICTION, SHOWN_TEXT_RESTRICTION, ...checks] },
+    });
+}
 export const architecture = defineConfig(
     {
         rules: {
@@ -248,19 +256,7 @@ export const architecture = defineConfig(
             ],
         },
     },
-    {
-        files: ["src/*/views.ts"],
-        rules: {
-            "no-restricted-syntax": ["error", ...readerRules, ...readBoundaries.views],
-        },
-    },
-    {
-        files: ["src/rotation/application/status/*.ts"],
-        ignores: ["**/*.test.ts"],
-        rules: {
-            "no-restricted-syntax": ["error", ...readerRules, ...readBoundaries.status],
-        },
-    },
+    ...readerRules,
     layerLayout,
     {
         files: ARCHITECTURE_FILES,

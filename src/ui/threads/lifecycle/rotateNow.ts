@@ -5,7 +5,7 @@ import { FORM_UNREADABLE_NOTICE } from "../../shared/displayText.js";
 import { ROTATE_NOW } from "../fields/threadFields.js";
 import { readLivePostToken } from "../fields/threadTokens.js";
 import type { LivePostToken } from "../fields/threadTokens.js";
-import type { ThreadsContext } from "../forms/threadAccess.js";
+import type { ThreadFormContext } from "../forms/threadAccess.js";
 import { authorise } from "../forms/threadAccess.js";
 import { findThread, readThreads, showMissing, showThreads } from "../forms/threadViews.js";
 import {
@@ -49,7 +49,7 @@ function answer(outcome: RotateNowOutcome, token: LivePostToken, moderator: Mode
 }
 
 /** The Rotate now form again, for the thread as it stands now. */
-async function showAgain(token: LivePostToken, context: ThreadsContext): Promise<UiResponse> {
+async function showAgain(token: LivePostToken, context: ThreadFormContext<"rotate">): Promise<UiResponse> {
     const threads = await readThreads(context);
     const config = findThread(threads, token.configName);
     return config === undefined
@@ -61,7 +61,7 @@ async function showAgain(token: LivePostToken, context: ThreadsContext): Promise
 async function decide(
     token: LivePostToken,
     submission: Readonly<{ confirm: string | undefined; moderator: Moderator }>,
-    context: ThreadsContext,
+    context: ThreadFormContext<"rotate">,
 ): Promise<UiResponse> {
     const { confirm, moderator } = submission;
     if (confirm === ROTATE_NOW.rotate) {
@@ -81,7 +81,10 @@ async function decide(
 }
 
 /** The Rotate now form's submission. Its live post is read from the form as untrusted; rotation checks it is live. */
-export async function onRotateNowForm(event: RotateNowFormEvent, context: ThreadsContext): Promise<UiResponse> {
+export async function onRotateNowForm(
+    event: RotateNowFormEvent,
+    context: ThreadFormContext<"rotate">,
+): Promise<UiResponse> {
     const access = await authorise(context, "a rotation");
     if (access.kind === "refused") {
         return access.response;

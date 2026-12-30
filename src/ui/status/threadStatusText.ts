@@ -142,7 +142,7 @@ export function describeAttention(reason: AttentionReason): string {
         case "resumeWrite":
             return "A post or note was recorded. The hourly check requests a refresh to finish it.";
         case "resumeHandover":
-            return "The hourly check requests a refresh to finish the handover while paused.";
+            return "The hourly check requests a refresh to finish the handover.";
         case "missingHold":
             return `The recheck due at ${formatUtc(reason.until)} is missing. The hourly check restores it.`;
         case "expiredHold":

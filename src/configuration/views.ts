@@ -30,12 +30,5 @@ export type { ImportSource, ImportSummary } from "./application/backups/importin
 export type { BackupRevision } from "./ports.js";
 export type { RecoveryState } from "./application/backups/restore.js";
 export type { BackupStatus, ThreadConfigsStatus } from "./application/queries/threadConfigsStatus.js";
-export {
-    lifecycleAfter,
-    offersPlainDelete,
-    reviewMode,
-    THREAD_INTENTS,
-    offeredIntents,
-    chosenIntent,
-} from "./domain/lifecycle.js";
+export { lifecycleAfter, offersPlainDelete, THREAD_INTENTS, offeredIntents, chosenIntent } from "./domain/lifecycle.js";
 export type { ThreadIntent } from "./domain/lifecycle.js";

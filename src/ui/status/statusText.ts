@@ -136,7 +136,7 @@ function briefReason(reason: AttentionReason): string {
         case "resumeWrite":
             return "recorded post or note awaiting completion";
         case "resumeHandover":
-            return "unfinished handover after pausing";
+            return "unfinished handover awaiting a refresh";
         case "missingHold":
             return "missing publication recheck";
         case "expiredHold":

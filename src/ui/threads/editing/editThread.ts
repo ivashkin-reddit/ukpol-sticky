@@ -1,7 +1,7 @@
 import type { UiResponse } from "@devvit/web/shared";
 import { isEqual } from "lodash";
 import type { Moderator } from "../../../access/views.js";
-import { fingerprint, THREAD_INTENTS, reviewMode, lifecycleAfter, chosenIntent } from "../../../configuration/views.js";
+import { fingerprint, THREAD_INTENTS, lifecycleAfter, chosenIntent } from "../../../configuration/views.js";
 import type { ChangeOutcome, ThreadConfig, ThreadSettings, ThreadIntent } from "../../../configuration/views.js";
 import type { FieldHelp } from "../../shared/selectFields.js";
 import { settingsValuesOf, THREAD_FORM_PLACES, THREAD_FORM_SETTINGS } from "../fields/threadFields.js";
@@ -20,7 +20,7 @@ import {
 } from "../fields/threadText.js";
 import type { ThreadToken } from "../fields/threadTokens.js";
 import { showPreview } from "../forms/reviewStart.js";
-import type { ThreadsContext } from "../forms/threadAccess.js";
+import type { ThreadFormContext } from "../forms/threadAccess.js";
 import { authorise } from "../forms/threadAccess.js";
 import type { MergedReshow, Reshow } from "../forms/threadAnswers.js";
 import { answerUnsaved } from "../forms/threadAnswers.js";
@@ -71,7 +71,7 @@ async function openAfterSave(
 }
 
 /** What follows a save: the text form or the live post text form when the moderator chose one, otherwise `toast`. */
-async function next(submitted: SettingsSave, toast: string, context: ThreadsContext): Promise<UiResponse> {
+async function next(submitted: SettingsSave, toast: string, context: ThreadFormContext<"edit">): Promise<UiResponse> {
     const { configName } = submitted;
     switch (submitted.then) {
         case THREAD_INTENTS.saveThenText:
@@ -101,7 +101,7 @@ async function next(submitted: SettingsSave, toast: string, context: ThreadsCont
 }
 
 /** How the thread form is shown again: with the moderator's values, or after a conflict merged over the thread now. */
-function reshowSettings(submitted: SettingsSave, context: ThreadsContext): Reshow {
+function reshowSettings(submitted: SettingsSave, context: ThreadFormContext<"edit">): Reshow {
     const { configName } = submitted;
     const showWith =
         (values: SettingsValues): Reshow["again"] =>
@@ -126,7 +126,11 @@ function reshowSettings(submitted: SettingsSave, context: ThreadsContext): Resho
     };
 }
 
-async function answer(outcome: ChangeOutcome, submitted: SettingsSave, context: ThreadsContext): Promise<UiResponse> {
+async function answer(
+    outcome: ChangeOutcome,
+    submitted: SettingsSave,
+    context: ThreadFormContext<"edit">,
+): Promise<UiResponse> {
     const { configName } = submitted;
     switch (outcome.kind) {
         case "saved":
@@ -153,7 +157,7 @@ async function answer(outcome: ChangeOutcome, submitted: SettingsSave, context: 
 async function commitSettings(
     request: Readonly<{ token: ThreadToken; settings: ThreadSettings }>,
     submitted: SettingsSave,
-    context: ThreadsContext,
+    context: ThreadFormContext<"edit">,
 ): Promise<UiResponse> {
     const { configName } = request.token;
     const outcome = await context.saveOrReview(
@@ -163,7 +167,7 @@ async function commitSettings(
             moderator: submitted.moderator.username,
             dropOwnText: false,
         },
-        { review: submitted.review, mode: reviewMode(submitted.then) },
+        { review: submitted.review, inspect: submitted.then === THREAD_INTENTS.preview },
     );
     if (outcome.kind === "preview") {
         return showPreview(
@@ -186,7 +190,7 @@ async function commitSettings(
 async function showInvalid(
     submission: ThreadSubmission,
     again: Readonly<{ help: FieldHelp; notice: string | undefined; then: ThreadIntent | undefined }>,
-    context: ThreadsContext,
+    context: ThreadFormContext<"edit">,
 ): Promise<UiResponse> {
     const { moderator, token, event } = submission;
     console.warn(
@@ -199,7 +203,7 @@ async function showInvalid(
 async function saveSettings(
     submission: ThreadSubmission,
     then: ThreadIntent,
-    context: ThreadsContext,
+    context: ThreadFormContext<"edit">,
 ): Promise<UiResponse> {
     const { event, token, moderator } = submission;
     const read = readSettings(event);
@@ -233,7 +237,7 @@ type ThreadSubmission = Readonly<{
 async function openOrSave(
     submission: ThreadSubmission,
     then: ThreadIntent,
-    context: ThreadsContext,
+    context: ThreadFormContext<"edit">,
 ): Promise<UiResponse> {
     const { event, current } = submission;
     const unsaved = !isEqual(submittedSettings(event), settingsValuesOf(current));
@@ -260,7 +264,7 @@ async function openOrSave(
  * Opens the form a choice that asks first opens, saying whether the thread form held unsaved changes; saves for any
  * other choice; a choice the form may not submit shows it again.
  */
-async function actOn(submission: ThreadSubmission, context: ThreadsContext): Promise<UiResponse> {
+async function actOn(submission: ThreadSubmission, context: ThreadFormContext<"edit">): Promise<UiResponse> {
     const then = chosenIntent(
         submission.current,
         submission.token.fingerprint === fingerprint(submission.current),
@@ -275,7 +279,7 @@ async function actOn(submission: ThreadSubmission, context: ThreadsContext): Pro
  * The thread form's submission. Its thread is read from the form as untrusted and found in the stored list; "Delete… (asks first)",
  * End now and Rotate now open their forms, saying whether the form held unsaved changes; anything else saves first.
  */
-export async function onThreadForm(event: ThreadFormEvent, context: ThreadsContext): Promise<UiResponse> {
+export async function onThreadForm(event: ThreadFormEvent, context: ThreadFormContext<"edit">): Promise<UiResponse> {
     const access = await authorise(context, "a thread change");
     if (access.kind === "refused") {
         return access.response;

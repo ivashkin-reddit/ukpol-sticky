@@ -13,7 +13,7 @@ import {
 import { BUSY_TOAST, NOT_OFFERED_NOTICE, tooLongHelp } from "../fields/threadText.js";
 import { readSummaryToken } from "../fields/threadTokens.js";
 import type { SummaryToken } from "../fields/threadTokens.js";
-import type { ThreadsContext } from "../forms/threadAccess.js";
+import type { ThreadFormContext } from "../forms/threadAccess.js";
 import { authorise } from "../forms/threadAccess.js";
 import { noticed } from "../forms/threadViews.js";
 import { layOutImportSummary, PASTE_LABEL } from "./importForms.js";
@@ -80,7 +80,7 @@ function showSummary(summary: SummarisedImport, submission: ImportSubmission): U
 async function showDescribed(
     described: ImportSummary,
     submission: ImportSubmission,
-    context: ThreadsContext,
+    context: ThreadFormContext<"imports">,
 ): Promise<UiResponse> {
     const { values } = submission;
     const field = submission.source.kind === "paste" ? THREAD_FIELDS.yaml : THREAD_FIELDS.source;
@@ -126,7 +126,7 @@ function changeNotice(review: Extract<ImportResult, { kind: "ordinary" }>, submi
 async function present(
     result: Exclude<ImportResult, { kind: "applied" }>,
     submission: ImportSubmission & Submission,
-    context: ThreadsContext,
+    context: ThreadFormContext<"imports">,
 ): Promise<UiResponse> {
     const { values } = submission;
     switch (result.kind) {
@@ -157,7 +157,7 @@ async function present(
 async function answer(
     result: Extract<ImportResult, { kind: "applied" }>,
     submission: ImportSubmission & Submission,
-    context: ThreadsContext,
+    context: ThreadFormContext<"imports">,
 ): Promise<UiResponse> {
     const { outcome } = result;
     if (result.recovery) {
@@ -186,7 +186,7 @@ async function answer(
     }
 }
 
-async function submit(input: Submission, context: ThreadsContext): Promise<UiResponse> {
+async function submit(input: Submission, context: ThreadFormContext<"imports">): Promise<UiResponse> {
     const { values, token, moderator, next } = input;
     const source = readSource(values);
     if (source === undefined) {
@@ -213,7 +213,7 @@ async function submit(input: Submission, context: ThreadsContext): Promise<UiRes
         : await present(result, submission, context);
 }
 
-export async function onImportForm(event: ImportFormEvent, context: ThreadsContext): Promise<UiResponse> {
+export async function onImportForm(event: ImportFormEvent, context: ThreadFormContext<"imports">): Promise<UiResponse> {
     const access = await authorise(context, "an import summary");
     if (access.kind === "refused") {
         return access.response;
@@ -227,7 +227,10 @@ export async function onImportForm(event: ImportFormEvent, context: ThreadsConte
     );
 }
 
-export async function onImportSummaryForm(event: ImportSummaryFormEvent, context: ThreadsContext): Promise<UiResponse> {
+export async function onImportSummaryForm(
+    event: ImportSummaryFormEvent,
+    context: ThreadFormContext<"imports">,
+): Promise<UiResponse> {
     const access = await authorise(context, "an import");
     if (access.kind === "refused") {
         return access.response;

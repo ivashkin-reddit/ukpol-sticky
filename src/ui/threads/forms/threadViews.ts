@@ -10,7 +10,7 @@ import { THREAD_FORM_NAMES } from "../fields/threadFields.js";
 import { deletedNotice, UNREADABLE_NOTICE } from "../fields/threadText.js";
 import { confirmationToken, readThreadToken } from "../fields/threadTokens.js";
 import type { ThreadToken } from "../fields/threadTokens.js";
-import type { ThreadsContext } from "./threadAccess.js";
+import type { ThreadReads } from "./threadAccess.js";
 import { layOutAdd, layOutThread, layOutThreads } from "./threadForms.js";
 
 // Opening each threads form. What a form shows is read fresh, the stored thread configs and the live post, so a form
@@ -47,7 +47,7 @@ export function noticed(notice: string): Again<never> {
 export type StoredThreads = readonly ThreadConfig[] | "unreadable";
 
 /** The stored thread configs; none when there are none yet, "unreadable" when they cannot be read. */
-export async function readThreads(context: ThreadsContext): Promise<StoredThreads> {
+export async function readThreads(context: ThreadReads): Promise<StoredThreads> {
     const list = await context.readForManagement();
     return list.kind === "unreadable" ? "unreadable" : list.configs;
 }
@@ -69,7 +69,7 @@ function slotHolders(threads: StoredThreads, except: string | undefined): SlotHo
 }
 
 /** The threads form: every thread, the list's problems, and `notice` first. */
-export async function showThreads(context: ThreadsContext, notice: string | undefined): Promise<UiResponse> {
+export async function showThreads(context: ThreadReads, notice: string | undefined): Promise<UiResponse> {
     const configs = await readThreads(context);
     const problems = configs === "unreadable" ? [] : listProblems(configs).map(describeListProblem);
     const reviews = (await context.pendingReviews()).map(
@@ -87,7 +87,7 @@ export async function showThreads(context: ThreadsContext, notice: string | unde
 export async function showMissing(
     threads: StoredThreads,
     configName: string,
-    context: ThreadsContext,
+    context: ThreadReads,
 ): Promise<UiResponse> {
     return await showThreads(context, threads === "unreadable" ? UNREADABLE_NOTICE : deletedNotice(configName));
 }
@@ -101,7 +101,7 @@ export type SubmittedThread =
 export async function readSubmittedThread(
     value: string | undefined,
     moderator: Moderator,
-    context: ThreadsContext,
+    context: ThreadReads,
 ): Promise<SubmittedThread> {
     const token = readThreadToken(value);
     if (token === undefined) {
@@ -116,7 +116,7 @@ export async function readSubmittedThread(
         : { kind: "found", token, current };
 }
 
-export async function livePostOf(configName: string, context: ThreadsContext): Promise<LivePostView | undefined> {
+export async function livePostOf(configName: string, context: ThreadReads): Promise<LivePostView | undefined> {
     return await context.readLivePost(configName);
 }
 
@@ -124,7 +124,7 @@ export async function livePostOf(configName: string, context: ThreadsContext): P
 export type ThreadAgain = Again<SettingsValues> & Readonly<{ then?: ThreadIntent | undefined }>;
 
 /** The thread form for `configName`, as it is stored now. */
-export async function showThread(configName: string, again: ThreadAgain, context: ThreadsContext): Promise<UiResponse> {
+export async function showThread(configName: string, again: ThreadAgain, context: ThreadReads): Promise<UiResponse> {
     const threads = await readThreads(context);
     const config = findThread(threads, configName);
     if (config === undefined) {
@@ -146,7 +146,7 @@ export async function showThread(configName: string, again: ThreadAgain, context
 }
 
 /** The add form, naming the slots threads' pins hold; the threads form when the stored list cannot be read. */
-export async function showAdd(again: Again<AddValues>, context: ThreadsContext): Promise<UiResponse> {
+export async function showAdd(again: Again<AddValues>, context: ThreadReads): Promise<UiResponse> {
     const threads = await readThreads(context);
     if (threads === "unreadable") {
         return await showThreads(context, UNREADABLE_NOTICE);

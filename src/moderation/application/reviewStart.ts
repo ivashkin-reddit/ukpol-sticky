@@ -1,4 +1,4 @@
-import { planChange, fingerprint } from "../../configuration/index.js";
+import { planChange, fingerprint, startsRunning } from "../../configuration/index.js";
 import type { ChangeOutcome, ChangeRequest, ThreadConfig } from "../../configuration/index.js";
 import type { Preview } from "../../rotation/index.js";
 import type { Management } from "../ports.js";
@@ -36,27 +36,76 @@ async function plan(
     const config = after.find((item: ThreadConfig): boolean => item.name === target.name);
     return config === undefined ? { kind: "stale" } : await decide(request, { config, version, target }, context);
 }
-async function reviewed(request: ChangeRequest, target: Target, context: Management): Promise<Review | ChangeOutcome> {
+type SettingsRequest = Omit<ChangeRequest, "change" | "expected"> &
+    (
+        | Readonly<{ change: Extract<ChangeRequest["change"], { kind: "add" }>; expected: Readonly<{ kind: "none" }> }>
+        | Readonly<{
+              change: Extract<ChangeRequest["change"], { kind: "edit" }>;
+              expected: Extract<ChangeRequest["expected"], { kind: "thread" }>;
+          }>
+    );
+
+async function mismatch(
+    request: SettingsRequest,
+    configs: readonly ThreadConfig[],
+    context: Management,
+): Promise<ChangeOutcome> {
+    const result = planChange(configs, request.change, { at: context.now(), moderator: request.moderator });
+    if (result.kind === "unchanged") {
+        return { kind: "repeated" };
+    }
+    if (request.expected.kind !== "thread") {
+        return { kind: "stale" };
+    }
+    const name = request.expected.configName;
+    return await context.conflict(
+        name,
+        configs.find((config): boolean => config.name === name),
+    );
+}
+
+async function reviewed(
+    request: SettingsRequest,
+    target: Target,
+    context: Management,
+): Promise<Review | ChangeOutcome> {
     const list = await context.read();
     if (list.kind === "unreadable") {
         return { kind: "unreadable" };
     }
     const { configs, listFingerprint } = list;
     const prior = configs.find((item: ThreadConfig): boolean => item.name === target.name);
-    if (request.expected.kind === "thread" && fingerprint(prior) !== request.expected.fingerprint) {
-        return target.inspect ? { kind: "stale" } : await context.save(request);
+    if (
+        request.expected.kind === "thread" &&
+        (prior === undefined || fingerprint(prior) !== request.expected.fingerprint)
+    ) {
+        return target.inspect ? { kind: "stale" } : await mismatch(request, configs, context);
+    }
+    if (
+        !target.inspect &&
+        request.change.kind === "edit" &&
+        prior !== undefined &&
+        !startsRunning(prior, request.change.settings)
+    ) {
+        return await context.save(request);
     }
     return await plan(request, { configs, version: listFingerprint, target }, context);
 }
+
 export async function saveOrReview(
-    request: ChangeRequest,
-    choice: Readonly<{ review: string | undefined; mode: "save" | "start" | "inspect" }>,
+    request: SettingsRequest,
+    choice: Readonly<{ review: string | undefined; inspect: boolean }>,
     context: Management,
 ): Promise<ChangeOutcome | Review> {
-    const { change } = request;
-    if (choice.mode !== "save" && (change.kind === "edit" || change.kind === "add")) {
-        const name = change.kind === "edit" ? change.configName : change.config.name;
-        return await reviewed(request, { name, review: choice.review, inspect: choice.mode === "inspect" }, context);
+    const { change, expected } = request;
+    if (change.kind === "add" && expected.kind === "none") {
+        if (!choice.inspect && !startsRunning(undefined, change.config)) {
+            return await context.save(request);
+        }
+        return await reviewed(request, { name: change.config.name, ...choice }, context);
     }
-    return await context.save(request);
+    if (change.kind === "edit" && expected.kind === "thread" && change.configName === expected.configName) {
+        return await reviewed(request, { name: change.configName, ...choice }, context);
+    }
+    return { kind: "stale" };
 }

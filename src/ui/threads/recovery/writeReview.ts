@@ -4,7 +4,7 @@ import { choiceField, identityField } from "../../shared/selectFields.js";
 import { THREAD_FORM_NAMES } from "../fields/threadFields.js";
 import type { ThreadsFormEvent } from "../fields/threadFields.js";
 import { confirmationValue, confirmationToken } from "../fields/threadTokens.js";
-import type { ThreadsContext } from "../forms/threadAccess.js";
+import type { WriteReviewContext } from "../forms/threadAccess.js";
 
 const REFUSED = {
     showToast:
@@ -51,7 +51,7 @@ function review(name: string, op: WriteReview): UiResponse {
 }
 export async function reviewWrite(
     event: ThreadsFormEvent,
-    context: ThreadsContext,
+    context: WriteReviewContext,
     moderator: string,
 ): Promise<UiResponse> {
     const id = event.resultId?.trim();

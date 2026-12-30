@@ -3,7 +3,7 @@ import { choiceField, identityField } from "../../shared/selectFields.js";
 import { THREAD_FORM_NAMES } from "../fields/threadFields.js";
 import type { ThreadsFormEvent } from "../fields/threadFields.js";
 import { confirmationToken, confirmationValue } from "../fields/threadTokens.js";
-import type { ThreadsContext } from "../forms/threadAccess.js";
+import type { PauseContext } from "../forms/threadAccess.js";
 
 const STALE = { showToast: "No threads paused. Reopen Threads to check the current list." };
 function confirmPause(names: readonly string[], version: string, active: readonly string[]): UiResponse {
@@ -38,11 +38,7 @@ function confirmPause(names: readonly string[], version: string, active: readonl
         },
     };
 }
-export async function pauseAll(
-    event: ThreadsFormEvent,
-    context: ThreadsContext,
-    moderator: string,
-): Promise<UiResponse> {
+export async function pauseAll(event: ThreadsFormEvent, context: PauseContext, moderator: string): Promise<UiResponse> {
     const confirmation = confirmationValue(event.open, "pause");
     if (event.open !== "action:pauseAll" && (event.decision !== "pause" || confirmation === undefined)) {
         return STALE;

@@ -1,6 +1,6 @@
 import { authoriseManager } from "../access/index.js";
 import type { Caller } from "../access/index.js";
-import { readLatestChanges } from "../changes/index.js";
+import { lastChangeOf, readLatestChanges } from "../changes/index.js";
 import {
     changeThreadConfigs,
     readForManagement,
@@ -11,7 +11,7 @@ import {
     confirmImport,
 } from "../configuration/index.js";
 import { describeHighlights, pinToSlot, readPinTarget } from "../highlights/index.js";
-import { takesPlainDelete, pauseRunning, saveOrReview } from "../moderation/index.js";
+import { editText, deleteThread, pauseRunning, saveOrReview } from "../moderation/index.js";
 import type { Management } from "../moderation/index.js";
 import {
     findLivePostLink,
@@ -130,7 +130,7 @@ export interface ThreadsContext {
     readonly subredditId: string;
     readonly authoriseManager: Operation<typeof authoriseManager>;
     readonly readForManagement: Operation<typeof readForManagement>;
-    readonly changeThreadConfigs: Operation<typeof changeThreadConfigs>;
+    readonly editText: Operation<typeof editText>;
     readonly inspectRecovery: Operation<typeof inspectRecovery>;
     readonly listBackupRevisions: Operation<typeof listBackupRevisions>;
     readonly reviewImport: Operation<typeof reviewImport>;
@@ -143,9 +143,28 @@ export interface ThreadsContext {
     readonly endThenDelete: Operation<typeof endThenDelete>;
     readonly pendingReviews: Operation<typeof pendingReviews>;
     readonly reconcileWrite: Operation<typeof reconcileWrite>;
-    readonly takesPlainDelete: Operation<typeof takesPlainDelete>;
+    readonly deleteThread: Operation<typeof deleteThread>;
     readonly pauseRunning: Operation<typeof pauseRunning>;
     readonly saveOrReview: Operation<typeof saveOrReview>;
+}
+function bindImports(
+    configuration: ReturnType<typeof configurationPorts>,
+): Pick<ThreadsContext, "inspectRecovery" | "listBackupRevisions" | "reviewImport" | "confirmImport"> {
+    return {
+        inspectRecovery: bind(inspectRecovery, {
+            ...managementReads(configuration),
+            backupPage: { read: configuration.backupPage.read },
+        }),
+        listBackupRevisions: bind(listBackupRevisions, {
+            backupPage: { revisions: configuration.backupPage.revisions },
+        }),
+        reviewImport: bind(reviewImport, {
+            ...managementReads(configuration),
+            now: configuration.now,
+            backupPage: { revisions: configuration.backupPage.revisions, read: configuration.backupPage.read },
+        }),
+        confirmImport: bind(confirmImport, configuration),
+    };
 }
 export function bindThreads(context: DevvitContext): ThreadsContext {
     const access = accessPorts(context);
@@ -155,9 +174,14 @@ export function bindThreads(context: DevvitContext): ThreadsContext {
     const moderation: Management = {
         appSlug: context.appSlug,
         subredditId: context.subredditId,
-        now: (): Date => new Date(),
+        now: configuration.now,
         read: bind(readForManagement, managementReads(configuration)),
         save: bind(changeThreadConfigs, configuration),
+        conflict: async (name, current): ReturnType<Management["conflict"]> => ({
+            kind: "conflict",
+            current,
+            lastChange: lastChangeOf(name, await configuration.changeHistory.all()),
+        }),
         preview: bind(preview, previewReads(rotation)),
         live: bind(readLivePost, textReads(rotation)),
         active: bind(threadsInProgress, recoveryReads(rotation)),
@@ -167,13 +191,10 @@ export function bindThreads(context: DevvitContext): ThreadsContext {
         appSlug: context.appSlug,
         subredditId: context.subredditId,
         authoriseManager: bind(authoriseManager, access),
-        readForManagement: bind(readForManagement, managementReads(configuration)),
-        changeThreadConfigs: bind(changeThreadConfigs, configuration),
-        inspectRecovery: bind(inspectRecovery, configuration),
-        listBackupRevisions: bind(listBackupRevisions, configuration),
-        reviewImport: bind(reviewImport, configuration),
-        confirmImport: bind(confirmImport, configuration),
-        readLivePost: bind(readLivePost, textReads(rotation)),
+        readForManagement: moderation.read,
+        editText: bind(editText, { save: moderation.save }),
+        ...bindImports(configuration),
+        readLivePost: moderation.live,
         heldUntil: bind(heldUntil, { journal: { window: rotation.journal.window }, now: rotation.now }),
         setOwnText: bind(setOwnText, rotation),
         rotateThreadNow: bind(rotateThreadNow, rotation),
@@ -181,7 +202,7 @@ export function bindThreads(context: DevvitContext): ThreadsContext {
         endThenDelete: bind(endThenDelete, rotation),
         pendingReviews: bind(pendingReviews, { journal: { all: rotation.journal.all } }),
         reconcileWrite: bind(reconcileWrite, rotation),
-        takesPlainDelete: bind(takesPlainDelete, moderation),
+        deleteThread: bind(deleteThread, moderation),
         pauseRunning: bind(pauseRunning, moderation),
         saveOrReview: bind(saveOrReview, moderation),
     };
