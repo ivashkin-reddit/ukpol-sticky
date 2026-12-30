@@ -50,6 +50,26 @@ describe(describeImport, (): void => {
         });
     });
 
+    it(
+        "rejects a scalar document in both a pasted list and a backup revision",
+        TEST_OPTIONS,
+        async (): Promise<void> => {
+            expect.assertions(3);
+
+            const content = `${writeBackupPage([THREAD_A], HEADER)}---\nfalse`;
+            const revisionId = backupRevisionId(1);
+            const fakes = createFakeConfigurationPorts({
+                storedConfigs: [THREAD_A, THREAD_B],
+                backupRevisions: [{ revisionId, content, reason: "Incomplete revision" }],
+            });
+            const invalid = { kind: "unreadableText", problem: { kind: "invalidSchema" } };
+
+            await expect(describeImport({ kind: "paste", text: content }, fakes.ports)).resolves.toMatchObject(invalid);
+            await expect(describeImport({ kind: "revision", revisionId }, fakes.ports)).resolves.toMatchObject(invalid);
+            expect(writesMade(fakes.writes)).toStrictEqual([]);
+        },
+    );
+
     it("summarises a paste against the stored list, changing nothing", TEST_OPTIONS, async (): Promise<void> => {
         expect.assertions(2);
 

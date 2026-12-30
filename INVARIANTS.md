@@ -168,6 +168,8 @@ Pause all uses the reviewed list version. A changed list invalidates that confir
 
 A save requests `WriteBackupPage`. The job reads current storage, serialises writes under a lock and checks again for changes during the write. Several saves can share one wiki revision. On first creation write only a fixed heading and generic reason. Confirm mod-only access before submitting settings or their change summary. A setup revision is never a replacement list. Check the content on preview and confirmation, including after reinstall. Older revision labels can be identical. A deliberate empty backup remains distinct. An absent or unreadable list must never overwrite the backup.
 
+The [YAML reader](src/configuration/codecs/threadConfigsText.ts) checks each document before conversion. Skip only blank or comment-only documents. Reject the entire source if any other document lacks named fields, even if it decodes to `false`, `0` or `null`. This applies to pasted text, saved revisions and the final wiki edit during upgrade. A rejected final edit preserves the last accepted settings and alerts moderators.
+
 Invalidate the recorded backup fingerprint before submitting a wiki write. Only a confirmed write can set the new fingerprint. If Reddit writes B but the acknowledgement is lost and the list returns to A, the next check must still write A. A failed write leaves the saved settings intact. Record the failure and let the hourly check catch up. Never apply a backup on installation. Import requires a preview of the entire replacement list. [Configuration](src/configuration/application/restoration/confirmImport.ts) checks the source, step and list again. A surviving backup defaults to a paused restore. Recheck its latest revision before committing. Only a separate restart confirmation can enable previously running threads. A saved empty list cancels recovery. An empty source cannot repair unreadable storage. A repeated Replace all with the same source and already matching list makes no write.
 
 **Implementation** · [backup.ts](src/configuration/application/backups/backup.ts) · [wikiBackupPage.ts](src/configuration/adapters/wikiBackupPage.ts) · [restore.ts](src/configuration/application/backups/restore.ts)
@@ -177,6 +179,9 @@ Invalidate the recorded backup fingerprint before submitting a wiki write. Only 
 
 - [backupSetup.integration.test.ts](tests/backupSetup.integration.test.ts): "keeps a draft name out of the setup revision when making the page mod-only fails"
 - [backupSetup.integration.test.ts](tests/backupSetup.integration.test.ts): "refuses a replace confirmation opened on a setup revision before upgrade"
+- [threadConfigsText.test.ts](src/configuration/codecs/threadConfigsText.test.ts) checks blank documents, explicit values and optional fields.
+- [retirement.integration.test.ts](tests/retirement.integration.test.ts): "keeps the accepted settings and schedule when the last wiki edit is a scalar"
+- [importing.test.ts](src/configuration/application/backups/importing.test.ts): "rejects a scalar document in both a pasted list and a backup revision"
 - [importing.test.ts](src/configuration/application/backups/importing.test.ts): "distinguishes a pasted setup marker from an intentionally empty backup"
 - [backup.test.ts](src/configuration/application/backups/backup.test.ts): "repairs an interrupted wiki write even after settings return to the last recorded list"
 - [backup.test.ts](src/configuration/application/backups/backup.test.ts): "writes nothing for an absent list, so a fresh install keeps an old backup page"
