@@ -10,11 +10,6 @@ export async function finishRecheck(name: string, ports: WindowPorts): Promise<v
     }
 }
 
-export async function heldUntil(name: string, ports: WindowPorts): Promise<Date | undefined> {
-    const state = await ports.journal.window(name);
-    return state.held ? publicationDeadline(state, ports.now()) : undefined;
-}
-
 export async function rememberPublication(name: string, write: PendingWrite, ports: WindowPorts): Promise<void> {
     if (write.manual) {
         return;
@@ -38,7 +33,7 @@ export async function guardPublication(
     }
     await ports.journal.saveWindow(name, { ...state, held: true });
     await ports.notifyModerators({
-        subject: `Sticky Manager is holding automatic posts for ${name}`,
+        subject: `Sticky Manager held posts for ${name}`,
         bodyMarkdown: `Three automatic posts in 15 minutes. The next check is ${until.toISOString()}. Sticky Manager will recheck the current thread then. Check its comment cap, schedule and any removals. Pause it to stop new posts.`,
     });
     return "held";

@@ -6,7 +6,7 @@ import { rotationSlot } from "../../domain/pinRules.js";
 import { findDueAction, findDueTime } from "../../domain/rotationRules.js";
 import type { DueTime, DueAction } from "../../domain/rotationRules.js";
 import type { ManagedPost, RotationPorts } from "../../ports.js";
-import { heldUntil } from "../publication/publicationWindow.js";
+import { heldUntil } from "../readPublicationWindow.js";
 import { triggersOf } from "../triggers.js";
 
 const PREVIEW_COUNT = 3;

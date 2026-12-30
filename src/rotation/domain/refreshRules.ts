@@ -1,5 +1,9 @@
 import { addHours, addMinutes, addSeconds, subMinutes } from "date-fns";
 import { millisecondsInHour } from "date-fns/constants";
+import { publicationDeadline } from "./publicationRules.js";
+import type { PublicationWindow } from "./publicationRules.js";
+import { uncertain } from "./recoveryRules.js";
+import type { PendingWrite } from "./recoveryRules.js";
 import type { DueTime } from "./rotationRules.js";
 
 // A refresh scheduled for a time runs a few seconds after it, so whatever is due is due by then.
@@ -216,6 +220,39 @@ export function findSubjectCheckFinding(subject: CheckSubject, now: Date): Check
         case "paused":
             return findEndedCheckFinding({ ...subject.state, hasLivePost: false }, now);
     }
+}
+
+/** A pending write takes priority over an ordinary schedule, even after a pause. */
+export type RecoveryReason =
+    | Readonly<{ kind: "reviewWrite" | "resumeWrite" | "resumeHandover" | "expiredHold" }>
+    | Readonly<{ kind: "missingHold"; until: Date }>;
+export type Recovery = RecoveryReason | Readonly<{ kind: "ordinary" }> | Readonly<{ kind: "held"; until: Date }>;
+
+export function recoveryBeforeWindow(
+    write: PendingWrite | undefined,
+    enabled: boolean,
+    handover: boolean,
+): Recovery | undefined {
+    if (write !== undefined) {
+        return { kind: uncertain(write) ? "reviewWrite" : "resumeWrite" };
+    }
+    if (!enabled && handover) {
+        return { kind: "resumeHandover" };
+    }
+    return enabled && !handover ? undefined : { kind: "ordinary" };
+}
+
+export function checkWindow(window: PublicationWindow, pending: readonly Date[], now: Date): Recovery {
+    if (!window.held) {
+        return { kind: "ordinary" };
+    }
+    const until = publicationDeadline(window, now.getTime());
+    if (until === undefined) {
+        return { kind: "expiredHold" };
+    }
+    return pending.some((at: Date): boolean => at.getTime() === until.getTime())
+        ? { kind: "held", until }
+        : { kind: "missingHold", until };
 }
 
 /** How long the refresh check keeps its record of its runs: a 7-day soak, and a day besides. */

@@ -1,8 +1,14 @@
 import { describe, expect, it, vi } from "vitest";
 import { createFakeRotationPorts } from "../../../../tests/support/fakeRotationPorts.js";
-import { PUBLISH_ERROR, refreshFailureAlert, threadFailureAlert } from "../../../../tests/support/rotationFixtures.js";
+import {
+    LONG_NAME,
+    SUBJECT_LIMIT,
+    PUBLISH_ERROR,
+    refreshFailureAlert,
+    threadFailureAlert,
+} from "../../../../tests/support/rotationFixtures.js";
 import { UnreadableConfigError } from "../../../configuration/index.js";
-import { alertingOnRefreshFailure, alertingOnThreadFailure } from "./refreshFailures.js";
+import { reportInterruptedWrite, alertingOnRefreshFailure, alertingOnThreadFailure } from "./refreshFailures.js";
 
 // Unit tests run in milliseconds; a second is far beyond any legitimate run.
 const TEST_OPTIONS = { timeout: 1000 };
@@ -12,6 +18,34 @@ function failingStep(error: unknown): () => Promise<void> {
 }
 
 describe(alertingOnThreadFailure, (): void => {
+    it("fits a review subject", TEST_OPTIONS, async (): Promise<void> => {
+        expect.assertions(2);
+
+        const fakes = createFakeRotationPorts();
+        await reportInterruptedWrite(fakes.ports, LONG_NAME, "unverified");
+
+        expect(
+            fakes.notifyModerators.mock.calls.map(
+                (call: readonly [Readonly<{ subject: string }>]): string => call[0].subject,
+            ),
+        ).toStrictEqual([`Sticky Manager needs review for ${LONG_NAME}`]);
+        expect(fakes.notifyModerators.mock.lastCall?.[0].subject.length).toBeLessThanOrEqual(SUBJECT_LIMIT);
+    });
+
+    it("fits a failure subject", TEST_OPTIONS, async (): Promise<void> => {
+        expect.assertions(3);
+
+        const fakes = createFakeRotationPorts();
+
+        await expect(alertingOnThreadFailure(fakes.ports, LONG_NAME, failingStep(PUBLISH_ERROR))).rejects.toBe(
+            PUBLISH_ERROR,
+        );
+        expect(fakes.notifyModerators).toHaveBeenCalledExactlyOnceWith(
+            threadFailureAlert(LONG_NAME, PUBLISH_ERROR.message),
+        );
+        expect(fakes.notifyModerators.mock.lastCall?.[0].subject.length).toBeLessThanOrEqual(SUBJECT_LIMIT);
+    });
+
     it("sends nothing when the step succeeds", TEST_OPTIONS, async (): Promise<void> => {
         expect.assertions(2);
 

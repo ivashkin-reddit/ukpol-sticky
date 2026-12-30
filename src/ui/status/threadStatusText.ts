@@ -101,20 +101,6 @@ function describeNoNextRefresh(status: ReadableThreadStatus): string {
     return `None: only its comment cap ${status.oneOff ? "ends" : "rotates"} it`;
 }
 
-export function describeNextRefresh(status: ReadableThreadStatus, now: Date): string {
-    const { nextRefreshAt, nextRefreshReason } = status.refreshStatus;
-    if (status.lifecycle === "paused" && status.endingPostId === undefined) {
-        return "None: it is paused";
-    }
-
-    if (nextRefreshAt === undefined) {
-        return describeNoNextRefresh(status);
-    }
-
-    const time = formatTime(nextRefreshAt, now);
-    return nextRefreshReason === undefined ? time : `${time}, ${nextRefreshReason}`;
-}
-
 export function describeLastRefresh(lastRefresh: LastRefresh | undefined, now: Date): string {
     if (lastRefresh === undefined) {
         return "None yet";
@@ -153,6 +139,14 @@ function describeFinding(finding: CheckFinding): string {
 /** One reason a thread config needs attention, saying what happens next. */
 export function describeAttention(reason: AttentionReason): string {
     switch (reason.kind) {
+        case "resumeWrite":
+            return "A post or note was recorded. The hourly check requests a refresh to finish it.";
+        case "resumeHandover":
+            return "The hourly check requests a refresh to finish the handover while paused.";
+        case "missingHold":
+            return `The recheck due at ${formatUtc(reason.until)} is missing. The hourly check restores it.`;
+        case "expiredHold":
+            return "The publication hold has expired. The hourly check requests a fresh check.";
         case "reviewWrite":
             return "Check Reddit before retrying. Open Sticky Manager threads to review the result.";
         case "failed":
@@ -162,4 +156,31 @@ export function describeAttention(reason: AttentionReason): string {
         case "postUnreadable":
             return "Its live post could not be read from Reddit.";
     }
+}
+function describeScheduled(status: ReadableThreadStatus, now: Date): string {
+    const { nextRefreshAt, nextRefreshReason } = status.refreshStatus;
+    if (status.lifecycle === "paused" && status.endingPostId === undefined && status.handover === undefined) {
+        return "None: it is paused";
+    }
+
+    if (nextRefreshAt === undefined) {
+        return describeNoNextRefresh(status);
+    }
+
+    const time = formatTime(nextRefreshAt, now);
+    return nextRefreshReason === undefined ? time : `${time}, ${nextRefreshReason}`;
+}
+
+export function describeNextRefresh(status: ReadableThreadStatus, now: Date): string {
+    const recovery = status.attention.find(
+        (reason: AttentionReason): boolean =>
+            reason.kind !== "check" && reason.kind !== "failed" && reason.kind !== "postUnreadable",
+    );
+    if (recovery !== undefined) {
+        return describeAttention(recovery);
+    }
+    if (status.heldUntil !== undefined) {
+        return `${formatTime(status.heldUntil, now)}, to recheck after three automatic posts in 15 minutes`;
+    }
+    return describeScheduled(status, now);
 }

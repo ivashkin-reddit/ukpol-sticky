@@ -1,14 +1,14 @@
 import { addSeconds } from "date-fns";
 import { isOneOff, lifecycleOf } from "../../../configuration/index.js";
 import type { ThreadConfig } from "../../../configuration/index.js";
+import { uncertain } from "../../domain/recoveryRules.js";
 import { findEndedRefresh, findNextRefresh, isDueAtOnce, isRetryToCome } from "../../domain/refreshRules.js";
 import type { NextRefresh, ThreadRefreshState } from "../../domain/refreshRules.js";
 import { findDueTime } from "../../domain/rotationRules.js";
 import type { PendingRefresh, RefreshJobs, RefreshStatus, RefreshStatusStore, RotationPorts } from "../../ports.js";
 import { forgetRemovedThreadConfigs, forgetThreadConfigs } from "../publication/forgetThreadConfigs.js";
 import type { ForgetPorts } from "../publication/forgetThreadConfigs.js";
-import { heldUntil } from "../publication/publicationWindow.js";
-import { uncertain } from "../publication/redditWrite.js";
+import { heldUntil } from "../readPublicationWindow.js";
 import { inRefreshOrder } from "../threadConfigOrder.js";
 import { hasDueTime, triggersOf } from "../triggers.js";
 import { alertingOnRefreshFailure } from "./refreshFailures.js";
@@ -117,7 +117,7 @@ async function scheduleEnding(
 }
 
 /**
- * A running thread follows findNextRefresh. A paused or ended thread only finishes an ending.
+ * A running thread follows findNextRefresh. A paused or ended thread can still finish recorded work.
  * A deleted thread is forgotten.
  */
 async function scheduleRunning(config: ThreadConfig, failed: boolean, ports: SchedulePorts): Promise<void> {

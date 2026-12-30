@@ -1,10 +1,10 @@
 import { describeEndingReason, describeReplaceGroups, describeThreadAction } from "../../changes/index.js";
-import type { Change, ReplaceEntry, ThreadEntry } from "../../changes/index.js";
-import type { ChangeEffects } from "../domain/changeEntry.js";
+import type { ReplaceEntry, ThreadEntry } from "../../changes/index.js";
+import type { ConfigSaveEntry, ChangeEffects } from "../domain/changeEntry.js";
 import type { ChangePlan } from "../domain/threadChange.js";
 import { describeFields } from "./fieldNames.js";
 
-// The log lines for a saved change to the thread configs: who, what, and what followed it; and why it asks for each
+// The log lines for a saved change to the thread configs: who, what, and the work planned for it; and why it asks for each
 // refresh, which rotation's line for the request carries.
 
 /** Who the logs name for a change no moderator made. */
@@ -39,19 +39,12 @@ function describeThreadChange(entry: ThreadEntry, thread: string): string {
 }
 
 /** Who or what asked for the refreshes a saved change requests, as its history entry records the change. */
-export function describeRefreshReason(entry: Change): string {
+export function describeRefreshReason(entry: ConfigSaveEntry): string {
     switch (entry.kind) {
         case "thread":
             return describeThreadChange(entry, "it");
-        case "rotation":
-            return `u/${entry.moderator} rotated it now`;
         case "replace":
             return describeReplaceReason(entry);
-        case "move":
-            return "the thread configs moved from stickymgr/config";
-        case "ownText":
-        case "pin":
-            return `u/${entry.moderator} changed it`;
     }
 }
 
@@ -59,11 +52,11 @@ export function describeRefreshReason(entry: Change): string {
 function describeFollowing(entry: ThreadEntry, effects: ChangeEffects): string {
     const { configName } = entry;
     if (effects.refresh.includes(configName)) {
-        return "requested its refresh";
+        return "refresh planned";
     }
 
     if (effects.stop.includes(configName)) {
-        return "stopped its refreshes";
+        return "stop planned";
     }
 
     // Configuration does not know whether the thread has a live post; rotation's lines for its ending or its forgetting
@@ -119,17 +112,12 @@ function describeReplaceSaved(entry: ReplaceEntry): string {
     }
 }
 
-/** The log line for a saved change: who, what, and what followed. */
+/** The log line for a saved change: who, what, and planned work. */
 export function describeSaved(plan: Planned): string {
     switch (plan.entry.kind) {
         case "thread":
             return describeThreadSaved(plan.entry, plan.effects);
         case "replace":
             return describeReplaceSaved(plan.entry);
-        case "move":
-        case "ownText":
-        case "pin":
-        case "rotation":
-            return `Saved a ${plan.entry.kind} change.`;
     }
 }

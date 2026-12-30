@@ -58,7 +58,7 @@ describe(changeThreadConfigs, (): void => {
 
         await changeThreadConfigs(request(EDIT, OPENED_ON_A), fakes.ports);
 
-        expect(logSpy).toHaveBeenCalledWith("u/mod_user changed thread config a: title; requested its refresh.");
+        expect(logSpy).toHaveBeenCalledWith("u/mod_user changed thread config a: title; refresh planned.");
     });
 
     it("answers a conflict with the stored thread and who changed it", TEST_OPTIONS, async (): Promise<void> => {

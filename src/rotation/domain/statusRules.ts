@@ -1,10 +1,10 @@
 import type { ThreadLifecycle } from "../../configuration/index.js";
 import { findSubjectCheckFinding } from "./refreshRules.js";
-import type { CheckFinding, ThreadCheckState } from "./refreshRules.js";
+import type { RecoveryReason, CheckFinding, ThreadCheckState } from "./refreshRules.js";
 
 /** Why the status shows a thread config as needing attention. */
 export type AttentionReason =
-    | Readonly<{ kind: "reviewWrite" }>
+    | RecoveryReason
     | Readonly<{ kind: "check"; finding: CheckFinding }>
     | Readonly<{ kind: "failed" }>
     | Readonly<{ kind: "postUnreadable" }>;
@@ -20,6 +20,18 @@ export interface AttentionState extends ThreadCheckState {
 
 const FAILED: AttentionReason = { kind: "failed" };
 const POST_UNREADABLE: AttentionReason = { kind: "postUnreadable" };
+
+export function recoveryReasons(
+    reason: RecoveryReason | undefined,
+    lastFailed: boolean,
+    postReadable: boolean,
+): readonly AttentionReason[] {
+    return [
+        ...(reason === undefined ? [] : [reason]),
+        ...(lastFailed && reason?.kind !== "reviewWrite" ? [FAILED] : []),
+        ...(postReadable ? [] : [POST_UNREADABLE]),
+    ];
+}
 
 function checkReason(finding: CheckFinding): AttentionReason {
     return { kind: "check", finding };

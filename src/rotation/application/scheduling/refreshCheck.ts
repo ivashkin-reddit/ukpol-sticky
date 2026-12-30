@@ -1,12 +1,13 @@
 import { subDays } from "date-fns";
 import { lifecycleOf } from "../../../configuration/index.js";
 import type { ThreadConfig } from "../../../configuration/index.js";
-import { publicationDeadline } from "../../domain/publicationRules.js";
+import { uncertain } from "../../domain/recoveryRules.js";
 import { CHECK_RUNS_KEPT_DAYS, findMissedChecks, findSubjectCheckFinding } from "../../domain/refreshRules.js";
 import type { CheckFinding, CheckSubject } from "../../domain/refreshRules.js";
 import type { Ending, Handover, PendingRefresh, RotationPorts } from "../../ports.js";
 import { forgetRemovedThreadConfigs } from "../publication/forgetThreadConfigs.js";
-import { CHECK_REDDIT, uncertain } from "../publication/redditWrite.js";
+import { CHECK_REDDIT } from "../publication/redditWrite.js";
+import { readRecovery } from "../readPublicationWindow.js";
 import { inRefreshOrder } from "../threadConfigOrder.js";
 import { hasDueTime } from "../triggers.js";
 import { alertingOnRefreshFailure, describeFailure, reportInterruptedWrite } from "./refreshFailures.js";
@@ -140,36 +141,32 @@ async function reviewInterrupted(name: string, ports: CheckPorts): Promise<void>
     }
 }
 
-async function checkHeld(name: string, snapshot: CheckSnapshot, ports: CheckPorts): Promise<boolean> {
-    const state = await ports.journal.window(name);
-    if (!state.held) {
-        return false;
-    }
-    const until = publicationDeadline(state, ports.now());
-    if (until === undefined) {
-        await requestThreadRefresh(name, ports);
-    } else if (!pendingRunTimesOf(name, snapshot).some((at: Date): boolean => at.getTime() === until.getTime())) {
-        await scheduleNextRefresh(name, ports);
-    }
-    return true;
-}
-
 async function checkThread(config: ThreadConfig, snapshot: CheckSnapshot, ports: CheckPorts): Promise<void> {
-    const write = await ports.journal.read(config.name);
-    if (uncertain(write)) {
-        await reviewInterrupted(config.name, ports);
-        return;
-    }
-    if (write !== undefined || (!config.enabled && Object.hasOwn(snapshot.handovers, config.name))) {
-        await requestThreadRefresh(config.name, ports);
-        return;
-    }
-    if (
-        !config.enabled ||
-        Object.hasOwn(snapshot.handovers, config.name) ||
-        !(await checkHeld(config.name, snapshot, ports))
-    ) {
-        await checkSchedule(config, snapshot, ports);
+    const recovery = await readRecovery(
+        config,
+        {
+            handover: Object.hasOwn(snapshot.handovers, config.name),
+            pending: pendingRunTimesOf(config.name, snapshot),
+            now: snapshot.now,
+        },
+        ports.journal,
+    );
+    switch (recovery.kind) {
+        case "reviewWrite":
+            await reviewInterrupted(config.name, ports);
+            return;
+        case "resumeWrite":
+        case "resumeHandover":
+        case "expiredHold":
+            await requestThreadRefresh(config.name, ports);
+            return;
+        case "missingHold":
+            await scheduleNextRefresh(config.name, ports);
+            return;
+        case "held":
+            return;
+        case "ordinary":
+            await checkSchedule(config, snapshot, ports);
     }
 }
 

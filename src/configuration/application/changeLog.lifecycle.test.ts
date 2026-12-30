@@ -24,8 +24,8 @@ describe("describeRefreshReason's lifecycle entries", (): void => {
         );
     });
 
-    it("says who started a thread again, and who rotated one now", TEST_OPTIONS, (): void => {
-        expect.assertions(2);
+    it("says who started a thread again", TEST_OPTIONS, (): void => {
+        expect.assertions(1);
 
         const started: ThreadEntry = {
             kind: "thread",
@@ -37,15 +37,5 @@ describe("describeRefreshReason's lifecycle entries", (): void => {
         };
 
         expect(describeRefreshReason(started)).toBe("u/mod_user started it again");
-        expect(
-            describeRefreshReason({
-                kind: "rotation",
-                at: started.at,
-                moderator: "mod_user",
-                configName: "a",
-                retired: { id: "t3_old", title: "Old" },
-                published: { id: "t3_new", title: "New" },
-            }),
-        ).toBe("u/mod_user rotated it now");
     });
 });

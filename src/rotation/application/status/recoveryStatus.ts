@@ -1,5 +1,5 @@
+import { uncertain } from "../../domain/recoveryRules.js";
 import type { PendingWrite, RotationPorts } from "../../ports.js";
-import { uncertain } from "../publication/redditWrite.js";
 
 type RecoveryPorts = Pick<RotationPorts, "journal" | "livePosts">;
 

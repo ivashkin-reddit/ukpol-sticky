@@ -133,6 +133,14 @@ function briefFinding(finding: CheckFinding): string {
 
 function briefReason(reason: AttentionReason): string {
     switch (reason.kind) {
+        case "resumeWrite":
+            return "recorded post or note awaiting completion";
+        case "resumeHandover":
+            return "unfinished handover after pausing";
+        case "missingHold":
+            return "missing publication recheck";
+        case "expiredHold":
+            return "overdue publication recheck";
         case "reviewWrite":
             return "Check Reddit before retrying. Open Sticky Manager threads to review the result.";
         case "failed":

@@ -1,7 +1,9 @@
-import { describe, expect, it } from "vitest";
+import { expectTypeOf, describe, expect, it } from "vitest";
 import { REPLACE_ENTRY, THREAD_ENTRY } from "../../../tests/support/changeFixtures.js";
-import type { Change, ThreadEntry } from "../../changes/index.js";
-import type { ChangeEffects } from "../domain/changeEntry.js";
+import type { ThreadEntry } from "../../changes/index.js";
+import type { ConfigSaveEntry, ChangeEffects } from "../domain/changeEntry.js";
+import type { ChangePlan } from "../domain/threadChange.js";
+import type { ListTransaction } from "../ports.js";
 import { describeRefreshReason, describeSaved } from "./changeLog.js";
 
 // Unit tests run in milliseconds; a second is far beyond any legitimate run.
@@ -17,30 +19,38 @@ function savedLine(entry: ThreadEntry, effects: Partial<ChangeEffects>): string 
 }
 
 describe(describeSaved, (): void => {
+    it("limits list commits to configuration entries", TEST_OPTIONS, (): void => {
+        type Planned = Extract<ChangePlan, { kind: "planned" }>;
+        type Committed = Parameters<ListTransaction["commit"]>[1];
+
+        expectTypeOf<Planned["entry"]["kind"]>().toEqualTypeOf<"thread" | "replace">();
+        expectTypeOf<Committed["kind"]>().toEqualTypeOf<"thread" | "replace">();
+    });
+
     it.for<readonly [string, ThreadEntry, Partial<ChangeEffects>, string]>([
         [
             "a change, naming its fields",
             THREAD_ENTRY,
             { refresh: ["regular-mt"] },
-            "u/mod_user changed thread config regular-mt: title, body; requested its refresh.",
+            "u/mod_user changed thread config regular-mt: title, body; refresh planned.",
         ],
         [
             "a pause",
             { ...THREAD_ENTRY, action: "paused", fields: [] },
             { stop: ["regular-mt"] },
-            "u/mod_user paused thread config regular-mt; stopped its refreshes.",
+            "u/mod_user paused thread config regular-mt; stop planned.",
         ],
         [
             "a pause that saved other settings too, naming them",
             { ...THREAD_ENTRY, action: "paused", fields: [PIN_TO_SLOT_1] },
             { stop: ["regular-mt"] },
-            "u/mod_user paused thread config regular-mt, and changed its pin; stopped its refreshes.",
+            "u/mod_user paused thread config regular-mt, and changed its pin; stop planned.",
         ],
         [
             "a resume that saved other settings too, naming them",
             { ...THREAD_ENTRY, action: "resumed", fields: [PIN_TO_SLOT_1] },
             { refresh: ["regular-mt"] },
-            "u/mod_user resumed thread config regular-mt, and changed its pin; requested its refresh.",
+            "u/mod_user resumed thread config regular-mt, and changed its pin; refresh planned.",
         ],
         [
             "a deletion, which cannot know whether the thread had a live post",
@@ -74,7 +84,7 @@ describe(describeSaved, (): void => {
 });
 
 describe(describeRefreshReason, (): void => {
-    it.for<readonly [string, Change, string]>([
+    it.for<readonly [string, ConfigSaveEntry, string]>([
         ["a thread a moderator changed", THREAD_ENTRY, "u/mod_user changed it"],
         ["a thread a moderator added", { ...THREAD_ENTRY, action: "added" }, "u/mod_user added it"],
         ["a thread a moderator resumed", { ...THREAD_ENTRY, action: "resumed" }, "u/mod_user resumed it"],

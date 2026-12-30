@@ -186,3 +186,17 @@ describe(describeOwnTextSet, (): void => {
         ).toBe("Set by u/mod_user 2026-11-14 10:02 UTC (24 hours ago); refreshes keep it until the post rotates.");
     });
 });
+
+describe("recovery in the next refresh field", (): void => {
+    it("shows automatic recovery instead of a stale time or pause", TEST_OPTIONS, (): void => {
+        expect.assertions(4);
+
+        const next = (attention: ReadableThreadStatus["attention"]): string =>
+            describeNextRefresh({ ...STATUS, attention }, NOW);
+
+        expect(next([{ kind: "resumeHandover" }])).toContain("handover");
+        expect(next([{ kind: "reviewWrite" }])).toContain("Check Reddit");
+        expect(next([{ kind: "missingHold", until: NOW }])).toContain("missing");
+        expect(next([{ kind: "expiredHold" }])).toContain("expired");
+    });
+});

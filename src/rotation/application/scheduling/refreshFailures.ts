@@ -69,7 +69,7 @@ export async function alertingOnThreadFailure<Result>(
         ports.notifyModerators,
         {
             latch: ports.threadFailureAlert(configName),
-            subject: `Sticky Manager could not refresh thread config ${configName}`,
+            subject: `Sticky Manager failed to refresh ${configName}`,
             explanation: [
                 `A refresh of thread config ${configName} failed. If it interrupted a rotation, the thread is part-way through it: its old post may be unpinned and not yet replaced, or its new post not yet pinned and the old one not yet locked. If it interrupted an ending, the live post may still lack its final note, or be pinned or unlocked.`,
                 "Check Reddit before retrying. If the result of a post or note is uncertain, open Sticky Manager threads to review it. Other failures retry within 15 minutes. It sends no further alert about this thread config until it refreshes successfully.",
@@ -92,7 +92,7 @@ export async function reportInterruptedWrite(
         ports.notifyModerators,
         {
             latch: ports.threadFailureAlert(name),
-            subject: `Sticky Manager needs a review of thread config ${name}`,
+            subject: `Sticky Manager needs review for ${name}`,
             explanation: ["An interrupted post or note has no recorded result. Automatic publication is on hold."],
         },
         reason,

@@ -5,6 +5,9 @@ import type { FakePost } from "./fakePosts.js";
 
 // Thread configs, posts and failures shared by the rotation use-case tests.
 
+const MAX_NAME = 64;
+export const LONG_NAME = "é".repeat(MAX_NAME);
+export const SUBJECT_LIMIT = 100;
 /** The comment cap of every fixture thread config. */
 export const COMMENT_CAP = 100;
 
@@ -52,7 +55,7 @@ export function threadFailureAlert(
     details: string,
 ): Readonly<{ subject: string; bodyMarkdown: string }> {
     return {
-        subject: `Sticky Manager could not refresh thread config ${configName}`,
+        subject: `Sticky Manager failed to refresh ${configName}`,
         bodyMarkdown: [
             `A refresh of thread config ${configName} failed. If it interrupted a rotation, the thread is part-way through it: its old post may be unpinned and not yet replaced, or its new post not yet pinned and the old one not yet locked. If it interrupted an ending, the live post may still lack its final note, or be pinned or unlocked.`,
             "Check Reddit before retrying. If the result of a post or note is uncertain, open Sticky Manager threads to review it. Other failures retry within 15 minutes. It sends no further alert about this thread config until it refreshes successfully.",

@@ -1,6 +1,6 @@
 import { lastChangeOf } from "../../changes/index.js";
 import type { Change } from "../../changes/index.js";
-import type { ChangeEffects } from "../domain/changeEntry.js";
+import type { ConfigSaveEntry, ChangeEffects } from "../domain/changeEntry.js";
 import { fingerprint } from "../domain/fingerprint.js";
 import type { ListProblem } from "../domain/listProblems.js";
 import type { ChangePlan, ThreadChange } from "../domain/threadChange.js";
@@ -46,7 +46,7 @@ export type ChangeOutcome =
     | Readonly<{ kind: "conflict"; current: ThreadConfig | undefined; lastChange: Change | undefined }>
     | Readonly<{ kind: "refused"; problems: readonly ListProblem[] }>
     | Readonly<{ kind: "repeated" }>
-    | Readonly<{ kind: "saved"; entry: Change; warnings: readonly ListProblem[] }>
+    | Readonly<{ kind: "saved"; entry: ConfigSaveEntry; warnings: readonly ListProblem[] }>
     | Readonly<{ kind: "stale" }>
     | Readonly<{ kind: "unchanged" }>
     | Readonly<{ kind: "unreadable" }>;

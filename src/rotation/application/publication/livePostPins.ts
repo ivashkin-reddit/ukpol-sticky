@@ -30,7 +30,7 @@ async function alertUnpinned(placing: LivePostPlacement, unpinnedId: string, por
     const unpinned = await ports.posts.get(unpinnedId);
     const { name } = placing.config;
     await ports.notifyModerators({
-        subject: `Sticky Manager unpinned a post to pin thread config ${name}`,
+        subject: `Sticky Manager unpinned a post for ${name}`,
         bodyMarkdown: [
             `Pinning thread config ${name}'s live post ${linkTo(placing.post)} into slot ${String(placing.slot)} needed a seventh highlight, so Reddit unpinned ${linkTo(unpinned)}.`,
             'Pin it again with "Pin to slot" if it should stay.',

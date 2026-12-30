@@ -47,3 +47,7 @@ export function conflicts(op: PendingWrite, id: string, claims: readonly Pending
                 other.content === op.content),
     );
 }
+
+export function uncertain(write: PendingWrite | undefined): boolean {
+    return write !== undefined && write.result === undefined;
+}

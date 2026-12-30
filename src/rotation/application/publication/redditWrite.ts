@@ -118,7 +118,3 @@ export async function noteOnce(note: Note, ports: NotePorts): Promise<ManagedCom
     await ports.journal.clear(name);
     return entity;
 }
-
-export function uncertain(write: PendingWrite | undefined): boolean {
-    return write !== undefined && write.result === undefined;
-}

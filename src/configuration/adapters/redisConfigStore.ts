@@ -2,6 +2,7 @@ import type { Change, MoveEntry } from "../../changes/index.js";
 import { execOrConflict } from "../../platform/index.js";
 import type { RedisPort, RedisTransactionPort } from "../../platform/index.js";
 import { checkThreadConfigSchema } from "../codecs/schema.js";
+import type { ConfigSaveEntry } from "../domain/changeEntry.js";
 import { fingerprint } from "../domain/fingerprint.js";
 import type { ThreadConfig } from "../domain/threadConfig.js";
 import { UnreadableConfigError } from "../ports.js";
@@ -89,7 +90,7 @@ function toListRead(stored: string | undefined): ListRead {
 /** Writes the list and its entry on `transaction`; "conflict" when the watched list changed since it was read. */
 async function commitList(
     transaction: ConfigTransaction,
-    write: Readonly<{ configs: readonly ThreadConfig[]; entry: Change; addChange: AddChangeInTransaction }>,
+    write: Readonly<{ configs: readonly ThreadConfig[]; entry: ConfigSaveEntry; addChange: AddChangeInTransaction }>,
 ): Promise<"committed" | "conflict"> {
     await transaction.multi();
     await transaction.set(CONFIG_STORAGE, JSON.stringify(write.configs));
@@ -113,8 +114,10 @@ export function redisThreadConfigStore(
             const transaction = await redis.watch(CONFIG_STORAGE, ...guards);
             return {
                 ...toListRead(await redis.get(CONFIG_STORAGE)),
-                commit: async (configs: readonly ThreadConfig[], entry: Change): Promise<"committed" | "conflict"> =>
-                    await commitList(transaction, { configs, entry, addChange }),
+                commit: async (
+                    configs: readonly ThreadConfig[],
+                    entry: ConfigSaveEntry,
+                ): Promise<"committed" | "conflict"> => await commitList(transaction, { configs, entry, addChange }),
                 abandon: async (): Promise<void> => {
                     await transaction.unwatch();
                 },

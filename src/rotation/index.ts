@@ -24,7 +24,7 @@ export { findLivePostLink } from "./application/status/livePostLink.js";
 export { getThreadStatuses } from "./application/status/threadStatus.js";
 export { pendingWriteNames, pendingReviews, threadsInProgress } from "./application/status/recoveryStatus.js";
 export { reconcileWrite } from "./application/management/reconcileWrite.js";
-export { heldUntil } from "./application/publication/publicationWindow.js";
+export { heldUntil } from "./application/readPublicationWindow.js";
 export { cleanDeleted, maintainHistory } from "./application/cleanup/historyMaintenance.js";
 export { preview } from "./application/status/preview.js";
 export type { Preview } from "./application/status/preview.js";

@@ -1,7 +1,7 @@
 import { isEqual } from "lodash";
-import type { Change, EndingReason, ReplaceSource } from "../../changes/index.js";
+import type { EndingReason, ReplaceSource } from "../../changes/index.js";
 import { describeEffects, describeEntry } from "./changeEntry.js";
-import type { ChangeEffects, EntrySubject, ListChange, PlanContext } from "./changeEntry.js";
+import type { ConfigSaveEntry, ChangeEffects, EntrySubject, ListChange, PlanContext } from "./changeEntry.js";
 import { blockingProblems, threadProblems } from "./listProblems.js";
 import type { ListProblem, FormatChecks } from "./listProblems.js";
 import { lifecycleOf } from "./threadConfig.js";
@@ -41,7 +41,7 @@ export type ChangePlan =
     | Readonly<{
           kind: "planned";
           configs: readonly ThreadConfig[];
-          entry: Change;
+          entry: ConfigSaveEntry;
           effects: ChangeEffects;
           /** Problems the stored list keeps, which the change neither brought nor worsened. */
           warnings: readonly ListProblem[];

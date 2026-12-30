@@ -1,5 +1,6 @@
-import type { Change, ChangeHistoryStore, MoveEntry } from "../changes/index.js";
+import type { ChangeHistoryStore, MoveEntry } from "../changes/index.js";
 import type { AlertLatch, NotifyModerators } from "../notifications/index.js";
+import type { ConfigSaveEntry } from "./domain/changeEntry.js";
 import type { ThreadConfig } from "./domain/threadConfig.js";
 
 // What the configuration use cases need from outside the module. Adapters (adapters/) implement these, and the
@@ -64,7 +65,7 @@ export interface ListTransaction extends ListRead {
      * Stores `configs` and adds `entry` to the change history in one transaction; "conflict", writing nothing, when the
      * list changed since it was read.
      */
-    readonly commit: (configs: readonly ThreadConfig[], entry: Change) => Promise<"committed" | "conflict">;
+    readonly commit: (configs: readonly ThreadConfig[], entry: ConfigSaveEntry) => Promise<"committed" | "conflict">;
     /** Ends the change without writing. */
     readonly abandon: () => Promise<void>;
 }

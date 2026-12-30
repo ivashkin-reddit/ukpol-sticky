@@ -1,6 +1,6 @@
 import { isEqual, uniq } from "lodash";
 import type {
-    Change,
+    ThreadEntry,
     EndingReason,
     FieldChange,
     ReplaceEntry,
@@ -8,6 +8,8 @@ import type {
     ThreadAction,
 } from "../../changes/index.js";
 import type { ThreadConfig } from "./threadConfig.js";
+
+export type ConfigSaveEntry = ThreadEntry | ReplaceEntry;
 
 // What a planned change to the thread configs did, for its change history entry, and what must follow it.
 
@@ -183,7 +185,7 @@ export function diffLists(before: readonly ThreadConfig[], after: readonly Threa
 }
 
 /** The change history entry for a change: the thread's action and the fields it changed, or the replacement's groups. */
-export function describeEntry(subject: EntrySubject, lists: ListChange, context: PlanContext): Change {
+export function describeEntry(subject: EntrySubject, lists: ListChange, context: PlanContext): ConfigSaveEntry {
     if (subject.kind === "replace") {
         return {
             kind: "replace",

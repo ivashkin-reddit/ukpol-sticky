@@ -40,7 +40,7 @@ describe("a saved change's follow-ups", (): void => {
     it("start at once, so one still under way holds up none of the others", TEST_OPTIONS, async (): Promise<void> => {
         expect.hasAssertions();
 
-        silenceConsole("log");
+        const log = silenceConsole("log");
         const fakes = createFakeConfigurationPorts({ storedConfigs: [THREAD_A] });
         const { promise: refreshRequested, resolve: finishRefreshRequest } = Promise.withResolvers<undefined>();
         fakes.threadRefreshes.request.mockReturnValue(refreshRequested);
@@ -56,15 +56,40 @@ describe("a saved change's follow-ups", (): void => {
         expect(fakes.unreadableAlert.release.mock.calls).toStrictEqual([[]]);
         expect(fakes.tooManyRunningAlert.release.mock.calls).toStrictEqual([[]]);
 
+        expect(log.mock.calls.flat().join(" ")).not.toContain("requested its refresh");
+
         finishRefreshRequest(undefined);
 
         await expect(saving).resolves.toMatchObject({ kind: "saved" });
     });
 
-    it("leave the change saved when they fail, each failure logged", TEST_OPTIONS, async (): Promise<void> => {
+    it("does not claim a rejected stop succeeded", TEST_OPTIONS, async (): Promise<void> => {
         expect.assertions(3);
 
-        silenceConsole("log");
+        const log = silenceConsole("log");
+        const errors = silenceConsole("error");
+        const fakes = createFakeConfigurationPorts({ storedConfigs: [THREAD_A] });
+        fakes.threadRefreshes.stop.mockRejectedValue(new Error("Cannot stop"));
+        const outcome = await changeThreadConfigs(
+            request(
+                { kind: "edit", configName: "a", settings: { enabled: false, title: "A", maxComments: 5 } },
+                OPENED_ON_A,
+            ),
+            fakes.ports,
+        );
+
+        expect(outcome.kind).toBe("saved");
+        expect(errors).toHaveBeenCalledExactlyOnceWith(
+            "Stopping the refreshes of paused thread config a failed after a saved change; the hourly refresh check recovers:",
+            new Error("Cannot stop"),
+        );
+        expect(log.mock.calls.flat().join(" ")).not.toContain("stopped its refreshes");
+    });
+
+    it("leave the change saved when they fail, each failure logged", TEST_OPTIONS, async (): Promise<void> => {
+        expect.assertions(4);
+
+        const log = silenceConsole("log");
         const errorSpy = silenceConsole("error");
         const fakes = createFakeConfigurationPorts({ storedConfigs: [THREAD_A] });
         const unavailable = new Error("Scheduler unavailable");
@@ -75,6 +100,7 @@ describe("a saved change's follow-ups", (): void => {
         const outcome = await changeThreadConfigs(request(EDIT, OPENED_ON_A), fakes.ports);
 
         expect(outcome.kind).toBe("saved");
+        expect(log.mock.calls.flat().join(" ")).not.toContain("requested its refresh");
         expect(errorSpy).toHaveBeenCalledWith(
             "Requesting a refresh of thread config a failed after a saved change; the hourly refresh check recovers:",
             unavailable,

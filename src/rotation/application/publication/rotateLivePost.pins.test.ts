@@ -4,8 +4,10 @@ import { unlabelled } from "../../../../tests/support/fakeHighlights.js";
 import { createFakePost, findingPostsById } from "../../../../tests/support/fakePosts.js";
 import { createFakeRotationPorts } from "../../../../tests/support/fakeRotationPorts.js";
 import type { FakeRotationPorts } from "../../../../tests/support/fakeRotationPorts.js";
+import { LONG_NAME, SUBJECT_LIMIT } from "../../../../tests/support/rotationFixtures.js";
 import type { ThreadConfig } from "../../../configuration/index.js";
 import type { Highlight } from "../../../highlights/index.js";
+import { placeLivePost } from "./livePostPins.js";
 import { rotateLivePost } from "./threadRefresh.js";
 
 // Unit tests run in milliseconds; a second is far beyond any legitimate run.
@@ -46,6 +48,35 @@ async function rotate(config: ThreadConfig, highlights: readonly Highlight[]): P
 }
 
 describe("rotateLivePost's pins", (): void => {
+    it("keeps a displacement alert within the subject budget", TEST_OPTIONS, async (): Promise<void> => {
+        expect.assertions(3);
+
+        vi.spyOn(console, "log").mockImplementation((): undefined => undefined);
+        const fakes = createFakeRotationPorts();
+        const fields = { body: "Example", createdAt: new Date(), numberOfComments: 0 };
+        fakes.highlights.list.mockResolvedValueOnce(unlabelled("t3_before")).mockResolvedValueOnce([REPLACEMENT]);
+        fakes.posts.get.mockResolvedValue(createFakePost({ ...fields, id: "t3_before" }).post);
+        await placeLivePost(
+            {
+                config: { ...CONFIG, name: LONG_NAME },
+                slot: 1,
+                post: createFakePost({ ...fields, id: REPLACEMENT.postId }).post,
+            },
+            fakes.ports,
+        );
+
+        expect(
+            fakes.notifyModerators.mock.calls.map(
+                (call: readonly [Readonly<{ subject: string }>]): string => call[0].subject,
+            ),
+        ).toStrictEqual([`Sticky Manager unpinned a post for ${LONG_NAME}`]);
+
+        const subject = fakes.notifyModerators.mock.lastCall?.[0].subject;
+
+        expect(subject).toContain(LONG_NAME);
+        expect(subject?.length).toBeLessThanOrEqual(SUBJECT_LIMIT);
+    });
+
     it(
         "leaves the outgoing pin untouched when a stored title grows too long",
         TEST_OPTIONS,

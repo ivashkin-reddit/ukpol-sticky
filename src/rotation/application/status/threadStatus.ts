@@ -1,10 +1,10 @@
 import { getPin, isOneOff, lifecycleOf } from "../../../configuration/index.js";
 import type { Pin, ThreadConfig, ThreadLifecycle } from "../../../configuration/index.js";
 import { slotOf } from "../../../highlights/index.js";
-import { findAttentionReasons, putFirst } from "../../domain/statusRules.js";
+import { findAttentionReasons, putFirst, recoveryReasons } from "../../domain/statusRules.js";
 import type { AttentionReason } from "../../domain/statusRules.js";
 import type { Handover, OwnTextRecord, PendingRefresh, RefreshStatus } from "../../ports.js";
-import { uncertain } from "../publication/redditWrite.js";
+import { readRecovery } from "../readPublicationWindow.js";
 import { inRefreshOrder } from "../threadConfigOrder.js";
 import { hasDueTime } from "../triggers.js";
 import type { HourlyCheckStatus, StatusPorts, StatusSnapshot } from "./statusSnapshot.js";
@@ -52,6 +52,7 @@ export interface ReadableThreadStatus {
     /** A recorded ending can still be pending after the thread was paused or started again. */
     readonly endingPostId?: string;
     /** Why it needs attention; empty when it does not. */
+    readonly heldUntil?: Date;
     readonly attention: readonly AttentionReason[];
 }
 
@@ -117,42 +118,59 @@ type ThreadFacts = Pick<
     "endingPostId" | "handover" | "hasDueTime" | "livePost" | "refreshStatus"
 >;
 
-/**
- * A paused or ended thread can need a refresh only while an ending is unfinished. Only a running thread needs its
- * applied version checked, as in the hourly check.
- */
-async function attentionOf(
+async function ordinaryAttention(
     config: ThreadConfig,
     facts: ThreadFacts,
-    context: Readonly<{ snapshot: StatusSnapshot; ports: StatusPorts }>,
-): Promise<readonly AttentionReason[]> {
-    const { snapshot } = context;
-    if (uncertain(await context.ports.journal.read(config.name))) {
-        return [{ kind: "reviewWrite" }];
-    }
+    context: Readonly<{ ports: StatusPorts; pending: readonly Date[]; now: Date }>,
+): Promise<Pick<ReadableThreadStatus, "attention">> {
     const lifecycle = lifecycleOf(config);
     const hasUnfinishedEnding = facts.endingPostId !== undefined;
     const hasLivePost = facts.livePost.kind !== "none";
     if (!hasUnfinishedEnding && (lifecycle === "paused" || (lifecycle === "ended" && !hasLivePost))) {
-        return [];
+        return { attention: [] };
     }
 
-    return findAttentionReasons(
-        {
-            applied: lifecycle === "running" && (await context.ports.appliedThreadConfigs.matches(config)),
-            lifecycle,
-            hasLivePost,
-            hasUnfinishedHandover: facts.handover !== undefined,
-            hasUnfinishedEnding,
-            hasDueTime: facts.hasDueTime,
-            pendingRunTimes: snapshot.pending
-                .filter((refresh: PendingRefresh): boolean => refresh.configName === config.name)
-                .map((refresh: PendingRefresh): Date => refresh.runAt),
-            lastRefreshFailed: facts.refreshStatus.lastRefresh?.outcome === "failed",
-            postReadable: facts.livePost.kind !== "unreadable",
-        },
-        snapshot.now,
+    return {
+        attention: findAttentionReasons(
+            {
+                applied: lifecycle === "running" && (await context.ports.appliedThreadConfigs.matches(config)),
+                lifecycle,
+                hasLivePost,
+                hasUnfinishedHandover: facts.handover !== undefined,
+                hasUnfinishedEnding,
+                hasDueTime: facts.hasDueTime,
+                pendingRunTimes: context.pending,
+                lastRefreshFailed: facts.refreshStatus.lastRefresh?.outcome === "failed",
+                postReadable: facts.livePost.kind !== "unreadable",
+            },
+            context.now,
+        ),
+    };
+}
+
+async function attentionOf(
+    config: ThreadConfig,
+    facts: ThreadFacts,
+    context: Readonly<{ snapshot: StatusSnapshot; ports: StatusPorts }>,
+): Promise<Pick<ReadableThreadStatus, "heldUntil" | "attention">> {
+    const { snapshot, ports } = context;
+    const pending = snapshot.pending
+        .filter((item: PendingRefresh): boolean => item.configName === config.name)
+        .map((item: PendingRefresh): Date => item.runAt);
+    const recovery = await readRecovery(
+        config,
+        { handover: facts.handover !== undefined, pending, now: snapshot.now },
+        ports.journal,
     );
+    const failed = facts.refreshStatus.lastRefresh?.outcome === "failed";
+    const readable = facts.livePost.kind !== "unreadable";
+    if (recovery.kind === "held") {
+        return { heldUntil: recovery.until, attention: recoveryReasons(undefined, failed, readable) };
+    }
+    if (recovery.kind !== "ordinary") {
+        return { attention: recoveryReasons(recovery, failed, readable) };
+    }
+    return await ordinaryAttention(config, facts, { ports, pending, now: snapshot.now });
 }
 
 async function readThread(config: ThreadConfig, snapshot: StatusSnapshot, ports: StatusPorts): Promise<ThreadStatus> {
@@ -178,7 +196,7 @@ async function readThread(config: ThreadConfig, snapshot: StatusSnapshot, ports:
         pin: getPin(config),
         ownText,
         ...facts,
-        attention: await attentionOf(config, facts, { snapshot, ports }),
+        ...(await attentionOf(config, facts, { snapshot, ports })),
     };
 }
 
