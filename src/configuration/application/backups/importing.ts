@@ -1,4 +1,4 @@
-import { MAX_PASTE_LENGTH } from "../../codecs/backupFormat.js";
+import { BACKUP_SIGNATURE, MAX_PASTE_LENGTH } from "../../codecs/backupFormat.js";
 import { readThreadConfigsText } from "../../codecs/threadConfigsText.js";
 import type { ConfigPageProblem } from "../../codecs/threadConfigsText.js";
 import { changedThreads, diffLists } from "../../domain/changeEntry.js";
@@ -36,6 +36,7 @@ export type ImportSummary =
           replacesUnreadable: boolean;
       }>
     | Readonly<{ kind: "emptyRecovery" }>
+    | Readonly<{ kind: "setupRevision" }>
     | Readonly<{ kind: "tooLong"; length: number }>
     | Readonly<{ kind: "unknownRevision" }>
     | Readonly<{ kind: "unreadableText"; problem: ConfigPageProblem }>;
@@ -108,6 +109,11 @@ export async function describeImport(source: ImportSource, ports: ImportPorts): 
         return { kind: "unknownRevision" };
     }
 
+    // The setup revision used to share its label with the first backup. Even a deliberately empty
+    // backup has a saved header and closing line. Check the content again on confirmation.
+    if (content.text.trim() === BACKUP_SIGNATURE) {
+        return { kind: "setupRevision" };
+    }
     const read = readThreadConfigsText(content.text);
     return read.kind === "invalid"
         ? { kind: "unreadableText", problem: read.problem }

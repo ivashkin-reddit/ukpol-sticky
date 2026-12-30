@@ -1,74 +1,21 @@
-import { redis, scheduler } from "@devvit/web/server";
+import { redis } from "@devvit/web/server";
 import { T3 as asPostId } from "@devvit/web/shared";
 import { describe, expect, vi } from "vitest";
-import { rotationPorts } from "../src/composition/ports.js";
+import { configurationPorts, rotationPorts } from "../src/composition/ports.js";
 import { readThreadConfigsText } from "../src/configuration/index.js";
+import { CONFIG, fromBlocks, NEXT, PAGE, UPGRADE } from "./support/blocksUpgrade.js";
 import { listRefreshCheckCrons, listRefreshJobs, submitPostAt } from "./support/devvitHarness.js";
 import { it as devvitIt } from "./support/devvitTest.js";
-import { freezeDate } from "./support/fakeClock.js";
 import { readHarnessHighlights, writeHarnessHighlights } from "./support/harnessHighlights.js";
 import { readChanges } from "./support/harnessManagement.js";
 import { addHarnessComment, readHarnessComments, readHarnessPostState } from "./support/harnessModeration.js";
-import { harnessRevisionId } from "./support/harnessWiki.js";
-import { createHarnessWorld } from "./support/harnessWorld.js";
 import type { HarnessWorld } from "./support/harnessWorld.js";
 import { silenceConsole } from "./support/silenceConsole.js";
 
-// Pin the old wire format independently of Web's writers. Blocks 1.0.4 and 1.0.5 stored one
-// applied list, one global status and one unnamed refresh, even for a single weekly discussion.
 const OPTIONS = { timeout: 5000 };
-const CONFIG = {
-    name: "weekly",
-    enabled: true,
-    title: "Weekly discussion",
-    frequency: "sundays",
-    postTime: "02:00",
-    sticky: true,
-    maxComments: 500,
-    body: "Welcome",
-    endNote: "Continue in {{new post}}",
-    lockOnRefresh: true,
-};
-const PAGE = [
-    "name: weekly",
-    "enabled: true",
-    "title: Weekly discussion",
-    "frequency: sundays",
-    'postTime: "02:00"',
-    "sticky: true",
-    "maxComments: 500",
-    "body: Welcome",
-    "endNote: Continue in {{new post}}",
-    "lockOnRefresh: true",
-].join("\n");
-const LAST = "2027-01-03T02:00:05.000Z";
-const NEXT = "2027-01-10T02:00:05.000Z";
-const UPGRADE = "2027-01-05T12:00:00.000Z";
 const JOB = { name: "RefreshStickyPosts", data: { configName: "weekly" } };
 const REFRESH = "/internal/jobs/refresh";
 const BACKUP = "stickymgr/backup";
-
-async function fromBlocks(): Promise<Readonly<{ world: HarnessWorld; postId: string }>> {
-    freezeDate(LAST);
-    silenceConsole("log");
-    const world = createHarnessWorld(PAGE);
-    const postId = await submitPostAt(LAST, CONFIG.title, CONFIG.body);
-    vi.setSystemTime(new Date(UPGRADE));
-    await redis.set("Configuration", JSON.stringify([CONFIG]));
-    await redis.set("LastRevision", harnessRevisionId(1));
-    await redis.set("AppliedThreadConfigs", JSON.stringify([CONFIG]));
-    await redis.hSet("StickyPostStore", { weekly: postId });
-    await redis.set(`CommentCap:${postId}`, "500");
-    await redis.hSet("RefreshStatus", {
-        lastRefreshAt: LAST,
-        lastRefreshOutcome: "succeeded",
-        lastCheckAt: "2027-01-05T11:43:00.000Z",
-        nextRefreshAt: NEXT,
-    });
-    await scheduler.runJob({ name: "RefreshCheck", cron: "43 * * * *" });
-    await scheduler.runJob({ name: "RefreshStickyPosts", runAt: new Date(NEXT) });
-    return { world, postId };
-}
 
 type PendingJob = Readonly<{ data: Readonly<Record<string, unknown>> | undefined; runAt: string }>;
 async function jobs(): Promise<readonly PendingJob[]> {
@@ -142,6 +89,89 @@ describe("upgrades from Blocks 1.0.4 and 1.0.5 to Web", (): void => {
                 pins: await readHarnessHighlights(),
             }).toStrictEqual({ live: { weekly: postId }, cap: 500, pins });
             expect(world.submitPost).not.toHaveBeenCalled();
+        },
+    );
+
+    devvitIt(
+        "retries a blocked wiki move hourly without applying a late edit or replacing the live post",
+        OPTIONS,
+        async (): Promise<void> => {
+            expect.assertions(5);
+
+            const { world, postId } = await fromBlocks();
+            silenceConsole("error");
+            silenceConsole("warn");
+            const config = configurationPorts(world.context);
+            const rotation = rotationPorts(world.context);
+            const subjects = (): readonly string[] =>
+                world.createModInboxConversation.mock.calls.map(
+                    ([message]: readonly [Readonly<{ subject: string }>]): string => message.subject,
+                );
+            const denied = new Error("Cannot change wiki visibility");
+            vi.spyOn(world.context.reddit, "updateWikiPageSettings")
+                .mockRejectedValueOnce(denied)
+                .mockRejectedValueOnce(denied);
+
+            // AppUpgrade can succeed at the transport level while the migration remains pending.
+            await expect(
+                world.deliverTwice("/internal/triggers/app-upgrade", { type: "AppUpgrade" }),
+            ).resolves.toStrictEqual([200, 200]);
+            expect({
+                applied: await config.migrationLog.applied(),
+                notice: (await config.retirement.read())?.noticeWritten,
+                activePage: world.wiki.revisions("stickymgr/config").at(-1)?.content,
+                backup: world.wiki.revisions(BACKUP).map((revision): string => revision.content),
+                alerts: subjects(),
+                pending: await jobs(),
+            }).toStrictEqual({
+                applied: new Set(["refresh-records-per-thread"]),
+                notice: false,
+                activePage: PAGE,
+                backup: ["# Sticky Manager's backup of its thread configs."],
+                alerts: ["Sticky Manager could not finish upgrading"],
+                pending: [{ data: JOB.data, runAt: NEXT }],
+            });
+
+            world.wiki.write("stickymgr/config", PAGE.replace("Welcome", "Edit during outage"), {
+                author: "mod_user",
+                reason: "Late edit",
+            });
+            const hour = new Date("2027-01-05T12:43:00.000Z");
+            vi.setSystemTime(hour);
+
+            await expect(
+                world.deliverTwice("/internal/jobs/refresh-check", { name: "RefreshCheck" }),
+            ).resolves.toStrictEqual([200, 200]);
+            expect({
+                applied: await config.migrationLog.applied(),
+                notice: (await config.retirement.read())?.noticeWritten,
+                moves: (await readChanges(world.context, "move")).length,
+                wiki: world.wiki.revisions("stickymgr/config").length,
+                settings: world.wiki.settings(BACKUP),
+                backups: world.wiki.revisions(BACKUP).length,
+                saved: readThreadConfigsText(world.wiki.revisions(BACKUP).at(-1)?.content ?? ""),
+                alerts: subjects(),
+            }).toStrictEqual({
+                applied: new Set(["refresh-records-per-thread", "retire-config-page"]),
+                notice: true,
+                moves: 1,
+                wiki: 3,
+                settings: { permLevel: 2, listed: true },
+                backups: 2,
+                saved: { kind: "valid", configs: [CONFIG] },
+                alerts: ["Sticky Manager could not finish upgrading", "An edit to stickymgr/config was not applied"],
+            });
+            expect({
+                live: await rotation.livePosts.all(),
+                completed: await rotation.refreshCheckRuns.lastCompleted(),
+                pending: await jobs(),
+                published: world.submitPost.mock.calls.length,
+            }).toStrictEqual({
+                live: { weekly: postId },
+                completed: hour,
+                pending: [{ data: JOB.data, runAt: NEXT }],
+                published: 0,
+            });
         },
     );
 

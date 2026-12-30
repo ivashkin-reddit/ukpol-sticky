@@ -4,9 +4,8 @@ import { BACKUP_PAGE, BACKUP_SIGNATURE } from "../codecs/backupFormat.js";
 import type { BackupPage, BackupRevision, PageRevision } from "../ports.js";
 import { MODS_ONLY } from "./wikiPermissions.js";
 
-// The first revision of a new backup page, written before the page is made mod-only, so no thread config is ever on a
-// page others can read.
-const FIRST_REVISION = BACKUP_SIGNATURE;
+// Both fields are written before Reddit confirms mod-only access. The real reason can name a private draft.
+const SETUP_REASON = "Backup page setup only (no settings)";
 // Reddit's wiki revision IDs are UUIDs; anything else names no revision.
 const REVISION_ID = /^[\da-f]{8}-[\da-f]{4}-[\da-f]{4}-[\da-f]{4}-[\da-f]{12}$/iv;
 
@@ -68,7 +67,12 @@ async function makeModsOnly(context: WikiBackupPageContext): Promise<void> {
 async function write(context: WikiBackupPageContext, content: string, reason: string): Promise<void> {
     const { subredditName } = context;
     if (!(await exists(context))) {
-        await context.reddit.updateWikiPage({ subredditName, page: BACKUP_PAGE, content: FIRST_REVISION, reason });
+        await context.reddit.updateWikiPage({
+            subredditName,
+            page: BACKUP_PAGE,
+            content: BACKUP_SIGNATURE,
+            reason: SETUP_REASON,
+        });
     }
 
     // Before every write: a moderator may have changed the page's settings since the last one.

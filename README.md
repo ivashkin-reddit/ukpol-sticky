@@ -132,6 +132,8 @@ To **replace** a running recurring post early, choose **Rotate now…** and conf
 
 The app saves changes in its own storage, then updates the mod-only wiki page `stickymgr/backup` in the background. The page holds **every thread config**, including paused and ended threads. Quick saves can share a revision. New revision reasons describe the change without naming the moderator. Older wiki revisions can include usernames. Check **Status** for backup lag before relying on a revision.
 
+The first revision creates the page. It contains only the setup line. Import rejects it, even if an older version gave it the same label as the first real backup. Pick a revision with the saved settings and check the preview. If setup is the only revision, check **Status** and the mod-only wiki permissions before trying again.
+
 A backup covers settings and templates. It can’t undo a post, restore a comment, recover a one-post edit or reconnect an old live post after a reinstall. Editing the backup page directly won’t update the running app.
 
 ### Review or restore a previous version

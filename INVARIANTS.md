@@ -76,6 +76,7 @@ Fresh installs mark existing migrations as complete before restore. Upgrades run
 <details>
 <summary>Evidence and regression tests</summary>
 
+- [blocksUpgrade.integration.test.ts](tests/blocksUpgrade.integration.test.ts): "retries a blocked wiki move hourly without applying a late edit or replacing the live post"
 - [migrations.test.ts](src/configuration/application/migration/migrations.test.ts): "runs each pending migration once, in order, and records it"
 - [earlierReleases.integration.test.ts](tests/earlierReleases.integration.test.ts): "reads the thread configs 1.0.3 stored, for configuration and rotation alike"
 - [earlierReleases.integration.test.ts](tests/earlierReleases.integration.test.ts): "reads a backup page as 2.0.0 writes it, as Import does"
@@ -158,7 +159,7 @@ Pause all uses the reviewed list version. A changed list invalidates that confir
 
 ### The backup follows the committed list
 
-A save requests `WriteBackupPage`. The job reads current storage, serialises writes under a lock and checks again for changes during the write. Several saves can share one wiki revision. Keep the page mod-only before writing settings. An absent or unreadable list must never overwrite the backup.
+A save requests `WriteBackupPage`. The job reads current storage, serialises writes under a lock and checks again for changes during the write. Several saves can share one wiki revision. On first creation write only a fixed heading and generic reason. Confirm mod-only access before submitting settings or their change summary. A setup revision is never a replacement list. Check the content on preview and confirmation, including after reinstall. Older revision labels can be identical. A deliberate empty backup remains distinct. An absent or unreadable list must never overwrite the backup.
 
 Invalidate the recorded backup fingerprint before submitting a wiki write. Only a confirmed write can set the new fingerprint. If Reddit writes B but the acknowledgement is lost and the list returns to A, the next check must still write A. A failed write leaves the saved settings intact. Record the failure and let the hourly check catch up. Never apply a backup on installation. Import requires a preview of the entire replacement list. [Configuration](src/configuration/application/restoration/confirmImport.ts) checks the source, step and list again. A surviving backup defaults to a paused restore. Recheck its latest revision before committing. Only a separate restart confirmation can enable previously running threads. A saved empty list cancels recovery. An empty source cannot repair unreadable storage. A repeated Replace all with the same source and already matching list makes no write.
 
@@ -167,6 +168,9 @@ Invalidate the recorded backup fingerprint before submitting a wiki write. Only 
 <details>
 <summary>Evidence and regression tests</summary>
 
+- [backupSetup.integration.test.ts](tests/backupSetup.integration.test.ts): "keeps a draft name out of the setup revision when making the page mod-only fails"
+- [backupSetup.integration.test.ts](tests/backupSetup.integration.test.ts): "refuses a replace confirmation opened on a setup revision before upgrade"
+- [importing.test.ts](src/configuration/application/backups/importing.test.ts): "distinguishes a pasted setup marker from an intentionally empty backup"
 - [backup.test.ts](src/configuration/application/backups/backup.test.ts): "repairs an interrupted wiki write even after settings return to the last recorded list"
 - [backup.test.ts](src/configuration/application/backups/backup.test.ts): "writes nothing for an absent list, so a fresh install keeps an old backup page"
 - [backup.test.ts](src/configuration/application/backups/backup.test.ts): "writes nothing from an unreadable list, and says so"

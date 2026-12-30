@@ -76,41 +76,19 @@ function showSummary(summary: SummarisedImport, submission: ImportSubmission): U
     return { showForm: { name: THREAD_FORM_NAMES.importSummary, form } };
 }
 
-/** The summary of what importing the source would do; otherwise the import form, saying beside its field why not. */
-async function showDescribed(
-    described: ImportSummary,
-    submission: ImportSubmission,
-    context: ThreadFormContext<"imports">,
-): Promise<UiResponse> {
-    const { values } = submission;
-    const field = submission.source.kind === "paste" ? THREAD_FIELDS.yaml : THREAD_FIELDS.source;
+/** Import and reinstall recovery reject the same sources, including a setup page with no saved settings. */
+function importHelp(described: Exclude<ImportSummary, { kind: "summary" }>): string {
     switch (described.kind) {
-        case "summary":
-            return showSummary(described, submission);
         case "tooLong":
-            return await showImport(
-                { values, help: { [field]: tooLongHelp(described.length, MAX_PASTE_LENGTH) }, notice: undefined },
-                context,
-            );
+            return tooLongHelp(described.length, MAX_PASTE_LENGTH);
         case "unknownRevision":
-            return await showImport({ values, help: { [field]: UNKNOWN_REVISION_HELP }, notice: undefined }, context);
+            return UNKNOWN_REVISION_HELP;
+        case "setupRevision":
+            return "This is the page setup revision. It has no saved settings. Choose another backup or paste the thread configs.";
         case "emptyRecovery":
-            return await showImport(
-                {
-                    values,
-                    help: {
-                        [field]:
-                            "Stored settings are unreadable. Choose a backup or paste YAML with at least one thread.",
-                    },
-                    notice: undefined,
-                },
-                context,
-            );
+            return "Stored settings are unreadable. Choose a backup or paste YAML with at least one thread.";
         case "unreadableText":
-            return await showImport(
-                { values, help: { [field]: describeTextProblem(described.problem) }, notice: undefined },
-                context,
-            );
+            return describeTextProblem(described.problem);
     }
 }
 
@@ -147,14 +125,12 @@ async function present(
         case "stale":
             return { showToast: STALE };
         case "invalid": {
-            if (result.head === undefined) {
-                return await showDescribed(result.summary, submission, context);
+            const message = importHelp(result.summary);
+            if (result.head !== undefined) {
+                return await chooseSource(result.head, context, message);
             }
-            const notice =
-                result.summary.kind === "unreadableText"
-                    ? describeTextProblem(result.summary.problem)
-                    : "Choose an available backup or paste valid YAML.";
-            return await chooseSource(result.head, context, notice);
+            const field = submission.source.kind === "paste" ? THREAD_FIELDS.yaml : THREAD_FIELDS.source;
+            return await showImport({ values, help: { [field]: message }, notice: undefined }, context);
         }
         case "recovery":
             return presentRecovery(result, values.source, values.text);

@@ -46,7 +46,7 @@ describe("wikiBackupPage().write", (): void => {
                         subredditName: "testsub",
                         page: "stickymgr/backup",
                         content: "# Sticky Manager's backup of its thread configs.",
-                        reason: "the reason",
+                        reason: "Backup page setup only (no settings)",
                     },
                 ],
                 [{ subredditName: "testsub", page: "stickymgr/backup", content: "the content", reason: "the reason" }],

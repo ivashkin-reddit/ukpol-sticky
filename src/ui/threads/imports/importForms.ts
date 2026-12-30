@@ -50,7 +50,7 @@ export function layOutImport(view: ImportView): Form {
         title: view.recovery === true ? "Review backup" : "Import thread configs",
         description: describe([
             view.recovery === true
-                ? "Settings were found on the backup page. Review a revision, paste corrected YAML or start fresh. Nothing has been restored."
+                ? "Sticky Manager found its backup page. Review a revision, paste corrected YAML or start fresh. Nothing has been restored."
                 : IMPORT_PURPOSE,
             view.notice,
         ]),

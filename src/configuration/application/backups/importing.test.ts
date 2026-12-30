@@ -17,6 +17,28 @@ const THREAD_B: ThreadConfig = { ...THREAD_A, name: "b" };
 const THREAD_C: ThreadConfig = { ...THREAD_A, name: "c" };
 
 describe(describeImport, (): void => {
+    it(
+        "distinguishes a pasted setup marker from an intentionally empty backup",
+        TEST_OPTIONS,
+        async (): Promise<void> => {
+            expect.assertions(3);
+
+            const fakes = createFakeConfigurationPorts({ storedConfigs: [THREAD_A] });
+            const setup = "  # Sticky Manager's backup of its thread configs.\r\n";
+            const empty = writeBackupPage([], HEADER);
+
+            await expect(describeImport({ kind: "paste", text: setup }, fakes.ports)).resolves.toStrictEqual({
+                kind: "setupRevision",
+            });
+            await expect(describeImport({ kind: "paste", text: empty }, fakes.ports)).resolves.toMatchObject({
+                kind: "summary",
+                configs: [],
+                diff: { deleted: ["a"] },
+            });
+            expect(writesMade(fakes.writes)).toStrictEqual([]);
+        },
+    );
+
     it("refuses an empty backup when stored settings cannot be read", TEST_OPTIONS, async (): Promise<void> => {
         expect.assertions(1);
 
