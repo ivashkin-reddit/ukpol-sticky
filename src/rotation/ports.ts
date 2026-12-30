@@ -142,8 +142,8 @@ export interface RefreshJobs {
     /** Every pending refresh, earliest first, excluding the delivery being handled. */
     readonly pending: () => Promise<readonly PendingRefresh[]>;
     /**
-     * Schedules a refresh of the thread config at `runAt`, then cancels its other pending refreshes: the new one is in
-     * place before any is cancelled, so a failure in between leaves one pending, never none.
+     * Takes a snapshot of the thread’s pending jobs, registers a refresh at `runAt` and then cancels only
+     * superseded IDs from that snapshot. Concurrent replacements must never cancel each other.
      */
     readonly replaceFor: (configName: string, runAt: Date) => Promise<void>;
     readonly cancelFor: (configName: string) => Promise<void>;

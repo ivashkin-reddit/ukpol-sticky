@@ -6,7 +6,7 @@ import type { FakeDevvitContext } from "../../tests/support/fakeDevvitContext.js
 import { createFakeRotationPorts } from "../../tests/support/fakeRotationPorts.js";
 import type { FakeRotationPorts } from "../../tests/support/fakeRotationPorts.js";
 import { silenceConsole } from "../../tests/support/silenceConsole.js";
-import { configurationPorts, rotationPorts } from "../composition/ports.js";
+import { configurationPorts, rotationPorts, upgradeLock } from "../composition/ports.js";
 import type * as Composition from "../composition/ports.js";
 import {
     catchUpBackup,
@@ -35,6 +35,7 @@ import { onAppInstall, onAppUpgrade, onRefreshCheck, onRefreshJob } from "./trig
 vi.mock(import("../composition/ports.js"), (): Partial<typeof Composition> => ({
     configurationPorts: vi.fn<typeof configurationPorts>(),
     rotationPorts: vi.fn<typeof rotationPorts>(),
+    upgradeLock: vi.fn<typeof upgradeLock>(),
 }));
 
 vi.mock(import("../configuration/index.js"), (): Partial<typeof Configuration> => ({
@@ -72,6 +73,9 @@ function wired(): Wiring {
     const rotation = createFakeRotationPorts();
     vi.mocked(configurationPorts).mockReturnValue(configuration);
     vi.mocked(rotationPorts).mockReturnValue(rotation.ports);
+    vi.mocked(upgradeLock).mockReturnValue(
+        vi.fn<ReturnType<typeof upgradeLock>>().mockResolvedValue(vi.fn<() => Promise<void>>()),
+    );
     return { devvit, configuration, rotation };
 }
 

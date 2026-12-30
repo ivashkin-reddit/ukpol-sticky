@@ -36,9 +36,20 @@ export function createJobs(context: Maintenance): Jobs {
         },
         // Ensure the hourly retry is scheduled before migrating refresh records or scheduling threads.
         upgrade: async (): Promise<void> => {
-            await context.installCheck();
-            await context.runMigrations(migrations);
-            await context.scheduleAll();
+            const release = await context.claimUpgrade();
+            if (release === undefined) {
+                console.log(
+                    "An upgrade is already running. Leaving migrations and scheduled refreshes to that delivery.",
+                );
+                return;
+            }
+            try {
+                await context.installCheck();
+                await context.runMigrations(migrations);
+                await context.scheduleAll();
+            } finally {
+                await release();
+            }
         },
         refresh: async (name: string | undefined): Promise<void> => {
             await (name === undefined ? context.requestAll(PRE_UPGRADE_JOB) : context.refresh(name));

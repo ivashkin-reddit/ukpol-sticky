@@ -127,6 +127,20 @@ describe(schedulerRefreshJobs, (): void => {
         },
     );
 
+    it("never cancels a concurrent delivery that appeared while registering", TEST_OPTIONS, async (): Promise<void> => {
+        expect.assertions(2);
+
+        const { scheduler } = createFakeDevvitContext();
+        const job = { id: "old", name: REFRESH_JOB_NAME, data: { configName: "daily-thread" }, runAt: RUN_AT };
+        scheduler.listJobs.mockResolvedValueOnce([job]).mockResolvedValue([{ ...job, id: "other-writer" }]);
+        scheduler.runJob.mockResolvedValue("accepted");
+
+        await schedulerRefreshJobs(scheduler).replaceFor("daily-thread", EARLIER_RUN_AT);
+
+        expect(scheduler.listJobs).toHaveBeenCalledBefore(scheduler.runJob);
+        expect(scheduler.cancelJob).toHaveBeenCalledExactlyOnceWith("old");
+    });
+
     it("cancels one thread config's refreshes only", TEST_OPTIONS, async (): Promise<void> => {
         expect.assertions(1);
 

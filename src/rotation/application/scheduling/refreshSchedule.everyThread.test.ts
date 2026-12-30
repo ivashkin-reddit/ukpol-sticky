@@ -1,3 +1,4 @@
+import { setImmediate } from "node:timers/promises";
 import { describe, expect, it } from "vitest";
 import { freezeTime } from "../../../../tests/support/fakeClock.js";
 import { createFakeRotationPorts } from "../../../../tests/support/fakeRotationPorts.js";
@@ -110,6 +111,29 @@ describe(requestEveryThreadRefresh, (): void => {
 });
 
 describe(scheduleEveryThreadRefresh, (): void => {
+    it("waits for other registrations before reporting a rejected job", TEST_OPTIONS, async (): Promise<void> => {
+        expect.assertions(3);
+
+        silenceConsole("log");
+        const fakes = createFakeRotationPorts([DAILY_CONFIG, LOOSE_CONFIG]);
+        const refused = new Error("schedule unavailable");
+        fakes.refreshJobs.replaceFor.mockRejectedValueOnce(refused).mockImplementationOnce(async (): Promise<void> => {
+            await setImmediate();
+        });
+        const calls: string[] = [];
+        fakes.refreshStatus.recordNextRefresh.mockImplementation(async (): Promise<void> => {
+            calls.push("recorded");
+            await Promise.resolve();
+        });
+        const work = scheduleEveryThreadRefresh(fakes.ports).finally((): void => {
+            calls.push("returned");
+        });
+
+        await expect(work).rejects.toBe(refused);
+        expect(calls).toStrictEqual(["recorded", "returned"]);
+        expect(fakes.refreshJobs.cancelUnassigned).not.toHaveBeenCalled();
+    });
+
     it(
         "schedules each thread config in force, then cancels the refreshes from before the upgrade",
         TEST_OPTIONS,
