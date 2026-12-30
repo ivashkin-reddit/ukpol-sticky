@@ -186,3 +186,54 @@ describe("reviewing a fresh installation through the returned forms", (): void =
         },
     );
 });
+
+describe("a rotation while a lifecycle confirmation is open", (): void => {
+    devvitIt.for([
+        ["end-now", "end-now", "end"],
+        ["delete", "delete-thread", "end-then-delete"],
+        ["delete", "delete-thread", "delete"],
+    ] as const)(
+        "keeps the successor and settings when a moderator confirms %s on the old post (%s, %s)",
+        { timeout: 5000 },
+        async ([open, route, choice]): Promise<void> => {
+            expect.assertions(2);
+
+            freezeDate("2026-11-15T10:00:00Z");
+            silenceConsole("log");
+            silenceConsole("warn");
+            const world = createHarnessWorld(undefined);
+            const { context, deliver: send } = world;
+            await send("/internal/triggers/app-install", { type: "AppInstall" });
+            await addDraft(send);
+            await send(THREAD, defaults(fields(await action(send, "save-resume"))));
+            await send("/internal/jobs/refresh", { name: "RefreshStickyPosts", data: { configName: NAME } });
+            const first = await liveId(context);
+            const oldChoice = choose(await action(send, open), "confirm", choice);
+            const original = await readStoredThreadConfigs(context);
+            await send("/internal/forms/rotate-now", choose(await action(send, "rotate-now"), "confirm", "rotate"));
+            const next = await liveId(context);
+
+            expect(next).not.toBe(first);
+
+            const answer = await send(`/internal/forms/${route}`, oldChoice);
+
+            expect({
+                response: answer.body,
+                settings: await readStoredThreadConfigs(context),
+                id: await rotationPorts(context).livePosts.get(NAME),
+                pins: await readHarnessHighlights(),
+                locked: (await readHarnessPostState(next)).locked,
+                notes: await readHarnessComments(next),
+            }).toStrictEqual({
+                response: {
+                    showToast: "review-chat's live post changed. Nothing was saved. Reopen the thread to review it.",
+                },
+                settings: original,
+                id: next,
+                pins: [{ postId: next, highlightLabel: "MEGATHREAD" }],
+                locked: false,
+                notes: [],
+            });
+        },
+    );
+});

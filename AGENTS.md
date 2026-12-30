@@ -39,7 +39,8 @@ Change [module and workflow permissions](eslint/layers.mjs), [capability rules](
 For a changed field or action, update the form, [prompts](src/ui/shared/fieldPrompts.ts), [Help](src/ui/help/helpTopics.ts) and the README together. Say what saving does in at most three short sentences. Name the next form when a choice opens one. Preserve Help’s exact section names and order in the README.
 
 - Register new forms in `EVERY_FORM` in [formViews.ts](tests/support/formViews.ts). Use [shownText](src/ui/shared/shownText.ts) for display text. [clientLayout.ts](src/server/clientLayout.ts) moves it to the description for native clients. Cut a single oversized error, never the list. Check long forms on desktop and mobile, including iOS.
-- Decode thread, live post and Import tokens through [threadTokens.ts](src/ui/threads/fields/threadTokens.ts) and treat disabled selects as untrusted input. Revalidate the current thread, post, allowed action or backup revision. Reddit sends a blank number as 0. Keep 0 available to mean unset on optional numeric inputs.
+- Decode thread, live post, lifecycle and Import tokens through [threadTokens.ts](src/ui/threads/fields/threadTokens.ts) and treat disabled selects as untrusted input. Revalidate the current thread, post, allowed action or backup revision. Reddit sends a blank number as 0. Keep 0 available to mean unset on optional numeric inputs.
+- Bind End now and both deletion choices to the live post shown, including an explicit absence. Keep the post check inside the watched change path. Reject older confirmations that lack this information.
 - Keep the form’s original values available for [conflict merging](src/ui/threads/fields/threadMerge.ts). A redisplayed form must retain the moderator’s edits while exposing concurrent changes. Check a stale submission as well as a second delivery of a successful one.
 
 ## Changing a thread config

@@ -26,7 +26,7 @@ export type Expectation =
     | Readonly<{ kind: "absent" }>
     | Readonly<{ kind: "list"; fingerprint: string }>
     | Readonly<{ kind: "none" }>
-    | Readonly<{ kind: "thread"; configName: string; fingerprint: string }>;
+    | Readonly<{ kind: "thread"; configName: string; fingerprint: string; postId?: string | null }>;
 
 export interface ChangeRequest {
     readonly change: ThreadChange;
@@ -82,7 +82,10 @@ async function checkThreadExpectation(
 
     const current = configs.find((config: ThreadConfig): boolean => config.name === expected.configName);
     if (current !== undefined && fingerprint(current) === expected.fingerprint) {
-        return undefined;
+        return expected.postId === undefined ||
+            (await ports.threadRefreshes.matchesLivePost(expected.configName, expected.postId))
+            ? undefined
+            : { kind: "stale" };
     }
 
     const repeated =
@@ -158,7 +161,8 @@ async function saved(request: ChangeRequest, plan: Planned, ports: ChangePathPor
 }
 
 async function attempt(request: ChangeRequest, ports: ChangePathPorts): Promise<ChangeOutcome | "retry"> {
-    const transaction = await ports.threadConfigStore.begin();
+    const watchPost = request.expected.kind === "thread" && request.expected.postId !== undefined;
+    const transaction = await ports.threadConfigStore.begin(watchPost ? "livePost" : undefined);
     const decision = await decide(request, transaction, ports);
     if (decision.kind !== "commit") {
         await transaction.abandon();

@@ -15,8 +15,10 @@ export async function editText(request: TextRequest, context: Pick<Management, "
     });
 }
 
+type DeleteTarget = ThreadTarget & Readonly<{ postId: string | null }>;
+
 async function deleteCurrent(
-    request: ThreadTarget,
+    request: DeleteTarget,
     configs: readonly ThreadConfig[],
     context: Management,
 ): Promise<ChangeOutcome | Readonly<{ kind: "notOffered"; current: ThreadConfig }>> {
@@ -33,14 +35,14 @@ async function deleteCurrent(
     }
     return await context.save({
         change: { kind: "delete", configName },
-        expected: { kind: "thread", configName, fingerprint: request.fingerprint },
+        expected: { kind: "thread", configName, fingerprint: request.fingerprint, postId: request.postId },
         moderator,
         dropOwnText: false,
     });
 }
 
 export async function deleteThread(
-    request: ThreadTarget,
+    request: DeleteTarget,
     context: Management,
 ): Promise<ChangeOutcome | Readonly<{ kind: "notOffered"; current: ThreadConfig }>> {
     const list = await context.read();

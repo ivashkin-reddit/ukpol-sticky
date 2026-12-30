@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { fieldNamed, fieldNames, optionLabels, optionValues } from "../../../../tests/support/formFields.js";
 import { REGULAR_MT } from "../../../../tests/support/threadsWorld.js";
 import { THREAD_PROMPTS } from "../../shared/fieldPrompts.js";
-import { livePostToken, threadToken } from "../fields/threadTokens.js";
+import { livePostToken, lifecycleToken } from "../fields/threadTokens.js";
 import { layOutEndNow, layOutRotateNow } from "./lifecycleForms.js";
 import type { EndNowView } from "./lifecycleForms.js";
 
@@ -53,7 +53,7 @@ describe(layOutEndNow, (): void => {
 
         const form = layOutEndNow(endNowView());
 
-        expect(optionValues(form.fields, "thread")).toStrictEqual([threadToken(FP, "regular-mt")]);
+        expect(optionValues(form.fields, "thread")).toStrictEqual([lifecycleToken(FP, "regular-mt", "t3_live")]);
         expect(optionValues(form.fields, "confirm")).toStrictEqual(["end", "keep"]);
         expect(fieldNamed(form.fields, "confirm")).toMatchObject({
             required: true,

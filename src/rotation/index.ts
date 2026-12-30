@@ -22,7 +22,12 @@ export { refreshThreadConfig, rotateIfCapReached } from "./application/rotation.
 export type { NewComment } from "./application/rotation.js";
 export { findLivePostLink } from "./application/status/livePostLink.js";
 export { getThreadStatuses } from "./application/status/threadStatus.js";
-export { pendingWriteNames, pendingReviews, threadsInProgress } from "./application/status/recoveryStatus.js";
+export {
+    matchesLivePost,
+    pendingWriteNames,
+    pendingReviews,
+    threadsInProgress,
+} from "./application/status/recoveryStatus.js";
 export { reconcileWrite } from "./application/management/reconcileWrite.js";
 export { heldUntil } from "./application/readPublicationWindow.js";
 export { cleanDeleted, maintainHistory } from "./application/cleanup/historyMaintenance.js";

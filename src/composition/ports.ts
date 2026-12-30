@@ -30,7 +30,7 @@ import { redisAlertLatch } from "../notifications/adapters/redisAlertLatch.js";
 import type { AlertLatch } from "../notifications/index.js";
 import { redditPosts } from "../rotation/adapters/redditPosts.js";
 import { redisAppliedThreadConfigs } from "../rotation/adapters/redisAppliedThreadConfigs.js";
-import { redisLivePosts } from "../rotation/adapters/redisLivePosts.js";
+import { POST_CLAIM_KEYS, redisLivePosts } from "../rotation/adapters/redisLivePosts.js";
 import { redisRefreshCheckRuns } from "../rotation/adapters/redisRefreshCheckRuns.js";
 import { redisRefreshStatus } from "../rotation/adapters/redisRefreshStatus.js";
 import { redisRetiredRefreshRecords } from "../rotation/adapters/redisRetiredRefreshRecords.js";
@@ -41,6 +41,7 @@ import {
     dropOwnText,
     forgetDeletedThreads,
     holdLivePostLock,
+    matchesLivePost,
     pendingWriteNames,
     requestRefreshOf,
     pauseRefreshes,
@@ -100,6 +101,8 @@ export function configReadPorts(context: ConfigReadContext): ConfigReadPorts {
 /** What a saved change asks of rotation, wired to rotation's use cases. */
 function threadRefreshesOver(rotation: RotationPorts): ThreadRefreshes {
     return {
+        matchesLivePost: async (name: string, postId: string | null): Promise<boolean> =>
+            await matchesLivePost(name, postId, rotation),
         pendingWrites: async (): Promise<readonly string[]> => await pendingWriteNames(rotation),
         request: async (configName: string, reason: string): Promise<void> => {
             await requestRefreshOf(configName, reason, rotation);
@@ -131,7 +134,10 @@ function configurationPortsOver(context: ManagementContext, threadRefreshes: Thr
         migrationLog: redisMigrationLog(context.redis),
         restoreFailureAlert: redisAlertLatch(context.redis, RESTORE_FAILURE_ALERT_KEY),
         retirement: redisRetirementRecord(context.redis, addChangeInTransaction),
-        threadConfigStore: redisThreadConfigStore(context.redis, addChangeInTransaction, [PENDING_WRITES]),
+        threadConfigStore: redisThreadConfigStore(context.redis, addChangeInTransaction, {
+            always: [PENDING_WRITES],
+            livePost: POST_CLAIM_KEYS,
+        }),
         threadRefreshes,
         tooManyRunningAlert: redisAlertLatch(context.redis, TOO_MANY_RUNNING_ALERT_KEY),
     };

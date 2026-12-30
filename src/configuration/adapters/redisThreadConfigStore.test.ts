@@ -32,6 +32,27 @@ describe("redisThreadConfigStore().begin", (): void => {
         },
     );
 
+    it(
+        "watches post ownership only for a confirmation that refers to a post",
+        TEST_OPTIONS,
+        async (): Promise<void> => {
+            expect.assertions(1);
+
+            const { redis } = createFakeDevvitContext();
+            const store = redisThreadConfigStore(redis, vi.fn<AddChangeInTransaction>(), {
+                always: ["writes"],
+                livePost: ["posts", "handovers"],
+            });
+            await (await store.begin()).abandon();
+            await (await store.begin("livePost")).abandon();
+
+            expect(redis.watch.mock.calls).toStrictEqual([
+                ["Configuration", "writes"],
+                ["Configuration", "writes", "posts", "handovers"],
+            ]);
+        },
+    );
+
     it("queues every write between multi and exec", TEST_OPTIONS, async (): Promise<void> => {
         expect.assertions(3);
 

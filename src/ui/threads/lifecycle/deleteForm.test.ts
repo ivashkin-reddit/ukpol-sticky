@@ -3,7 +3,7 @@ import { fieldNamed, optionLabels, optionValues } from "../../../../tests/suppor
 import type { ThreadConfig } from "../../../configuration/index.js";
 import type { LivePostView } from "../../../rotation/index.js";
 import { THREAD_PROMPTS } from "../../shared/fieldPrompts.js";
-import { threadToken } from "../fields/threadTokens.js";
+import { lifecycleToken } from "../fields/threadTokens.js";
 import { layOutDelete } from "./deleteForm.js";
 import type { DeleteView } from "./deleteForm.js";
 
@@ -86,7 +86,7 @@ describe("the delete form's End it first", (): void => {
         expect.assertions(1);
 
         expect(THREAD_PROMPTS.deleteConfirm).toBe(
-            "Ending first posts the final note if set, then unpins and locks the post. An unfinished ending or another edit stops deletion. Keep changes nothing.",
+            "Ending first posts the final note if set, then unpins and locks the post. An unfinished ending, a rotation or another edit stops deletion. Keep changes nothing.",
         );
     });
 });
@@ -118,7 +118,7 @@ describe(layOutDelete, (): void => {
                 required: true,
                 helpText: THREAD_PROMPTS.deleteConfirm,
             });
-            expect(optionValues(form.fields, "thread")).toStrictEqual([threadToken(FP, "regular-mt")]);
+            expect(optionValues(form.fields, "thread")).toStrictEqual([lifecycleToken(FP, "regular-mt", "t3_live")]);
         },
     );
 

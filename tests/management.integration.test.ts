@@ -9,6 +9,7 @@ import { listBackupJobs } from "./support/devvitHarness.js";
 import { it as devvitIt } from "./support/devvitTest.js";
 import { freezeDate } from "./support/fakeClock.js";
 import {
+    deleteBody,
     managedWorld,
     MANAGED_REGULAR_MT as REGULAR_MT,
     readChanges,
@@ -114,7 +115,7 @@ describe("the delete and add forms on the harness", (): void => {
             const rotation = rotationPorts(world.context);
             await rotation.livePosts.storeCommentCap(postId, 500);
             await rotation.appliedThreadConfigs.record(REGULAR_MT);
-            const body = { thread: threadFormBody(REGULAR_MT)["thread"], confirm: ["delete"] };
+            const body = deleteBody(REGULAR_MT, postId, "delete");
 
             await expect(world.deliverTwice("/internal/forms/delete-thread", body)).resolves.toStrictEqual([200, 200]);
             await expect(rotation.livePosts.get("regular-mt")).resolves.toBeUndefined();

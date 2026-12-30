@@ -7,7 +7,7 @@ import type * as Composition from "../../../composition/ports.js";
 import { fingerprint } from "../../../configuration/index.js";
 import { endThenDelete } from "../../../rotation/index.js";
 import type * as Rotation from "../../../rotation/index.js";
-import { threadToken } from "../fields/threadTokens.js";
+import { lifecycleToken } from "../fields/threadTokens.js";
 import { onDeleteForm } from "./deleteThread.js";
 
 vi.mock(import("../../../composition/ports.js"), async (importOriginal): Promise<Partial<typeof Composition>> => ({
@@ -26,7 +26,7 @@ vi.mock(import("../../../rotation/index.js"), async (importOriginal): Promise<ty
 const TEST_OPTIONS = { timeout: 1000 };
 
 const FINGERPRINT = fingerprint(REGULAR_MT);
-const END_FIRST = { thread: threadToken(FINGERPRINT, "regular-mt"), confirm: "end-then-delete" };
+const END_FIRST = { thread: lifecycleToken(FINGERPRINT, "regular-mt", "t3_live"), confirm: "end-then-delete" };
 
 describe("onDeleteForm's End it first", (): void => {
     it("ends the thread, then deletes it, as the caller", TEST_OPTIONS, async (): Promise<void> => {
@@ -41,6 +41,7 @@ describe("onDeleteForm's End it first", (): void => {
         expect(vi.mocked(endThenDelete).mock.lastCall?.[0]).toStrictEqual({
             configName: "regular-mt",
             fingerprint: FINGERPRINT,
+            postId: "t3_live",
             moderator: "mod_user",
         });
     });

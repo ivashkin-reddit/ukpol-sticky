@@ -32,10 +32,10 @@ export const THREAD_PROMPTS = {
     name: `${upTo(THREAD_LIMITS.name)}. Fixed once created.`,
     start: `Paused saves a draft. Running opens a review first. Confirming can publish within seconds. At most ${String(MAX_RUNNING)} threads run at once.`,
     endConfirm:
-        "End now saves the ending. If the live post is busy, the next refresh finishes it. Keep changes nothing.",
+        "If the thread rotates, reopen it to confirm. A saved ending can finish on the next refresh. Keep changes nothing.",
     confirm: "Continue does what you choose. Keep changes nothing.",
     deleteConfirm:
-        "Ending first posts the final note if set, then unpins and locks the post. An unfinished ending or another edit stops deletion. Keep changes nothing.",
+        "Ending first posts the final note if set, then unpins and locks the post. An unfinished ending, a rotation or another edit stops deletion. Keep changes nothing.",
     ownText: "Asked only when the body changes.",
     text: `${upTo(THREAD_LIMITS.body)}, saved as written: {{date …}} is not filled in.`,
     source: `The text pasted below, or one of the backup page's last ${String(LISTED_REVISIONS)} revisions, each named after the change it followed. Choosing a revision undoes every change after it.`,

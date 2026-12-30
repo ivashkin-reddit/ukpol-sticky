@@ -64,7 +64,7 @@ async function interrupted(
     const request = { configName: NAME, moderator: "first_mod" };
     const result =
         note === "finalNote"
-            ? await endThreadNow({ ...request, finalNote: TEXT, fingerprint: fingerprint(CONFIG) }, ports)
+            ? await endThreadNow({ ...request, postId, finalNote: TEXT, fingerprint: fingerprint(CONFIG) }, ports)
             : await rotateThreadNow({ ...request, livePostId: postId }, ports);
     const [posted] = await readHarnessComments(postId);
     if (!("error" in result) || result.error !== FAILURE || posted === undefined) {
@@ -128,7 +128,7 @@ describe("recovering a Reddit note after a restart", (): void => {
 
             await world.deliver(
                 "/internal/forms/delete-thread",
-                deleteBody({ ...CONFIG, enabled: false, ended: true }, "delete"),
+                deleteBody({ ...CONFIG, enabled: false, ended: true }, null, "delete"),
             );
 
             await expect(storedThread(world.context, NAME)).resolves.toBeUndefined();

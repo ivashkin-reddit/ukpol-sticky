@@ -42,6 +42,22 @@ export function readThreadToken(value: string | undefined): ThreadToken | undefi
         : { fingerprint: read.fingerprint, fields: fields === "" ? [] : fields.split("."), configName };
 }
 
+/** End and Delete name the reviewed post. An explicit absence is distinct from an older form with no evidence. */
+export type LifecycleToken = Readonly<{ fingerprint: string; configName: string; postId: string | null }>;
+
+export function lifecycleToken(fingerprint: string, configName: string, postId: string | null): string {
+    return `post:${postId ?? "none"}:${fingerprint}:${configName}`;
+}
+
+export function readLifecycleToken(value: string | undefined): LifecycleToken | undefined {
+    const groups = /^post:(?<postId>t3_[\da-z]+|none):(?<thread>[\s\S]+)$/v.exec(value ?? "")?.groups;
+    const postId = groups?.["postId"];
+    const read = readFingerprinted(groups?.["thread"]);
+    return read === undefined || postId === undefined
+        ? undefined
+        : { fingerprint: read.fingerprint, configName: read.rest, postId: postId === "none" ? null : postId };
+}
+
 export function livePostToken(fingerprint: string, postId: string, configName: string): string {
     return `${fingerprint}:${postId}:${configName}`;
 }

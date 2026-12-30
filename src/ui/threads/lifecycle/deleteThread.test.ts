@@ -6,7 +6,7 @@ import type { configurationPorts, rotationPorts } from "../../../composition/por
 import type * as Composition from "../../../composition/ports.js";
 import { fingerprint } from "../../../configuration/index.js";
 import type { ThreadConfig } from "../../../configuration/index.js";
-import { threadToken } from "../fields/threadTokens.js";
+import { lifecycleToken } from "../fields/threadTokens.js";
 import { onDeleteForm } from "./deleteThread.js";
 
 vi.mock(import("../../../composition/ports.js"), async (importOriginal): Promise<Partial<typeof Composition>> => ({
@@ -18,10 +18,10 @@ vi.mock(import("../../../composition/ports.js"), async (importOriginal): Promise
 // Unit tests run in milliseconds; a second is far beyond any legitimate run.
 const TEST_OPTIONS = { timeout: 1000 };
 
-const OPENED = threadToken(fingerprint(REGULAR_MT), "regular-mt");
+const OPENED = lifecycleToken(fingerprint(REGULAR_MT), "regular-mt", "t3_live");
 /** regular-mt ended, its live post still to end: its ending was interrupted, or left to a refresh. */
 const ENDED: ThreadConfig = { ...REGULAR_MT, enabled: false, ended: true };
-const ENDED_OPENED = threadToken(fingerprint(ENDED), "regular-mt");
+const ENDED_OPENED = lifecycleToken(fingerprint(ENDED), "regular-mt", "t3_live");
 
 function storedNames(configs: readonly ThreadConfig[] | undefined): readonly string[] | undefined {
     return configs?.map((config: ThreadConfig): string => config.name);

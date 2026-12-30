@@ -47,7 +47,7 @@ describe("end now on the harness", (): void => {
 
             const { world, postId } = await managedWorld([REGULAR_MT]);
             await writeHarnessHighlights([{ postId: asPostId(postId) }]);
-            const body = endNowBody(REGULAR_MT, "end", "Thanks, all.");
+            const body = endNowBody(REGULAR_MT, postId, { confirm: "end", finalNote: "Thanks, all." });
 
             const first = await world.deliver("/internal/forms/end-now", body);
             const second = await world.deliver("/internal/forms/end-now", body);
@@ -83,7 +83,10 @@ describe("end now on the harness", (): void => {
 
         const { world, postId } = await managedWorld([REGULAR_MT]);
 
-        await world.deliver("/internal/forms/end-now", endNowBody(REGULAR_MT, "keep"));
+        await world.deliver(
+            "/internal/forms/end-now",
+            endNowBody(REGULAR_MT, postId, { confirm: "keep", finalNote: "" }),
+        );
 
         await expect(stored(world.context, "regular-mt")).resolves.toStrictEqual(REGULAR_MT);
         await expect(readHarnessPostState(postId)).resolves.toStrictEqual({
@@ -132,12 +135,13 @@ describe("end it first on the harness", (): void => {
         async (): Promise<void> => {
             expect.assertions(3);
 
-            const { world } = await managedWorld([REGULAR_MT]);
+            const { world, postId } = await managedWorld([REGULAR_MT]);
             const ports = rotationPorts(world.context);
             const ended = { ...REGULAR_MT, enabled: false, ended: true };
             const request = {
                 configName: REGULAR_MT.name,
                 fingerprint: fingerprint(REGULAR_MT),
+                postId,
                 moderator: "mod_user",
             };
             // A second form lands after the ending releases the lock, before the deletion commits.
@@ -163,7 +167,7 @@ describe("end it first on the harness", (): void => {
 
         const { world, postId } = await managedWorld([REGULAR_MT]);
         silenceConsole("warn");
-        const body = deleteBody(REGULAR_MT, "end-then-delete");
+        const body = deleteBody(REGULAR_MT, postId, "end-then-delete");
 
         const first = await world.deliver("/internal/forms/delete-thread", body);
         const second = await world.deliver("/internal/forms/delete-thread", body);
@@ -276,7 +280,10 @@ describe("the lifecycle's limits on the harness", (): void => {
             await seedThreadConfigs([REGULAR_MT]);
 
             const answers = [
-                await world.deliver("/internal/forms/end-now", endNowBody(REGULAR_MT, "end")),
+                await world.deliver(
+                    "/internal/forms/end-now",
+                    endNowBody(REGULAR_MT, null, { confirm: "end", finalNote: "" }),
+                ),
                 await world.deliver("/internal/forms/rotate-now", rotateNowBody(REGULAR_MT, "t3_live", "rotate")),
             ];
 

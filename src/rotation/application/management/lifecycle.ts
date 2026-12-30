@@ -119,6 +119,8 @@ export async function rotateThreadNow(request: RotateNowRequest, ports: Rotation
 
 /** A moderator's End now: the thread as the form opened it, and the final note to end it with. */
 export interface EndNowRequest {
+    /** The post shown by the confirmation, or null when the thread had no live post. */
+    readonly postId: string | null;
     readonly configName: string;
     readonly fingerprint: string;
     readonly finalNote: string;
@@ -195,7 +197,12 @@ async function endInRequest(request: EndNowRequest, ports: RotationPorts): Promi
 export async function endThreadNow(request: EndNowRequest, ports: RotationPorts): Promise<EndNowOutcome> {
     const outcome = await ports.threadConfigChanges({
         change: { kind: "end", configName: request.configName, finalNote: request.finalNote, endedBecause: undefined },
-        expected: { kind: "thread", configName: request.configName, fingerprint: request.fingerprint },
+        expected: {
+            kind: "thread",
+            configName: request.configName,
+            fingerprint: request.fingerprint,
+            postId: request.postId,
+        },
         moderator: request.moderator,
         dropOwnText: false,
     });
@@ -222,7 +229,7 @@ async function deleteEnded(
 ): Promise<EndThenDeleteOutcome> {
     const outcome = await ports.threadConfigChanges({
         change: { kind: "delete", configName: request.configName },
-        expected: { kind: "thread", configName: request.configName, fingerprint: fingerprint(ended) },
+        expected: { kind: "thread", configName: request.configName, fingerprint: fingerprint(ended), postId: null },
         moderator: request.moderator,
         dropOwnText: false,
     });

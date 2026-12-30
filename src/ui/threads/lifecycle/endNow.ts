@@ -5,14 +5,15 @@ import type { EndNowOutcome } from "../../../rotation/views.js";
 import type { FieldHelp } from "../../shared/selectFields.js";
 import { END_NOW, THREAD_FIELDS } from "../fields/threadFields.js";
 import { keptToast, NOT_OFFERED_NOTICE } from "../fields/threadText.js";
-import type { ThreadToken } from "../fields/threadTokens.js";
+import { readLifecycleToken } from "../fields/threadTokens.js";
+import type { LifecycleToken } from "../fields/threadTokens.js";
 import type { ThreadFormContext } from "../forms/threadAccess.js";
 import { authorise } from "../forms/threadAccess.js";
 import type { Reshow } from "../forms/threadAnswers.js";
 import { answerUnsaved } from "../forms/threadAnswers.js";
 import { findThread, readSubmittedThread, readThreads, showMissing } from "../forms/threadViews.js";
 import type { Opened } from "../forms/threadViews.js";
-import { endedToast, endingPendingToast } from "./lifecycleText.js";
+import { changedPostToast, endedToast, endingPendingToast } from "./lifecycleText.js";
 import { showEndNow } from "./lifecycleViews.js";
 
 // The End now form's submission: ends the thread through rotation's endThreadNow, which saves the ending through the
@@ -27,7 +28,7 @@ export type EndNowFormEvent = Readonly<{
 
 /** An End now, as the moderator submitted it. */
 interface EndNowSubmission {
-    readonly token: ThreadToken;
+    readonly token: LifecycleToken;
     readonly finalNote: string;
     readonly moderator: Moderator;
 }
@@ -77,6 +78,9 @@ async function answer(
             );
             return { showToast: endingPendingToast(configName) };
         case "unsaved":
+            if (outcome.outcome.kind === "stale") {
+                return { showToast: changedPostToast(configName) };
+            }
             return await answerUnsaved(outcome.outcome, reshowEnding(submission, context), context);
     }
 }
@@ -92,6 +96,7 @@ async function decide(
         const request = {
             configName: token.configName,
             fingerprint: token.fingerprint,
+            postId: token.postId,
             finalNote: submission.finalNote,
         };
         const outcome = await context.endThreadNow({ ...request, moderator: moderator.username });
@@ -116,7 +121,7 @@ export async function onEndNowForm(event: EndNowFormEvent, context: ThreadFormCo
         return access.response;
     }
 
-    const thread = await readSubmittedThread(event.thread, access.moderator, context);
+    const thread = await readSubmittedThread(readLifecycleToken(event.thread), access.moderator, context);
     if (thread.kind === "missing") {
         return thread.response;
     }

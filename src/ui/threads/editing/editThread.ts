@@ -19,6 +19,7 @@ import {
     repeatedToast,
     savedToast,
 } from "../fields/threadText.js";
+import { readThreadToken } from "../fields/threadTokens.js";
 import type { ThreadToken } from "../fields/threadTokens.js";
 import { showPreview } from "../forms/reviewStart.js";
 import type { ThreadFormContext } from "../forms/threadAccess.js";
@@ -286,7 +287,7 @@ export async function onThreadForm(event: ThreadFormEvent, context: ThreadFormCo
         return access.response;
     }
 
-    const thread = await readSubmittedThread(event.thread, access.moderator, context);
+    const thread = await readSubmittedThread(readThreadToken(event.thread), access.moderator, context);
     if (thread.kind === "missing") {
         return thread.response;
     }
