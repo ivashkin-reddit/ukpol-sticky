@@ -34,14 +34,11 @@
     "erasableSyntaxOnly": true,
 
     // WORKAROUND: library declaration files are not type-checked
-    //   cause: three published declaration sets fail to type-check. @devvit/shared-types/schemas/config-file.v1.d.ts
-    //     (0.15.8) references `AppConfigJson`, which it never declares or imports (TS2552); @devvit/server/index.d.ts
-    //     (0.15.8) re-exports `getContextCache` and `setContextCache`, which its context.d.ts never declares (TS2305);
-    //     hono's websocket helper types (4.13.16) use DOM types (`BinaryType`, a generic `MessageEvent`) that this
-    //     Node-only lib leaves out (TS2304, TS2315).
-    //   blocked: the declarations ship inside the published packages. Adding the DOM lib for hono would let browser
-    //     globals type-check in server code.
-    //   fix: Devvit fixes both files and hono's websocket types stop needing the DOM lib; then set "skipLibCheck": false.
+    //   cause: two published declaration sets fail to type-check. @devvit/shared-types/schemas/config-file.v1.d.ts
+    //     (0.15.9) references `AppConfigJson`, which it never declares or imports (TS2552); @devvit/server/index.d.ts
+    //     (0.15.9) re-exports `getContextCache` and `setContextCache`, which its context.d.ts never declares (TS2305).
+    //   blocked: the declarations ship inside the published Devvit packages.
+    //   fix: when both Devvit declarations type-check, set "skipLibCheck": false.
     //   until: `npx tsc -p tsconfig.json --skipLibCheck false` reports no errors under node_modules.
     "skipLibCheck": true
   },

@@ -3,7 +3,7 @@ import type { WikiPagePermissionLevel } from "@devvit/web/server";
 // The wiki permission the app's pages take: only moderators may edit them.
 
 // WORKAROUND: WikiPagePermissionLevel.MODS_ONLY is written as its numeric value
-//   cause: @devvit/web/server 0.15.8 re-exports @devvit/reddit, whose index exports its models (where the
+//   cause: @devvit/web/server 0.15.9 re-exports @devvit/reddit, whose index exports its models (where the
 //          WikiPagePermissionLevel enum lives) with `export type *`, so the enum has no importable runtime value;
 //          `WikiPagePermissionLevel.MODS_ONLY` would be undefined at runtime.
 //   blocked: the enum value ships inside Devvit's published packages; this repo cannot export it.
