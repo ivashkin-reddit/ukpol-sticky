@@ -4,7 +4,7 @@ Sticky Manager runs discussion threads for Reddit moderators. It can publish a f
 
 **Which version do you have?** If the subreddit mod menu includes **Sticky Manager threads**, follow this guide. Use the menu for settings even if the old wiki page still shows your configuration.
 
-**Still on 1.0.4 or 1.0.5?** Use the [wiki guide](https://github.com/ivashkin-reddit/ukpol-sticky/blob/10ec9e89198083b400a894e85338a6d85479747d/README.md) for `stickymgr/config`. Hold off on wiki edits during the upgrade. [What changes at upgrade](#moving-from-the-config-page-200).
+**Still on 1.0.4 or 1.0.5?** Use the [wiki guide](https://github.com/ivashkin-reddit/ukpol-sticky/blob/10ec9e89198083b400a894e85338a6d85479747d/README.md) for `stickymgr/config`. Hold off on wiki edits during the upgrade. [What changes at upgrade](#moving-from-the-config-page).
 
 **Before you start** · A running thread can publish immediately. Post time sets the next rotation. Choose **Paused** if the first post must wait. Import replaces the whole list, so check the preview before confirming.
 
@@ -169,7 +169,7 @@ If stored settings are unreadable, choose a known-good backup with at least one 
 2. Keep a private copy of the latest `stickymgr/backup` revision if you want the settings. Check that the backup is current first.
 3. Decide which posts to unpin or unlock on Reddit. Uninstall the app through Mod Tools. Existing posts, comments, modmail and wiki revisions remain.
 
-## Moving from the config page (2.0.0)
+## Moving from the config page
 
 On an in-place upgrade from the wiki version, the app checks for a final unapplied revision of `stickymgr/config`. If that revision is invalid, the previous accepted settings remain in use. If you save changes in **Sticky Manager threads** while the upgrade is unfinished, those settings take priority. A retry can’t undo **Pause all**. Check modmail for any skipped wiki revision and reapply only the changes you still want. The app records the move, writes the backup and leaves a notice on the old page if it exists.
 
@@ -313,8 +313,8 @@ Check modmail alongside Status. The app suppresses repeat alerts for ongoing fai
 
 **Public bugs.** Use [GitHub Issues](https://github.com/ivashkin-reddit/ukpol-sticky/issues). Include the app version if known (or say whether you use the wiki or menus), Reddit client, approximate date and time in UTC, what you tried, what you expected and what happened. Leave out private links, usernames, modmail, wiki contents and full Status reports.
 
-[Privacy policy](PRIVACY.md) · [Terms of use](TERMS.md) · [BSD 3-Clause licence](LICENSE)
+[Privacy policy](https://github.com/ivashkin-reddit/ukpol-sticky/blob/main/PRIVACY.md) · [Terms of use](https://github.com/ivashkin-reddit/ukpol-sticky/blob/main/TERMS.md) · [BSD 3-Clause licence](https://github.com/ivashkin-reddit/ukpol-sticky/blob/main/LICENSE)
 
-For an empty test subreddit, see the [nine-thread rehearsal](CONTRIBUTING.md#rehearse-nine-thread-configurations). Its YAML replaces all settings and starts seven posts. You can also run it locally without touching Reddit.
+For an empty test subreddit, see the [nine-thread rehearsal](https://github.com/ivashkin-reddit/ukpol-sticky/blob/d17ed87cee78cdb4ad2db218d272678adeb19e55/CONTRIBUTING.md#rehearse-nine-thread-configurations). Its YAML replaces all settings and starts seven posts. You can also run it locally without touching Reddit.
 
-For contributors, see the [glossary](CONTEXT.md), [architecture and request paths](CONTRIBUTING.md#architecture), [behaviour and regression tests](INVARIANTS.md) and [local checks](CONTRIBUTING.md#run-locally).
+For contributors working on this Web version, see the [glossary](https://github.com/ivashkin-reddit/ukpol-sticky/blob/d17ed87cee78cdb4ad2db218d272678adeb19e55/CONTEXT.md), [architecture and request paths](https://github.com/ivashkin-reddit/ukpol-sticky/blob/d17ed87cee78cdb4ad2db218d272678adeb19e55/CONTRIBUTING.md#architecture), [behaviour and regression tests](https://github.com/ivashkin-reddit/ukpol-sticky/blob/d17ed87cee78cdb4ad2db218d272678adeb19e55/INVARIANTS.md) and [local checks](https://github.com/ivashkin-reddit/ukpol-sticky/blob/d17ed87cee78cdb4ad2db218d272678adeb19e55/CONTRIBUTING.md#run-locally).
