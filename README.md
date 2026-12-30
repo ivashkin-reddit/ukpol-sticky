@@ -177,6 +177,8 @@ After the move, use **Sticky Manager threads**. Check **Status** against your ex
 
 You only need YAML for Import or to read a backup. Use one document per thread, separated by a line containing `---`. Use true or false for switches, quote times and use `|` to keep line breaks. Omit unused options. Unknown keys, duplicate names, anchors and aliases are rejected.
 
+Blank documents and comments are ignored. Every other document must contain a thread’s named fields. For example, `enabled: false` pauses a thread, but `false` on its own stops the entire import. Your saved threads stay as they were.
+
 ### Reference
 
 | YAML key        | What to enter                                                                                                                                                       |

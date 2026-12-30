@@ -1,5 +1,9 @@
 import { redis } from "@devvit/web/server";
-import { describe, expect } from "vitest";
+import { describe, expect, vi } from "vitest";
+import { rotationPorts } from "../src/composition/ports.js";
+import { readThreadConfigsText } from "../src/configuration/index.js";
+import { CONFIG, fromBlocks, NEXT } from "./support/blocksUpgrade.js";
+import { listRefreshJobs } from "./support/devvitHarness.js";
 import { it as devvitIt } from "./support/devvitTest.js";
 import { freezeDate } from "./support/fakeClock.js";
 import { readChanges, readStoredThreadConfigs } from "./support/harnessManagement.js";
@@ -43,6 +47,42 @@ function authors(revisions: readonly HarnessRevision[]): readonly string[] {
 }
 
 describe("the 2.0.0 upgrade on the harness", (): void => {
+    devvitIt(
+        "keeps the accepted settings and schedule when the last wiki edit is a scalar",
+        TEST_OPTIONS,
+        async (): Promise<void> => {
+            expect.assertions(2);
+
+            const { world, postId } = await fromBlocks();
+            world.wiki.write("stickymgr/config", "false", { author: "mod_user", reason: "Incomplete edit" });
+
+            await expect(
+                world.deliverTwice("/internal/triggers/app-upgrade", { type: "AppUpgrade" }),
+            ).resolves.toStrictEqual([200, 200]);
+
+            vi.setSystemTime(new Date("2027-01-05T12:43:00Z"));
+            await world.deliver("/internal/jobs/refresh-check", { name: "RefreshCheck" });
+
+            expect({
+                stored: await readStoredThreadConfigs(world.context),
+                saved: readThreadConfigsText(world.wiki.revisions("stickymgr/backup").at(-1)?.content ?? ""),
+                active: await rotationPorts(world.context).livePosts.all(),
+                pending: (await listRefreshJobs()).map((job: Readonly<{ runAt: Date }>): string =>
+                    job.runAt.toISOString(),
+                ),
+                published: world.submitPost.mock.calls.length,
+                alerts: subjectsSent(world.createModInboxConversation.mock.calls),
+            }).toStrictEqual({
+                stored: [CONFIG],
+                saved: { kind: "valid", configs: [CONFIG] },
+                active: { weekly: postId },
+                pending: [NEXT],
+                published: 0,
+                alerts: ["Your last edit to stickymgr/config was not applied"],
+            });
+        },
+    );
+
     devvitIt(
         "moves the config page's thread configs into the app once, however often it is delivered",
         TEST_OPTIONS,

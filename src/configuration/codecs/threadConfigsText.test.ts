@@ -31,6 +31,50 @@ describe(readThreadConfigsText, (): void => {
         });
     });
 
+    it.for(["false", "0", "''", '""', "null", "~", "!!null", "!!str", "|\n", ".nan", "[]"])(
+        "refuses the whole list when document two is %j",
+        TEST_OPTIONS,
+        (value: string): void => {
+            expect.assertions(1);
+
+            expect(readThreadConfigsText(`${VALID_CONFIG_PAGE}\n---\n${value}\n---\n`)).toStrictEqual({
+                kind: "invalid",
+                problem: {
+                    kind: "invalidSchema",
+                    errors: "Document 2 must contain one thread config with named fields",
+                },
+            });
+        },
+    );
+
+    it(
+        "keeps false, blank text and unset fields inside a config while ignoring blank documents",
+        TEST_OPTIONS,
+        (): void => {
+            expect.assertions(1);
+
+            const text = [
+                "--- # blank",
+                "---",
+                "name: example",
+                "enabled: false",
+                "title: Example",
+                "body: ''",
+                "maxComments: 1",
+                "sticky:",
+                "---",
+                "# blank too",
+            ].join("\r\n");
+
+            expect(readThreadConfigsText(text)).toStrictEqual({
+                kind: "valid",
+                configs: [
+                    { name: "example", enabled: false, title: "Example", body: "", maxComments: 1, sticky: null },
+                ],
+            });
+        },
+    );
+
     it("reports invalid YAML as its own problem, with each error", TEST_OPTIONS, (): void => {
         expect.assertions(1);
 

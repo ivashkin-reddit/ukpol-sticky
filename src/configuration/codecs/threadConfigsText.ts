@@ -1,5 +1,4 @@
-import { compact } from "lodash";
-import { isAlias, isNode, parseAllDocuments, visit } from "yaml";
+import { isAlias, isMap, isNode, isScalar, parseAllDocuments, visit } from "yaml";
 import type { ThreadConfig } from "../domain/threadConfig.js";
 import type { ConfigProblem } from "../domain/threadConfigChecks.js";
 import { checkThreadConfigs } from "./schema.js";
@@ -19,6 +18,7 @@ export type ThreadConfigsRead =
 
 /** What the reader takes from a parsed YAML document. */
 interface YamlDocument {
+    readonly root: "empty" | "mapping" | "other";
     readonly errors: readonly Readonly<{ message: string }>[];
     readonly toJSON: () => unknown;
 }
@@ -32,9 +32,9 @@ interface ParsedText {
 
 /** Parses `text`'s YAML documents, looking for anchors and aliases before any document's value is built. */
 function parseDocuments(text: string): ParsedText {
-    const parsed = parseAllDocuments(text);
+    const documents: YamlDocument[] = [];
     const seen = { anchorOrAlias: false };
-    for (const document of parsed) {
+    for (const document of parseAllDocuments(text)) {
         visit(document, (_key: unknown, node: unknown): symbol | undefined => {
             if (isAlias(node) || (isNode(node) && node.anchor !== undefined)) {
                 seen.anchorOrAlias = true;
@@ -43,20 +43,36 @@ function parseDocuments(text: string): ParsedText {
 
             return undefined;
         });
+
+        // Empty documents and explicit nulls both decode to null. Only a bare separator has no value token.
+        const { contents } = document;
+        const empty =
+            contents === null ||
+            (isScalar(contents) && contents.type === "PLAIN" && contents.source === "" && contents.tag === undefined);
+        const nonEmptyRoot = isMap(contents) ? "mapping" : "other";
+        documents.push({
+            root: empty ? "empty" : nonEmptyRoot,
+            errors: document.errors,
+            toJSON: (): unknown => document.toJSON(),
+        });
     }
 
-    return { documents: parsed, hasAnchorsOrAliases: seen.anchorOrAlias };
+    return { documents, hasAnchorsOrAliases: seen.anchorOrAlias };
 }
 
-/** The documents' values, or the errors that kept documents from producing one. */
-function documentValues(
-    documents: readonly YamlDocument[],
-): Readonly<{ errors: string[] }> | Readonly<{ values: unknown[] }> {
+function invalidYaml(errors: readonly string[]): ThreadConfigsRead {
+    return { kind: "invalid", problem: { kind: "invalidYaml", errors } };
+}
+
+/** Convert each non-empty document and validate the whole list. */
+function readDocuments(documents: readonly YamlDocument[]): ThreadConfigsRead {
     const errors: string[] = [];
     const values: unknown[] = [];
     for (const [index, document] of documents.entries()) {
         try {
-            values.push(document.toJSON());
+            if (document.root !== "empty") {
+                values.push(document.toJSON());
+            }
         } catch (error: unknown) {
             if (!(error instanceof Error)) {
                 throw error;
@@ -66,11 +82,11 @@ function documentValues(
         }
     }
 
-    return errors.length > 0 ? { errors } : { values };
+    return errors.length > 0 ? invalidYaml(errors) : checkThreadConfigs(values);
 }
 
-/** The text's YAML documents as values, or the errors in parsing them; anchors and aliases are refused. */
-function parseThreadConfigsText(text: string): Readonly<{ errors: string[] }> | Readonly<{ values: unknown[] }> {
+/** Parses thread configs written as YAML documents, one each, and checks them. */
+export function readThreadConfigsText(text: string): ThreadConfigsRead {
     const { documents, hasAnchorsOrAliases } = parseDocuments(text);
     const parseErrors = documents.flatMap((document: YamlDocument, index: number): string[] =>
         document.errors.map(
@@ -78,19 +94,22 @@ function parseThreadConfigsText(text: string): Readonly<{ errors: string[] }> | 
         ),
     );
     if (parseErrors.length > 0) {
-        return { errors: parseErrors };
+        return invalidYaml(parseErrors);
     }
 
-    return hasAnchorsOrAliases ? { errors: [ALIASES_REFUSED] } : documentValues(documents);
-}
-
-/** Parses thread configs written as YAML documents, one each, and checks them. */
-export function readThreadConfigsText(text: string): ThreadConfigsRead {
-    const parsed = parseThreadConfigsText(text);
-    if ("errors" in parsed) {
-        return { kind: "invalid", problem: { kind: "invalidYaml", errors: parsed.errors } };
+    if (hasAnchorsOrAliases) {
+        return invalidYaml([ALIASES_REFUSED]);
+    }
+    const invalid = documents.findIndex((document: YamlDocument): boolean => document.root === "other");
+    if (invalid !== -1) {
+        return {
+            kind: "invalid",
+            problem: {
+                kind: "invalidSchema",
+                errors: `Document ${String(invalid + 1)} must contain one thread config with named fields`,
+            },
+        };
     }
 
-    // Empty documents parse to null; compact drops them before checking.
-    return checkThreadConfigs(compact(parsed.values));
+    return readDocuments(documents);
 }
