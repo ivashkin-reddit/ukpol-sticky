@@ -2,7 +2,9 @@
 
 Sticky Manager runs discussion threads for Reddit moderators. It can publish a fresh post on a schedule or when a discussion fills up, move the pin, and leave a link from the old post to the new one. It can also close a one-off discussion without starting another. Posts and notes come from u/ukpol-megabot.
 
-**Which version do you have?** This guide covers the Devvit Web version with **Sticky Manager threads** in the subreddit mod menu. On the older wiki-based version, keep using `stickymgr/config` until the upgrade. [What changes at upgrade](#moving-from-the-config-page-200).
+**Which version do you have?** If the subreddit mod menu includes **Sticky Manager threads**, follow this guide. Use the menu for settings even if the old wiki page still shows your configuration.
+
+**Still on 1.0.4 or 1.0.5?** Use the [wiki guide](https://github.com/ivashkin-reddit/ukpol-sticky/blob/10ec9e89198083b400a894e85338a6d85479747d/README.md) for `stickymgr/config`. Hold off on wiki edits during the upgrade. [What changes at upgrade](#moving-from-the-config-page-200).
 
 **Before you start** · A running thread can publish immediately. Post time sets the next rotation. Choose **Paused** if the first post must wait. Import replaces the whole list, so check the preview before confirming.
 
