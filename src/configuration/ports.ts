@@ -61,6 +61,8 @@ export interface ListRead {
 
 /** The stored list read under a watch, for one change: committed whole, or not at all if it changed meanwhile. */
 export interface ListTransaction extends ListRead {
+    /** Has Web already committed settings independently of the old config page? Check under the list watch. */
+    readonly hasWebSave: () => Promise<boolean>;
     /**
      * Stores `configs` and adds `entry` to the change history in one transaction; "conflict", writing nothing, when the
      * list changed since it was read.

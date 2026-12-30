@@ -6,6 +6,7 @@ import { CONFIG, fromBlocks, NEXT } from "./support/blocksUpgrade.js";
 import { listRefreshJobs } from "./support/devvitHarness.js";
 import { it as devvitIt } from "./support/devvitTest.js";
 import { freezeDate } from "./support/fakeClock.js";
+import { defaults, shownForm } from "./support/formFields.js";
 import { readChanges, readStoredThreadConfigs } from "./support/harnessManagement.js";
 import type { HarnessRevision } from "./support/harnessWiki.js";
 import { createHarnessWorld } from "./support/harnessWorld.js";
@@ -47,6 +48,65 @@ function authors(revisions: readonly HarnessRevision[]): readonly string[] {
 }
 
 describe("the 2.0.0 upgrade on the harness", (): void => {
+    devvitIt(
+        "keeps Pause all when a delayed final wiki revision would restart the thread",
+        TEST_OPTIONS,
+        async (): Promise<void> => {
+            expect.assertions(5);
+
+            const { world, postId } = await fromBlocks();
+            silenceConsole("error");
+            silenceConsole("warn");
+            world.wiki.write("stickymgr/config", JSON.stringify({ ...CONFIG, postTime: "06:15" }), {
+                author: "mod_user",
+                reason: "Change the Sunday time",
+            });
+            vi.spyOn(world.context.reddit, "getWikiPage").mockRejectedValueOnce(new Error("Page unavailable"));
+            const upgrade = "/internal/triggers/app-upgrade";
+            await world.deliver(upgrade, { type: "AppUpgrade" });
+
+            await expect(redis.get("ConfigPageRetired")).resolves.toBeUndefined();
+
+            const route = "/internal/forms/threads";
+            const { body } = await world.deliver(route, { open: ["action:pauseAll"] });
+            await world.deliver(route, { ...defaults(shownForm(body)?.fields ?? []), decision: ["pause"] });
+            const paused = [{ ...CONFIG, enabled: false }];
+
+            await expect(readStoredThreadConfigs(world.context)).resolves.toStrictEqual(paused);
+
+            vi.setSystemTime(new Date("2027-01-05T12:43:00Z"));
+            await world.deliver("/internal/jobs/refresh-check", { name: "RefreshCheck" });
+            await world.deliver(upgrade, { type: "AppUpgrade" });
+
+            await expect(readStoredThreadConfigs(world.context)).resolves.toStrictEqual(paused);
+            expect(readThreadConfigsText(world.wiki.revisions("stickymgr/backup").at(-1)?.content ?? "")).toStrictEqual(
+                {
+                    kind: "valid",
+                    configs: paused,
+                },
+            );
+
+            vi.setSystemTime(new Date("2027-01-10T07:00:00Z"));
+            await world.deliver("/internal/jobs/refresh", {
+                name: "RefreshStickyPosts",
+                data: { configName: CONFIG.name },
+            });
+
+            expect({
+                active: await rotationPorts(world.context).livePosts.all(),
+                published: world.submitPost.mock.calls.length,
+                alerts: subjectsSent(world.createModInboxConversation.mock.calls),
+            }).toStrictEqual({
+                active: { weekly: postId },
+                published: 0,
+                alerts: [
+                    "Sticky Manager could not finish upgrading",
+                    "Your last edit to stickymgr/config was not applied",
+                ],
+            });
+        },
+    );
+
     devvitIt(
         "keeps the accepted settings and schedule when the last wiki edit is a scalar",
         TEST_OPTIONS,

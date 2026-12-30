@@ -61,6 +61,32 @@ describe(retireConfigPage, (): void => {
         },
     );
 
+    it("rechecks for a Web save after losing the wiki transaction", TEST_OPTIONS, async (): Promise<void> => {
+        expect.assertions(5);
+
+        silenceConsole("log");
+        silenceConsole("warn");
+        const fakes = createFakeConfigurationPorts({
+            storedConfigs: [THREAD_A],
+            pageContent: writeBackupPage([THREAD_B], HEADER),
+            pageRevisionId: "rev-5",
+        });
+        const paused = [{ ...THREAD_A, enabled: false }];
+        fakes.threadConfigStore.commit.mockImplementationOnce(async (): Promise<"conflict"> => {
+            fakes.setStoredConfigs(paused);
+            return await Promise.resolve("conflict");
+        });
+
+        await retireConfigPage(fakes.ports, NOW);
+        await retireConfigPage(fakes.ports, NOW);
+
+        expect(fakes.storedConfigs()).toStrictEqual(paused);
+        expect(kindsOf(fakes.changeHistory.add.mock.calls)).toStrictEqual(["move"]);
+        expect(fakes.store.writeAcceptedRevision).not.toHaveBeenCalled();
+        expect(fakes.store.writeRejectedRevision).toHaveBeenCalledExactlyOnceWith("rev-5");
+        expect(fakes.notifyModerators.mock.calls[0]?.[0].bodyMarkdown).toContain("newer settings");
+    });
+
     it("records the revision's author as the moderator who applied it", TEST_OPTIONS, async (): Promise<void> => {
         expect.assertions(1);
 

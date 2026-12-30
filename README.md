@@ -164,7 +164,7 @@ If stored settings are unreadable, choose a known-good backup with at least one 
 
 ## Moving from the config page (2.0.0)
 
-On an in-place upgrade from the wiki version, the app checks for a final unapplied revision of `stickymgr/config`. If that revision is invalid, the previous accepted settings remain in use. The app records the move, writes the backup and leaves a notice on the old page if it exists.
+On an in-place upgrade from the wiki version, the app checks for a final unapplied revision of `stickymgr/config`. If that revision is invalid, the previous accepted settings remain in use. If you save changes in **Sticky Manager threads** while the upgrade is unfinished, those settings take priority. A retry can’t undo **Pause all**. Check modmail for any skipped wiki revision and reapply only the changes you still want. The app records the move, writes the backup and leaves a notice on the old page if it exists.
 
 If a rotation was partway through, check the replacement’s position in **Status**. For **Same slot as the last live post**, the app keeps a replacement that’s already pinned in place. Otherwise it uses the outgoing post’s position if still visible, or pins last if neither post is pinned. Only the first two slots appear on Old Reddit.
 

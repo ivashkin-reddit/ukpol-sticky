@@ -147,7 +147,7 @@ const ALERTS: HelpTopic = {
     id: "alerts",
     label: "Moderator alerts",
     paragraphs: [
-        "Sticky Manager tells moderators about problems by modmail, once per problem. The common ones:\n- Could not refresh a thread. Read Status for a retry time or a request to check Reddit.\n- Could not update its backup page: the threads are saved; it retries every hour.\n- Cannot read its stored thread configs: open Sticky Manager threads and Import a non-empty backup.\n- Running more than 10 managed threads: pause or delete threads until 10 run.\n- Unpinned a post to pin a thread: pin it again with Pin to slot if it should stay.\n- An edit to stickymgr/config was not applied: that page is no longer read; make the change in Sticky Manager threads.",
+        "Sticky Manager tells moderators about problems by modmail, once per problem. The common ones:\n- Could not refresh a thread. Read Status for a retry time or a request to check Reddit.\n- Could not update its backup page: the threads are saved; it retries every hour.\n- Cannot read its stored thread configs: open Sticky Manager threads and Import a non-empty backup.\n- Running more than 10 managed threads: pause or delete threads until 10 run.\n- Unpinned a post to pin a thread: pin it again with Pin to slot if it should stay.\n- Skipped edit to stickymgr/config. A delayed wiki edit can’t replace newer settings. Review it in wiki history and make any changes in Sticky Manager threads.",
         "Each alert says what happened and what to do.",
     ],
     guideSection: "Moderator alerts",

@@ -81,6 +81,11 @@ async function applyRevision(
         return;
     }
 
+    if (outcome.kind === "stale") {
+        await rejectRevision(revision, "Sticky Manager kept the newer settings saved during the upgrade", ports);
+        return;
+    }
+
     // Only a busy store is left: other changes kept landing first, so the migration tries again later.
     if (outcome.kind === "busy") {
         throw new Error(

@@ -71,6 +71,8 @@ A release must read the thread configs and backup documents earlier releases wro
 
 Fresh installs mark existing migrations as complete before restore. Upgrades run pending steps in order. A failed step stays pending for the hourly check. Record completion only after its work succeeds. The move from `stickymgr/config` must survive a retry without reading its own notice as YAML or losing the last applicable revision.
 
+A delayed wiki revision must never undo a Web save. [The settings store](src/configuration/adapters/redisConfigStore.ts) sets `WebConfigSaved` in the same transaction as the list and its change entry for every save outside the old config page. The flag holds no identity or text. Blocks records lack it. Before applying a different wiki list, [check for that flag](src/configuration/application/editing/changeThreadConfigs.ts) under the list watch on each attempt. Keep the saved list, alert moderators and finish the move if the flag is present.
+
 **Implementation** · [jobs.ts](src/maintenance/application/jobs.ts) · [schema.ts](src/configuration/codecs/schema.ts) · [backupFormat.ts](src/configuration/codecs/backupFormat.ts) · [retirement.ts](src/configuration/application/migration/retirement.ts) · [migrations.ts](src/configuration/application/migration/migrations.ts)
 
 <details>
@@ -81,6 +83,8 @@ Fresh installs mark existing migrations as complete before restore. Upgrades run
 - [earlierReleases.integration.test.ts](tests/earlierReleases.integration.test.ts): "reads the thread configs 1.0.3 stored, for configuration and rotation alike"
 - [earlierReleases.integration.test.ts](tests/earlierReleases.integration.test.ts): "reads a backup page as 2.0.0 writes it, as Import does"
 - [retirement.test.ts](src/configuration/application/migration/retirement.test.ts): "applies a revision nothing applied, marks the page retired once, backs up and writes the notice"
+- [retirement.integration.test.ts](tests/retirement.integration.test.ts) covers "keeps Pause all when a delayed final wiki revision would restart the thread".
+- [retirement.test.ts](src/configuration/application/migration/retirement.test.ts) covers "rechecks for a Web save after losing the wiki transaction".
 - [retirement.test.ts](src/configuration/application/migration/retirement.test.ts): "never reads its own notice as thread configs"
 - [restore.test.ts](src/configuration/application/backups/restore.test.ts): "offers review without starting any threads"
 - [restore.test.ts](src/configuration/application/backups/restore.test.ts): "leaves stored thread configs alone"

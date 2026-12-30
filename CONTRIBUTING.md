@@ -67,6 +67,8 @@ The eight capabilities below sit alongside five supporting directories. `server/
 | [Moderation](src/moderation/index.ts)       | Start review, Pause all, text edits and guarded deletion            | Configuration, Rotation                           |
 | [Maintenance](src/maintenance/index.ts)     | Which steps run on install, upgrade and each hourly check           | Configuration types                               |
 
+Test a [delayed wiki move](tests/retirement.integration.test.ts) when changing how settings are committed. A moderator can pause a thread before an interrupted upgrade finishes. Apply the last wiki edit only if it cannot overwrite a change already saved in Web.
+
 **Inside a capability**, add only the layers it needs. [Maintenance](src/maintenance/) coordinates operations supplied through a port. Its [Redis adapter](src/maintenance/adapters/redisUpgradeLock.ts) gives one upgrade delivery at a time control of the installation. [Rotation](src/rotation/adapters/schedulerRefreshJobs.ts) owns job replacement. It records the previous IDs before registering a replacement, then cancels those IDs after acceptance. Test [overlapping upgrades](tests/overlappingUpgrade.integration.test.ts) when changing either path.
 
 - `application/` combines decisions and calls ports. Use the public `index.ts` of a dependency in the table. Import local files directly within a capability. Keep `ports.ts` independent of the use cases that call it.

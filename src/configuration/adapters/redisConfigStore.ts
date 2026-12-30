@@ -20,6 +20,9 @@ import type {
 // revision they last came from and the revision most recently rejected, which the retirement deletes; and the
 // retirement's marker.
 const CONFIG_STORAGE = "Configuration";
+// The flag is only set alongside Configuration. Watching that key also protects a final wiki
+// revision against a Web save between reading the flag and executing the transaction.
+const WEB_CONFIG_SAVED = "WebConfigSaved";
 const LAST_REVISION_KEY = "LastRevision";
 const LAST_REJECTED_REVISION_KEY = "LastRejectedRevision";
 const CONFIG_PAGE_RETIRED = "ConfigPageRetired";
@@ -94,6 +97,9 @@ async function commitList(
 ): Promise<"committed" | "conflict"> {
     await transaction.multi();
     await transaction.set(CONFIG_STORAGE, JSON.stringify(write.configs));
+    if (write.entry.kind !== "replace" || write.entry.source !== "configPage") {
+        await transaction.set(WEB_CONFIG_SAVED, "1");
+    }
     await write.addChange(transaction, write.entry);
     return await execOrConflict(transaction);
 }
@@ -115,6 +121,7 @@ export function redisThreadConfigStore(
             const transaction = await redis.watch(CONFIG_STORAGE, ...guards.always, ...postKeys);
             return {
                 ...toListRead(await redis.get(CONFIG_STORAGE)),
+                hasWebSave: async (): Promise<boolean> => (await redis.get(WEB_CONFIG_SAVED)) !== undefined,
                 commit: async (
                     configs: readonly ThreadConfig[],
                     entry: ConfigSaveEntry,
